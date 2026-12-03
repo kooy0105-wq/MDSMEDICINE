@@ -16,8 +16,8 @@ android {
     applicationId = "com.mousedragon.mdsmedicine"
     minSdk = 24
     targetSdk = 36
-    versionCode = 101
-    versionName = "1.01"
+    versionCode = 100
+    versionName = "1.00"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

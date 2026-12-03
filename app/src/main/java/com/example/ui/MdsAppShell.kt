@@ -165,8 +165,6 @@ private fun MdsAdaptiveScaffold(
                             onToggleBlockGender = viewModel::toggleBlockGender,
                             onPlayAllFiltered = viewModel::playAllFilteredBlocks,
                             onStopPlayback = viewModel::stopPlayback,
-                            onPickBannerUri = viewModel::replaceHeroBannerFromUri,
-                            onResetBannerDefault = viewModel::resetHeroBannerToDefault,
                             modifier = constrainedModifier
                         )
 

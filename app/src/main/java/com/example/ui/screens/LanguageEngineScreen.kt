@@ -1,9 +1,5 @@
 package com.example.ui.screens
 
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -75,44 +71,27 @@ fun LanguageEngineScreen(
     onToggleBlockGender: (String) -> Unit,
     onPlayAllFiltered: () -> Unit,
     onStopPlayback: () -> Unit,
-    onPickBannerUri: (Uri) -> Unit,
-    onResetBannerDefault: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalMdsTokens.current
     val tabPastel = Color(MdsAppTab.LANGUAGE_ENGINE.activePastelHex)
     val filteredBlocks = MdsBlockRegistry.filtered(state.filterMode)
 
-    // Zero-permission Android Photo Picker (Google Play Policy compliant)
-    val bannerPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri != null) onPickBannerUri(uri)
-    }
-
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .testTag("screen_language_engine"),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Full-bleed MDMEDICINE V1.09-style Rat-Dragon WEBP Hero Banner + Status Strip
+        // Pure, borderless 1376:768 2D Smoke Infinite-Loop Title Banner (Zero Control UI)
         item(key = "hero_banner") {
             JiryongHeroBanner(
-                customBannerPath = state.customBannerPath,
-                bannerRevision = state.bannerRevision,
                 activeBlockCount = filteredBlocks.size,
                 edgeConnected = state.settings.edgeTtsEnabled,
                 cacheCount = state.cacheStats.fileCount,
                 isPlaying = state.playback.isPlaying,
-                activeLabel = state.playback.activeLabel,
-                onPickCustomWebp = {
-                    bannerPickerLauncher.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                    )
-                },
-                onResetDefaultBanner = onResetBannerDefault
+                activeLabel = state.playback.activeLabel
             )
         }
 
@@ -121,7 +100,8 @@ fun LanguageEngineScreen(
             Surface(
                 color = tokens.blendedCard(tabPastel),
                 shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(1.2.dp, tokens.border(tabPastel, active = false))
+                border = BorderStroke(1.2.dp, tokens.border(tabPastel, active = false)),
+                modifier = Modifier.padding(horizontal = 16.dp)
             ) {
                 Column(
                     modifier = Modifier
@@ -284,7 +264,9 @@ fun LanguageEngineScreen(
         // Filter Chips + P2G Debug Toggle
         item(key = "filter_bar") {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -344,7 +326,10 @@ fun LanguageEngineScreen(
 
         // 3x3 Master LED Audio Deck
         item(key = "master_led_9_deck") {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text(
                     text = "3×3 마스터 LED 오디오 데크 (단건 터치 즉시 발화)",
                     style = MaterialTheme.typography.titleSmall,
@@ -407,6 +392,7 @@ private fun BlockRenderPacketCard(
         ),
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = 16.dp)
             .testTag("packet_card_${spec.blockId}")
     ) {
         Column(

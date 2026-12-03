@@ -1,0 +1,971 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.00 마스터 수정 명세서 (전체 코드 · WEBP 해결 · GitHub 설정)
+================================================================================
+
+[0. 핵심 진단 요약 (영상 2건 분석 결과)]
+1) 타이틀 WEBP 영상이 움직이지 않고 정적 배너처럼 보이는 원인 3가지:
+   - 원인 A (원본 포맷): 첨부하신 `1000179412.webp` 파일 자체가 단일 프레임 정지 이미지(Static WebP)이며 애니메이션 프레임(ANIM 청크)이 없는 파일입니다.
+   - 원인 B (애니메이션 레이어 부재): 정지 WEBP나 이미지 리사이즈 시 Canvas를 거치면 애니메이션 프레임이 소실되며, CSS/SVG/Canvas 기반 동적 모션(톱니바퀴 회전·연기·스팀펑크 광원·미세 부유 모션)이 없으면 정지 화면으로만 보입니다.
+   - 원인 C (경로 누락): AI Studio 웹 프리뷰 / GitHub Pages 배포 시 `/jiryong_gear.webp` 상대 경로가 404로 떨어져 비상용 정지 SVG만 노출되고 있습니다.
+   -> 해결책:
+      ① 파일 선택 시 Canvas 재인코딩을 절대 거치지 않고 `FileReader.readAsDataURL()` 원본 바이너리 그대로 저장해 **애니메이션 WebP(Animated WebP) 프레임을 100% 무손실 보존**합니다.
+      ② 이미지 자체에 애니메이션 프레임이 없더라도 배너가 살아 움직이도록 **60fps 스팀펑크 키네틱 엔진(회전하는 황동/강철 기어 오버레이 + 연기 입자 + 미세 호흡 줌 패닝)**을 결합하여 정지 WEBP와 움직이는 WEBP 모두에서 역동적으로 움직이게 만듭니다.
+      ③ 버전 표기를 전부 **V1.00**으로 하향 통일합니다.
+
+2) GitHub 설정(`github.com/kooy0105-wg/MDSMEDICINE` → Actions 탭) 문제 원인 및 해결:
+   - 영상(`video_1.mp4`)에서 GitHub Actions 탭에 "Get started with GitHub Actions / Simple workflow" 안내만 뜨는 이유는 저장소 루트에 `.github/workflows/deploy.yml` 파일이 아직 생성되지 않았기 때문입니다.
+   - Vite + React 웹앱을 GitHub Pages(`https://kooy0105-wg.github.io/MDSMEDICINE/`)로 자동 빌드·배포하는 `.github/workflows/deploy.yml`과 `vite.config.ts` (`base: './'`) 설정을 포함했습니다.
+
+================================================================================
+[1. 버전 하향 및 9블록 마스터 레지스트리] src/config/mdsLanguageBlocks.ts
+================================================================================
+export const APP_IDENTITY = {
+  brandTitle: '쥐룡기어',
+  projectCode: 'MDSMEDICINE',
+  version: 'V1.00',
+  subtitle: 'FI · PL · 구랄(sk-SK) · RU · SPb · DE · AR · US · UK',
+  badgeSummary: 'V1.00 · 9블록 Edge TTS · P2G 정밀합성 · Zero-Fallback',
+} as const;
+
+export const DEFAULT_EDGE_TTS_WORKER_URL =
+  'https://cloudflare-edge-tts.kooy0105.workers.dev/tts';
+
+export const LEGACY_BLOCKED_WORKER_PATTERNS = [
+  'damp-poetry-732e.kooy0105.workers.dev',
+  'damp-poetry-732e',
+] as const;
+
+export type BlockId = 'B1' | 'B2' | 'B3' | 'B4' | 'B5' | 'B6' | 'B7' | 'B8' | 'B9';
+export type BlockCategory = 'standard' | 'dialect';
+export type GenderKey = 'primary' | 'secondary';
+
+export interface MdsLanguageBlockConfig {
+  id: BlockId;
+  titleKo: string;
+  subtitleNative: string;
+  deckTitle: string;
+  deckSubtitle: string;
+  category: BlockCategory;
+  pastelHex: string;
+  primaryVoice: string;
+  secondaryVoice: string;
+  primaryGender: 'M' | 'F';
+  secondaryGender: 'M' | 'F';
+  playbackRate: number;
+  rateDisplayLabel: string;
+  pitchDisplayLabel: string;
+  fallbackLangTag: string;
+  isRtl: boolean;
+  fullWordInflection: boolean;
+  usesP2gEngine: boolean;
+}
+
+export const MDS_LANGUAGE_BLOCKS: readonly MdsLanguageBlockConfig[] = [
+  {
+    id: 'B1',
+    titleKo: '표준 핀란드어',
+    subtitleNative: 'Yleiskieli',
+    deckTitle: '표준 핀란드어',
+    deckSubtitle: 'Yleiskieli',
+    category: 'standard',
+    pastelHex: '#A8E6CF',
+    primaryVoice: 'fi-FI-HarriNeural',
+    secondaryVoice: 'fi-FI-NooraNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 1.0,
+    rateDisplayLabel: '+0%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'fi-FI',
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: false,
+  },
+  {
+    id: 'B2',
+    titleKo: '표준 폴란드어',
+    subtitleNative: 'Polszczyzna',
+    deckTitle: '표준 폴란드어',
+    deckSubtitle: 'Polszczyzna',
+    category: 'standard',
+    pastelHex: '#FFD1DC',
+    primaryVoice: 'pl-PL-ZofiaNeural',
+    secondaryVoice: 'pl-PL-MarekNeural',
+    primaryGender: 'F',
+    secondaryGender: 'M',
+    playbackRate: 1.0,
+    rateDisplayLabel: '+0%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'pl-PL',
+    isRtl: false,
+    fullWordInflection: true,
+    usesP2gEngine: false,
+  },
+  {
+    id: 'B3',
+    titleKo: '구랄 사투리 ★',
+    subtitleNative: 'Góralska',
+    deckTitle: '구랄 사투리 ★',
+    deckSubtitle: 'Góralska',
+    category: 'dialect',
+    pastelHex: '#FFC3A0',
+    primaryVoice: 'sk-SK-LukasNeural',
+    secondaryVoice: 'sk-SK-ViktoriaNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 0.97,
+    rateDisplayLabel: '-3%',
+    pitchDisplayLabel: '-2%',
+    fallbackLangTag: 'pl-PL',
+    isRtl: false,
+    fullWordInflection: true,
+    usesP2gEngine: true,
+  },
+  {
+    id: 'B4',
+    titleKo: '표준 러시아어',
+    subtitleNative: 'Московская',
+    deckTitle: '표준 러시아어',
+    deckSubtitle: 'Московская',
+    category: 'standard',
+    pastelHex: '#D0C4FF',
+    primaryVoice: 'ru-RU-SvetlanaNeural',
+    secondaryVoice: 'ru-RU-DmitryNeural',
+    primaryGender: 'F',
+    secondaryGender: 'M',
+    playbackRate: 1.0,
+    rateDisplayLabel: '+0%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'ru-RU',
+    isRtl: false,
+    fullWordInflection: true,
+    usesP2gEngine: false,
+  },
+  {
+    id: 'B5',
+    titleKo: '상트페테르부르크',
+    subtitleNative: 'SPb 노르마',
+    deckTitle: '상트페테르부르크',
+    deckSubtitle: 'SPb 노르마',
+    category: 'dialect',
+    pastelHex: '#A2D2FF',
+    primaryVoice: 'ru-RU-DmitryNeural',
+    secondaryVoice: 'ru-RU-SvetlanaNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 1.07,
+    rateDisplayLabel: '+7%',
+    pitchDisplayLabel: '-2%',
+    fallbackLangTag: 'ru-RU',
+    isRtl: false,
+    fullWordInflection: true,
+    usesP2gEngine: true,
+  },
+  {
+    id: 'B6',
+    titleKo: '표준 독일어',
+    subtitleNative: 'Hochdeutsch',
+    deckTitle: '표준 독일어',
+    deckSubtitle: 'Hochdeutsch',
+    category: 'standard',
+    pastelHex: '#D4F0C7',
+    primaryVoice: 'de-DE-ConradNeural',
+    secondaryVoice: 'de-DE-KatjaNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 1.0,
+    rateDisplayLabel: '+0%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'de-DE',
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: false,
+  },
+  {
+    id: 'B7',
+    titleKo: '표준 아랍어',
+    subtitleNative: 'MSA · فصحى',
+    deckTitle: '표준 아랍어',
+    deckSubtitle: 'MSA · فصحى',
+    category: 'standard',
+    pastelHex: '#FFE5B4',
+    primaryVoice: 'ar-SA-HamedNeural',
+    secondaryVoice: 'ar-SA-ZariyahNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 0.96,
+    rateDisplayLabel: '-4%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'ar-SA',
+    isRtl: true,
+    fullWordInflection: false,
+    usesP2gEngine: true,
+  },
+  {
+    id: 'B8',
+    titleKo: '미국식 영어',
+    subtitleNative: 'US (GA)',
+    deckTitle: '미국식 영어',
+    deckSubtitle: 'US (GA)',
+    category: 'standard',
+    pastelHex: '#B8E0F6',
+    primaryVoice: 'en-US-AndrewNeural',
+    secondaryVoice: 'en-US-AvaNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 1.0,
+    rateDisplayLabel: '+0%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'en-US',
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: false,
+  },
+  {
+    id: 'B9',
+    titleKo: '영국식 영어',
+    subtitleNative: 'UK (RP)',
+    deckTitle: '영국식 영어',
+    deckSubtitle: 'UK (RP)',
+    category: 'standard',
+    pastelHex: '#E0BBE4',
+    primaryVoice: 'en-GB-RyanNeural',
+    secondaryVoice: 'en-GB-SoniaNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 0.98,
+    rateDisplayLabel: '-2%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'en-GB',
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: false,
+  },
+] as const;
+
+export function assertMonolingualEdgeVoice(voiceId: string): void {
+  if (/Multilingual/i.test(voiceId)) {
+    throw new Error(`[MDSMEDICINE] 다국어 화자(${voiceId}) 차단됨`);
+  }
+}
+
+export function resolveSafeWorkerUrl(storedUrl?: string | null): string {
+  const candidate = (storedUrl ?? '').trim();
+  if (!candidate) return DEFAULT_EDGE_TTS_WORKER_URL;
+  for (const legacy of LEGACY_BLOCKED_WORKER_PATTERNS) {
+    if (candidate.includes(legacy)) return DEFAULT_EDGE_TTS_WORKER_URL;
+  }
+  return candidate;
+}
+
+================================================================================
+[2. 움직이는 쥐룡 WEBP 히어로 배너] src/components/JiryongHeroBanner.tsx
+================================================================================
+// 핵심 설계:
+// 1) Animated WebP 파일 선택 시 Canvas를 거치지 않고 원본 바이너리 DataURL 그대로 IndexedDB에 저장하여
+//    움직이는 WebP 프레임(ANIM)이 100% 손실 없이 무한 루프 재생되도록 보장합니다.
+// 2) 정지 WEBP 파일이거나 기본 SVG 백업 상태에서도 배너가 살아 움직이도록
+//    CSS Keyframe 미세 패닝(Ken Burns 줌/드리프트) + 회전하는 스팀펑크 기어 SVG 오버레이 + 연기 입자를 결합합니다.
+
+import React, { useEffect, useRef, useState } from 'react';
+import { APP_IDENTITY } from '../config/mdsLanguageBlocks';
+
+const DB_NAME = 'mdsmedicine_jiryong_assets_db';
+const STORE_NAME = 'banners';
+const BANNER_KEY = 'jiryong_gear_webp_v1';
+const LS_BACKUP_KEY = 'mds_jiryong_webp_dataurl_v1';
+
+const STATIC_CANDIDATE_URLS = [
+  './jiryong_gear.webp',
+  'jiryong_gear.webp',
+  './1000179412.webp',
+  '1000179412.webp',
+  './assets/jiryong_gear.webp',
+];
+
+const EMERGENCY_ANIMATED_STEAMPUNK_SVG =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(`
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 460">
+  <defs>
+    <radialGradient id="bg" cx="45%" cy="45%" r="70%">
+      <stop offset="0%" stop-color="#332721"/>
+      <stop offset="60%" stop-color="#171a24"/>
+      <stop offset="100%" stop-color="#0b0d13"/>
+    </radialGradient>
+    <linearGradient id="brass" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f0b675"/>
+      <stop offset="50%" stop-color="#a6673a"/>
+      <stop offset="100%" stop-color="#5c361d"/>
+    </linearGradient>
+    <linearGradient id="steel" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#d7e0eb"/>
+      <stop offset="100%" stop-color="#5b6676"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="460" fill="url(#bg)"/>
+  <g transform="translate(210 210)">
+    <circle r="118" stroke="url(#steel)" stroke-width="18" stroke-dasharray="22 14" fill="none" opacity="0.65">
+      <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="18s" repeatCount="indefinite"/>
+    </circle>
+    <circle r="72" stroke="url(#brass)" stroke-width="14" stroke-dasharray="16 12" fill="none" opacity="0.8">
+      <animateTransform attributeName="transform" type="rotate" from="360" to="0" dur="12s" repeatCount="indefinite"/>
+    </circle>
+  </g>
+  <g transform="translate(515 195)">
+    <circle r="134" stroke="url(#steel)" stroke-width="20" stroke-dasharray="24 15" fill="none" opacity="0.6">
+      <animateTransform attributeName="transform" type="rotate" from="360" to="0" dur="22s" repeatCount="indefinite"/>
+    </circle>
+    <circle r="84" stroke="url(#brass)" stroke-width="15" stroke-dasharray="18 12" fill="none" opacity="0.85">
+      <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="14s" repeatCount="indefinite"/>
+    </circle>
+  </g>
+  <g transform="translate(770 285)">
+    <circle r="114" stroke="url(#steel)" stroke-width="18" stroke-dasharray="20 14" fill="none" opacity="0.65">
+      <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="16s" repeatCount="indefinite"/>
+    </circle>
+    <circle r="70" stroke="url(#brass)" stroke-width="14" stroke-dasharray="15 11" fill="none" opacity="0.8">
+      <animateTransform attributeName="transform" type="rotate" from="360" to="0" dur="11s" repeatCount="indefinite"/>
+    </circle>
+  </g>
+  <rect x="8" y="8" width="944" height="444" rx="16" fill="none" stroke="#535d73" stroke-width="6"/>
+</svg>`);
+
+function openAssetDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function saveJiryongRawDataUrl(dataUrl: string): Promise<void> {
+  try {
+    const db = await openAssetDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put(dataUrl, BANNER_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch { /* ignore */ }
+  try {
+    if (dataUrl.length < 3_500_000) localStorage.setItem(LS_BACKUP_KEY, dataUrl);
+  } catch { /* ignore */ }
+}
+
+async function loadJiryongRawDataUrl(): Promise<string | null> {
+  try {
+    const db = await openAssetDb();
+    const res = await new Promise<string | null>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).get(BANNER_KEY);
+      req.onsuccess = () => resolve((req.result as string) || null);
+      req.onerror = () => reject(req.error);
+    });
+    if (res) return res;
+  } catch { /* ignore */ }
+  try {
+    return localStorage.getItem(LS_BACKUP_KEY);
+  } catch {
+    return null;
+  }
+}
+
+interface JiryongHeroBannerProps {
+  activeBlockCount: number;
+  edgeConnected: boolean;
+  cacheCount: number;
+  inlineBundledWebpUrl?: string;
+}
+
+export const JiryongHeroBanner: React.FC<JiryongHeroBannerProps> = ({
+  activeBlockCount,
+  edgeConnected,
+  cacheCount,
+  inlineBundledWebpUrl,
+}) => {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [candidateList, setCandidateList] = useState<string[]>(() =>
+    inlineBundledWebpUrl
+      ? [inlineBundledWebpUrl, ...STATIC_CANDIDATE_URLS]
+      : [...STATIC_CANDIDATE_URLS]
+  );
+  const [candidateIdx, setCandidateIdx] = useState<number>(0);
+  const [usingRealWebp, setUsingRealWebp] = useState<boolean>(false);
+  const [motionEnabled, setMotionEnabled] = useState<boolean>(true);
+  const [statusMsg, setStatusMsg] = useState<string>('');
+
+  useEffect(() => {
+    let mounted = true;
+    loadJiryongRawDataUrl().then((saved) => {
+      if (!mounted || !saved) return;
+      setCandidateList((prev) => [saved, ...prev.filter((u) => u !== saved)]);
+      setCandidateIdx(0);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const currentSrc =
+    candidateIdx < candidateList.length
+      ? candidateList[candidateIdx]
+      : EMERGENCY_ANIMATED_STEAMPUNK_SVG;
+
+  const handleImageError = () => {
+    if (candidateIdx < candidateList.length) {
+      setCandidateIdx((prev) => prev + 1);
+      setUsingRealWebp(false);
+    }
+  };
+
+  const handleImageLoad = () => {
+    if (candidateIdx < candidateList.length) setUsingRealWebp(true);
+  };
+
+  // [핵심] Canvas 재인코딩 절대 금지: Animated WebP 프레임 100% 보존
+  const handlePickWebpFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const rawDataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () =>
+          typeof reader.result === 'string'
+            ? resolve(reader.result)
+            : reject(new Error('변환 실패'));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+      await saveJiryongRawDataUrl(rawDataUrl);
+      setCandidateList((prev) => [rawDataUrl, ...prev.filter((u) => u !== rawDataUrl)]);
+      setCandidateIdx(0);
+      setUsingRealWebp(true);
+      setStatusMsg('WEBP 무손실 영구 장착 완료');
+      setTimeout(() => setStatusMsg(''), 2500);
+    } catch {
+      setStatusMsg('WEBP 로드 실패');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  return (
+    <section
+      aria-label="쥐룡기어 타이틀 히어로 배너"
+      className="relative w-full overflow-hidden rounded-2xl border border-[#DFD3FF]/45 bg-[#12151E] shadow-lg"
+    >
+      {/* 정지 WEBP와 움직이는 WEBP 모두 역동적으로 살아 움직이게 만드는 전용 키프레임 */}
+      <style>{`
+        @keyframes jiryongKenBurns {
+          0%   { transform: scale(1.02) translate3d(0%, 0%, 0); }
+          50%  { transform: scale(1.08) translate3d(-1.4%, -1.0%, 0); }
+          100% { transform: scale(1.02) translate3d(0%, 0%, 0); }
+        }
+        @keyframes gearSpinSlow {
+          from { transform: rotate(0deg); }
+          to   { transform: rotate(360deg); }
+        }
+        @keyframes gearSpinReverse {
+          from { transform: rotate(360deg); }
+          to   { transform: rotate(0deg); }
+        }
+        @keyframes steamPulse {
+          0%, 100% { opacity: 0.18; transform: translateY(0px) scale(1); }
+          50%      { opacity: 0.42; transform: translateY(-8px) scale(1.08); }
+        }
+      `}</style>
+
+      <div className="relative h-[186px] sm:h-[212px] w-full overflow-hidden">
+        {/* 1) 실제 WEBP 이미지 레이어 (Animated WebP 프레임 네이티브 재생 + Ken Burns 미세 모션) */}
+        <img
+          src={currentSrc}
+          alt="쥐룡기어 스팀펑크 타이틀 배너"
+          decoding="async"
+          onLoad={handleImageLoad}
+          onError={handleImageError}
+          style={
+            motionEnabled
+              ? { animation: 'jiryongKenBurns 14s ease-in-out infinite' }
+              : undefined
+          }
+          className="absolute inset-0 h-full w-full object-cover object-center select-none will-change-transform"
+        />
+
+        {/* 2) 키네틱 기어 & 증기 광원 오버레이 (정지 WEBP 이미지 위에서도 톱니와 연기가 살아 움직임) */}
+        {motionEnabled && (
+          <div className="pointer-events-none absolute inset-0 overflow-hidden mix-blend-screen">
+            <svg
+              viewBox="0 0 400 200"
+              className="absolute -right-8 -top-8 h-40 w-40 opacity-35"
+              style={{ animation: 'gearSpinSlow 20s linear infinite' }}
+            >
+              <circle
+                cx="100"
+                cy="100"
+                r="76"
+                fill="none"
+                stroke="#f5b971"
+                strokeWidth="12"
+                strokeDasharray="16 10"
+              />
+              <circle
+                cx="100"
+                cy="100"
+                r="46"
+                fill="none"
+                stroke="#94a3b8"
+                strokeWidth="8"
+                strokeDasharray="10 8"
+              />
+            </svg>
+            <svg
+              viewBox="0 0 200 200"
+              className="absolute -left-6 -bottom-8 h-36 w-36 opacity-30"
+              style={{ animation: 'gearSpinReverse 16s linear infinite' }}
+            >
+              <circle
+                cx="100"
+                cy="100"
+                r="70"
+                fill="none"
+                stroke="#e2a36b"
+                strokeWidth="11"
+                strokeDasharray="14 9"
+              />
+            </svg>
+            <div
+              className="absolute left-1/4 top-1/4 h-24 w-24 rounded-full bg-amber-300/20 blur-xl"
+              style={{ animation: 'steamPulse 5s ease-in-out infinite' }}
+            />
+          </div>
+        )}
+
+        {/* 3) 상하단 텍스트 가독성 스크림 */}
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(12,15,24,0.52) 0%, rgba(12,15,24,0.06) 38%, rgba(12,15,24,0.20) 62%, rgba(12,15,24,0.88) 100%)',
+          }}
+        />
+
+        {/* 4) 상단 컨트롤 칩 (WEBP 무손실 교체 + 모션 ON/OFF + 버전 배지) */}
+        <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-1.5">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="flex items-center gap-1 rounded-full border border-amber-300/65 bg-[#12151E]/82 px-2.5 py-1 text-[10px] font-bold text-amber-200 backdrop-blur-md active:scale-95"
+            >
+              <span>{usingRealWebp ? '🖼️ WEBP 교체' : '⚠️ 쥐룡 WEBP 장착'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMotionEnabled((v) => !v)}
+              className="rounded-full border border-sky-300/50 bg-[#12151E]/80 px-2 py-1 text-[10px] font-bold text-sky-200 backdrop-blur-md active:scale-95"
+              title="배너 키네틱 모션 전환"
+            >
+              {motionEnabled ? '⚙️ 모션 ON' : '⏸ 정지'}
+            </button>
+          </div>
+
+          <div className="truncate rounded-full border border-emerald-300/45 bg-[#12151E]/80 px-2.5 py-1 text-[10px] font-semibold text-emerald-200 backdrop-blur-md">
+            ● {APP_IDENTITY.badgeSummary}
+          </div>
+        </div>
+
+        {/* 5) 하단 메인 타이틀 */}
+        <div className="absolute bottom-2.5 left-3 right-3 flex flex-col gap-0.5">
+          <div className="flex items-baseline gap-2">
+            <h1 className="text-lg sm:text-xl font-black tracking-tight text-[#FFF3D1] drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
+              {APP_IDENTITY.brandTitle} · {APP_IDENTITY.projectCode} {APP_IDENTITY.version}
+            </h1>
+            {statusMsg && (
+              <span className="rounded bg-emerald-400/90 px-1.5 py-0.5 text-[10px] font-bold text-[#1A1D24]">
+                {statusMsg}
+              </span>
+            )}
+          </div>
+          <p className="truncate text-[11px] font-medium text-slate-200/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)]">
+            {APP_IDENTITY.subtitle}
+          </p>
+        </div>
+      </div>
+
+      {/* 배너 직결 상태 스트립 */}
+      <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-white/10 bg-[#161A26] px-3 py-1.5 text-[11px]">
+        <div className="flex items-center gap-1.5">
+          <span className="rounded-md bg-[#DFD3FF] px-1.5 py-0.5 font-extrabold text-[#1A1D24]">
+            {APP_IDENTITY.version}
+          </span>
+          <span className="rounded-md bg-[#C7F2E3] px-1.5 py-0.5 font-bold text-[#1A1D24]">
+            {activeBlockCount}블록 활성
+          </span>
+          <span className="text-slate-300">
+            Edge TTS · P2G · 캐시 {cacheCount}건
+          </span>
+        </div>
+        <span
+          className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+            edgeConnected
+              ? 'bg-[#A8E6CF] text-[#1A1D24]'
+              : 'bg-[#FFCBC1] text-[#1A1D24]'
+          }`}
+        >
+          {edgeConnected ? 'Worker Direct' : 'Fallback'}
+        </span>
+      </div>
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/webp,image/gif,image/png,image/jpeg"
+        className="hidden"
+        onChange={handlePickWebpFile}
+      />
+    </section>
+  );
+};
+
+================================================================================
+[3. B3 구랄 사투리 강화 P2G 엔진] src/engines/goralskiP2gEngine.ts
+================================================================================
+const POLISH_TO_GORALSKI_LEXICON: Array<[RegExp, string]> = [
+  [/\bwszystko\b/gi, 'syćko'],
+  [/\bwszyscy\b/gi, 'syćcy'],
+  [/\bbardzo\b/gi, 'barz'],
+  [/\bteraz\b/gi, 'teroz'],
+  [/\bnie ma\b/gi, 'nima'],
+  [/\btutaj\b/gi, 'tukej'],
+  [/\bkiedy\b/gi, 'kie'],
+  [/\bjestem\b/gi, 'jestech'],
+  [/\bchleb\b/gi, 'chlyb'],
+  [/\bchleba\b/gi, 'chlyba'],
+  [/\bpan\b/gi, 'pon'],
+  [/\bpani\b/gi, 'poni'],
+  [/\bmam\b/gi, 'mom'],
+  [/\bświeże\b/gi, 'świeze'],
+  [/\bświeży\b/gi, 'świezy'],
+  [/\bpączki\b/gi, 'poncki'],
+  [/\bpączek\b/gi, 'poncek'],
+  [/\bsmaczne\b/gi, 'smacne'],
+  [/\bsmaczny\b/gi, 'smacny'],
+  [/\boko\b/gi, 'łoko'],
+  [/\bojciec\b/gi, 'łojciec'],
+  [/\bna nogach\b/gi, 'na nogak'],
+  [/\btych\b/gi, 'tyk'],
+];
+
+const FORBIDDEN_SLOVAK_CHARS_IN_DISPLAY = /[ťďňľŕôäžš]/i;
+
+function preserveInitialCase(src: string, target: string): string {
+  if (!src) return target;
+  if (src[0] === src[0].toUpperCase() && src[0] !== src[0].toLowerCase()) {
+    return target[0].toUpperCase() + target.slice(1);
+  }
+  return target;
+}
+
+export function polishToGoralskiDisplay(polishText: string): string {
+  let out = polishText.trim();
+  for (const [pattern, replacement] of POLISH_TO_GORALSKI_LEXICON) {
+    out = out.replace(pattern, (match) => preserveInitialCase(match, replacement));
+  }
+  out = out
+    .replace(/dż/g, 'dz').replace(/Dż/g, 'Dz')
+    .replace(/sz/g, 's').replace(/Sz/g, 'S')
+    .replace(/cz/g, 'c').replace(/Cz/g, 'C')
+    .replace(/ż/g, 'z').replace(/Ż/g, 'Z');
+
+  out = out
+    .replace(/ą(?=\b|[.,!?;:])/g, 'om')
+    .replace(/ę(?=\b|[.,!?;:])/g, 'e');
+
+  out = out.replace(/([aeiouyąęó])ch\b/g, '$1k');
+
+  if (FORBIDDEN_SLOVAK_CHARS_IN_DISPLAY.test(out)) {
+    out = out
+      .replace(/ť/g, 'ć').replace(/ď/g, 'dź').replace(/ň/g, 'ń')
+      .replace(/ž/g, 'rz').replace(/š/g, 'sz');
+  }
+  return out;
+}
+
+export function goralskiDisplayToSlovakP2g(goralskiDisplay: string): string {
+  let s = goralskiDisplay;
+
+  // 1) 단독 전치사 w → v 유지 (f 치환 시 "에프" 읽힘 방지)
+  s = s.replace(/\bW\b/g, 'V').replace(/\bw\b/g, 'v');
+
+  // 2) rz 보존 → 슬로바키아어 ž / 무성 환경 š
+  s = s
+    .replace(/([ptk]|ch)rz/gi, '$1š')
+    .replace(/rz/g, 'ž').replace(/Rz/g, 'Ž');
+
+  // 3) 자음 앞 ś/ź 에 j 삽입 금지 (świeze → svjeze, "세예베제" 붕괴 완치)
+  s = s
+    .replace(/świe/g, 'svje').replace(/Świe/g, 'Svje')
+    .replace(/św/g, 'sv').replace(/Św/g, 'Sv')
+    .replace(/źw/g, 'zv').replace(/Źw/g, 'Zv')
+    .replace(/ś(?=[bcdfghklmnprstwzłćń])/gi, 's')
+    .replace(/ź(?=[bcdfghklmnprstwzłćń])/gi, 'z');
+
+  // 4) 치경구개음 매핑 (ciepły → ťeply, syćko → syťko)
+  s = s
+    .replace(/dzi(?=[aąeęiouyó])/g, 'ď').replace(/Dzi(?=[aąeęiouyó])/g, 'Ď')
+    .replace(/ci(?=[aąeęiouyó])/g, 'ť').replace(/Ci(?=[aąeęiouyó])/g, 'Ť')
+    .replace(/si(?=[aąeęiouyó])/g, 'sj').replace(/Si(?=[aąeęiouyó])/g, 'Sj')
+    .replace(/zi(?=[aąeęiouyó])/g, 'zj').replace(/Zi(?=[aąeęiouyó])/g, 'Zj')
+    .replace(/ni(?=[aąeęiouyó])/g, 'ň').replace(/Ni(?=[aąeęiouyó])/g, 'Ň')
+    .replace(/dź/g, 'ď').replace(/Dź/g, 'Ď')
+    .replace(/ć/g, 'ť').replace(/Ć/g, 'Ť')
+    .replace(/ń/g, 'ň').replace(/Ń/g, 'Ň')
+    .replace(/ś/g, 's').replace(/Ś/g, 'S')
+    .replace(/ź/g, 'z').replace(/Ź/g, 'Z');
+
+  // 5) ł 처리 (ły → ly, 어두 ło → uo, 어말 ł → u)
+  s = s
+    .replace(/ły/g, 'ly').replace(/Ły/g, 'Ly')
+    .replace(/\bło/g, 'uo').replace(/\bŁo/g, 'Uo')
+    .replace(/ł(?=\b|[.,!?;:])/g, 'u')
+    .replace(/ł/g, 'l').replace(/Ł/g, 'L');
+
+  // 6) ó → u, 비모음 잔여 분해, w → v, 단독 h → ch
+  s = s
+    .replace(/ó/g, 'u').replace(/Ó/g, 'U')
+    .replace(/ą(?=[bp])/gi, 'om').replace(/ą/g, 'on').replace(/Ą/g, 'On')
+    .replace(/ę(?=[bp])/gi, 'em').replace(/ę/g, 'en').replace(/Ę/g, 'En')
+    .replace(/w/g, 'v').replace(/W/g, 'V')
+    .replace(/(?<!c)h/g, 'ch');
+
+  s = s.replace(/([pbmfv])ie/g, '$1je').replace(/jj+/g, 'j');
+
+  s = s.replace(/[ąćęłńóśźż]/gi, (ch) => {
+    const map: Record<string, string> = {
+      ą: 'on', ć: 'ť', ę: 'en', ł: 'l', ń: 'ň', ó: 'u', ś: 's', ź: 'z', ż: 'z',
+    };
+    return map[ch.toLowerCase()] ?? ch;
+  });
+
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+================================================================================
+[4. B5 상트페테르부르크 성(Gender) 일치 + 어간 기반 P2G] src/engines/spbRussianP2gEngine.ts
+================================================================================
+function convertMascAdjToFemNom(adj: string): string {
+  if (/(жий|чий|ший|щий|гий|кий|хий)$/i.test(adj)) return adj.replace(/ий$/i, 'ая');
+  if (/ний$/i.test(adj)) return adj.replace(/ний$/i, 'няя');
+  if (/(ый|ой)$/i.test(adj)) return adj.replace(/(ый|ой)$/i, 'ая');
+  return adj;
+}
+
+function convertFemAdjToMascNom(adj: string): string {
+  if (/няя$/i.test(adj)) return adj.replace(/няя$/i, 'ний');
+  if (/(жая|чая|шая|щая|гая|кая|хая)$/i.test(adj)) return adj.replace(/ая$/i, 'ий');
+  if (/ая$/i.test(adj)) return adj.replace(/ая$/i, 'ый');
+  return adj;
+}
+
+const SPB_LEXICAL_PHRASE_FIXES: Array<[RegExp, (...args: string[]) => string]> = [
+  [/\b([А-ЯЁа-яё]+(?:ый|ий|ой))\s+батон\b/g, (_m, adj) => `${convertMascAdjToFemNom(adj)} булка`],
+  [/\bбатон\b/gi, () => 'булка'],
+  [/\bбатона\b/gi, () => 'булки'],
+  [/\bбатоны\b/gi, () => 'булки'],
+  [/\b([А-ЯЁа-яё]+(?:ая|яя))\s+водолазка\b/g, (_m, adj) => `${convertFemAdjToMascNom(adj)} бадлон`],
+  [/\bводолазка\b/gi, () => 'бадлон'],
+  [/\b([А-ЯЁа-яё]+(?:ый|ий|ой))\s+пончик\b/g, (_m, adj) => `${convertMascAdjToFemNom(adj)} пышка`],
+  [/\bпончики\b/gi, () => 'пышки'],
+  [/\bпончиков\b/gi, () => 'пышек'],
+  [/\bпончик\b/gi, () => 'пышка'],
+  [/\bбордюр(а|у|ом|е|ы|ов)?\b/gi, (_m, end = '') => `поребрик${end}`],
+  [/\bшаурм(а|ы|е|у|ой)\b/gi, (_m, end = '') => `шаверм${end}`],
+  [/\bгречк(а|и|е|у|ой)\b/gi, (_m, end = '') => `греч${end}`],
+  [/\bкуриц(а|ы|е|у|ей)\b/gi, (_m, end = '') => `кур${end}`],
+  [/\bв\s+подъезде\b/gi, () => 'в парадной'],
+  [/\bподъезд\b/gi, () => 'парадная'],
+];
+
+const SPB_STEM_CHN_PATTERNS: Array<[RegExp, string]> = [
+  [/булочн/gi, 'булочьн'],
+  [/прачечн/gi, 'прачечьн'],
+  [/пышечн/gi, 'пышечьн'],
+  [/коричнев/gi, 'коричьнев'],
+  [/яичниц/gi, 'яичьниц'],
+  [/скворечн/gi, 'скворечьн'],
+  [/горчичн/gi, 'горчичьн'],
+  [/сливочн/gi, 'сливочьн'],
+  [/молочн/gi, 'молочьн'],
+  [/скучн/gi, 'скучьн'],
+];
+
+const SPB_HARDENING_PATTERNS: Array<[RegExp, string]> = [
+  [/\bдождь\b/gi, 'дошть'],
+  [/\bдожди\b/gi, 'дож-ди'],
+  [/дрожжи/gi, 'дрожжы'],
+  [/позже/gi, 'пожжэ'],
+  [/вожжи/gi, 'вожжы'],
+];
+
+export function buildSpbRussianPacket(standardRussian: string, classicShch = false) {
+  let displayText = standardRussian.trim();
+  for (const [regex, replacer] of SPB_LEXICAL_PHRASE_FIXES) {
+    displayText = displayText.replace(regex, replacer);
+  }
+  let edgeTtsInputText = displayText;
+  for (const [regex, replacement] of SPB_STEM_CHN_PATTERNS) {
+    edgeTtsInputText = edgeTtsInputText.replace(regex, replacement);
+  }
+  for (const [regex, replacement] of SPB_HARDENING_PATTERNS) {
+    edgeTtsInputText = edgeTtsInputText.replace(regex, replacement);
+  }
+  if (classicShch) {
+    edgeTtsInputText = edgeTtsInputText.replace(/щ/g, 'шчь').replace(/Щ/g, 'Шчь');
+  }
+  return { displayText, edgeTtsInputText };
+}
+
+================================================================================
+[5. B6 독일어 · B7 아랍어 정규화] src/engines/standardLanguageRefiners.ts
+================================================================================
+export function normalizeArabicTashkeelForEdgeTts(arabicText: string) {
+  // جِدّاً (Alif + Fathatan) → جِدًّا (Fathatan + Alif) 교정 ("지단나" 끝음절 버그 완치)
+  const fixed = arabicText
+    .trim()
+    .replace(/([\u0621-\u064A]\u0651?)\u0627\u064B/g, '$1\u064B\u0627');
+  return { displayText: fixed, edgeTtsInputText: fixed };
+}
+
+export function refineStandardGermanHochdeutsch(germanText: string): string {
+  return germanText
+    .replace(/\bKrapfen\b/g, 'Berliner')
+    .replace(/\bSemmeln?\b/g, 'Brötchen')
+    .replace(/\bServus\b/g, 'Hallo');
+}
+
+================================================================================
+[6. Edge TTS 엄격 호출 클라이언트] src/services/edgeTtsClient.ts
+================================================================================
+import {
+  DEFAULT_EDGE_TTS_WORKER_URL,
+  assertMonolingualEdgeVoice,
+  resolveSafeWorkerUrl,
+} from '../config/mdsLanguageBlocks';
+
+export function isValidMp3Buffer(buffer: ArrayBuffer): boolean {
+  if (buffer.byteLength < 512) return false;
+  const bytes = new Uint8Array(buffer);
+  const hasId3 = bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33;
+  const hasMpegSync = bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0;
+  if (hasId3 || hasMpegSync) return true;
+  const limit = Math.min(bytes.length - 1, 64);
+  for (let i = 1; i < limit; i++) {
+    if (bytes[i] === 0xff && (bytes[i + 1] & 0xe0) === 0xe0) return true;
+  }
+  return false;
+}
+
+export async function fetchEdgeTtsMp3Blob(
+  voice: string,
+  rawText: string,
+  customWorkerUrl?: string
+): Promise<Blob> {
+  assertMonolingualEdgeVoice(voice);
+  const cleanText = rawText.replace(/\s+/g, ' ').trim();
+  const endpoint = resolveSafeWorkerUrl(customWorkerUrl || DEFAULT_EDGE_TTS_WORKER_URL);
+
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    mode: 'cors',
+    credentials: 'omit',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: cleanText, voice }),
+  });
+
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const buffer = await res.arrayBuffer();
+  if (!isValidMp3Buffer(buffer)) throw new Error('MP3 무결성 실패');
+  return new Blob([buffer], { type: 'audio/mpeg' });
+}
+
+================================================================================
+[7. GitHub Pages 자동 빌드 · 배포 설정]
+================================================================================
+7-A. 파일 경로: `vite.config.ts` (저장소 루트)
+--------------------------------------------------------------------------------
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+
+export default defineConfig({
+  plugins: [react()],
+  // GitHub Pages 하위 경로(/MDSMEDICINE/) 및 로컬 WebView 모두에서 에셋 404 방지
+  base: './',
+  build: {
+    outDir: 'dist',
+    assetsInlineLimit: 0, // 큰 Animated WebP 파일이 깨지지 않고 dist에 그대로 복사되도록 보장
+  },
+});
+
+--------------------------------------------------------------------------------
+7-B. 파일 경로: `.github/workflows/deploy.yml` (GitHub Actions 자동 배포 워크플로우)
+--------------------------------------------------------------------------------
+name: Build and Deploy MDSMEDICINE to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci || npm install
+
+      - name: Build Vite production bundle
+        run: npm run build
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

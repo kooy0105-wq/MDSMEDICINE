@@ -34,7 +34,7 @@ class MdsArchitectureUnitTest {
         GoralskiToSlovakP2gEngine.assertNoSlovakDiacriticsInDisplay(packet.displayText)
         assertFalse(GoralskiToSlovakP2gEngine.containsForbiddenSlovakDiacritics(packet.displayText))
 
-        // 2. Exact V1.01 B3 displayText & edgeTtsInputText verification
+        // 2. Exact V1.00 B3 displayText & edgeTtsInputText verification
         assertEquals(
             "Teroz w tej piekarni syćko jest barz smacne, ciepły chlyb i świeze poncki.",
             packet.displayText
@@ -73,7 +73,7 @@ class MdsArchitectureUnitTest {
         val moscowBakery = "Сейчас в этой булочной тёплый батон и свежие пончики очень вкусные."
         val packet = MdsLanguageEngine.buildPacket("B5", moscowBakery, spbClassicShchEnabled = false)
 
-        // Exact V1.01 B5 displayText (тёплый батон -> тёплая булка, no gender mismatch!)
+        // Exact V1.00 B5 displayText (тёплый батон -> тёплая булка, no gender mismatch!)
         assertEquals(
             "Сейчас в этой булочной тёплая булка и свежие пышки очень вкусные.",
             packet.displayText
@@ -81,7 +81,7 @@ class MdsArchitectureUnitTest {
         assertFalse("Must never produce ungrammatical тёплый булка", packet.displayText.contains("тёплый булка"))
         assertFalse("P2G soft-sign bypass must not leak into UI", packet.displayText.contains("булочьной"))
 
-        // Exact V1.01 B5 edgeTtsInputText (prepositional булочной -> булочьной!)
+        // Exact V1.00 B5 edgeTtsInputText (prepositional булочной -> булочьной!)
         assertEquals(
             "Сейчас в этой булочьной тёплая булка и свежие пышки очень вкусные.",
             packet.edgeTtsInputText

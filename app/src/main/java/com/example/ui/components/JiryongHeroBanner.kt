@@ -1,22 +1,31 @@
 package com.example.ui.components
 
+import android.annotation.SuppressLint
+import android.content.Context
 import android.graphics.BitmapFactory
+import android.graphics.Color as AndroidColor
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
 import android.os.Build
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.ImageView
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,301 +34,138 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
 import com.example.ui.theme.PastelThemeMds
 import java.io.File
 
 /**
- * Full-bleed Rat-Dragon (쥐룡기어) Hero Banner modeled after MDMEDICINE V1.09.
+ * Canonical 2D Rat-Dragon Clockwork Infinite-Loop Embed Specification:
+ * - view=2d, breath=smoke, preset=hyper-mesh, duration=12, alloy=rose-platinum, speed=1, accel=0
+ * - Aspect ratio: 1376:768, borderless, zero control UI.
  *
- * Guaranteed multi-layer rendering pipeline (0% blank grey box):
- * 1. User-persisted custom WEBP/PNG/JPG file in app-private storage (plays animated WEBP natively on API 28+).
- * 2. Compile-time bundled Rat-Dragon + Gears artwork (R.drawable.mds_rat_dragon_banner).
- * 3. Steampunk brass/steel gears Canvas backing layer underneath.
+ * Rendered from the bundled zero-dependency local asset (`rat_dragon_loop.html`) derived directly
+ * from the identical ClockworkScene 2D canvas engine so playback is instant, offline-safe, and
+ * immune to private dev-server sign-in redirects.
+ */
+const val RAT_DRAGON_LOOP_EMBED_URL =
+    "https://ais-dev-o65g7l5i22ywiwno2nj5l2-371822364544.asia-east1.run.app/?embed=1&view=2d&breath=smoke&preset=hyper-mesh&duration=12&alloy=rose-platinum&speed=1&accel=0"
+
+private const val RAT_DRAGON_LOOP_ASSET_URL = "file:///android_asset/rat_dragon_loop.html"
+private const val RAT_DRAGON_ASPECT_RATIO = 1376f / 768f
+
+/**
+ * Pure, borderless 1376:768 Rat-Dragon (쥐룡 원형 기어 무한루프) Title Banner.
+ *
+ * - Pure visual loop viewport ONLY: zero control buttons, zero overlays, zero borders on the video.
+ * - Compact V1.00 title & status strip sits cleanly below the 1376:768 viewport.
  */
 @Composable
 fun JiryongHeroBanner(
-    customBannerPath: String?,
-    bannerRevision: Long,
     activeBlockCount: Int,
     edgeConnected: Boolean,
     cacheCount: Int,
     isPlaying: Boolean,
     activeLabel: String?,
-    onPickCustomWebp: () -> Unit,
-    onResetDefaultBanner: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val customFile = remember(customBannerPath, bannerRevision) {
-        customBannerPath?.let { File(it) }?.takeIf { it.exists() && it.length() > 64L }
-    }
-
-    Surface(
-        color = Color(0xFF12151E),
-        shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.2.dp, Color(0x73DFD3FF)),
-        shadowElevation = 6.dp,
+    Column(
         modifier = modifier
             .fillMaxWidth()
+            .background(Color(0xFF090B0F))
             .testTag("jiryong_hero_banner")
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            // Full-bleed 16:9-proportioned Hero Artwork Canvas
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(194.dp)
-                    .background(Color(0xFF12151E))
-            ) {
-                // Emergency steampunk gears layer (ensures 0% blank grey surface even during frame 0)
-                SteampunkGearCanvasBacking(modifier = Modifier.fillMaxSize())
+        // Pure borderless 1376:768 2D Smoke Infinite-Loop Viewport (ZERO controls, ZERO overlays, ZERO borders)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(RAT_DRAGON_ASPECT_RATIO)
+                .background(Color(0xFF090B0F))
+                .semantics { contentDescription = "쥐룡 원형 기어 무한루프" }
+                .testTag("jiryong_loop_viewport")
+        ) {
+            // Instant 0ms first-frame backing matching exact 1376:768 composition while WebView boots
+            Image(
+                painter = painterResource(id = R.drawable.mds_rat_dragon_banner),
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.fillMaxSize()
+            )
 
-                // Layer 1 (Custom persistent WEBP with native animation support) or Layer 2 (Bundled Rat-Dragon drawable)
-                if (customFile != null) {
-                    NativeWebpBannerView(
-                        file = customFile,
-                        revision = bannerRevision,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    Image(
-                        painter = painterResource(id = R.drawable.mds_rat_dragon_banner),
-                        contentDescription = "쥐룡기어 스팀펑크 타이틀 배너",
-                        contentScale = ContentScale.Crop,
-                        alignment = Alignment.Center,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
+            RatDragonLoopWebView(
+                modifier = Modifier.fillMaxSize()
+            )
+        }
 
-                // Thin top/bottom-only vertical gradient scrim so central Rat-Dragon artwork stays 100% crisp
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                0.00f to Color(0x850C0F18),
-                                0.36f to Color(0x140C0F18),
-                                0.64f to Color(0x380C0F18),
-                                1.00f to Color(0xE00C0F18)
-                            )
-                        )
-                )
-
-                // Top Overlay Row: Left WEBP Picker Pill + Right Glass Status Badge
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 9.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            color = Color(0xCC12151E),
-                            shape = CircleShape,
-                            border = BorderStroke(1.dp, Color(0x99FCD34D)),
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable(onClick = onPickCustomWebp)
-                                .testTag("hero_replace_webp_button")
-                        ) {
-                            Text(
-                                text = "🖼️ WEBP 교체",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = Color(0xFFFDE68A),
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                            )
-                        }
-
-                        if (customFile != null) {
-                            Surface(
-                                color = Color(0xCC12151E),
-                                shape = CircleShape,
-                                border = BorderStroke(1.dp, Color(0x80CBD5E1)),
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .clickable(onClick = onResetDefaultBanner)
-                                    .testTag("hero_reset_webp_button")
-                            ) {
-                                Text(
-                                    text = "기본",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = Color(0xFFE2E8F0),
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Surface(
-                        color = Color(0xC712151E),
-                        shape = CircleShape,
-                        border = BorderStroke(1.dp, Color(0x736EE7B7)),
-                        modifier = Modifier.padding(start = 6.dp)
-                    ) {
-                        Text(
-                            text = "● V1.01 · 9블록 Edge TTS · P2G 정밀합성",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold
-                            ),
-                            color = Color(0xFFA7F3D0),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-
-                // Bottom Overlay: Gold/Cream Title + 9-Language Subtitle + Optional Live Playing Pill
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "쥐룡기어 · MDSMEDICINE V1.01",
-                            style = MaterialTheme.typography.titleLarge.copy(
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Black,
-                                shadow = Shadow(
-                                    color = Color(0xF2000000),
-                                    offset = Offset(0f, 3f),
-                                    blurRadius = 8f
-                                )
-                            ),
-                            color = Color(0xFFFFF3D1),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-
-                        if (isPlaying && activeLabel != null) {
-                            Surface(
-                                color = PastelThemeMds.EdgeActivePastel,
-                                shape = RoundedCornerShape(6.dp)
-                            ) {
-                                Text(
-                                    text = "▶ $activeLabel",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    ),
-                                    color = PastelThemeMds.PastelDarkInk,
-                                    maxLines = 1,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Text(
-                        text = "FI · PL · 구랄(sk-SK) · RU · SPb · DE · AR · US · UK",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            shadow = Shadow(
-                                color = Color(0xF2000000),
-                                offset = Offset(0f, 2f),
-                                blurRadius = 6f
-                            )
-                        ),
-                        color = Color(0xFFE2E8F0),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            // Bottom-Attached Status Strip (MDMEDICINE V1.09 heritage bar)
-            HorizontalDivider(thickness = 1.dp, color = Color(0x1FFFFFFF))
+        // Unobstructed Title & Status Strip cleanly below the video viewport
+        HorizontalDivider(thickness = 1.dp, color = Color(0x1AFFFFFF))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF141824))
+                .padding(horizontal = 14.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xFF161A26))
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Surface(
-                        color = PastelThemeMds.BadgeVersionPastel,
-                        shape = RoundedCornerShape(6.dp)
-                    ) {
-                        Text(
-                            text = "V1.01",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            ),
-                            color = PastelThemeMds.PastelDarkInk,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-                    Surface(
-                        color = PastelThemeMds.EdgeActivePastel,
-                        shape = RoundedCornerShape(6.dp)
-                    ) {
-                        Text(
-                            text = "${activeBlockCount}블록 활성",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = PastelThemeMds.PastelDarkInk,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
                     Text(
-                        text = "Edge TTS · P2G · 캐시 ${cacheCount}건",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                        color = Color(0xFFCBD5E1),
+                        text = "쥐룡기어 · MDSMEDICINE V1.00",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.Black
+                        ),
+                        color = Color(0xFFFFF3D1),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+
+                    if (isPlaying && activeLabel != null) {
+                        Surface(
+                            color = PastelThemeMds.EdgeActivePastel,
+                            shape = RoundedCornerShape(6.dp)
+                        ) {
+                            Text(
+                                text = "▶ $activeLabel",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                ),
+                                color = PastelThemeMds.PastelDarkInk,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                 }
 
                 Surface(
@@ -339,18 +185,172 @@ fun JiryongHeroBanner(
                     )
                 }
             }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    color = PastelThemeMds.BadgeVersionPastel,
+                    shape = RoundedCornerShape(6.dp)
+                ) {
+                    Text(
+                        text = "V1.00",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        ),
+                        color = PastelThemeMds.PastelDarkInk,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+                Surface(
+                    color = PastelThemeMds.EdgeActivePastel,
+                    shape = RoundedCornerShape(6.dp)
+                ) {
+                    Text(
+                        text = "${activeBlockCount}블록 활성",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = PastelThemeMds.PastelDarkInk,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+                Text(
+                    text = "FI·PL·구랄·RU·SPb·DE·AR·US·UK · 캐시 ${cacheCount}건",
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
+                    color = Color(0xFFCBD5E1),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }
 
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun RatDragonLoopWebView(
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var isPageReady by remember { mutableStateOf(false) }
+    val webAlpha by animateFloatAsState(
+        targetValue = if (isPageReady) 1f else 0f,
+        animationSpec = tween(durationMillis = 220),
+        label = "rat_dragon_loop_fade"
+    )
+
+    val webView = remember(context) {
+        NonInteractiveLoopWebView(context).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setBackgroundColor(AndroidColor.parseColor("#090B0F"))
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            isClickable = false
+            isLongClickable = false
+            isFocusable = false
+            isFocusableInTouchMode = false
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+
+            settings.apply {
+                javaScriptEnabled = true
+                allowFileAccess = true
+                allowContentAccess = false
+                @Suppress("DEPRECATION")
+                allowFileAccessFromFileURLs = false
+                @Suppress("DEPRECATION")
+                allowUniversalAccessFromFileURLs = false
+                domStorageEnabled = false
+                databaseEnabled = false
+                setSupportZoom(false)
+                builtInZoomControls = false
+                displayZoomControls = false
+                useWideViewPort = true
+                loadWithOverviewMode = true
+                cacheMode = WebSettings.LOAD_NO_CACHE
+                mediaPlaybackRequiresUserGesture = false
+            }
+
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    request: WebResourceRequest?
+                ): Boolean {
+                    // Block all external navigation; purely local infinite loop canvas
+                    return true
+                }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    if (url == RAT_DRAGON_LOOP_ASSET_URL) {
+                        isPageReady = true
+                    }
+                }
+            }
+
+            loadUrl(RAT_DRAGON_LOOP_ASSET_URL)
+        }
+    }
+
+    DisposableEffect(lifecycleOwner, webView) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    webView.onResume()
+                    webView.resumeTimers()
+                }
+                Lifecycle.Event.ON_PAUSE -> {
+                    webView.onPause()
+                    webView.pauseTimers()
+                }
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            webView.stopLoading()
+            webView.loadUrl("about:blank")
+            webView.onPause()
+            webView.removeAllViews()
+            webView.destroy()
+        }
+    }
+
+    AndroidView(
+        factory = { webView },
+        modifier = modifier.alpha(webAlpha)
+    )
+}
+
 /**
- * Renders a user-selected WEBP/PNG/JPG file natively.
- * On Android 9+ (API 28+), ImageDecoder decodes animated WebP into AnimatedImageDrawable and loops it smoothly.
+ * Pass-through WebView that never intercepts touch events so parent LazyColumn scrolling
+ * remains completely fluid over the pure video viewport.
+ */
+private class NonInteractiveLoopWebView(context: Context) : WebView(context) {
+    override fun onTouchEvent(event: MotionEvent?): Boolean = false
+    override fun performClick(): Boolean = false
+}
+
+/**
+ * Renders a user-selected WEBP/GIF/PNG/JPG file natively with zero re-encoding.
+ * Preserved for GlobalHeaderBar emblem synchronization.
  */
 @Composable
 fun NativeWebpBannerView(
     file: File,
     revision: Long,
+    animateWebp: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     AndroidView(
@@ -362,80 +362,36 @@ fun NativeWebpBannerView(
         },
         update = { imageView ->
             val tagKey = "${file.absolutePath}:$revision"
-            if (imageView.tag == tagKey) return@AndroidView
-            imageView.tag = tagKey
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    val source = ImageDecoder.createSource(file)
-                    val drawable = ImageDecoder.decodeDrawable(source)
-                    imageView.setImageDrawable(drawable)
-                    if (drawable is AnimatedImageDrawable) {
-                        drawable.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
-                        drawable.start()
-                    }
-                } else {
-                    val bmp = BitmapFactory.decodeFile(file.absolutePath)
-                    if (bmp != null) {
-                        imageView.setImageBitmap(bmp)
+            if (imageView.tag != tagKey) {
+                imageView.tag = tagKey
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        val source = ImageDecoder.createSource(file)
+                        val drawable = ImageDecoder.decodeDrawable(source)
+                        imageView.setImageDrawable(drawable)
+                        if (drawable is AnimatedImageDrawable) {
+                            drawable.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+                            if (animateWebp) drawable.start() else drawable.stop()
+                        }
                     } else {
-                        imageView.setImageResource(R.drawable.mds_rat_dragon_banner)
+                        val bmp = BitmapFactory.decodeFile(file.absolutePath)
+                        if (bmp != null) {
+                            imageView.setImageBitmap(bmp)
+                        } else {
+                            imageView.setImageResource(R.drawable.mds_rat_dragon_banner)
+                        }
                     }
+                } catch (_: Exception) {
+                    imageView.setImageResource(R.drawable.mds_rat_dragon_banner)
                 }
-            } catch (_: Exception) {
-                imageView.setImageResource(R.drawable.mds_rat_dragon_banner)
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val drawable = imageView.drawable
+                if (drawable is AnimatedImageDrawable) {
+                    if (animateWebp && !drawable.isRunning) drawable.start()
+                    else if (!animateWebp && drawable.isRunning) drawable.stop()
+                }
             }
         },
         modifier = modifier
     )
-}
-
-@Composable
-private fun SteampunkGearCanvasBacking(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        drawRect(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0xFF2C2420), Color(0xFF171922), Color(0xFF0B0D13)),
-                center = Offset(size.width * 0.45f, size.height * 0.45f),
-                radius = size.maxDimension * 0.75f
-            )
-        )
-        val steelStroke = Stroke(
-            width = 14f,
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 12f), 0f)
-        )
-        val brassStroke = Stroke(
-            width = 10f,
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f), 0f)
-        )
-        drawCircle(
-            color = Color(0x6694A3B8),
-            radius = size.height * 0.46f,
-            center = Offset(size.width * 0.22f, size.height * 0.48f),
-            style = steelStroke
-        )
-        drawCircle(
-            color = Color(0x73D99B5E),
-            radius = size.height * 0.30f,
-            center = Offset(size.width * 0.22f, size.height * 0.48f),
-            style = brassStroke
-        )
-        drawCircle(
-            color = Color(0x6694A3B8),
-            radius = size.height * 0.52f,
-            center = Offset(size.width * 0.56f, size.height * 0.44f),
-            style = steelStroke
-        )
-        drawCircle(
-            color = Color(0x73D99B5E),
-            radius = size.height * 0.34f,
-            center = Offset(size.width * 0.56f, size.height * 0.44f),
-            style = brassStroke
-        )
-        drawCircle(
-            color = Color(0x73D99B5E),
-            radius = size.height * 0.38f,
-            center = Offset(size.width * 0.84f, size.height * 0.65f),
-            style = brassStroke
-        )
-    }
 }
