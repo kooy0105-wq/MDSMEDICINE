@@ -476,7 +476,7 @@ object GrammarCompareEngine {
                 "관사 4격 변화(Nom/Gen/Dat/Akk)로 문장 성분 명시: in dieser Bäckerei (여격)",
                 "명사 첫 글자 대문자 표기 + 합성 명사 결합(Zeitplan, Regentag)"
             ),
-            contrastExampleA = "Gerade jetzt schmecken das warme Brot und die Krapfen sehr gut.",
+            contrastExampleA = "Gerade jetzt schmecken das warme Brot und die Berliner sehr gut.",
             contrastExampleALabel = "B6 독일어 V2 어순",
             contrastBlockA = "B6",
             contrastExampleB = "Right now the warm bread and donuts taste really good.",

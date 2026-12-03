@@ -1,0 +1,312 @@
+import { useState } from 'react';
+import {
+  DEFAULT_EDGE_TTS_WORKER_URL,
+  MDS_BLOCKS,
+  type GenderSlot,
+  type RenderedBlockPacket,
+} from '../engine/mdsSpecs';
+import { pingEdgeWorker, type WorkerPingResult } from '../engine/edgeAudioService';
+
+interface EdgeExportTabProps {
+  workerUrl: string;
+  genders: Record<string, GenderSlot>;
+  packets: Record<string, RenderedBlockPacket>;
+  spbClassicShchEnabled: boolean;
+  interBlockSilenceMs: number;
+  cacheCount: number;
+  cacheTotalBytes: number;
+  isExporting: boolean;
+  exportProgressText: string;
+  onSaveWorkerUrl: (url: string) => void;
+  onToggleGender: (blockId: string) => void;
+  onToggleSpbClassicShch: () => void;
+  onPlayPacket: (blockId: string) => void;
+  onClearCache: () => void;
+  onExportMasterAudio: (blockIds: string[], format: 'mp3' | 'wav') => Promise<void>;
+}
+
+export function EdgeExportTab({
+  workerUrl,
+  genders,
+  packets,
+  spbClassicShchEnabled,
+  interBlockSilenceMs,
+  cacheCount,
+  cacheTotalBytes,
+  isExporting,
+  exportProgressText,
+  onSaveWorkerUrl,
+  onToggleGender,
+  onToggleSpbClassicShch,
+  onPlayPacket,
+  onClearCache,
+  onExportMasterAudio,
+}: EdgeExportTabProps) {
+  const [urlDraft, setUrlDraft] = useState(workerUrl);
+  const [pingResult, setPingResult] = useState<WorkerPingResult | null>(null);
+  const [isPinging, setIsPinging] = useState(false);
+  const [selectedExportIds, setSelectedExportIds] = useState<string[]>(
+    MDS_BLOCKS.map((b) => b.id),
+  );
+  const [exportFormat, setExportFormat] = useState<'mp3' | 'wav'>('mp3');
+
+  const handleRunPing = async () => {
+    setIsPinging(true);
+    setPingResult(null);
+    const saved = urlDraft.trim() || DEFAULT_EDGE_TTS_WORKER_URL;
+    onSaveWorkerUrl(saved);
+    const res = await pingEdgeWorker(saved);
+    setPingResult(res);
+    setIsPinging(false);
+  };
+
+  const toggleExportBlock = (id: string) => {
+    setSelectedExportIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  };
+
+  return (
+    <div className="mds-tab-stack">
+      {/* Cloudflare Worker Settings & Live Ping */}
+      <section className="mds-panel" style={{ ['--card-pastel' as string]: '#D6E6F2' }}>
+        <div className="mds-row-between mds-wrap-gap">
+          <div>
+            <h2 className="mds-section-title">Cloudflare Edge TTS 워커 · 실시간 Ping 점검</h2>
+            <p className="mds-helper-text">
+              POST {'{ text, voice }'} JSON 규격 · 속도 조절은 클라이언트 Audio playbackRate로만 처리합니다.
+            </p>
+          </div>
+          <span className="mds-pastel-badge" style={{ backgroundColor: '#C7F2E3' }}>
+            MultilingualNeural 전면 금지
+          </span>
+        </div>
+
+        <input
+          type="url"
+          className="mds-text-input"
+          value={urlDraft}
+          onChange={(e) => setUrlDraft(e.target.value)}
+          placeholder={DEFAULT_EDGE_TTS_WORKER_URL}
+          aria-label="Cloudflare Edge TTS Worker URL"
+        />
+
+        <div className="mds-action-row">
+          <button
+            type="button"
+            className="mds-pastel-btn"
+            style={{ backgroundColor: '#C7F2E3' }}
+            onClick={() => onSaveWorkerUrl(urlDraft)}
+          >
+            💾 주소 저장
+          </button>
+          <button
+            type="button"
+            className="mds-pastel-btn"
+            style={{ backgroundColor: '#FFF0C2' }}
+            onClick={() => {
+              setUrlDraft(DEFAULT_EDGE_TTS_WORKER_URL);
+              onSaveWorkerUrl(DEFAULT_EDGE_TTS_WORKER_URL);
+            }}
+          >
+            ↺ 기본 워커 복원
+          </button>
+          <button
+            type="button"
+            className="mds-pastel-btn"
+            style={{ backgroundColor: '#D6E6F2' }}
+            onClick={() => void handleRunPing()}
+            disabled={isPinging}
+          >
+            {isPinging ? '⏳ Ping 전송 중...' : '📡 실시간 워커 Ping 테스트'}
+          </button>
+        </div>
+
+        {pingResult && (
+          <div
+            className="mds-ping-banner"
+            style={{ backgroundColor: pingResult.ok ? '#C7F2E3' : '#FFCBC1' }}
+          >
+            {pingResult.ok ? '✅ ' : '⚠️ '}
+            {pingResult.message}
+          </div>
+        )}
+      </section>
+
+      {/* Master Audio Export (MP3 / WAV) + Local Cache Stats */}
+      <section className="mds-panel" style={{ ['--card-pastel' as string]: '#FFE4C4' }}>
+        <div className="mds-row-between mds-wrap-gap">
+          <div>
+            <h2 className="mds-section-title">마스터 오디오 병합 내보내기 (MP3 · WAV)</h2>
+            <p className="mds-helper-text">
+              선택한 블록들을 블록 간 무음 {(interBlockSilenceMs / 1000).toFixed(3)}s 간격으로 하나의 파일로 병합 다운로드합니다.
+            </p>
+          </div>
+          <span className="mds-pastel-badge" style={{ backgroundColor: '#FFF0C2' }}>
+            로컬 캐시 {cacheCount}건 · {(cacheTotalBytes / 1024).toFixed(1)} KB
+          </span>
+        </div>
+
+        <div className="mds-chip-row mds-wrap-gap">
+          <button
+            type="button"
+            className="mds-filter-chip"
+            onClick={() => setSelectedExportIds(MDS_BLOCKS.map((b) => b.id))}
+          >
+            전체 9블록 선택
+          </button>
+          <button
+            type="button"
+            className="mds-filter-chip"
+            onClick={() => setSelectedExportIds(MDS_BLOCKS.filter((b) => !b.isDialect).map((b) => b.id))}
+          >
+            표준 7종
+          </button>
+          <button
+            type="button"
+            className="mds-filter-chip"
+            onClick={() => setSelectedExportIds(['B3', 'B5'])}
+          >
+            사투리 2종
+          </button>
+          <button
+            type="button"
+            className={`mds-filter-chip ${exportFormat === 'mp3' ? 'active' : ''}`}
+            style={exportFormat === 'mp3' ? { backgroundColor: '#C7F2E3' } : undefined}
+            onClick={() => setExportFormat('mp3')}
+          >
+            포맷: MP3
+          </button>
+          <button
+            type="button"
+            className={`mds-filter-chip ${exportFormat === 'wav' ? 'active' : ''}`}
+            style={exportFormat === 'wav' ? { backgroundColor: '#D6E6F2' } : undefined}
+            onClick={() => setExportFormat('wav')}
+          >
+            포맷: WAV
+          </button>
+        </div>
+
+        <div className="mds-export-check-grid">
+          {MDS_BLOCKS.map((spec) => {
+            const checked = selectedExportIds.includes(spec.id);
+            return (
+              <button
+                key={spec.id}
+                type="button"
+                className={`mds-export-check-chip ${checked ? 'checked' : ''}`}
+                style={checked ? { backgroundColor: spec.pastelHex } : undefined}
+                onClick={() => toggleExportBlock(spec.id)}
+              >
+                {checked ? '☑' : '☐'} {spec.id} {spec.nameKo}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mds-action-row">
+          <button
+            type="button"
+            className="mds-pastel-btn"
+            style={{ backgroundColor: '#C7F2E3' }}
+            disabled={isExporting || selectedExportIds.length === 0}
+            onClick={() => void onExportMasterAudio(selectedExportIds, exportFormat)}
+          >
+            {isExporting
+              ? `⏳ ${exportProgressText || '합성·병합 중...'}`
+              : `📤 선택 ${selectedExportIds.length}블록 마스터 ${exportFormat.toUpperCase()} 다운로드`}
+          </button>
+          <button
+            type="button"
+            className="mds-pastel-btn"
+            style={{ backgroundColor: '#FFCBC1' }}
+            onClick={onClearCache}
+            disabled={cacheCount === 0}
+          >
+            🗑️ 로컬 MP3 캐시 비우기
+          </button>
+        </div>
+      </section>
+
+      {/* B5 SPb Classic Orthoepy Toggle + 9-Block Voice Spec Table */}
+      <section className="mds-panel" style={{ ['--card-pastel' as string]: '#A2D2FF' }}>
+        <div className="mds-row-between mds-wrap-gap">
+          <div>
+            <h2 className="mds-section-title">9블록 전용 단일언어 화자 ID · 배속 규격표</h2>
+            <p className="mds-helper-text">
+              B5 상트페테르부르크 고전 규범 옵션(щ → шчь, 기본 OFF) 및 블록별 1·2순위 화자를 실시간 확인/전환할 수 있습니다.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="mds-pastel-btn"
+            style={{ backgroundColor: spbClassicShchEnabled ? '#A2D2FF' : '#EDE0D4' }}
+            onClick={onToggleSpbClassicShch}
+          >
+            B5 고전 щ→шчь: {spbClassicShchEnabled ? 'ON' : 'OFF (기본)'}
+          </button>
+        </div>
+
+        <div className="mds-table-scroll">
+          <table className="mds-spec-table">
+            <thead>
+              <tr>
+                <th>블록</th>
+                <th>언어 · 사투리</th>
+                <th>현재 활성 화자 ID</th>
+                <th>배속</th>
+                <th>동작</th>
+              </tr>
+            </thead>
+            <tbody>
+              {MDS_BLOCKS.map((spec) => {
+                const pkt = packets[spec.id];
+                const slot = genders[spec.id] ?? 'primary';
+                return (
+                  <tr key={spec.id}>
+                    <td>
+                      <span className="mds-pastel-badge" style={{ backgroundColor: spec.pastelHex }}>
+                        {spec.id}
+                      </span>
+                    </td>
+                    <td>
+                      <strong>{spec.nameKo}</strong>
+                      <div className="mds-muted-tag">{spec.nativeSubtitle}</div>
+                    </td>
+                    <td>
+                      <code>{pkt?.voice ?? spec.primaryVoice}</code>
+                      <div className="mds-muted-tag">
+                        1순위: {spec.primaryVoice} ({spec.primarySymbol}) / 2순위: {spec.secondaryVoice} ({spec.secondarySymbol})
+                      </div>
+                    </td>
+                    <td>{(pkt?.playbackRate ?? spec.defaultRate).toFixed(2)}x</td>
+                    <td>
+                      <div className="mds-card-actions">
+                        <button
+                          type="button"
+                          className="mds-mini-btn"
+                          style={{ backgroundColor: '#D6E6F2' }}
+                          onClick={() => onToggleGender(spec.id)}
+                        >
+                          {slot === 'primary' ? '2순위로' : '1순위로'}
+                        </button>
+                        <button
+                          type="button"
+                          className="mds-mini-btn"
+                          style={{ backgroundColor: spec.pastelHex }}
+                          onClick={() => onPlayPacket(spec.id)}
+                        >
+                          ▶
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}

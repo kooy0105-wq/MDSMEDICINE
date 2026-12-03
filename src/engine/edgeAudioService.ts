@@ -1,0 +1,306 @@
+import {
+  DEFAULT_EDGE_TTS_WORKER_URL,
+  type RenderedBlockPacket,
+  assertMonolingualEdgeVoice,
+} from './mdsSpecs';
+
+const WORKER_STORAGE_KEY = 'mdsmedicine_edge_worker_url_v100';
+
+export interface CachedAudioEntry {
+  key: string;
+  voice: string;
+  text: string;
+  bytes: Uint8Array;
+  objectUrl: string;
+}
+
+export interface WorkerPingResult {
+  ok: boolean;
+  status: number;
+  latencyMs: number;
+  bytes: number;
+  message: string;
+}
+
+export function resolveWorkerUrl(): string {
+  try {
+    const saved = window.localStorage.getItem(WORKER_STORAGE_KEY)?.trim() ?? '';
+    if (!saved || (saved.includes('.kooy0105.workers.dev') && saved !== DEFAULT_EDGE_TTS_WORKER_URL)) {
+      window.localStorage.setItem(WORKER_STORAGE_KEY, DEFAULT_EDGE_TTS_WORKER_URL);
+      return DEFAULT_EDGE_TTS_WORKER_URL;
+    }
+    return saved;
+  } catch {
+    return DEFAULT_EDGE_TTS_WORKER_URL;
+  }
+}
+
+export function saveWorkerUrl(url: string): string {
+  const clean = url.trim();
+  const normalized =
+    !clean || (clean.includes('.kooy0105.workers.dev') && clean !== DEFAULT_EDGE_TTS_WORKER_URL)
+      ? DEFAULT_EDGE_TTS_WORKER_URL
+      : clean;
+  try {
+    window.localStorage.setItem(WORKER_STORAGE_KEY, normalized);
+  } catch {
+    // ignore storage errors
+  }
+  return normalized;
+}
+
+export function isValidMp3Buffer(bytes: Uint8Array): boolean {
+  if (bytes.byteLength < 512) return false;
+  if (bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) return true;
+  const limit = Math.min(bytes.byteLength - 1, 64);
+  for (let i = 0; i < limit; i++) {
+    if (bytes[i] === 0xff && (bytes[i + 1] & 0xe0) === 0xe0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Strict Edge TTS Cloudflare Worker request:
+ * POST, mode: 'cors', credentials: 'omit', cache: 'no-store',
+ * headers: { 'Content-Type': 'application/json' },
+ * body: JSON.stringify({ text: cleanText, voice }) — NO rate/pitch/format in body.
+ */
+export async function fetchEdgeTtsBytes(
+  workerUrl: string,
+  text: string,
+  voice: string,
+): Promise<Uint8Array> {
+  const safeVoice = assertMonolingualEdgeVoice(voice);
+  const cleanText = text.trim();
+  if (!cleanText) throw new Error('Empty TTS text');
+
+  const res = await fetch(workerUrl, {
+    method: 'POST',
+    mode: 'cors',
+    credentials: 'omit',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: cleanText, voice: safeVoice }),
+  });
+
+  const contentType = res.headers.get('content-type') ?? '';
+  if (!res.ok || contentType.includes('application/json') || contentType.includes('text/')) {
+    const errBody = await res.text().catch(() => '');
+    console.error('[MDSMEDICINE Edge TTS Error]', res.status, contentType, errBody.slice(0, 240));
+    throw new Error(`HTTP ${res.status}: ${errBody.slice(0, 80) || contentType}`);
+  }
+
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  if (!isValidMp3Buffer(bytes)) {
+    console.error('[MDSMEDICINE Edge TTS] Invalid MP3 response length:', bytes.byteLength);
+    throw new Error(`Invalid MP3 (${bytes.byteLength}B)`);
+  }
+  return bytes;
+}
+
+export async function pingEdgeWorker(workerUrl: string): Promise<WorkerPingResult> {
+  const start = performance.now();
+  try {
+    const bytes = await fetchEdgeTtsBytes(workerUrl, 'Ping.', 'en-US-AndrewNeural');
+    const latencyMs = Math.round(performance.now() - start);
+    return {
+      ok: true,
+      status: 200,
+      latencyMs,
+      bytes: bytes.byteLength,
+      message: `연결 성공 (${latencyMs}ms · ${(bytes.byteLength / 1024).toFixed(1)}KB MP3 검증 완료)`,
+    };
+  } catch (err) {
+    const latencyMs = Math.round(performance.now() - start);
+    const detail = err instanceof Error ? err.message : String(err);
+    return {
+      ok: false,
+      status: 0,
+      latencyMs,
+      bytes: 0,
+      message: `연결 실패 (${latencyMs}ms): ${detail}`,
+    };
+  }
+}
+
+export function applyPlaybackRateWithPitchPreservation(
+  audio: HTMLAudioElement,
+  rate: number,
+): void {
+  const clamped = Math.min(1.6, Math.max(0.65, rate));
+  audio.playbackRate = clamped;
+  const pitchAware = audio as HTMLAudioElement & {
+    preservesPitch?: boolean;
+    mozPreservesPitch?: boolean;
+    webkitPreservesPitch?: boolean;
+  };
+  pitchAware.preservesPitch = true;
+  pitchAware.mozPreservesPitch = true;
+  pitchAware.webkitPreservesPitch = true;
+}
+
+export function speakBrowserFallback(
+  displayText: string,
+  langTag: string,
+  rate: number,
+): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      resolve();
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(displayText);
+    utter.lang = langTag;
+    utter.rate = Math.min(1.6, Math.max(0.65, rate));
+    utter.onend = () => resolve();
+    utter.onerror = () => resolve();
+    window.speechSynthesis.speak(utter);
+  });
+}
+
+// --- Master Audio Export (MP3 & WAV with exact inter-block silence gap) ---
+
+function stripId3v2Header(bytes: Uint8Array): Uint8Array {
+  if (bytes.byteLength >= 10 && bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) {
+    const size =
+      ((bytes[6] & 0x7f) << 21) |
+      ((bytes[7] & 0x7f) << 14) |
+      ((bytes[8] & 0x7f) << 7) |
+      (bytes[9] & 0x7f);
+    const offset = 10 + size;
+    if (offset < bytes.byteLength) return bytes.subarray(offset);
+  }
+  return bytes;
+}
+
+/**
+ * Generates exact MPEG-2 Layer III (24kHz, 48kbps, Mono) silent frames (144 bytes = 24ms/frame),
+ * matching Microsoft Edge TTS's native audio-24khz-48kbitrate-mono-mp3 stream seamlessly.
+ */
+function buildSilentMp3Bytes(durationMs: number): Uint8Array {
+  const frameCount = Math.max(1, Math.round(durationMs / 24));
+  const frameSize = 144;
+  const out = new Uint8Array(frameCount * frameSize);
+  for (let i = 0; i < frameCount; i++) {
+    const base = i * frameSize;
+    // MPEG-2 (version 10), Layer III (01), no CRC (1) -> 0xFF 0xF3
+    // 48kbps (0110), 24kHz (01), padding=0, private=0 -> 0x64
+    // Mono (11), mode ext (00), copyright=0, orig=1, emphasis=00 -> 0xC4
+    out[base] = 0xff;
+    out[base + 1] = 0xf3;
+    out[base + 2] = 0x64;
+    out[base + 3] = 0xc4;
+  }
+  return out;
+}
+
+export function buildMergedMasterMp3Blob(
+  tracks: Uint8Array[],
+  interBlockSilenceMs: number,
+): Blob {
+  const silence = buildSilentMp3Bytes(interBlockSilenceMs);
+  const parts: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  tracks.forEach((raw, idx) => {
+    const stripped = stripId3v2Header(raw);
+    parts.push(stripped);
+    totalBytes += stripped.byteLength;
+    if (idx < tracks.length - 1 && interBlockSilenceMs > 0) {
+      parts.push(silence);
+      totalBytes += silence.byteLength;
+    }
+  });
+
+  const merged = new Uint8Array(totalBytes);
+  let cursor = 0;
+  for (const part of parts) {
+    merged.set(part, cursor);
+    cursor += part.byteLength;
+  }
+  return new Blob([merged], { type: 'audio/mpeg' });
+}
+
+function encodeMonoWav(samples: Float32Array, sampleRate: number): Blob {
+  const dataLength = samples.length * 2;
+  const buffer = new ArrayBuffer(44 + dataLength);
+  const view = new DataView(buffer);
+
+  const writeStr = (offset: number, str: string) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+  };
+
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + dataLength, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, 1, true); // Mono
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, dataLength, true);
+
+  let offset = 44;
+  for (let i = 0; i < samples.length; i++) {
+    const clamped = Math.max(-1, Math.min(1, samples[i]));
+    view.setInt16(offset, clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff, true);
+    offset += 2;
+  }
+  return new Blob([buffer], { type: 'audio/wav' });
+}
+
+export async function buildMergedMasterWavBlob(
+  tracks: Uint8Array[],
+  interBlockSilenceMs: number,
+): Promise<Blob> {
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  const ctx = new AudioCtx();
+  try {
+    const decoded: AudioBuffer[] = [];
+    for (const bytes of tracks) {
+      const copy = bytes.slice().buffer;
+      const buf = await ctx.decodeAudioData(copy);
+      decoded.push(buf);
+    }
+    const sampleRate = decoded[0]?.sampleRate ?? 24000;
+    const silenceSamples = Math.round((sampleRate * interBlockSilenceMs) / 1000);
+    const totalSamples =
+      decoded.reduce((acc, b) => acc + b.length, 0) +
+      Math.max(0, decoded.length - 1) * silenceSamples;
+
+    const merged = new Float32Array(totalSamples);
+    let cursor = 0;
+    decoded.forEach((buf, idx) => {
+      merged.set(buf.getChannelData(0), cursor);
+      cursor += buf.length;
+      if (idx < decoded.length - 1) cursor += silenceSamples;
+    });
+    return encodeMonoWav(merged, sampleRate);
+  } finally {
+    await ctx.close().catch(() => undefined);
+  }
+}
+
+export function triggerBlobDownload(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+export function cacheKeyForPacket(packet: RenderedBlockPacket): string {
+  return `${packet.voice}::${packet.edgeTtsInputText}`;
+}

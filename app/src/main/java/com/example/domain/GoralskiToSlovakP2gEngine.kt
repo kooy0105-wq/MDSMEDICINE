@@ -30,6 +30,7 @@ object GoralskiToSlovakP2gEngine {
         unicodeWord("pan") to "pon",
         unicodeWord("pani") to "poni",
         unicodeWord("mam") to "mom",
+        unicodeWord("są") to "som",
         unicodeWord("trawa") to "trowa",
         unicodeWord("oko") to "łoko",
         unicodeWord("ojciec") to "łojciec",
@@ -39,6 +40,8 @@ object GoralskiToSlovakP2gEngine {
         unicodeWord("świeży") to "świezy",
         unicodeWord("pączki") to "poncki",
         unicodeWord("pączek") to "poncek",
+        unicodeWord("pyszne") to "pysne",
+        unicodeWord("pyszny") to "pysny",
         unicodeWord("smaczne") to "smacne",
         unicodeWord("smaczny") to "smacny",
         unicodeWord("dom") to "dóm",
@@ -151,7 +154,12 @@ object GoralskiToSlovakP2gEngine {
                 continue
             }
 
-            // Check 3-letter clusters: dzi
+            // Check 3-letter clusters: pie -> pje, dzi -> ď/ďi
+            if (i + 2 < lower.length && lower.substring(i, i + 3) == "pie") {
+                sb.append("pje")
+                i += 3
+                continue
+            }
             if (i + 2 < lower.length && lower.substring(i, i + 3) == "dzi") {
                 val followedByVowel = i + 3 < lower.length && lower[i + 3] in "aąeęiouyóáéíú"
                 sb.append(if (followedByVowel) "ď" else "ďi")

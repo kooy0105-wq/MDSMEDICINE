@@ -40,8 +40,20 @@ class MdsArchitectureUnitTest {
             packet.displayText
         )
         assertEquals(
-            "Teroz v tej piekarni syťko jest barz smacne, ťeply chlyb i svjeze poncki.",
+            "Teroz v tej pjekarni syťko jest barz smacne, ťeply chlyb i svjeze poncki.",
             packet.edgeTtsInputText
+        )
+        val masterB3 = MdsLanguageEngine.buildPacket(
+            "B3",
+            "Ciepły chleb i świeże pączki w tej piekarni są bardzo pyszne."
+        )
+        assertEquals(
+            "Ciepły chlyb i świeze poncki w tej piekarni som barz pysne.",
+            masterB3.displayText
+        )
+        assertEquals(
+            "Ťeply chlyb i svjeze poncki v tej pjekarni som barz pysne.",
+            masterB3.edgeTtsInputText
         )
         assertFalse("Must never emit broken sjvjeze cluster", packet.edgeTtsInputText.contains("sjvjeze"))
         assertFalse("Standalone w must never become f", packet.edgeTtsInputText.contains(" f "))
