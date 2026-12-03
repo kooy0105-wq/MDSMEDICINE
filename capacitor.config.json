@@ -1,0 +1,9 @@
+{
+  "appId": "com.mousedragon.mdsmedicine",
+  "appName": "쥐룡기어",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  }
+}
