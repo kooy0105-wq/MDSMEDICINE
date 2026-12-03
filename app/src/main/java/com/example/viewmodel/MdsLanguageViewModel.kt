@@ -19,7 +19,6 @@ import com.example.data.AudioTranscriptionHistoryRepository
 import com.example.data.FastParallelTranslatorV106
 import com.example.data.FavoriteWordEntry
 import com.example.data.FavoriteWordRepository
-import com.example.data.JiryongBannerRepository
 import com.example.data.MdsAudioSettings
 import com.example.data.MdsAudioSettingsRepository
 import com.example.data.ReviewHistoryEntry
@@ -88,9 +87,6 @@ data class MdsUiState(
     val selectedExportFormat: MasterExportFormat = MasterExportFormat.MP3,
     val isExportingMaster: Boolean = false,
     val lastExportOutcome: MasterExportOutcome? = null,
-    // Hero WEBP Banner override (app-private persistent storage)
-    val customBannerPath: String? = null,
-    val bannerRevision: Long = 0L,
     // Global controls sheet & transient snackbar notice
     val showSpeedGapSheet: Boolean = false,
     val snackbarMessage: String? = null
@@ -102,7 +98,6 @@ class MdsLanguageViewModel(application: Application) : AndroidViewModel(applicat
     private val reviewRepo = ReviewHistoryRepository(application)
     private val favoriteRepo = FavoriteWordRepository(application)
     private val transcriptionRepo = AudioTranscriptionHistoryRepository(application)
-    private val bannerRepo = JiryongBannerRepository(application)
 
     private val diskCache = EdgeTtsDiskCacheManager(application)
     private val edgeClient = EdgeTtsClientManager(application, diskCache)
@@ -134,9 +129,7 @@ class MdsLanguageViewModel(application: Application) : AndroidViewModel(applicat
             favoriteWords = favoriteRepo.loadAll(),
             transcriptionHistory = transcriptionRepo.loadAll(),
             cacheStats = diskCache.getStats(),
-            cachedBlockIds = computeCachedBlocks(initialPackets),
-            customBannerPath = bannerRepo.getSavedCustomBannerFile()?.absolutePath,
-            bannerRevision = 1L
+            cachedBlockIds = computeCachedBlocks(initialPackets)
         )
 
         viewModelScope.launch {
@@ -251,34 +244,6 @@ class MdsLanguageViewModel(application: Application) : AndroidViewModel(applicat
 
     fun consumeSnackbar() {
         _uiState.update { it.copy(snackbarMessage = null) }
-    }
-
-    fun replaceHeroBannerFromUri(uri: Uri) {
-        viewModelScope.launch {
-            val result = bannerRepo.saveCustomBannerFromUri(uri)
-            result.onSuccess { savedFile ->
-                _uiState.update {
-                    it.copy(
-                        customBannerPath = savedFile.absolutePath,
-                        bannerRevision = it.bannerRevision + 1L,
-                        snackbarMessage = "쥐룡 WEBP 영구 저장 완료"
-                    )
-                }
-            }.onFailure { err ->
-                postNotice(err.localizedMessage ?: "이미지 저장에 실패했습니다.")
-            }
-        }
-    }
-
-    fun resetHeroBannerToDefault() {
-        bannerRepo.clearCustomBanner()
-        _uiState.update {
-            it.copy(
-                customBannerPath = null,
-                bannerRevision = it.bannerRevision + 1L,
-                snackbarMessage = "기본 쥐룡기어 아트워크로 복원됨"
-            )
-        }
     }
 
     fun loadNextCatchphrase() {

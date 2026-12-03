@@ -47,19 +47,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.runtime.remember
 import com.example.R
 import com.example.data.MdsAudioSettings
 import com.example.ui.theme.LocalMdsTokens
 import com.example.ui.theme.PastelThemeMds
-import java.io.File
 import java.util.Locale
 
 @Composable
 fun MdsGlobalHeaderBar(
     settings: MdsAudioSettings,
-    customBannerPath: String? = null,
-    bannerRevision: Long = 0L,
     onToggleEdgeOnline: () -> Unit,
     onToggleBatchGender: () -> Unit,
     onOpenSpeedGapSheet: () -> Unit,
@@ -68,9 +64,6 @@ fun MdsGlobalHeaderBar(
 ) {
     val tokens = LocalMdsTokens.current
     val gapCompact = String.format(Locale.US, "%.1fs", settings.interBlockSilenceMs / 1000f)
-    val customThumbFile = remember(customBannerPath, bannerRevision) {
-        customBannerPath?.let { File(it) }?.takeIf { it.exists() && it.length() > 64L }
-    }
 
     Surface(
         color = tokens.surface,
@@ -101,20 +94,12 @@ fun MdsGlobalHeaderBar(
                         .clip(CircleShape)
                         .background(Color(0xFF12151E))
                 ) {
-                    if (customThumbFile != null) {
-                        NativeWebpBannerView(
-                            file = customThumbFile,
-                            revision = bannerRevision,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    } else {
-                        Image(
-                            painter = painterResource(id = R.drawable.mds_launcher_emblem),
-                            contentDescription = "쥐룡기어 엠블럼",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
+                    Image(
+                        painter = painterResource(id = R.drawable.mds_launcher_emblem),
+                        contentDescription = "쥐룡기어 엠블럼",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(28.dp)
+                    )
                 }
                 Text(
                     text = "쥐룡기어",

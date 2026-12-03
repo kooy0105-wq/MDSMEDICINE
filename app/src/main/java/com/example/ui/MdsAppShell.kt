@@ -113,8 +113,6 @@ private fun MdsAdaptiveScaffold(
             topBar = {
                 MdsGlobalHeaderBar(
                     settings = state.settings,
-                    customBannerPath = state.customBannerPath,
-                    bannerRevision = state.bannerRevision,
                     onToggleEdgeOnline = viewModel::toggleEdgeTtsOnlineMode,
                     onToggleBatchGender = viewModel::toggleGlobalBatchGender,
                     onOpenSpeedGapSheet = { viewModel.setShowSpeedGapSheet(true) },

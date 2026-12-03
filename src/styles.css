@@ -1,0 +1,261 @@
+:root {
+  color-scheme: dark;
+  --bg: #0c0f18;
+  --surface: #141926;
+  --surface-alt: #1b2234;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --border: rgba(223, 211, 255, 0.22);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Pretendard', 'Segoe UI', sans-serif;
+}
+
+.mds-shell {
+  max-width: 880px;
+  margin: 0 auto;
+  padding-bottom: 48px;
+}
+
+.mds-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--surface);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+
+.mds-brand-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #dfd3ff;
+  color: #161822;
+  font-weight: 800;
+  font-size: 13px;
+  padding: 5px 11px;
+  border-radius: 12px;
+}
+
+.mds-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mds-chip-btn {
+  border: 0;
+  border-radius: 10px;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #161822;
+  cursor: pointer;
+}
+
+/* Pure, borderless 1376:768 Rat-Dragon Hero Viewport */
+.mds-hero-section {
+  width: 100%;
+  background: #090b0f;
+}
+
+.mds-hero-viewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1376 / 768;
+  overflow: hidden;
+  border: 0;
+  background: #090b0f;
+}
+
+.mds-hero-fallback-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border: 0;
+  animation: jiryongKenBurns 14s ease-in-out infinite alternate;
+}
+
+.mds-hero-canvas {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1376 / 768;
+  display: block;
+  border: 0;
+}
+
+@keyframes jiryongKenBurns {
+  0% {
+    transform: scale(1.01) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: scale(1.06) translate3d(-1.2%, -0.8%, 0);
+  }
+}
+
+.mds-status-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px;
+  background: #141824;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.mds-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mds-title-gold {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 900;
+  color: #fff3d1;
+}
+
+.mds-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #161822;
+}
+
+.mds-content {
+  padding: 14px 16px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.mds-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px;
+}
+
+.mds-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mds-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mds-filter-btn {
+  border: 0;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  background: var(--surface-alt);
+  color: var(--text);
+}
+
+.mds-filter-btn.active {
+  background: #ffe4c4;
+  color: #161822;
+}
+
+.mds-block-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mds-block-card {
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 14px;
+  border: 1.5px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mds-block-card.playing {
+  box-shadow: 0 0 0 2px rgba(199, 242, 227, 0.7);
+}
+
+.mds-block-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mds-block-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mds-block-text {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #f8fafc;
+}
+
+.mds-ipa {
+  font-size: 12px;
+  color: var(--muted);
+  word-break: break-word;
+}
+
+.mds-p2g-box {
+  background: var(--surface-alt);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 12px;
+  color: #e2e8f0;
+}
+
+.mds-worker-input {
+  width: 100%;
+  background: var(--surface-alt);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  color: var(--text);
+  padding: 8px 10px;
+  font-size: 12px;
+}

@@ -2,11 +2,7 @@ package com.example.ui.components
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.BitmapFactory
 import android.graphics.Color as AndroidColor
-import android.graphics.ImageDecoder
-import android.graphics.drawable.AnimatedImageDrawable
-import android.os.Build
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -14,7 +10,6 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.ImageView
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -59,7 +54,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
 import com.example.ui.theme.PastelThemeMds
-import java.io.File
 
 /**
  * Canonical 2D Rat-Dragon Clockwork Infinite-Loop Embed Specification:
@@ -340,58 +334,4 @@ private fun RatDragonLoopWebView(
 private class NonInteractiveLoopWebView(context: Context) : WebView(context) {
     override fun onTouchEvent(event: MotionEvent?): Boolean = false
     override fun performClick(): Boolean = false
-}
-
-/**
- * Renders a user-selected WEBP/GIF/PNG/JPG file natively with zero re-encoding.
- * Preserved for GlobalHeaderBar emblem synchronization.
- */
-@Composable
-fun NativeWebpBannerView(
-    file: File,
-    revision: Long,
-    animateWebp: Boolean = true,
-    modifier: Modifier = Modifier
-) {
-    AndroidView(
-        factory = { ctx ->
-            ImageView(ctx).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                contentDescription = "사용자 지정 쥐룡기어 WEBP 배너"
-            }
-        },
-        update = { imageView ->
-            val tagKey = "${file.absolutePath}:$revision"
-            if (imageView.tag != tagKey) {
-                imageView.tag = tagKey
-                try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                        val source = ImageDecoder.createSource(file)
-                        val drawable = ImageDecoder.decodeDrawable(source)
-                        imageView.setImageDrawable(drawable)
-                        if (drawable is AnimatedImageDrawable) {
-                            drawable.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
-                            if (animateWebp) drawable.start() else drawable.stop()
-                        }
-                    } else {
-                        val bmp = BitmapFactory.decodeFile(file.absolutePath)
-                        if (bmp != null) {
-                            imageView.setImageBitmap(bmp)
-                        } else {
-                            imageView.setImageResource(R.drawable.mds_rat_dragon_banner)
-                        }
-                    }
-                } catch (_: Exception) {
-                    imageView.setImageResource(R.drawable.mds_rat_dragon_banner)
-                }
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                val drawable = imageView.drawable
-                if (drawable is AnimatedImageDrawable) {
-                    if (animateWebp && !drawable.isRunning) drawable.start()
-                    else if (!animateWebp && drawable.isRunning) drawable.stop()
-                }
-            }
-        },
-        modifier = modifier
-    )
 }
