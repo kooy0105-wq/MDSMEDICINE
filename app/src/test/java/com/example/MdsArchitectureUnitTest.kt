@@ -81,36 +81,36 @@ class MdsArchitectureUnitTest {
     }
 
     @Test
-    fun b5SpbRussian_exactBakeryTestCase_fixesGenderAgreementAndStemChnInflections() {
+    fun b5SpbRussian_exactBakeryTestCase_fixesGenderAgreementAndSafeHyphenChn() {
         val moscowBakery = "Сейчас в этой булочной тёплый батон и свежие пончики очень вкусные."
-        val packet = MdsLanguageEngine.buildPacket("B5", moscowBakery, spbClassicShchEnabled = false)
+        val packet = MdsLanguageEngine.buildPacket("B5", moscowBakery, spbClassicShchEnabled = true)
 
-        // Exact V1.00 B5 displayText (тёплый батон -> тёплая булка, no gender mismatch!)
+        // Exact 1920 SPb B5 displayText (тёплый батон -> тёплая булка, сейчас -> нынче, очень -> весьма)
         assertEquals(
-            "Сейчас в этой булочной тёплая булка и свежие пышки очень вкусные.",
+            "Нынче в этой булочной тёплая булка и свежие пышки весьма вкусные.",
             packet.displayText
         )
         assertFalse("Must never produce ungrammatical тёплый булка", packet.displayText.contains("тёплый булка"))
-        assertFalse("P2G soft-sign bypass must not leak into UI", packet.displayText.contains("булочьной"))
+        assertFalse("Safe hyphen P2G must not leak into UI", packet.displayText.contains("булоч-ной"))
 
-        // Exact V1.00 B5 edgeTtsInputText (prepositional булочной -> булочьной!)
+        // Exact 1920 SPb B5 edgeTtsInputText (safe hyphen булоч-ной + cadence commas)
         assertEquals(
-            "Сейчас в этой булочьной тёплая булка и свежие пышки очень вкусные.",
+            "Нынче, в этой булоч-ной тёплая булка и свежие пышки, весьма вкусные.",
             packet.edgeTtsInputText
         )
-        assertEquals("ru-RU-DmitryNeural", packet.edgeVoiceId)
-        assertEquals("+7%", packet.prosodyRate)
-        assertEquals("-2%", packet.prosodyPitch)
+        assertEquals("ru-RU-SvetlanaNeural", packet.edgeVoiceId)
+        assertEquals("-2%", packet.prosodyRate)
+        assertEquals("+0%", packet.prosodyPitch)
 
-        // Additional gender agreement checks + all 6 cases of булочн-
+        // Additional gender agreement checks + all 6 cases of булочн- -> булоч-н
         assertEquals("чёрный бадлон", SpbRussianP2gEngine.applySpbLexiconDisplay("чёрная водолазка"))
         assertEquals("свежая булка", SpbRussianP2gEngine.applySpbLexiconDisplay("свежий батон"))
-        assertTrue(SpbRussianP2gEngine.toSpbEdgeTtsInput("в булочных и прачечной").contains("булочьных"))
-        assertTrue(SpbRussianP2gEngine.toSpbEdgeTtsInput("в булочных и прачечной").contains("прачечьной"))
+        assertTrue(SpbRussianP2gEngine.toSpbEdgeTtsInput("в булочных и прачечной").contains("булоч-ных"))
+        assertTrue(SpbRussianP2gEngine.toSpbEdgeTtsInput("в булочных и прачечной").contains("прачеч-ной"))
 
-        // Optional classic Leningrad toggle (щ -> шчь)
-        val classicTts = SpbRussianP2gEngine.toSpbEdgeTtsInput("щи", classicLeningradShchEnabled = true)
-        assertEquals("шчьи", classicTts)
+        // Classical 1920 Leningrad 2-stage щ -> шч
+        val classicTts = SpbRussianP2gEngine.toSpbEdgeTtsInput("ещё борщ", classicLeningradShchEnabled = true)
+        assertEquals("ешчё боршч", classicTts)
     }
 
     @Test
@@ -124,12 +124,13 @@ class MdsArchitectureUnitTest {
         assertTrue(b6.displayText.contains("Brötchen"))
         assertFalse(b6.displayText.contains("Krapfen"))
 
-        // B7 Arabic MSA: Alif+Fathatan (\u0627\u064B) normalized to Fathatan+Alif (\u064B\u0627)
+        // B7 Arabic MSA: UI keeps authentic جِدًّا, edgeTtsInputText converts final tanwin-fatha to جِدَّنْ
         val malformedArabic = "لَذيذٌ \u062C\u0650\u062F\u0651\u0627\u064B."
-        val expectedArabic = "لَذيذٌ \u062C\u0650\u062F\u0651\u064B\u0627."
+        val expectedDisplay = "لَذيذٌ \u062C\u0650\u062F\u0651\u064B\u0627."
+        val expectedTts = "لَذيذٌ جِدَّنْ."
         val b7 = MdsLanguageEngine.buildPacket("B7", malformedArabic)
-        assertEquals(expectedArabic, b7.displayText)
-        assertEquals(expectedArabic, b7.edgeTtsInputText)
+        assertEquals(expectedDisplay, b7.displayText)
+        assertEquals(expectedTts, b7.edgeTtsInputText)
         assertTrue(b7.isRtl)
         assertEquals("-4%", b7.prosodyRate)
 

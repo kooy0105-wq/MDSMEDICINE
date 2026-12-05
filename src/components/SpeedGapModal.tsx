@@ -75,14 +75,14 @@ export function SpeedGapModal({
           <input
             type="range"
             min={-24}
-            max={24}
+            max={0}
             step={2}
-            value={rateOffsetPercent}
+            value={Math.min(0, rateOffsetPercent)}
             onChange={(e) => onChangeRateOffset(Number(e.target.value))}
             className="mds-range"
           />
           <p className="mds-helper-text">
-            B3 구랄(0.97x) · B5 상트페테르부르크(1.07x) · B7 아랍어(0.96x) · B9 영국(0.98x) · B10 산스크리트(0.93x) · B11 라틴(0.95x) · B12 프랑스(0.98x) · B16 카자흐(0.98x) 기본 배속에 클라이언트 Audio playbackRate(preservesPitch=true)로 안전 합산됩니다.
+            전 16블록 모두 Android WebView 무음 방지를 위해 1.00x 이하 안전 배속(B3 0.97x · B5 1920 SPb 0.98x · B7 아랍어 0.96x · B9 영국 0.98x · B10 산스크리트 0.93x · B11 라틴 0.95x · B12 프랑스 0.98x · B16 카자흐 0.98x)과 순수 원음(preservesPitch=true)으로 재생됩니다.
           </p>
         </div>
       </div>

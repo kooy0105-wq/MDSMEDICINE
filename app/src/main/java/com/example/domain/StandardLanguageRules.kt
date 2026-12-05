@@ -126,6 +126,19 @@ object StandardLanguageRules {
         }
     }
 
+    fun toArabicEdgeTtsInput(vocalizedArabic: String): String {
+        if (vocalizedArabic.isBlank()) return ""
+        return vocalizedArabic
+            .replace(Regex("\u062C\u0650?\u062F(?:\u0651\u064B|\u064B\u0651|\u0651|\u064B)?\u0627\u064B?"), "جِدَّنْ")
+            .replace(Regex("دائِمًا|دائِماً|دائمًا|دائماً"), "دائِمَنْ")
+            .replace(Regex("شُكْرًا|شُكْراً|شكرًا|شكراً"), "شُكْرَنْ")
+            .replace(Regex("أَيْضًا|أَيْضاً|أيضًا|أيضاً"), "أَيْضَنْ")
+            .replace(Regex("\u062D\u064E?\u0642(?:\u0651\u064B|\u064B\u0651|\u0651|\u064B)?\u0627\u064B?"), "حَقَّنْ")
+            .replace(Regex("كَثِيرًا|كَثِيراً|كثيرًا|كثيراً"), "كَثِيرَنْ")
+            .replace(Regex("([\\u0621-\\u064A])(?:\\u0651\\u064B|\\u064B\\u0651)\\u0627(?=\\s*[.!?؟،]?(\\s|$))"), "$1\u064E\u0651\u0646\u0652")
+            .replace(Regex("([\\u0621-\\u064A])\\u064B\\u0627(?=\\s*[.!?؟،]?(\\s|$))"), "$1\u064E\u0646\u0652")
+    }
+
     fun isolateRtlCapsule(text: String): String = "$UNICODE_RLI$text$UNICODE_PDI"
 
     fun buildEnglishContrastIpa(text: String, isUk: Boolean): String {

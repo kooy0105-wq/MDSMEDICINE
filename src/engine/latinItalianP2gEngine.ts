@@ -14,6 +14,26 @@
 
 export type LatinPronunciationMode = 'classical' | 'ecclesiastical';
 
+// Anti-English loanword /a/ misreading guard for it-IT TTS (edgeTtsInputText ONLY — never shown in UI displayText)
+const LATIN_ANTI_ENGLISH_U_GUARD: Array<[RegExp, string]> = [
+  [/\bsunt\b/gi, 'sùnt'],
+  [/\bnunc\b/gi, 'nùnc'],
+  [/\bhunc\b/gi, 'hùnc'],
+  [/\btunc\b/gi, 'tùnc'],
+  [/\bsum\b/gi, 'sùm'],
+  [/\bcum\b/gi, 'cùm'],
+  [/\bdum\b/gi, 'dùm'],
+  [/\btum\b/gi, 'tùm'],
+  [/\blux\b/gi, 'lùx'],
+  [/\bcrux\b/gi, 'crùx'],
+  [/\bcrustula\b/gi, 'crùstula'],
+  [/\bdulcia\b/gi, 'dùlcia'],
+  [/\bmultum\b/gi, 'mùltum'],
+  [/\bmundus\b/gi, 'mùndus'],
+  [/\bunus\b/gi, 'ùnus'],
+  [/\bplus\b/gi, 'plùs'],
+];
+
 const CLASSICAL_ANTEPENULT_STRESS_LEXICON: Array<[RegExp, string]> = [
   [/\bpopulus\b/gi, 'pòpulus'],
   [/\bhomines\b/gi, 'hòmines'],
@@ -34,6 +54,14 @@ const CLASSICAL_ANTEPENULT_STRESS_LEXICON: Array<[RegExp, string]> = [
   [/\bsapientia\b/gi, 'sapièntia'],
   [/\bphilosophia\b/gi, 'philosophìa'],
 ];
+
+function preserveInitialCase(source: string, target: string): string {
+  if (!source || !target) return target;
+  if (source[0] === source[0].toUpperCase() && source[0] !== source[0].toLowerCase()) {
+    return target[0].toUpperCase() + target.slice(1);
+  }
+  return target;
+}
 
 function stripMacrons(text: string): string {
   return text
@@ -58,6 +86,11 @@ export function latinDisplayToItalianP2g(
   let s = stripMacrons(latinText.trim());
   if (!s) return '';
 
+  // 0) Guard Latin closed-u words against Italian TTS English-loanword /a/ misreading
+  for (const [rx, rep] of LATIN_ANTI_ENGLISH_U_GUARD) {
+    s = s.replace(rx, (m) => preserveInitialCase(m, rep));
+  }
+
   if (mode === 'ecclesiastical') {
     return s
       .replace(/ae/gi, 'e')
@@ -70,7 +103,7 @@ export function latinDisplayToItalianP2g(
 
   // 1) Antepenult stress lexicon first
   for (const [rx, rep] of CLASSICAL_ANTEPENULT_STRESS_LEXICON) {
-    s = s.replace(rx, rep);
+    s = s.replace(rx, (m) => preserveInitialCase(m, rep));
   }
 
   // 2) Greek loanword aspirates

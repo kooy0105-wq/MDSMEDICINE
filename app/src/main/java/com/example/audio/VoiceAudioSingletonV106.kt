@@ -287,8 +287,8 @@ class VoiceAudioSingletonV106(
                 }
                 prepare()
                 start()
-                // Apply client-side playbackRate with pitch preserved (B5 +7% -> 1.07, B3 -3% -> 0.97, B7 -4% -> 0.96)
-                val targetSpeed = playbackSpeed.coerceIn(0.75f, 1.35f)
+                // Apply client-side playbackRate <= 1.0f with pitch preserved (B5 0.98, B3 0.97, B7 0.96)
+                val targetSpeed = playbackSpeed.coerceIn(0.75f, 1.0f)
                 if (targetSpeed != 1.0f) {
                     try {
                         playbackParams = playbackParams

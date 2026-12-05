@@ -5,6 +5,7 @@ import {
 } from './mdsSpecs';
 
 const WORKER_STORAGE_KEY = 'mdsmedicine_edge_worker_url_v100';
+export const EDGE_TTS_CACHE_PREFIX = 'v101_spb1920_youth_v4::';
 
 export interface CachedAudioEntry {
   key: string;
@@ -73,31 +74,38 @@ export async function fetchEdgeTtsBytes(
   voice: string,
 ): Promise<Uint8Array> {
   const safeVoice = assertMonolingualEdgeVoice(voice);
-  const cleanText = text.trim();
+  const cleanText = text.replace(/\s+/g, ' ').trim();
   if (!cleanText) throw new Error('Empty TTS text');
 
-  const res = await fetch(workerUrl, {
-    method: 'POST',
-    mode: 'cors',
-    credentials: 'omit',
-    cache: 'no-store',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text: cleanText, voice: safeVoice }),
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(workerUrl, {
+      method: 'POST',
+      mode: 'cors',
+      credentials: 'omit',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: cleanText, voice: safeVoice }),
+      signal: controller.signal,
+    });
 
-  const contentType = res.headers.get('content-type') ?? '';
-  if (!res.ok || contentType.includes('application/json') || contentType.includes('text/')) {
-    const errBody = await res.text().catch(() => '');
-    console.error('[MDSMEDICINE Edge TTS Error]', res.status, contentType, errBody.slice(0, 240));
-    throw new Error(`HTTP ${res.status}: ${errBody.slice(0, 80) || contentType}`);
-  }
+    const contentType = res.headers.get('content-type') ?? '';
+    if (!res.ok || contentType.includes('application/json') || contentType.includes('text/')) {
+      const errBody = await res.text().catch(() => '');
+      console.error('[MDSMEDICINE Edge TTS Error]', res.status, contentType, errBody.slice(0, 240));
+      throw new Error(`HTTP ${res.status}: ${errBody.slice(0, 80) || contentType}`);
+    }
 
-  const bytes = new Uint8Array(await res.arrayBuffer());
-  if (!isValidMp3Buffer(bytes)) {
-    console.error('[MDSMEDICINE Edge TTS] Invalid MP3 response length:', bytes.byteLength);
-    throw new Error(`Invalid MP3 (${bytes.byteLength}B)`);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (!isValidMp3Buffer(bytes)) {
+      console.error('[MDSMEDICINE Edge TTS] Invalid MP3 response length:', bytes.byteLength);
+      throw new Error(`Invalid MP3 (${bytes.byteLength}B)`);
+    }
+    return bytes;
+  } finally {
+    clearTimeout(timeoutId);
   }
-  return bytes;
 }
 
 export async function pingEdgeWorker(workerUrl: string): Promise<WorkerPingResult> {
@@ -129,16 +137,21 @@ export function applyPlaybackRateWithPitchPreservation(
   audio: HTMLAudioElement,
   rate: number,
 ): void {
-  const clamped = Math.min(1.6, Math.max(0.65, rate));
-  audio.playbackRate = clamped;
-  const pitchAware = audio as HTMLAudioElement & {
-    preservesPitch?: boolean;
-    mozPreservesPitch?: boolean;
-    webkitPreservesPitch?: boolean;
+  // Strictly <= 1.00x to prevent Android WebView mute bug; strictly preservesPitch=true (unmodulated native voice)
+  const clamped = Math.min(1.0, Math.max(0.75, rate));
+  const apply = () => {
+    audio.playbackRate = clamped;
+    const pitchAware = audio as HTMLAudioElement & {
+      preservesPitch?: boolean;
+      mozPreservesPitch?: boolean;
+      webkitPreservesPitch?: boolean;
+    };
+    pitchAware.preservesPitch = true;
+    pitchAware.mozPreservesPitch = true;
+    pitchAware.webkitPreservesPitch = true;
   };
-  pitchAware.preservesPitch = true;
-  pitchAware.mozPreservesPitch = true;
-  pitchAware.webkitPreservesPitch = true;
+  apply();
+  audio.addEventListener('playing', apply, { once: true });
 }
 
 export function speakBrowserFallback(
@@ -154,7 +167,7 @@ export function speakBrowserFallback(
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(displayText);
     utter.lang = langTag;
-    utter.rate = Math.min(1.6, Math.max(0.65, rate));
+    utter.rate = Math.min(1.0, Math.max(0.75, rate));
     utter.onend = () => resolve();
     utter.onerror = () => resolve();
     window.speechSynthesis.speak(utter);
@@ -301,6 +314,10 @@ export function triggerBlobDownload(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
+export function makeEdgeCacheKey(voice: string, text: string): string {
+  return `${EDGE_TTS_CACHE_PREFIX}${voice}::${text.replace(/\s+/g, ' ').trim()}`;
+}
+
 export function cacheKeyForPacket(packet: RenderedBlockPacket): string {
-  return `${packet.voice}::${packet.edgeTtsInputText}`;
+  return makeEdgeCacheKey(packet.voice, packet.edgeTtsInputText);
 }

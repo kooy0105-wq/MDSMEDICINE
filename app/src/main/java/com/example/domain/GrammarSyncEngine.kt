@@ -456,8 +456,8 @@ object GrammarCompareEngine {
             pastelHex = 0xFFA2D2FF,
             structuralHighlights = listOf(
                 "SPb 고유 어휘: подъезд→парадная, бордюр→поребрик, шаурма→шаверма, пончик→пышка",
-                "정서법 우회: 모스크바 [ʂn] 대신 페테르부르크 [tɕn](булочная → булочьная), дождь→дошть",
-                "건조·절제 톤(ru-RU-DmitryNeural, rate +7%, pitch -2%) · 오카니예 절대 미적용"
+                "안전 하이픈 P2G: 모스크바 [ʂn] 대신 페테르부르크 [tɕn](булочная → булоч-ная), дождь→дошть, щ→шч",
+                "맑은 23세 ♀ 원음(ru-RU-SvetlanaNeural, 0.98x, preservesPitch) · 오카니예 절대 미적용"
             ),
             contrastExampleA = "В дождь в булочной свежие пончики у бордюра.",
             contrastExampleALabel = "B4 모스크바 표준",

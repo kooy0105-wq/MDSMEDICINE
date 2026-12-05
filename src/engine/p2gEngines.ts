@@ -10,6 +10,12 @@ import {
   buildLatinPacket,
   type LatinPronunciationMode,
 } from './latinItalianP2gEngine';
+import {
+  applySpb1920Display,
+  buildSpb1920DialectPacket,
+  toSpb1920EdgeTtsInput,
+  type SpbDialectEra,
+} from './spb1920DialectP2gEngine';
 
 const FORBIDDEN_SLOVAK_DISPLAY_RE = /[ľĽôÔäÄŕŔťŤďĎžŽšŠňŇ]/;
 
@@ -290,121 +296,21 @@ export function goralskiDisplayToSlovakP2g(displayText: string): string {
   return displayText.replace(/\p{L}+/gu, (w) => transliterateWordToSlovakP2g(w));
 }
 
-// --- B5 Saint Petersburg Russian Engine ---
+// --- B5 Saint Petersburg Russian Engine (delegates to spb1920DialectP2gEngine) ---
 
-function convertMascAdjToFemNom(adj: string): string {
-  const lower = adj.toLowerCase();
-  let fem = adj;
-  if (lower.endsWith('ний')) fem = adj.slice(0, -3) + 'няя';
-  else if (/(?:жий|чий|ший|щий|гий|кий|хий|ый|ой)$/.test(lower)) fem = adj.slice(0, -2) + 'ая';
-  return preserveCase(adj, fem);
+export function applySpbLexiconDisplay(
+  standardRussian: string,
+  eraMode: SpbDialectEra = 'classic1920',
+): string {
+  return applySpb1920Display(standardRussian, eraMode).displayText;
 }
 
-function convertFemAdjToMascNom(adj: string): string {
-  const lower = adj.toLowerCase();
-  let masc = adj;
-  if (lower.endsWith('няя')) masc = adj.slice(0, -3) + 'ний';
-  else if (/(?:жая|чая|шая|щая|гая|кая|хая)$/.test(lower)) masc = adj.slice(0, -2) + 'ий';
-  else if (lower.endsWith('ая')) masc = adj.slice(0, -2) + 'ый';
-  return preserveCase(adj, masc);
-}
-
-const SPB_LEXICON_PAIRS: Array<[RegExp, string]> = [
-  [unicodeWordRegex('в\\s+подъезде'), 'в парадной'],
-  [unicodeWordRegex('подъезда'), 'парадной'],
-  [unicodeWordRegex('подъезде'), 'парадной'],
-  [unicodeWordRegex('подъезду'), 'парадной'],
-  [unicodeWordRegex('подъезд'), 'парадная'],
-  [unicodeWordRegex('бордюр'), 'поребрик'],
-  [unicodeWordRegex('бордюра'), 'поребрика'],
-  [unicodeWordRegex('бордюру'), 'поребрику'],
-  [unicodeWordRegex('бордюре'), 'поребрике'],
-  [unicodeWordRegex('бордюры'), 'поребрики'],
-  [unicodeWordRegex('шаурма'), 'шаверма'],
-  [unicodeWordRegex('шаурму'), 'шаверму'],
-  [unicodeWordRegex('шаурмы'), 'шавермы'],
-  [unicodeWordRegex('шаурмой'), 'шавермой'],
-  [unicodeWordRegex('водолазка'), 'бадлон'],
-  [unicodeWordRegex('водолазку'), 'бадлон'],
-  [unicodeWordRegex('водолазке'), 'бадлоне'],
-  [unicodeWordRegex('пончик'), 'пышка'],
-  [unicodeWordRegex('пончики'), 'пышки'],
-  [unicodeWordRegex('пончиков'), 'пышек'],
-  [unicodeWordRegex('гречка'), 'греча'],
-  [unicodeWordRegex('гречку'), 'гречу'],
-  [unicodeWordRegex('гречки'), 'гречи'],
-  [unicodeWordRegex('гречкой'), 'гречой'],
-  [unicodeWordRegex('курица'), 'кура'],
-  [unicodeWordRegex('курицу'), 'куру'],
-  [unicodeWordRegex('курицы'), 'куры'],
-  [unicodeWordRegex('курицей'), 'курой'],
-  [unicodeWordRegex('батон'), 'булка'],
-  [unicodeWordRegex('батона'), 'булки'],
-  [unicodeWordRegex('батоны'), 'булки'],
-  [unicodeWordRegex('ластик'), 'стёрка'],
-  [unicodeWordRegex('сосулька'), 'сосуля'],
-  [unicodeWordRegex('сосульки'), 'сосули'],
-];
-
-const SPB_TTS_ORTHOEPY_PATCHES: Array<[RegExp, string]> = [
-  [/булочн/gi, 'булочьн'],
-  [/прачечн/gi, 'прачечьн'],
-  [/пышечн/gi, 'пышечьн'],
-  [/коричнев/gi, 'коричьнев'],
-  [/яичниц/gi, 'яичьниц'],
-  [/скворечн/gi, 'скворечьн'],
-  [/горчичн/gi, 'горчичьн'],
-  [/сливочн/gi, 'сливочьн'],
-  [/молочн/gi, 'молочьн'],
-  [/скучн/gi, 'скучьн'],
-  [/порядочн/gi, 'порядочьн'],
-  [/копеечн/gi, 'копеечьн'],
-  [/конечн/gi, 'конечьн'],
-  [/точн/gi, 'точьн'],
-  [/дрожжи/gi, 'дрожжы'],
-  [/позже/gi, 'пожжэ'],
-  [/вожжи/gi, 'вожжы'],
-  [/визжать/gi, 'вижжать'],
-  [unicodeWordRegex('дождь'), 'дошть'],
-  [unicodeWordRegex('дожди'), 'дож-ди'],
-  [unicodeWordRegex('дождя'), 'дож-дя'],
-  [unicodeWordRegex('дождём'), 'дож-дём'],
-];
-
-export function applySpbLexiconDisplay(standardRussian: string): string {
-  if (!standardRussian.trim()) return '';
-  let out = standardRussian;
-
-  out = out.replace(
-    /(?<!\p{L})([А-ЯЁа-яё]+(?:ый|ий|ой))\s+батон(?!\p{L})/giu,
-    (_, adj: string) => `${convertMascAdjToFemNom(adj)} булка`,
-  );
-  out = out.replace(
-    /(?<!\p{L})([А-ЯЁа-яё]+(?:ый|ий|ой))\s+пончик(?!\p{L})/giu,
-    (_, adj: string) => `${convertMascAdjToFemNom(adj)} пышка`,
-  );
-  out = out.replace(
-    /(?<!\p{L})([А-ЯЁа-яё]+(?:ая|яя))\s+водолазка(?!\p{L})/giu,
-    (_, adj: string) => `${convertFemAdjToMascNom(adj)} бадлон`,
-  );
-  out = out.replace(/в\s+чёрной\s+водолазке/gi, 'в чёрном бадлоне');
-
-  for (const [regex, replacement] of SPB_LEXICON_PAIRS) {
-    out = out.replace(regex, (m) => preserveCase(m, replacement));
-  }
-  return out;
-}
-
-export function toSpbEdgeTtsInput(spbDisplayText: string, classicShchEnabled: boolean): string {
-  if (!spbDisplayText.trim()) return '';
-  let tts = spbDisplayText;
-  for (const [regex, replacement] of SPB_TTS_ORTHOEPY_PATCHES) {
-    tts = tts.replace(regex, (m) => preserveCase(m, replacement));
-  }
-  if (classicShchEnabled) {
-    tts = tts.replace(/Щ/g, 'Шчь').replace(/щ/g, 'шчь');
-  }
-  return tts;
+export function toSpbEdgeTtsInput(
+  spbDisplayText: string,
+  classicShchEnabled: boolean,
+  eraMode: SpbDialectEra = 'classic1920',
+): string {
+  return toSpb1920EdgeTtsInput(spbDisplayText, eraMode, classicShchEnabled).edgeTtsInputText;
 }
 
 // --- B6 German, B7 Arabic MSA, B14 Argentine Rioplatense ---
@@ -422,6 +328,32 @@ export function normalizeArabicMsa(raw: string): string {
   out = out.replace(/\u0627\u064B/g, '\u064B\u0627');
   out = out.replace(/جدّاً|جدا/g, 'جِدًّا');
   return out;
+}
+
+/**
+ * B7 Arabic MSA P2G:
+ * - UI displayText keeps authentic Fus'ha orthography (جِدًّا, دائِمًا).
+ * - edgeTtsInputText replaces word-final Tanwin-Fatha (-an) with explicit Nun+Sukun (نْ)
+ *   to prevent ar-SA-HamedNeural from stretching sentence-final جِدًّا into "-an-na".
+ */
+export function buildArabicMsaPacket(rawArabic: string): {
+  displayText: string;
+  edgeTtsInputText: string;
+} {
+  const displayText = normalizeArabicMsa(rawArabic);
+  const edgeTtsInputText = displayText
+    .replace(/\u062C\u0650?\u062F(?:\u0651\u064B|\u064B\u0651|\u0651|\u064B)?\u0627\u064B?/g, 'جِدَّنْ')
+    .replace(/دائِمًا|دائِماً|دائمًا|دائماً/g, 'دائِمَنْ')
+    .replace(/شُكْرًا|شُكْراً|شكرًا|شكراً/g, 'شُكْرَنْ')
+    .replace(/أَيْضًا|أَيْضاً|أيضًا|أيضاً/g, 'أَيْضَنْ')
+    .replace(/\u062D\u064E?\u0642(?:\u0651\u064B|\u064B\u0651|\u0651|\u064B)?\u0627\u064B?/g, 'حَقَّنْ')
+    .replace(/كَثِيرًا|كَثِيراً|كثيرًا|كثيراً/g, 'كَثِيرَنْ')
+    .replace(
+      /([\u0621-\u064A])(?:\u0651\u064B|\u064B\u0651)\u0627(?=\s*[.!?؟،]?(\s|$))/g,
+      '$1\u064E\u0651\u0646\u0652',
+    )
+    .replace(/([\u0621-\u064A])\u064B\u0627(?=\s*[.!?؟،]?(\s|$))/g, '$1\u064E\u0646\u0652');
+  return { displayText, edgeTtsInputText };
 }
 
 export function refineArgentineRioplatense(spanishText: string): {
@@ -452,26 +384,34 @@ export function buildAllPackets(
   rateOffsetPercent: number,
   spbClassicShchEnabled: boolean,
   latinMode: LatinPronunciationMode = 'classical',
+  spbEraMode: SpbDialectEra = 'classic1920',
 ): Record<string, RenderedBlockPacket> {
   const result: Record<string, RenderedBlockPacket> = {};
 
   for (const spec of MDS_BLOCKS) {
     const raw = bundle.rawBlockTexts[spec.id] ?? bundle.englishUsText;
+    const slot = genders[spec.id] ?? 'primary';
+    const genderSym = (slot === 'primary' ? spec.primarySymbol : spec.secondarySymbol) === '♂' ? '♂' : '♀';
+
     let displayText = raw.trim();
     let edgeTtsInputText = displayText;
+    let ipaText = bundle.ipaOverrides[spec.id] ?? '';
 
     if (spec.id === 'B3') {
       displayText = polishToGoralskiDisplay(raw);
       edgeTtsInputText = goralskiDisplayToSlovakP2g(displayText);
     } else if (spec.id === 'B5') {
-      displayText = applySpbLexiconDisplay(raw);
-      edgeTtsInputText = toSpbEdgeTtsInput(displayText, spbClassicShchEnabled);
+      const spb = buildSpb1920DialectPacket(raw, spbEraMode, spbClassicShchEnabled, genderSym);
+      displayText = spb.displayText;
+      edgeTtsInputText = spb.edgeTtsInputText;
+      ipaText = spb.edgeIpaText;
     } else if (spec.id === 'B6') {
       displayText = normalizeGermanHochdeutsch(raw);
       edgeTtsInputText = displayText;
     } else if (spec.id === 'B7') {
-      displayText = normalizeArabicMsa(raw);
-      edgeTtsInputText = displayText;
+      const ar = buildArabicMsaPacket(raw);
+      displayText = ar.displayText;
+      edgeTtsInputText = ar.edgeTtsInputText;
     } else if (spec.id === 'B10') {
       const sa = buildSanskritPacket(raw);
       displayText = sa.displayText;
@@ -486,20 +426,20 @@ export function buildAllPackets(
       edgeTtsInputText = ar.edgeTtsInputText;
     }
 
-    const slot = genders[spec.id] ?? 'primary';
     const voice = assertMonolingualEdgeVoice(
       slot === 'primary' ? spec.primaryVoice : spec.secondaryVoice,
     );
+    // Strict <= 1.00x upper clamp to eliminate Android WebView >1.0x mute bug across all 16 blocks
     const playbackRate = Math.min(
-      1.6,
-      Math.max(0.65, Number((spec.defaultRate * (1 + rateOffsetPercent / 100)).toFixed(2))),
+      1.0,
+      Math.max(0.75, Number((spec.defaultRate * (1 + rateOffsetPercent / 100)).toFixed(2))),
     );
 
     result[spec.id] = {
       spec,
       displayText,
       edgeTtsInputText,
-      ipaText: bundle.ipaOverrides[spec.id] ?? '',
+      ipaText,
       voice,
       playbackRate,
     };

@@ -13,10 +13,12 @@ import {
   type GrammarTokenCapsule,
 } from '../engine/grammarEngine';
 import {
+  buildArabicMsaPacket,
   goralskiDisplayToSlovakP2g,
   refineArgentineRioplatense,
   toSpbEdgeTtsInput,
 } from '../engine/p2gEngines';
+import type { SpbDialectEra } from '../engine/spb1920DialectP2gEngine';
 import { devanagariToKannadaP2g } from '../engine/sanskritKannadaP2gEngine';
 import {
   latinDisplayToItalianP2g,
@@ -28,6 +30,7 @@ interface GrammarVizTabProps {
   currentBundle: MultilingualSentenceBundle;
   packets: Record<string, RenderedBlockPacket>;
   genders: Record<string, GenderSlot>;
+  spbEraMode: SpbDialectEra;
   spbClassicShchEnabled: boolean;
   latinMode: LatinPronunciationMode;
   onSelectBlock: (blockId: string) => void;
@@ -57,6 +60,7 @@ export function GrammarVizTab({
   currentBundle,
   packets,
   genders,
+  spbEraMode,
   spbClassicShchEnabled,
   latinMode,
   onSelectBlock,
@@ -115,7 +119,9 @@ export function GrammarVizTab({
     if (selectedBlockId === 'B3') {
       ttsWord = goralskiDisplayToSlovakP2g(cleanSurface);
     } else if (selectedBlockId === 'B5') {
-      ttsWord = toSpbEdgeTtsInput(cleanSurface, spbClassicShchEnabled);
+      ttsWord = toSpbEdgeTtsInput(cleanSurface, spbClassicShchEnabled, spbEraMode);
+    } else if (selectedBlockId === 'B7') {
+      ttsWord = buildArabicMsaPacket(cleanSurface).edgeTtsInputText;
     } else if (selectedBlockId === 'B10') {
       ttsWord = devanagariToKannadaP2g(cleanSurface);
     } else if (selectedBlockId === 'B11') {

@@ -17,13 +17,14 @@ import {
 import {
   applySpbLexiconDisplay,
   buildAllPackets,
+  buildArabicMsaPacket,
   goralskiDisplayToSlovakP2g,
-  normalizeArabicMsa,
   normalizeGermanHochdeutsch,
   polishToGoralskiDisplay,
   refineArgentineRioplatense,
   toSpbEdgeTtsInput,
 } from './engine/p2gEngines';
+import type { SpbDialectEra } from './engine/spb1920DialectP2gEngine';
 import { devanagariToKannadaP2g } from './engine/sanskritKannadaP2gEngine';
 import {
   latinDisplayToItalianP2g,
@@ -35,6 +36,7 @@ import {
   buildMergedMasterWavBlob,
   cacheKeyForPacket,
   fetchEdgeTtsBytes,
+  makeEdgeCacheKey,
   resolveWorkerUrl,
   saveWorkerUrl,
   speakBrowserFallback,
@@ -56,6 +58,7 @@ const HISTORY_KEY = 'mdsmedicine_review_history_v101';
 const FAVORITES_KEY = 'mdsmedicine_favorite_words_v101';
 const THEME_KEY = 'mdsmedicine_theme_v101';
 const LATIN_MODE_KEY = 'mdsmedicine_latin_mode_v101';
+const SPB_ERA_KEY = 'mdsmedicine_spb_era_v101';
 
 function loadJsonStorage<T>(key: string, fallback: T): T {
   try {
@@ -86,7 +89,16 @@ export default function App() {
   const [genders, setGenders] = useState<Record<string, GenderSlot>>(initialGenderMap);
   const [interBlockSilenceMs, setInterBlockSilenceMs] = useState<number>(1000);
   const [rateOffsetPercent, setRateOffsetPercent] = useState<number>(0);
-  const [spbClassicShchEnabled, setSpbClassicShchEnabled] = useState<boolean>(false);
+  const [spbEraMode, setSpbEraMode] = useState<SpbDialectEra>(() => {
+    try {
+      return window.localStorage.getItem(SPB_ERA_KEY) === 'modernSpb'
+        ? 'modernSpb'
+        : 'classic1920';
+    } catch {
+      return 'classic1920';
+    }
+  });
+  const [spbClassicShchEnabled, setSpbClassicShchEnabled] = useState<boolean>(true);
   const [latinMode, setLatinMode] = useState<LatinPronunciationMode>(() => {
     try {
       return window.localStorage.getItem(LATIN_MODE_KEY) === 'ecclesiastical'
@@ -103,13 +115,14 @@ export default function App() {
   );
   const [inputText, setInputText] = useState<string>(CATCHPHRASE_BANK[0].sourceInput);
   const [isTranslating, setIsTranslating] = useState<boolean>(false);
-  const [selectedBlockId, setSelectedBlockId] = useState<string>('B3');
+  const [selectedBlockId, setSelectedBlockId] = useState<string>('B5');
   const [filterMode, setFilterMode] = useState<BlockFilterMode>('all');
   const [showP2gDebug, setShowP2gDebug] = useState<boolean>(false);
 
   const [playingBlockId, setPlayingBlockId] = useState<string | null>(null);
   const [activePlayingLabel, setActivePlayingLabel] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string>('16블록 4×4 Edge TTS 준비 완료');
+  const [bottomToast, setBottomToast] = useState<string | null>(null);
   const [showSpeedGapModal, setShowSpeedGapModal] = useState<boolean>(false);
 
   const [isExporting, setIsExporting] = useState<boolean>(false);
@@ -161,8 +174,30 @@ export default function App() {
     }
   }, [favoriteWords]);
 
+  const toastTimerRef = useRef<number | null>(null);
+
+  const showBottomToast = useCallback((message: string) => {
+    setBottomToast(message);
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setBottomToast(null);
+      toastTimerRef.current = null;
+    }, 5500);
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SPB_ERA_KEY, spbEraMode);
+    } catch {
+      // ignore
+    }
+  }, [spbEraMode]);
+
   useEffect(() => {
     return () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
       activeAudioRef.current?.pause();
       for (const entry of audioCacheRef.current.values()) {
         URL.revokeObjectURL(entry.objectUrl);
@@ -178,8 +213,9 @@ export default function App() {
         rateOffsetPercent,
         spbClassicShchEnabled,
         latinMode,
+        spbEraMode,
       ),
-    [currentBundle, genders, rateOffsetPercent, spbClassicShchEnabled, latinMode],
+    [currentBundle, genders, rateOffsetPercent, spbClassicShchEnabled, latinMode, spbEraMode],
   );
 
   const isBatchSecondary = useMemo(
@@ -223,7 +259,7 @@ export default function App() {
 
   const getOrFetchEdgeEntry = useCallback(
     async (text: string, voice: string): Promise<CachedAudioEntry> => {
-      const key = `${voice}::${text}`;
+      const key = makeEdgeCacheKey(voice, text);
       const existing = audioCacheRef.current.get(key);
       if (existing) return existing;
 
@@ -240,7 +276,7 @@ export default function App() {
 
   const playAudioUrl = useCallback(
     (objectUrl: string, rate: number, seqId: number): Promise<void> =>
-      new Promise((resolve) => {
+      new Promise((resolve, reject) => {
         if (playbackSeqRef.current !== seqId) {
           resolve();
           return;
@@ -249,16 +285,33 @@ export default function App() {
         applyPlaybackRateWithPitchPreservation(audio, rate);
         activeAudioRef.current = audio;
 
-        const finish = () => {
+        const guardTimer = window.setTimeout(() => {
+          if (activeAudioRef.current === audio) {
+            audio.pause();
+            activeAudioRef.current = null;
+          }
+          reject(new Error('Audio playback timeout (25s)'));
+        }, 25000);
+
+        const cleanup = () => {
+          window.clearTimeout(guardTimer);
           if (activeAudioRef.current === audio) {
             activeAudioRef.current = null;
           }
-          resolve();
         };
 
-        audio.onended = finish;
-        audio.onerror = finish;
-        audio.play().catch(finish);
+        audio.onended = () => {
+          cleanup();
+          resolve();
+        };
+        audio.onerror = () => {
+          cleanup();
+          reject(new Error(`Audio error code=${audio.error?.code ?? 'unknown'}`));
+        };
+        audio.play().catch((err) => {
+          cleanup();
+          reject(err instanceof Error ? err : new Error(String(err)));
+        });
       }),
     [],
   );
@@ -283,6 +336,12 @@ export default function App() {
     [],
   );
 
+  /**
+   * 3-stage zero-mute recovery chain:
+   * 1) Edge TTS with P2G edgeTtsInputText (pure HTMLAudioElement, preservesPitch=true, <=1.00x)
+   * 2) On failure, 1 automatic Edge TTS retry with raw displayText
+   * 3) Only if both Edge TTS attempts fail, fall back to system TTS AND show real HTTP/error reason in bottom toast
+   */
   const speakPacketInternal = useCallback(
     async (packet: RenderedBlockPacket, seqId: number, recordHistory: boolean) => {
       if (playbackSeqRef.current !== seqId) return;
@@ -294,27 +353,59 @@ export default function App() {
       }
 
       if (edgeEnabled) {
+        // Stage 1: Edge TTS with P2G text
         try {
           setStatusNotice(`${packet.spec.id} Edge TTS 합성 중 (${packet.voice})...`);
           const entry = await getOrFetchEdgeEntry(packet.edgeTtsInputText, packet.voice);
           if (playbackSeqRef.current !== seqId) return;
-          setStatusNotice(`${packet.spec.id} 재생 중 (${packet.playbackRate.toFixed(2)}x)`);
+          setStatusNotice(`${packet.spec.id} 재생 중 (${packet.playbackRate.toFixed(2)}x · 원음)`);
           await playAudioUrl(entry.objectUrl, packet.playbackRate, seqId);
           return;
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          setStatusNotice(`${packet.spec.id} 워커 오류(${msg}) → 브라우저 폴백`);
+        } catch (err1) {
+          if (playbackSeqRef.current !== seqId) return;
+          const msg1 = err1 instanceof Error ? err1.message : String(err1);
+
+          // Stage 2: Automatic 1-time Edge TTS retry with displayText
+          if (packet.displayText && packet.displayText !== packet.edgeTtsInputText) {
+            try {
+              const retryNote = `[${packet.spec.id}] P2G 오류(${msg1}) → 원문 Edge TTS 1회 자동 재시도`;
+              setStatusNotice(retryNote);
+              showBottomToast(retryNote);
+              const retryEntry = await getOrFetchEdgeEntry(packet.displayText, packet.voice);
+              if (playbackSeqRef.current !== seqId) return;
+              await playAudioUrl(retryEntry.objectUrl, Math.min(packet.playbackRate, 1.0), seqId);
+              return;
+            } catch (err2) {
+              if (playbackSeqRef.current !== seqId) return;
+              const msg2 = err2 instanceof Error ? err2.message : String(err2);
+              const failMsg = `[${packet.spec.id}] Edge TTS 2회 실패 (${msg2}) → 시스템 TTS 폴백`;
+              setStatusNotice(failMsg);
+              showBottomToast(failMsg);
+            }
+          } else {
+            const failMsg = `[${packet.spec.id}] Edge TTS 실패 (${msg1}) → 시스템 TTS 폴백`;
+            setStatusNotice(failMsg);
+            showBottomToast(failMsg);
+          }
         }
       }
 
       if (playbackSeqRef.current !== seqId) return;
+      // Stage 3: Last-resort system TTS fallback
       await speakBrowserFallback(
         packet.displayText,
         packet.spec.fallbackLang,
-        packet.playbackRate,
+        Math.min(packet.playbackRate, 1.0),
       );
     },
-    [currentBundle, edgeEnabled, getOrFetchEdgeEntry, playAudioUrl, pushReviewHistory],
+    [
+      currentBundle,
+      edgeEnabled,
+      getOrFetchEdgeEntry,
+      playAudioUrl,
+      pushReviewHistory,
+      showBottomToast,
+    ],
   );
 
   const handlePlayPacket = useCallback(
@@ -372,8 +463,8 @@ export default function App() {
       stopPlayback();
       const seqId = playbackSeqRef.current;
       const adjustedRate = Math.min(
-        1.6,
-        Math.max(0.65, Number((rate * (1 + rateOffsetPercent / 100)).toFixed(2))),
+        1.0,
+        Math.max(0.75, Number((rate * (1 + rateOffsetPercent / 100)).toFixed(2))),
       );
       setActivePlayingLabel(label);
 
@@ -386,8 +477,11 @@ export default function App() {
             setStatusNotice(`${label} 재생 중 (${adjustedRate.toFixed(2)}x)`);
             await playAudioUrl(entry.objectUrl, adjustedRate, seqId);
             return;
-          } catch {
-            setStatusNotice(`${label} 오프라인 폴백 재생`);
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            const failNote = `${label} Edge TTS 오류(${msg}) → 시스템 TTS 폴백`;
+            setStatusNotice(failNote);
+            showBottomToast(failNote);
           }
         }
         if (playbackSeqRef.current !== seqId) return;
@@ -399,7 +493,14 @@ export default function App() {
         }
       });
     },
-    [edgeEnabled, getOrFetchEdgeEntry, playAudioUrl, rateOffsetPercent, stopPlayback],
+    [
+      edgeEnabled,
+      getOrFetchEdgeEntry,
+      playAudioUrl,
+      rateOffsetPercent,
+      showBottomToast,
+      stopPlayback,
+    ],
   );
 
   const handlePlayCustomExample = useCallback(
@@ -411,13 +512,17 @@ export default function App() {
       if (blockId === 'B3') {
         ttsText = goralskiDisplayToSlovakP2g(polishToGoralskiDisplay(rawText));
       } else if (blockId === 'B5') {
-        ttsText = toSpbEdgeTtsInput(applySpbLexiconDisplay(rawText), spbClassicShchEnabled);
+        ttsText = toSpbEdgeTtsInput(
+          applySpbLexiconDisplay(rawText, spbEraMode),
+          spbClassicShchEnabled,
+          spbEraMode,
+        );
       } else if (blockId === 'B6') {
         ttsText = normalizeGermanHochdeutsch(rawText);
       } else if (blockId === 'B7') {
-        ttsText = normalizeArabicMsa(rawText);
+        ttsText = buildArabicMsaPacket(rawText).edgeTtsInputText;
       } else if (blockId === 'B10') {
-        ttsText = devanagariToKannadaP2g(rawText);
+        ttsText = devanagariToKannadaP2g(rawText.replace(/उष्णं\s+रोटिका/g, 'उष्णा रोटिका'));
       } else if (blockId === 'B11') {
         ttsText = latinDisplayToItalianP2g(rawText, latinMode);
       } else if (blockId === 'B14') {
@@ -431,7 +536,7 @@ export default function App() {
         spec.defaultRate,
       );
     },
-    [genders, handlePlayAuxiliaryText, latinMode, spbClassicShchEnabled],
+    [genders, handlePlayAuxiliaryText, latinMode, spbClassicShchEnabled, spbEraMode],
   );
 
   const handleTranslateSubmit = useCallback(async () => {
@@ -448,6 +553,7 @@ export default function App() {
         rateOffsetPercent,
         spbClassicShchEnabled,
         latinMode,
+        spbEraMode,
       );
       const preview = newPackets[selectedBlockId]?.displayText ?? translated.englishUsText;
       pushReviewHistory(translated, selectedBlockId, preview);
@@ -465,6 +571,7 @@ export default function App() {
     rateOffsetPercent,
     selectedBlockId,
     spbClassicShchEnabled,
+    spbEraMode,
   ]);
 
   const handleTranslateAndSpeakLive = useCallback(
@@ -481,6 +588,7 @@ export default function App() {
           rateOffsetPercent,
           spbClassicShchEnabled,
           latinMode,
+          spbEraMode,
         );
         const targetPkt = newPackets[targetBlockId];
         if (targetPkt) {
@@ -507,7 +615,15 @@ export default function App() {
         setIsTranslating(false);
       }
     },
-    [genders, latinMode, rateOffsetPercent, spbClassicShchEnabled, speakPacketInternal, stopPlayback],
+    [
+      genders,
+      latinMode,
+      rateOffsetPercent,
+      spbClassicShchEnabled,
+      spbEraMode,
+      speakPacketInternal,
+      stopPlayback,
+    ],
   );
 
   const handleToggleGender = useCallback((blockId: string) => {
@@ -536,6 +652,18 @@ export default function App() {
         next === 'classical'
           ? 'B11 라틴어: 고전 라틴어(Classical Restored) P2G 모드'
           : 'B11 라틴어: 교회 라틴어(Ecclesiastical) P2G 모드',
+      );
+      return next;
+    });
+  }, []);
+
+  const handleToggleSpbEraMode = useCallback(() => {
+    setSpbEraMode((prev) => {
+      const next: SpbDialectEra = prev === 'classic1920' ? 'modernSpb' : 'classic1920';
+      setStatusNotice(
+        next === 'classic1920'
+          ? 'B5 상트페테르부르크: 🏛️ 1920 고전 SPb 방언 (23세 ♀ 원음 · 0.98x)'
+          : 'B5 상트페테르부르크: 🏙️ 현대 SPb 방언 (23세 ♀ 원음 · 0.98x)',
       );
       return next;
     });
@@ -699,6 +827,7 @@ export default function App() {
               filterMode={filterMode}
               showP2gDebug={showP2gDebug}
               latinMode={latinMode}
+              spbEraMode={spbEraMode}
               spbClassicShchEnabled={spbClassicShchEnabled}
               interBlockSilenceMs={interBlockSilenceMs}
               cachedBlockIds={cacheStats.cachedBlocks}
@@ -709,6 +838,7 @@ export default function App() {
               onChangeFilter={setFilterMode}
               onToggleP2gDebug={() => setShowP2gDebug((v) => !v)}
               onToggleLatinMode={handleToggleLatinMode}
+              onToggleSpbEraMode={handleToggleSpbEraMode}
               onToggleSpbClassicShch={() => setSpbClassicShchEnabled((v) => !v)}
               onSelectAndPlay={handleSelectAndPlay}
               onPlayPacket={handlePlayPacket}
@@ -743,6 +873,7 @@ export default function App() {
               currentBundle={currentBundle}
               packets={packets}
               genders={genders}
+              spbEraMode={spbEraMode}
               spbClassicShchEnabled={spbClassicShchEnabled}
               latinMode={latinMode}
               onSelectBlock={setSelectedBlockId}
@@ -783,6 +914,7 @@ export default function App() {
                   rateOffsetPercent,
                   spbClassicShchEnabled,
                   latinMode,
+                  spbEraMode,
                 );
                 const pkt = rebuilt[entry.selectedBlockId];
                 if (pkt) {
@@ -819,6 +951,7 @@ export default function App() {
               workerUrl={workerUrl}
               genders={genders}
               packets={packets}
+              spbEraMode={spbEraMode}
               spbClassicShchEnabled={spbClassicShchEnabled}
               latinMode={latinMode}
               interBlockSilenceMs={interBlockSilenceMs}
@@ -832,6 +965,7 @@ export default function App() {
                 setStatusNotice(`워커 주소 저장됨: ${normalized}`);
               }}
               onToggleGender={handleToggleGender}
+              onToggleSpbEraMode={handleToggleSpbEraMode}
               onToggleSpbClassicShch={() => setSpbClassicShchEnabled((v) => !v)}
               onToggleLatinMode={handleToggleLatinMode}
               onPlayPacket={handlePlayPacket}
@@ -862,6 +996,20 @@ export default function App() {
           );
         })}
       </nav>
+
+      {bottomToast && (
+        <div className="mds-bottom-toast" role="status" aria-live="polite">
+          <span>⚠️ {bottomToast}</span>
+          <button
+            type="button"
+            className="mds-toast-close"
+            onClick={() => setBottomToast(null)}
+            aria-label="오류 토스트 닫기"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       <SpeedGapModal
         open={showSpeedGapModal}

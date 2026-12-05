@@ -1,13 +1,13 @@
 package com.example.domain
 
 /**
- * Pure Kotlin B5 Saint Petersburg Russian P2G engine (zero Android API dependencies).
+ * Pure Kotlin B5 1920s Classical Saint Petersburg Russian P2G engine (zero Android API dependencies).
  *
- * Implements Section 3.2:
- * - Stage 1 (Display + TTS): Petersburg regional lexicon (парадная, поребрик, шаверма, бадлон, пышка, греча, кура, булка, стёрка, сосуля).
- * - Stage 2 (TTS-only P2G): Moscow exception dictionary bypass (чн->чьн, жж/зж hard geminate, дождь->дошть, optional classic щ->шчь).
+ * - Stage 1 (Display): 1920s Petersburg regional lexicon + gender agreement + classic register (нынче, весьма, точно).
+ * - Stage 2 (TTS-only P2G): Safe hyphen bypass (ч-н, never illegal Cyrillic soft-sign clusters), hardened geminates (жж/зж),
+ *   дождь->дошть, classical 2-stage щ->шч, and crisp phrasing pauses.
  * - Strictly forbids northern dialect okan'ye (оканье).
- * - Stage 3: Prosody rate="+7%", pitch="-2%" with ru-RU-DmitryNeural primary.
+ * - Stage 3: Pure young female native voice ru-RU-SvetlanaNeural (0.98x, pitch 1.0f, zero voice aging).
  */
 object SpbRussianP2gEngine {
 
@@ -84,27 +84,28 @@ object SpbRussianP2gEngine {
         cyrillicWord("сосульки") to "сосули"
     )
 
-    // Stage 2: TTS-only stem-based Moscow orthoepy bypass (covers all 6 case inflections, never shown in UI)
+    // Stage 2: Edge-TTS-safe hyphen bypass (zero forbidden soft-sign clusters, covers all 6 cases, never shown in UI)
     private val SPB_TTS_ORTHOEPY_PATCHES: List<Pair<Regex, String>> = listOf(
-        // чн -> [tɕn] forced preservation across all inflections (булочная, булочной, булочную, булочных...)
-        Regex("булочн", RegexOption.IGNORE_CASE) to "булочьн",
-        Regex("прачечн", RegexOption.IGNORE_CASE) to "прачечьн",
-        Regex("пышечн", RegexOption.IGNORE_CASE) to "пышечьн",
-        Regex("коричнев", RegexOption.IGNORE_CASE) to "коричьнев",
-        Regex("яичниц", RegexOption.IGNORE_CASE) to "яичьниц",
-        Regex("скворечн", RegexOption.IGNORE_CASE) to "скворечьн",
-        Regex("горчичн", RegexOption.IGNORE_CASE) to "горчичьн",
-        Regex("сливочн", RegexOption.IGNORE_CASE) to "сливочьн",
-        Regex("молочн", RegexOption.IGNORE_CASE) to "молочьн",
-        Regex("скучн", RegexOption.IGNORE_CASE) to "скучьн",
-        Regex("порядочн", RegexOption.IGNORE_CASE) to "порядочьн",
-        Regex("копеечн", RegexOption.IGNORE_CASE) to "копеечьн",
-        Regex("конечн", RegexOption.IGNORE_CASE) to "конечьн",
+        Regex("булочн", RegexOption.IGNORE_CASE) to "булоч-н",
+        Regex("прачечн", RegexOption.IGNORE_CASE) to "прачеч-н",
+        Regex("пышечн", RegexOption.IGNORE_CASE) to "пышеч-н",
+        Regex("коричнев", RegexOption.IGNORE_CASE) to "корич-нев",
+        Regex("яичниц", RegexOption.IGNORE_CASE) to "яич-ниц",
+        Regex("скворечн", RegexOption.IGNORE_CASE) to "сквореч-н",
+        Regex("горчичн", RegexOption.IGNORE_CASE) to "горчич-н",
+        Regex("сливочн", RegexOption.IGNORE_CASE) to "сливоч-н",
+        Regex("молочн", RegexOption.IGNORE_CASE) to "молоч-н",
+        Regex("скучн", RegexOption.IGNORE_CASE) to "скуч-н",
+        Regex("порядочн", RegexOption.IGNORE_CASE) to "порядоч-н",
+        Regex("копеечн", RegexOption.IGNORE_CASE) to "копееч-н",
+        Regex("точн", RegexOption.IGNORE_CASE) to "точ-н",
+        Regex("конечн", RegexOption.IGNORE_CASE) to "конеч-н",
         // жж / зж hard geminate [ʐː]
-        Regex("дрожжи", RegexOption.IGNORE_CASE) to "дрожжы",
-        Regex("позже", RegexOption.IGNORE_CASE) to "пожжэ",
-        Regex("вожжи", RegexOption.IGNORE_CASE) to "вожжы",
-        Regex("визжать", RegexOption.IGNORE_CASE) to "вижжать",
+        Regex("дрожжи", RegexOption.IGNORE_CASE) to "дрож-жы",
+        Regex("позже", RegexOption.IGNORE_CASE) to "пож-жэ",
+        Regex("вожжи", RegexOption.IGNORE_CASE) to "вож-жы",
+        Regex("приезжать", RegexOption.IGNORE_CASE) to "приез-жать",
+        Regex("визжать", RegexOption.IGNORE_CASE) to "виз-жать",
         // дождь / дожди hardening
         cyrillicWord("дождь") to "дошть",
         cyrillicWord("дожди") to "дож-ди",
@@ -112,11 +113,17 @@ object SpbRussianP2gEngine {
         cyrillicWord("дождём") to "дож-дём"
     )
 
+    private val CLASSIC_1920_LEXICAL_PAIRS: List<Pair<Regex, String>> = listOf(
+        cyrillicWord("сейчас") to "нынче",
+        cyrillicWord("очень") to "весьма",
+        cyrillicWord("словно") to "точно"
+    )
+
     /**
-     * Stage 1: Applies Petersburg lexicon with automatic grammatical gender agreement
+     * Stage 1: Applies 1920s Petersburg lexicon with automatic grammatical gender agreement
      * (e.g., тёплый батон -> тёплая булка, чёрная водолазка -> чёрный бадлон).
      */
-    fun applySpbLexiconDisplay(standardRussian: String): String {
+    fun applySpbLexiconDisplay(standardRussian: String, classic1920: Boolean = true): String {
         if (standardRussian.isBlank()) return ""
         var out = standardRussian
 
@@ -137,16 +144,24 @@ object SpbRussianP2gEngine {
                 preserveCase(match.value, replacement)
             }
         }
+        if (classic1920) {
+            for ((regex, replacement) in CLASSIC_1920_LEXICAL_PAIRS) {
+                out = regex.replace(out) { match ->
+                    preserveCase(match.value, replacement)
+                }
+            }
+        }
         return out
     }
 
     /**
-     * Stage 2: Converts SPb displayText into Edge TTS orthoepy-patched input text.
+     * Stage 2: Converts SPb displayText into Edge TTS safe hyphen-patched input text.
      * Never expose to UI display cards. Never applies northern okan'ye.
      */
     fun toSpbEdgeTtsInput(
         spbDisplayText: String,
-        classicLeningradShchEnabled: Boolean = false
+        classicLeningradShchEnabled: Boolean = true,
+        classic1920Cadence: Boolean = true
     ): String {
         if (spbDisplayText.isBlank()) return ""
         var tts = spbDisplayText
@@ -156,9 +171,13 @@ object SpbRussianP2gEngine {
             }
         }
         if (classicLeningradShchEnabled) {
-            tts = tts.replace("Щ", "Шчь").replace("щ", "шчь")
+            tts = tts.replace("Щ", "Шч").replace("щ", "шч")
         }
-        return tts
+        if (classic1920Cadence) {
+            tts = Regex("^(Нынче|Сейчас)\\s+(?![,.:;!?])").replace(tts, "$1, ")
+            tts = Regex("(?<!,)\\s+(весьма\\s+[А-ЯЁа-яё]+)", RegexOption.IGNORE_CASE).replace(tts, ", $1")
+        }
+        return tts.replace(Regex("\u0447\u044c\u043d", RegexOption.IGNORE_CASE), "ч-н")
     }
 
     fun generateApproximateIpa(spbDisplayText: String, classicShch: Boolean = false): String {

@@ -7,6 +7,7 @@ import {
   type RenderedBlockPacket,
 } from '../engine/mdsSpecs';
 import type { LatinPronunciationMode } from '../engine/latinItalianP2gEngine';
+import type { SpbDialectEra } from '../engine/spb1920DialectP2gEngine';
 import { MasterLed16Deck } from '../components/MasterLed16Deck';
 
 interface LanguageEngineTabProps {
@@ -20,6 +21,7 @@ interface LanguageEngineTabProps {
   filterMode: BlockFilterMode;
   showP2gDebug: boolean;
   latinMode: LatinPronunciationMode;
+  spbEraMode: SpbDialectEra;
   spbClassicShchEnabled: boolean;
   interBlockSilenceMs: number;
   cachedBlockIds: Set<string>;
@@ -30,6 +32,7 @@ interface LanguageEngineTabProps {
   onChangeFilter: (mode: BlockFilterMode) => void;
   onToggleP2gDebug: () => void;
   onToggleLatinMode: () => void;
+  onToggleSpbEraMode: () => void;
   onToggleSpbClassicShch: () => void;
   onSelectAndPlay: (blockId: string) => void;
   onPlayPacket: (blockId: string) => void;
@@ -50,6 +53,7 @@ export function LanguageEngineTab({
   filterMode,
   showP2gDebug,
   latinMode,
+  spbEraMode,
   spbClassicShchEnabled,
   interBlockSilenceMs,
   cachedBlockIds,
@@ -60,6 +64,7 @@ export function LanguageEngineTab({
   onChangeFilter,
   onToggleP2gDebug,
   onToggleLatinMode,
+  onToggleSpbEraMode,
   onToggleSpbClassicShch,
   onSelectAndPlay,
   onPlayPacket,
@@ -76,12 +81,17 @@ export function LanguageEngineTab({
 
   const getP2gBoxLabel = (blockId: string): string => {
     if (blockId === 'B3') return 'sk-SK Edge TTS P2G 입력 (UI 폴란드 문자 유지):';
-    if (blockId === 'B5') return 'SPb 정서법 Edge TTS 입력 (어간 чьн 보존):';
+    if (blockId === 'B5') {
+      return spbEraMode === 'classic1920'
+        ? '1920 고전 SPb Edge P2G (안전 ч-н / шч / 경음 · 23세 ♀ 원음):'
+        : '현대 SPb Edge P2G (안전 ч-н · 23세 원음):';
+    }
+    if (blockId === 'B7') return 'ar-SA 어말 탄윈-파타 → نْ P2G 입력 (UI 정서법 جِدًّا 유지):';
     if (blockId === 'B10') return 'kn-IN 칸나다(+0x0380) 1:1 P2G 입력 (슈와 탈락 0%):';
     if (blockId === 'B11') {
       return latinMode === 'classical'
-        ? 'it-IT 고전 라틴어(Classical) P2G 입력:'
-        : 'it-IT 교회 라틴어(Ecclesiastical) P2G 입력:';
+        ? 'it-IT 고전 라틴어(Classical · sùnt 보호) P2G 입력:'
+        : 'it-IT 교회 라틴어(Ecclesiastical · sùnt 보호) P2G 입력:';
     }
     return 'Edge TTS P2G 입력:';
   };
@@ -293,15 +303,26 @@ export function LanguageEngineTab({
                     </button>
                   )}
                   {spec.id === 'B5' && (
-                    <button
-                      type="button"
-                      className="mds-mini-btn"
-                      style={{ backgroundColor: spbClassicShchEnabled ? '#A2D2FF' : '#EDE0D4' }}
-                      onClick={onToggleSpbClassicShch}
-                      aria-label="SPb 고전 щ 발음 토글"
-                    >
-                      щ:{spbClassicShchEnabled ? 'ON' : 'OFF'}
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        className="mds-mini-btn"
+                        style={{ backgroundColor: spbEraMode === 'classic1920' ? '#A2D2FF' : '#D6E6F2' }}
+                        onClick={onToggleSpbEraMode}
+                        aria-label="SPb 1920 고전 방언과 현대 방언 전환"
+                      >
+                        {spbEraMode === 'classic1920' ? '🏛️ 1920 고전 SPb (기본)' : '🏙️ 현대 SPb'}
+                      </button>
+                      <button
+                        type="button"
+                        className="mds-mini-btn"
+                        style={{ backgroundColor: spbClassicShchEnabled ? '#A2D2FF' : '#EDE0D4' }}
+                        onClick={onToggleSpbClassicShch}
+                        aria-label="SPb 고전 щ→шч 발음 토글"
+                      >
+                        щ→шч:{spbClassicShchEnabled ? 'ON' : 'OFF'}
+                      </button>
+                    </>
                   )}
                   <button
                     type="button"

@@ -6,12 +6,14 @@ import {
   type RenderedBlockPacket,
 } from '../engine/mdsSpecs';
 import type { LatinPronunciationMode } from '../engine/latinItalianP2gEngine';
+import type { SpbDialectEra } from '../engine/spb1920DialectP2gEngine';
 import { pingEdgeWorker, type WorkerPingResult } from '../engine/edgeAudioService';
 
 interface EdgeExportTabProps {
   workerUrl: string;
   genders: Record<string, GenderSlot>;
   packets: Record<string, RenderedBlockPacket>;
+  spbEraMode: SpbDialectEra;
   spbClassicShchEnabled: boolean;
   latinMode: LatinPronunciationMode;
   interBlockSilenceMs: number;
@@ -21,6 +23,7 @@ interface EdgeExportTabProps {
   exportProgressText: string;
   onSaveWorkerUrl: (url: string) => void;
   onToggleGender: (blockId: string) => void;
+  onToggleSpbEraMode: () => void;
   onToggleSpbClassicShch: () => void;
   onToggleLatinMode: () => void;
   onPlayPacket: (blockId: string) => void;
@@ -32,6 +35,7 @@ export function EdgeExportTab({
   workerUrl,
   genders,
   packets,
+  spbEraMode,
   spbClassicShchEnabled,
   latinMode,
   interBlockSilenceMs,
@@ -41,6 +45,7 @@ export function EdgeExportTab({
   exportProgressText,
   onSaveWorkerUrl,
   onToggleGender,
+  onToggleSpbEraMode,
   onToggleSpbClassicShch,
   onToggleLatinMode,
   onPlayPacket,
@@ -256,7 +261,7 @@ export function EdgeExportTab({
           <div>
             <h2 className="mds-section-title">16블록 전용 단일언어 화자 ID · 배속 규격표</h2>
             <p className="mds-helper-text">
-              B5 상트페테르부르크 고전 규범(щ→шчь), B11 라틴어 고전/교회 토글 및 16개 블록 1·2순위 화자를 실시간 제어합니다.
+              B5 1920 고전 SPb 방언(ч-н / щ→шч · 23세 ♀ 원음 0.98x), B11 라틴어 고전/교회 토글 및 16개 블록 1·2순위 화자를 실시간 제어합니다.
             </p>
           </div>
           <div className="mds-chip-row">
@@ -271,10 +276,18 @@ export function EdgeExportTab({
             <button
               type="button"
               className="mds-pastel-btn"
+              style={{ backgroundColor: spbEraMode === 'classic1920' ? '#A2D2FF' : '#D6E6F2' }}
+              onClick={onToggleSpbEraMode}
+            >
+              {spbEraMode === 'classic1920' ? '🏛️ 1920 고전 SPb (기본)' : '🏙️ 현대 SPb'}
+            </button>
+            <button
+              type="button"
+              className="mds-pastel-btn"
               style={{ backgroundColor: spbClassicShchEnabled ? '#A2D2FF' : '#EDE0D4' }}
               onClick={onToggleSpbClassicShch}
             >
-              B5 고전 щ→шчь: {spbClassicShchEnabled ? 'ON' : 'OFF (기본)'}
+              B5 고전 щ→шч: {spbClassicShchEnabled ? 'ON (기본)' : 'OFF'}
             </button>
           </div>
         </div>

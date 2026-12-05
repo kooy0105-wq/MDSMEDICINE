@@ -61,7 +61,9 @@ export function buildSanskritPacket(devanagariText: string): {
   displayText: string;
   edgeTtsInputText: string;
 } {
-  const displayText = sanitizeKannadaFromSanskritDisplay(devanagariText.trim());
+  const displayText = sanitizeKannadaFromSanskritDisplay(
+    devanagariText.trim().replace(/उष्णं\s+रोटिका/g, 'उष्णा रोटिका'),
+  );
   const edgeTtsInputText = devanagariToKannadaP2g(displayText);
   return { displayText, edgeTtsInputText };
 }

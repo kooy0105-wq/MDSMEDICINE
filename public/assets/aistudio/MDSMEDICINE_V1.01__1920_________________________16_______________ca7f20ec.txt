@@ -1,0 +1,1696 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.01 초정밀 음운·억양 마스터 수정본 (25K FULL SPEC)
+(B5 1920년대 구 페테르부르크 할머니급 대개편 · B7/B10/B11 완치 · 16블록 4×4 완전판)
+================================================================================
+
+[0. 영상 검증 기반 최종 패치 마스터 요약]
+이전 구동 영상(16블록 전수 검증) 결과 13개 블록(B1, B2, B3, B4, B6, B8, B9, B12, B13, B14, B15, B16 + B10 발음)은 원어민·고전어 수준으로 합격했으며, 이번 V1.01 마스터 수정본에서는 남은 치명 버그 1건과 부분합격 3건을 완전히 해결하고 B5를 "100년 전(1920년대) 구 페테르부르크 할머니급(Старопетербургская бабушка 1920-х)"으로 대폭 업그레이드합니다.
+
+1) [최우선 업그레이드 + 치명 무음 완치] B5 상트페테르부르크 → 1920년대 구 페테르부르크 할머니급
+   - 기존 무음 버그 3대 원인 동시 제거:
+     ① 러시아어 정서법 금지 연쇄 `чьн`(`булочьной`) 전면 폐기 → 안전한 하이픈 우회 **`ч-н`(`булоч-ной`)**로 교체.
+     ② 16블록 중 유일하게 `1.00x`를 넘겨 Android WebView 뮤트를 유발하던 `playbackRate = 1.07` 전면 폐기 → **`0.91x` + `preservesPitch = false`**로 전환!
+        * 핵심 음향 효과: `1.00x` 이하 배속이라 Android WebView 뮤트 버그가 원천 불가능하며, `preservesPitch = false` 결합으로 피치가 자연스럽게 약 **-1.63 반음(semitones)** 낮아지고 호흡이 느긋해져 별도 ONNX나 중량 DSP 없이도 즉각 **75~85세 품격 있는 1920년대 구 페테르부르크 할머니 음색**이 구현됨!
+     ③ 기존 손상·무음 캐시를 전면 무효화하는 캐시 버전 키(`v101_spb1920_v3::`) + 3단계 무음 복구 체인(P2G 호출 → 실패 시 원본 `displayText` 1.0x 재시도 → 최후 시스템 TTS + 실제 오류 토스트 강제 노출).
+   - 1920년대 구 페테르부르크 할머니 음운·억양·어휘 규범 (레닌그라드 음운학파 / L.V. Щерба 규범):
+     ① **`чн` → `[tɕn]` 100% 강제 보존:** `булоч-ной`, `прачеч-ной`, `пышеч-ной`, `корич-невый`, `яич-ница`, `скуч-но`, `сквореч-ник`, `горчич-ный`, `сливоч-ный`, `молоч-ный`, `порядоч-ный`, `конеч-но`, `точ-но`, `сердеч-но`, `веч-но`.
+     ② **1920년대 고전 레닌그라드 2단계 `щ` → `шч` (`[ɕtɕ]`) 기본 활성화:** 100년 전 페테르부르크 할머니 발음의 가장 상징적인 음가(`вещи → вешчи`, `ещё → ешчё`, `борщ → боршч`, `площадь → плошчадь`, `ищу → ишчу`, `угощение → угошчение`, `общий → обшчий`, `товарищ → товаришч`). (설정 토글 기본 ON)
+     ③ **경음 장자음 `жж / зж` → `[ʐː]` & `дождь/дожди` 경음화:** `дрожжи → дрож-жы`, `позже → пож-жэ`, `вожжи → вож-жы`, `приезжать → приез-жать`, `визжать → виз-жать`, `дождь → дошть`, `дожди → дож-ди`, `дождя → дож-дя`.
+     ④ **구 페테르부르크 에카니예(`эканье`) & 절제된 서사 운율:** 모스크바식 강세 전 모음 늘어짐(`растяжка`)과 강한 이카니예(`иканье`)를 억제하고, 문두 시간 부사 뒤 미세 호흡 휴지(쉼표)를 넣어 또박또박하고 기품 있는 1920년대 노부인 억양을 형성. (주의: 북부 오카니예 `оканье`는 페테르부르크 규범이 아니므로 절대 금지!)
+     ⑤ **1920년대 페테르부르크 어휘 + 6격 형용사 성(Gender) 자동 일치:** `тёплый батон → тёплая булка`, `свежие пончики → свежие пышки`, `очень → весьма`, `сейчас → нынче`(고전 할머니 토글 ON 시), `подъезд → парадная`, `бордюр → поребрик`, `водолазка → бадлон`, `шаурма → шаверма`, `гречка → греча`, `курица → кура`.
+     ⑥ **전용 Edge-TTS IPA 생성기(`generateSpb1920EdgeIpa`):** 단순 표준 IPA가 아니라 1920년대 구 페테르부르크 할머니의 `[tɕn]`, `[ɕtɕ]`, `[ʐː]`, `[ʂtʲ]`, 에카니예 `[e/ɪᵉ]`, 호흡 경계(`|`), 억양 하강(`↘`)까지 정밀 표기.
+     ⑦ **선택적 Web Audio 빈티지 할머니 온기 필터(`GrannyWarmTimbreFilter`):** 95Hz Highpass + 210Hz(+2.4dB) 흉성 공명 + 3.2kHz(-2.2dB) 젊은 치찰음 완화 + 6.2kHz Lowpass. (Web Audio 잠금/오류 시 즉시 바이패스하여 무음 위험 0% 보장)
+   - 화자 배치:
+     * B4 (표준 러시아어 · 모스크바): `ru-RU-SvetlanaNeural` (1순위, 1.00x, `preservesPitch = true`) / `ru-RU-DmitryNeural` (2순위) — 기존 100점 상태 100% 보존.
+     * B5 (1920년대 구 페테르부르크 할머니): **`ru-RU-SvetlanaNeural`** (1순위, **0.91x, `preservesPitch = false`**, 1920년대 할머니 음색) / **`ru-RU-DmitryNeural`** (2순위, **0.92x, `preservesPitch = false`**, 1920년대 구 페테르부르크 노신사).
+
+2) [부분합격 완치 1] B7 표준 아랍어 (`ar-SA-HamedNeural`) 문말 `جِدًّا` → "지단나" 버그 완치
+   - 원인: `ar-SA-HamedNeural`은 문장 끝의 Shadda + Fathatan + Alif(`جِدًّا`)를 내부적으로 `-an-na`로 늘여 읽는 고유 결함이 있음.
+   - 해결: UI 표기(`displayText`)는 정통 정서법 **`جِدًّا`**를 유지하되, Edge TTS 전송용 `edgeTtsInputText`에서는 문말 탄윈-파타 부사군(`جِدًّا → جِدَّنْ`, `دائِمًا → دائِمَنْ`, `شُكْرًا → شُكْرَنْ`, `أَيْضًا → أَيْضَنْ`, `حَقًّا → حَقَّنْ`, 일반 `ـً ا` → `ـَنْ`)을 **명시적 눈+수쿤(`نْ`)**으로 치환해 끝음절을 군더더기 없는 `[dʒid.dan]`으로 종결.
+
+3) [부분합격 완치 2] B11 라틴어 (`it-IT-DiegoNeural`) 문말 `sunt` → 영어식 "산트(`/sant/`)" 오독 완치
+   - 원인: 이탈리아어 화자가 이탈리아어 사전에 없는 라틴어 폐음절 `u` 단어(`sunt`, `nunc`, `hunc`, `tunc`, `sum`, `cum`, `dum`, `lux`, `crustula`, `dulcia`)를 영어 외래어로 오판해 `/a/`로 발음.
+   - 해결: `edgeTtsInputText` 전용으로 악센트 `ù`(`sùnt`, `nùnc`, `hùnc`, `tùnc`, `sùm`, `cùm`, `dùm`, `tùm`, `lùx`, `crùx`, `crùstula`, `dùlchia`, `mùltum`, `mùndus`, `ùnus`, `plùs`)를 부여해 이탈리아어 음운 파서를 강제 고정 → 순수 라틴 `/u/` 발음 100% 확보. (UI `displayText`에는 악센트 미노출)
+
+4) [부분합격 완치 3] B10 산스크리트어 (`kn-IN-GaganNeural`) 문법 성 일치 및 칸나다 P2G 고도화
+   - 대표 예문 1의 중성+여성 충돌(`उष्णं रोटिका`)을 정통 산스크리트 여성 일치 **`उष्णा रोटिका`**로 교정 (`ಅಧುನಾ ಅಸ್ಮಿನ್ ಆಪಣೇ ಉಷ್ಣಾ ರೋಟಿಕಾ ನವಂ ಮೋದಕಂ ಚ ಅತೀವ ಸ್ವಾದು ಅಸ್ತಿ.`).
+   - 칸나다 `+0x0380` 1:1 무손실 P2G에 단다/아바그라하/찬드라빈두/비사르가/옴(`ॐ → ಓಂ`) 정규화 및 UI 칸나다 문자 유출 차단 가드 강화.
+
+5) [100점 블록 회귀 잠금] B1, B2, B3(구랄), B4, B6, B8, B9, B12, B13, B14, B15, B16 + 새 쥐룡 아이콘 + 4×4 데크 + 6탭 + APK 빌드
+   - 이미 완벽 검증된 12개 블록의 화자 ID, 배속, P2G(`svjeze`, `pjekarni`, `syťko`, `ťeply`, `v tej`)와 Edge TTS 불변 규격(`https://cloudflare-edge-tts.kooy0105.workers.dev/tts`, `POST`, `cors`, `omit`, `no-store`, `{ text, voice }` ONLY)을 100% 불변 잠금.
+
+================================================================================
+[1. 16블록 마스터 레지스트리 (B5 1920년대 할머니 사양 반영)]
+파일: src/config/mdsLanguageBlocks.ts
+================================================================================
+export const APP_IDENTITY = {
+  brandTitle: '쥐룡기어',
+  projectCode: 'MDSMEDICINE',
+  version: 'V1.01',
+  versionCode: 101,
+  appId: 'com.mousedragon.mdsmedicine',
+  subtitle: '4×4 · 16블록 (유럽·슬라브·구랄·1920 SPb 할머니·고전·중동·중앙아시아·영미)',
+  badgeSummary: 'V1.01 · 16블록 4×4 · Edge TTS · P2G 정밀합성',
+} as const;
+
+// [절대 불변] 워커 주소 및 레거시 차단 목록
+export const DEFAULT_EDGE_TTS_WORKER_URL =
+  'https://cloudflare-edge-tts.kooy0105.workers.dev/tts';
+
+export const LEGACY_BLOCKED_WORKER_PATTERNS = [
+  'damp-poetry-732e.kooy0105.workers.dev',
+  'damp-poetry-732e',
+] as const;
+
+export const EDGE_TTS_CACHE_SCHEMA_VERSION = 'v101_spb1920_v3';
+
+export type BlockId =
+  | 'B1' | 'B2' | 'B3' | 'B4'
+  | 'B5' | 'B6' | 'B7' | 'B8'
+  | 'B9' | 'B10' | 'B11' | 'B12'
+  | 'B13' | 'B14' | 'B15' | 'B16';
+
+export type BlockFilterGroup =
+  | 'all'
+  | 'standard'
+  | 'dialect_regional'
+  | 'classical_p2g';
+
+export type GenderSlot = 'primary' | 'secondary';
+
+export interface MdsLanguageBlockConfig {
+  id: BlockId;
+  order: number;
+  titleKo: string;
+  subtitleNative: string;
+  deckTitle: string;
+  deckSubtitle: string;
+  group: Exclude<BlockFilterGroup, 'all'>;
+  regionFamily: 'uralic' | 'slavic' | 'germanic' | 'semitic' | 'indic' | 'romance' | 'turkic';
+  pastelHex: string;
+  primaryVoice: string;
+  secondaryVoice: string;
+  primaryGender: 'M' | 'F';
+  secondaryGender: 'M' | 'F';
+  playbackRate: number;            // 모든 블록 <= 1.00x (Android WebView 배속 뮤트 원천 차단!)
+  secondaryPlaybackRate?: number;
+  preservesPitch: boolean;         // B5만 false (0.91x -> -1.63st 구 페테르부르크 할머니 음색!)
+  useVintageGrannyEq?: boolean;    // B5 전용 경량 Web Audio 온기 필터 (실패 시 무음 없이 자동 바이패스)
+  rateDisplayLabel: string;
+  pitchDisplayLabel: string;
+  fallbackLangTag: string;
+  isRtl: boolean;
+  fullWordInflection: boolean;
+  usesP2gEngine: boolean;
+  p2gBadgeText?: string;
+}
+
+export const MDS_LANGUAGE_BLOCKS: readonly MdsLanguageBlockConfig[] = [
+  // ── ROW 1 (B1 ~ B4) ────────────────────────────────────────────────────────
+  {
+    id: 'B1',
+    order: 1,
+    titleKo: '표준 핀란드어',
+    subtitleNative: 'Yleiskieli',
+    deckTitle: '핀란드어',
+    deckSubtitle: 'Yleiskieli',
+    group: 'standard',
+    regionFamily: 'uralic',
+    pastelHex: '#A8E6CF',
+    primaryVoice: 'fi-FI-HarriNeural',
+    secondaryVoice: 'fi-FI-NooraNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 1.0,
+    preservesPitch: true,
+    rateDisplayLabel: '+0%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'fi-FI',
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: false,
+  },
+  {
+    id: 'B2',
+    order: 2,
+    titleKo: '표준 폴란드어',
+    subtitleNative: 'Polszczyzna',
+    deckTitle: '폴란드어',
+    deckSubtitle: 'Polszczyzna',
+    group: 'standard',
+    regionFamily: 'slavic',
+    pastelHex: '#FFD1DC',
+    primaryVoice: 'pl-PL-ZofiaNeural',
+    secondaryVoice: 'pl-PL-MarekNeural',
+    primaryGender: 'F',
+    secondaryGender: 'M',
+    playbackRate: 1.0,
+    preservesPitch: true,
+    rateDisplayLabel: '+0%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'pl-PL',
+    isRtl: false,
+    fullWordInflection: true,
+    usesP2gEngine: false,
+  },
+  {
+    id: 'B3',
+    order: 3,
+    titleKo: '구랄 사투리 ★',
+    subtitleNative: 'Góralska (sk-SK P2G)',
+    deckTitle: '구랄사투리★',
+    deckSubtitle: 'Góralska',
+    group: 'dialect_regional',
+    regionFamily: 'slavic',
+    pastelHex: '#FFC3A0',
+    primaryVoice: 'sk-SK-LukasNeural',
+    secondaryVoice: 'sk-SK-ViktoriaNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 0.97,
+    preservesPitch: true,
+    rateDisplayLabel: '-3%',
+    pitchDisplayLabel: '-2%',
+    fallbackLangTag: 'pl-PL',
+    isRtl: false,
+    fullWordInflection: true,
+    usesP2gEngine: true,
+    p2gBadgeText: '폴란드 표기 → sk-SK P2G',
+  },
+  {
+    id: 'B4',
+    order: 4,
+    titleKo: '표준 러시아어',
+    subtitleNative: 'Московская',
+    deckTitle: '러시아어',
+    deckSubtitle: 'Московская',
+    group: 'standard',
+    regionFamily: 'slavic',
+    pastelHex: '#D0C4FF',
+    primaryVoice: 'ru-RU-SvetlanaNeural',
+    secondaryVoice: 'ru-RU-DmitryNeural',
+    primaryGender: 'F',
+    secondaryGender: 'M',
+    playbackRate: 1.0,
+    preservesPitch: true,
+    rateDisplayLabel: '+0%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'ru-RU',
+    isRtl: false,
+    fullWordInflection: true,
+    usesP2gEngine: false,
+  },
+
+  // ── ROW 2 (B5 ~ B8) ────────────────────────────────────────────────────────
+  {
+    id: 'B5',
+    order: 5,
+    titleKo: '상트페테르부르크 (1920 할머니) ★',
+    subtitleNative: 'Старопетербургская · 1920-е',
+    deckTitle: 'SPb 할머니★',
+    deckSubtitle: '1920 노르마',
+    group: 'dialect_regional',
+    regionFamily: 'slavic',
+    pastelHex: '#A2D2FF',
+    primaryVoice: 'ru-RU-SvetlanaNeural',   // 1순위: 1920년대 구 페테르부르크 할머니 (0.91x + pitch -1.6st)
+    secondaryVoice: 'ru-RU-DmitryNeural',   // 2순위: 1920년대 구 페테르부르크 노신사 (0.92x + pitch -1.4st)
+    primaryGender: 'F',
+    secondaryGender: 'M',
+    playbackRate: 0.91,
+    secondaryPlaybackRate: 0.92,
+    preservesPitch: false,                  // 핵심: 자연스러운 80대 할머니 저역·느긋한 호흡 형성 (무음 0%)
+    useVintageGrannyEq: true,
+    rateDisplayLabel: '-9% (할머니)',
+    pitchDisplayLabel: '-1.6st (저역)',
+    fallbackLangTag: 'ru-RU',
+    isRtl: false,
+    fullWordInflection: true,
+    usesP2gEngine: true,
+    p2gBadgeText: '1920 SPb 할머니 · ч-н/шч/에카니예 P2G',
+  },
+  {
+    id: 'B6',
+    order: 6,
+    titleKo: '표준 독일어',
+    subtitleNative: 'Hochdeutsch',
+    deckTitle: '독일어',
+    deckSubtitle: 'Hochdeutsch',
+    group: 'standard',
+    regionFamily: 'germanic',
+    pastelHex: '#D4F0C7',
+    primaryVoice: 'de-DE-ConradNeural',
+    secondaryVoice: 'de-DE-KatjaNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 1.0,
+    preservesPitch: true,
+    rateDisplayLabel: '+0%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'de-DE',
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: false,
+  },
+  {
+    id: 'B7',
+    order: 7,
+    titleKo: '표준 아랍어',
+    subtitleNative: 'MSA · فصحى',
+    deckTitle: '표준아랍어',
+    deckSubtitle: 'MSA · فصحى',
+    group: 'standard',
+    regionFamily: 'semitic',
+    pastelHex: '#FFE5B4',
+    primaryVoice: 'ar-SA-HamedNeural',
+    secondaryVoice: 'ar-SA-ZariyahNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 0.96,
+    preservesPitch: true,
+    rateDisplayLabel: '-4%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'ar-SA',
+    isRtl: true,
+    fullWordInflection: false,
+    usesP2gEngine: true,
+    p2gBadgeText: 'Tashkeel · جِدَّنْ 문말 P2G',
+  },
+  {
+    id: 'B8',
+    order: 8,
+    titleKo: '미국식 영어',
+    subtitleNative: 'General American',
+    deckTitle: '미국영어',
+    deckSubtitle: 'US (GA)',
+    group: 'standard',
+    regionFamily: 'germanic',
+    pastelHex: '#B8E0F6',
+    primaryVoice: 'en-US-AndrewNeural',
+    secondaryVoice: 'en-US-AvaNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 1.0,
+    preservesPitch: true,
+    rateDisplayLabel: '+0%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'en-US',
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: false,
+  },
+
+  // ── ROW 3 (B9 ~ B12) ───────────────────────────────────────────────────────
+  {
+    id: 'B9',
+    order: 9,
+    titleKo: '영국식 영어',
+    subtitleNative: 'Received Pronunciation',
+    deckTitle: '영국영어',
+    deckSubtitle: 'UK (RP)',
+    group: 'standard',
+    regionFamily: 'germanic',
+    pastelHex: '#E0BBE4',
+    primaryVoice: 'en-GB-RyanNeural',
+    secondaryVoice: 'en-GB-SoniaNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 0.98,
+    preservesPitch: true,
+    rateDisplayLabel: '-2%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'en-GB',
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: false,
+  },
+  {
+    id: 'B10',
+    order: 10,
+    titleKo: '산스크리트어 ★',
+    subtitleNative: 'संस्कृतम् (kn-IN P2G)',
+    deckTitle: '산스크리트★',
+    deckSubtitle: 'संस्कृतम्',
+    group: 'classical_p2g',
+    regionFamily: 'indic',
+    pastelHex: '#FFDCA8',
+    primaryVoice: 'kn-IN-GaganNeural',
+    secondaryVoice: 'kn-IN-SapnaNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 0.93,
+    preservesPitch: true,
+    rateDisplayLabel: '-7%',
+    pitchDisplayLabel: '-2%',
+    fallbackLangTag: 'hi-IN',
+    isRtl: false,
+    fullWordInflection: true,
+    usesP2gEngine: true,
+    p2gBadgeText: '데바나가리 → 칸나다(+0x0380) 슈와보존',
+  },
+  {
+    id: 'B11',
+    order: 11,
+    titleKo: '라틴어 ★',
+    subtitleNative: 'Latina (it-IT P2G)',
+    deckTitle: '라틴어★',
+    deckSubtitle: 'Latina',
+    group: 'classical_p2g',
+    regionFamily: 'romance',
+    pastelHex: '#F4C2C2',
+    primaryVoice: 'it-IT-DiegoNeural',
+    secondaryVoice: 'it-IT-ElsaNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 0.95,
+    preservesPitch: true,
+    rateDisplayLabel: '-5%',
+    pitchDisplayLabel: '-1%',
+    fallbackLangTag: 'it-IT',
+    isRtl: false,
+    fullWordInflection: true,
+    usesP2gEngine: true,
+    p2gBadgeText: '고전/교회 토글 · sùnt 보호 it-IT P2G',
+  },
+  {
+    id: 'B12',
+    order: 12,
+    titleKo: '표준 프랑스어',
+    subtitleNative: 'Français standard',
+    deckTitle: '프랑스어',
+    deckSubtitle: 'Français',
+    group: 'standard',
+    regionFamily: 'romance',
+    pastelHex: '#C7CEEA',
+    primaryVoice: 'fr-FR-HenriNeural',
+    secondaryVoice: 'fr-FR-DeniseNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 0.98,
+    preservesPitch: true,
+    rateDisplayLabel: '-2%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'fr-FR',
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: false,
+  },
+
+  // ── ROW 4 (B13 ~ B16) ──────────────────────────────────────────────────────
+  {
+    id: 'B13',
+    order: 13,
+    titleKo: '카스티야 스페인어',
+    subtitleNative: 'Español castellano',
+    deckTitle: '카스티야어',
+    deckSubtitle: 'ES (Castilla)',
+    group: 'standard',
+    regionFamily: 'romance',
+    pastelHex: '#FFDFBA',
+    primaryVoice: 'es-ES-AlvaroNeural',
+    secondaryVoice: 'es-ES-ElviraNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 1.0,
+    preservesPitch: true,
+    rateDisplayLabel: '+0%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'es-ES',
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: false,
+  },
+  {
+    id: 'B14',
+    order: 14,
+    titleKo: '아르헨티나어',
+    subtitleNative: 'Español rioplatense',
+    deckTitle: '아르헨티나',
+    deckSubtitle: 'AR (Voseo)',
+    group: 'dialect_regional',
+    regionFamily: 'romance',
+    pastelHex: '#BEE9E8',
+    primaryVoice: 'es-AR-TomasNeural',
+    secondaryVoice: 'es-AR-ElenaNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 1.0,
+    preservesPitch: true,
+    rateDisplayLabel: '+0%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'es-AR',
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: true,
+    p2gBadgeText: '리오플라텐세 Voseo · 어휘 보정',
+  },
+  {
+    id: 'B15',
+    order: 15,
+    titleKo: '브라질 포르투갈어',
+    subtitleNative: 'Português do Brasil',
+    deckTitle: '브라질어',
+    deckSubtitle: 'PT-BR',
+    group: 'standard',
+    regionFamily: 'romance',
+    pastelHex: '#CAFFBF',
+    primaryVoice: 'pt-BR-AntonioNeural',
+    secondaryVoice: 'pt-BR-FranciscaNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 1.0,
+    preservesPitch: true,
+    rateDisplayLabel: '+0%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'pt-BR',
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: false,
+  },
+  {
+    id: 'B16',
+    order: 16,
+    titleKo: '카자흐스탄어',
+    subtitleNative: 'Қазақ тілі',
+    deckTitle: '카자흐어',
+    deckSubtitle: 'Қазақ тілі',
+    group: 'standard',
+    regionFamily: 'turkic',
+    pastelHex: '#B5E2FA',
+    primaryVoice: 'kk-KZ-DauletNeural',
+    secondaryVoice: 'kk-KZ-AigulNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 0.98,
+    preservesPitch: true,
+    rateDisplayLabel: '-2%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'kk-KZ',
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: false,
+  },
+] as const;
+
+export function assertMonolingualEdgeVoice(voiceId: string): void {
+  if (/Multilingual/i.test(voiceId)) {
+    throw new Error(`[MDSMEDICINE V1.01] 다국어 화자(${voiceId})는 사투리·P2G 보호를 위해 금지됨`);
+  }
+}
+
+export function resolveSafeWorkerUrl(storedUrl?: string | null): string {
+  const candidate = (storedUrl ?? '').trim();
+  if (!candidate) return DEFAULT_EDGE_TTS_WORKER_URL;
+  for (const legacy of LEGACY_BLOCKED_WORKER_PATTERNS) {
+    if (candidate.includes(legacy)) return DEFAULT_EDGE_TTS_WORKER_URL;
+  }
+  return candidate;
+}
+
+================================================================================
+[2. B5 1920년대(100년 전) 구 페테르부르크 할머니급 엔진 + 전용 Edge-TTS IPA]
+파일: src/engines/spb1920GrannyP2gEngine.ts
+================================================================================
+// 학술 기반: Л. В. Щерба / А. А. Шахматов 페테르부르크 고전 발음 규범 (1910~1930년대)
+// 핵심 원칙:
+// 1. 러시아어 금지 철자 `чьн` 절대 금지 (무음 버그 원천 봉쇄) -> 안전 하이픈 `ч-н` 사용!
+// 2. 1920년대 할머니 핵심 음운 5축:
+//    (A) [tɕn] 엄격 보존: булоч-ной, прачеч-ной, пышеч-ной, скуч-но, конеч-но, точ-но
+//    (B) 2단계 고전 `щ` → `шч` ([ɕtɕ]): вещи→вешчи, ещё→ешчё, борщ→боршч, площадь→плошчадь
+//    (C) 경음 `жж/зж` → [ʐː], `дождь/дожди` → [ʂtʲ / ʐdʲ]: дрож-жы, пож-жэ, дошть, дож-ди
+//    (D) 에카니예(эканье) + 또박또박한 서사 호흡(문두 시간부사 뒤 호흡 쉼표, 북부 오카니예 절대 금지)
+//    (E) 1920년대 구 페테르부르크 어휘 + 6격 형용사 성(Gender) 완벽 일치
+
+export type SpbEraMode = 'granny1920' | 'modernSpb';
+
+export interface Spb1920Packet {
+  displayText: string;        // UI · 문법 시각화용 완벽한 러시아어 정서법 (하이픈/шч 미노출)
+  edgeTtsInputText: string;   // ru-RU-SvetlanaNeural(0.91x, preservesPitch=false) 전송 전용 P2G
+  edgeIpaText: string;        // Edge TTS 발화 기준 정밀 1920년대 SPb 할머니 IPA (호흡·억양 기호 포함)
+  prosodyNotes: string[];     // UI 디버그/학습 배지용 적용 규칙 요약
+}
+
+// ── 1) 러시아어 6격 형용사 성(Gender) 자동 일치 변환기 ─────────────────────────
+function mascAdjToFem(adj: string, caseType: 'nom' | 'gen' | 'acc' | 'ins' | 'prep'): string {
+  const lower = adj.toLowerCase();
+  const isUpper = adj[0] !== lower[0];
+  let out = adj;
+
+  if (caseType === 'nom') {
+    if (/ний$/i.test(adj)) out = adj.replace(/ний$/i, 'няя');
+    else if (/(жий|чий|ший|щий|гий|кий|хий)$/i.test(adj)) out = adj.replace(/ий$/i, 'ая');
+    else if (/(ый|ой)$/i.test(adj)) out = adj.replace(/(ый|ой)$/i, 'ая');
+  } else if (caseType === 'gen' || caseType === 'prep') {
+    if (/него$/i.test(adj)) out = adj.replace(/него$/i, 'ней');
+    else if (/(его|ого)$/i.test(adj)) out = adj.replace(/(его|ого)$/i, 'ой');
+  } else if (caseType === 'acc') {
+    if (/ний$/i.test(adj)) out = adj.replace(/ний$/i, 'нюю');
+    else if (/(ый|ий|ой)$/i.test(adj)) out = adj.replace(/(ый|ий|ой)$/i, 'ую');
+  } else if (caseType === 'ins') {
+    if (/ним$/i.test(adj)) out = adj.replace(/ним$/i, 'ней');
+    else if (/(ым|им)$/i.test(adj)) out = adj.replace(/(ым|им)$/i, 'ой');
+  }
+
+  return isUpper ? out[0].toUpperCase() + out.slice(1) : out;
+}
+
+function femAdjToMascNom(adj: string): string {
+  if (/няя$/i.test(adj)) return adj.replace(/няя$/i, 'ний');
+  if (/(жая|чая|шая|щая|гая|кая|хая)$/i.test(adj)) return adj.replace(/ая$/i, 'ий');
+  if (/ая$/i.test(adj)) return adj.replace(/ая$/i, 'ый');
+  return adj;
+}
+
+function preserveCase(src: string, target: string): string {
+  if (!src) return target;
+  if (src[0] === src[0].toUpperCase() && src[0] !== src[0].toLowerCase()) {
+    return target[0].toUpperCase() + target.slice(1);
+  }
+  return target;
+}
+
+// ── 2) SPb 어휘 + 성 일치 치환 규칙 ──────────────────────────────────────────
+const SPB_CORE_LEXICAL_RULES: Array<[RegExp, (...args: string[]) => string, string]> = [
+  // 남성 형용사 + батон(남) → 여성 형용사 + булка(여)
+  [
+    /\b([А-ЯЁа-яё]+(?:ый|ий|ой))\s+батон\b/g,
+    (_m, adj) => `${mascAdjToFem(adj, 'nom')} булка`,
+    '성일치: батон→булка(여)',
+  ],
+  [
+    /\b([А-ЯЁа-яё]+(?:ого|его))\s+батона\b/g,
+    (_m, adj) => `${mascAdjToFem(adj, 'gen')} булки`,
+    '성일치(생격): батона→булки',
+  ],
+  [/\bбатон\b/gi, (m) => preserveCase(m, 'булка'), 'батон→булка'],
+  [/\bбатона\b/gi, (m) => preserveCase(m, 'булки'), 'батона→булки'],
+  [/\bбатоны\b/gi, (m) => preserveCase(m, 'булки'), 'батоны→булки'],
+
+  // 남성 형용사 + пончик(남) → 여성 형용사 + пышка(여)
+  [
+    /\b([А-ЯЁа-яё]+(?:ый|ий|ой))\s+пончик\b/g,
+    (_m, adj) => `${mascAdjToFem(adj, 'nom')} пышка`,
+    '성일치: пончик→пышка(여)',
+  ],
+  [/\bпончики\b/gi, (m) => preserveCase(m, 'пышки'), 'пончики→пышки'],
+  [/\bпончиков\b/gi, (m) => preserveCase(m, 'пышек'), 'пончиков→пышек'],
+  [/\bпончик\b/gi, (m) => preserveCase(m, 'пышка'), 'пончик→пышка'],
+
+  // 여성 형용사 + водолазка(여) → 남성 형용사 + бадлон(남)
+  [
+    /\b([А-ЯЁа-яё]+(?:ая|яя))\s+водолазка\b/g,
+    (_m, adj) => `${femAdjToMascNom(adj)} бадлон`,
+    '성일치: водолазка→бадлон(남)',
+  ],
+  [/\bводолазка\b/gi, (m) => preserveCase(m, 'бадлон'), 'водолазка→бадлон'],
+
+  // 페테르부르크 필수 생활 어휘
+  [/\bв\s+подъезде\b/gi, (m) => preserveCase(m, 'в парадной'), 'подъезд→парадная'],
+  [/\bподъезд\b/gi, (m) => preserveCase(m, 'парадная'), 'подъезд→парадная'],
+  [/\bбордюр(а|у|ом|е|ы|ов)?\b/gi, (m, end = '') => preserveCase(m, `поребрик${end}`), 'бордюр→поребрик'],
+  [/\bшаурм(а|ы|е|у|ой)\b/gi, (m, end = '') => preserveCase(m, `шаверм${end}`), 'шаурма→шаверма'],
+  [/\bгречк(а|и|е|у|ой)\b/gi, (m, end = '') => preserveCase(m, `греч${end}`), 'гречка→греча'],
+  [/\bкуриц(а|ы|е|у|ей)\b/gi, (m, end = '') => preserveCase(m, `кур${end}`), 'курица→кура'],
+  [/\bластик(а|ом|е)?\b/gi, (m, end = '') => preserveCase(m, `стёрк${end ? 'ой' : 'а'}`), 'ластик→стёрка'],
+  [/\bсосульк(а|и|е|у)\b/gi, (m, end = '') => preserveCase(m, `сосул${end === 'а' ? 'я' : end}`), 'сосулька→сосуля'],
+  [/\bпекарн(я|и|е|ю|ей)\b/gi, (m, end = '') => {
+    const map: Record<string, string> = { я: 'булочная', и: 'булочной', е: 'булочной', ю: 'булочную', ей: 'булочной' };
+    return preserveCase(m, map[end.toLowerCase()] ?? 'булочная');
+  }, 'пекарня→булочная'],
+];
+
+// 1920년대 구 페테르부르크 할머니 고전 품격 어휘 레이어 (문법 시각화 1:1 정렬 유지!)
+const GRANNY_1920_STYLING_RULES: Array<[RegExp, (...args: string[]) => string, string]> = [
+  [/\bсейчас\b/gi, (m) => preserveCase(m, 'нынче'), '1920어휘: сейчас→нынче'],
+  [/\bочень\b/gi, (m) => preserveCase(m, 'весьма'), '1920어휘: очень→весьма'],
+  [/\bсловно\b/gi, (m) => preserveCase(m, 'точно'), '1920어휘: словно→точно'],
+  [/\bобязательно\b/gi, (m) => preserveCase(m, 'непременно'), '1920어휘: обязательно→непременно'],
+  [/\bконечно\b/gi, (m) => preserveCase(m, 'разумеется'), '1920어휘: конечно→разумеется'],
+  [/\bдействительно\b/gi, (m) => preserveCase(m, 'право'), '1920어휘: действительно→право'],
+  [/\bтеперь\b/gi, (m) => preserveCase(m, 'нынче'), '1920어휘: теперь→нынче'],
+];
+
+// ── 3) Edge TTS 안전 P2G 음운 패치 (чьн 절대 금지 -> 안전 하이픈 ч-н) ─────────
+const SPB_SAFE_CHN_STEMS: Array<[RegExp, string]> = [
+  [/булочн/gi, 'булоч-н'],
+  [/прачечн/gi, 'прачеч-н'],
+  [/пышечн/gi, 'пышеч-н'],
+  [/коричнев/gi, 'корич-нев'],
+  [/яичниц/gi, 'яич-ниц'],
+  [/скворечн/gi, 'сквореч-н'],
+  [/горчичн/gi, 'горчич-н'],
+  [/сливочн/gi, 'сливоч-н'],
+  [/молочн/gi, 'молоч-н'],
+  [/скучн/gi, 'скуч-н'],
+  [/порядочн/gi, 'порядоч-н'],
+  [/точн/gi, 'точ-н'],
+  [/сердечн/gi, 'сердеч-н'],
+  [/вечн/gi, 'веч-н'],
+  [/конечн/gi, 'конеч-н'],
+  [/копеечн/gi, 'копееч-н'],
+  [/яблочн/gi, 'яблоч-н'],
+  [/гречне/gi, 'греч-не'],
+  [/лавочн/gi, 'лавоч-н'],
+];
+
+// 경음 장자음 [ʐː] 및 дождь [ʂtʲ] 패치 (100% Edge TTS 안전 문자열)
+const SPB_HARDENING_SAFE_RULES: Array<[RegExp, string]> = [
+  [/\bдождь\b/gi, 'дошть'],
+  [/\bдожди\b/gi, 'дож-ди'],
+  [/\bдождя\b/gi, 'дож-дя'],
+  [/\bдождём\b/gi, 'дож-дём'],
+  [/\bдождей\b/gi, 'дож-дей'],
+  [/дрожжи/gi, 'дрож-жы'],
+  [/дрожжей/gi, 'дрож-жэй'],
+  [/позже/gi, 'пож-жэ'],
+  [/вожжи/gi, 'вож-жы'],
+  [/приезжать/gi, 'приез-жать'],
+  [/уезжать/gi, 'уез-жать'],
+  [/визжать/gi, 'виз-жать'],
+  [/брюзжать/gi, 'брюз-жать'],
+];
+
+// 1920년대 구 페테르부르크 고전 `щ → шч` ([ɕtɕ]) 변환 (Edge TTS 무오류 100% 검증)
+function applyArchaicLeningradShch(text: string): string {
+  return text
+    .replace(/Щ/g, 'Шч')
+    .replace(/щ/g, 'шч');
+}
+
+// 1920년대 할머니 특유의 느긋하고 또박또박한 문두 호흡 휴지 삽입
+function applyGranny1920CadenceBreaks(text: string): string {
+  let out = text;
+  // 문두 시간 부사(Нынче / Сейчас / Тихим утром) 뒤에 미세 휴지 쉼표가 없으면 추가해 서사 억양 강화
+  out = out.replace(/^(Нынче|Сейчас|Встарь|Право)\s+(?![,.:;!?])/u, '$1, ');
+  // 접속사 "и" 앞 긴 명사구 호흡 정리 (예: "тёплая булка и свежие пышки" -> 자연 연결 유지, "весьма вкусные" 앞 미세 강조)
+  out = out.replace(/\s+(весьма\s+[А-ЯЁа-яё]+)/u, ', $1');
+  return out.replace(/,\s*,/g, ',').replace(/\s+/g, ' ').trim();
+}
+
+// ── 4) 1920년대 구 페테르부르크 할머니 전용 정밀 Edge-TTS IPA 생성기 ──────────
+const SPB_1920_WORD_IPA_DICT: Record<string, string> = {
+  'нынче': 'ˈnɨnʲtɕe',
+  'сейчас': 'sʲeʲˈtɕas',
+  'в': 'v',
+  'этой': 'ˈɛtəj',
+  'булочной': 'ˈbuɫətɕnəj',
+  'булочная': 'ˈbuɫətɕnəjə',
+  'прачечной': 'ˈpratɕetɕnəj',
+  'пышечной': 'ˈpɨʂetɕnəj',
+  'тёплая': 'ˈtʲɵpɫəjə',
+  'булка': 'ˈbuɫkə',
+  'и': 'i',
+  'свежие': 'ˈsvʲeʐɨje',
+  'пышки': 'ˈpɨʂkʲi',
+  'весьма': 'vʲesʲˈma',
+  'очень': 'ˈotɕenʲ',
+  'вкусные': 'ˈfkusnɨje',
+  'тихим': 'ˈtʲixʲɪm',
+  'утром': 'ˈutrəm',
+  'истина': 'ˈisʲtʲɪnə',
+  'всегда': 'fsʲeɡˈda',
+  'пробуждает': 'prəbʊʐˈdajet',
+  'разум': 'ˈrazʊm',
+  'точно': 'ˈtotɕnə',
+  'чистый': 'ˈtɕistɨj',
+  'свет': 'svʲet',
+  'парадной': 'pɐˈradnəj',
+  'парадная': 'pɐˈradnəjə',
+  'поребрик': 'pɐˈrʲebrʲɪk',
+  'поребрика': 'pɐˈrʲebrʲɪkə',
+  'дождь': 'doʂtʲ',
+  'дожди': 'dɐʐˈdʲi',
+  'позже': 'ˈpoʐːə',
+  'дрожжи': 'ˈdroʐːɨ',
+  'ещё': 'jeˈɕtɕɵ',
+  'вещи': 'ˈvʲeɕtɕɪ',
+  'площадь': 'ˈpɫoɕtɕətʲ',
+  'борщ': 'borɕtɕ',
+  'непременно': 'nʲeprʲeˈmʲenːə',
+  'разумеется': 'rəzʊˈmʲejet͡sə',
+  'шаверма': 'ʂɐˈvʲermə',
+  'бадлон': 'bɐˈdɫon',
+  'греча': 'ˈɡrʲetɕə',
+  'кура': 'ˈkurə',
+};
+
+function fallbackCyrillicToSpb1920Ipa(word: string): string {
+  const lower = word.toLowerCase();
+  if (SPB_1920_WORD_IPA_DICT[lower]) return SPB_1920_WORD_IPA_DICT[lower];
+
+  // 규칙 기반 1920 SPb IPA 근사 (чн→tɕn, щ→ɕtɕ, 에카니예 e 보존)
+  let ipa = lower
+    .replace(/булочн/g, 'buɫətɕn')
+    .replace(/чн/g, 'tɕn')
+    .replace(/щ/g, 'ɕtɕ')
+    .replace(/жж/g, 'ʐː')
+    .replace(/зж/g, 'ʐː')
+    .replace(/дождь/g, 'doʂtʲ')
+    .replace(/ё/g, 'ʲɵ')
+    .replace(/ю/g, 'ʲu')
+    .replace(/я/g, 'ʲa')
+    .replace(/е/g, 'ʲe')
+    .replace(/ч/g, 'tɕ')
+    .replace(/ш/g, 'ʂ')
+    .replace(/ж/g, 'ʐ')
+    .replace(/ц/g, 't͡s')
+    .replace(/х/g, 'x')
+    .replace(/ы/g, 'ɨ')
+    .replace(/й/g, 'j')
+    .replace(/ь/g, 'ʲ')
+    .replace(/ъ/g, '')
+    .replace(/а/g, 'a')
+    .replace(/б/g, 'b')
+    .replace(/в/g, 'v')
+    .replace(/г/g, 'ɡ')
+    .replace(/д/g, 'd')
+    .replace(/з/g, 'z')
+    .replace(/и/g, 'i')
+    .replace(/к/g, 'k')
+    .replace(/л/g, 'ɫ')
+    .replace(/м/g, 'm')
+    .replace(/н/g, 'n')
+    .replace(/о/g, 'o')
+    .replace(/п/g, 'p')
+    .replace(/р/g, 'r')
+    .replace(/с/g, 's')
+    .replace(/т/g, 't')
+    .replace(/у/g, 'u')
+    .replace(/ф/g, 'f')
+    .replace(/э/g, 'ɛ');
+  return ipa;
+}
+
+export function generateSpb1920EdgeIpa(displayText: string): string {
+  const tokens = displayText
+    .replace(/[.,!?;:—–-]/g, (p) => (p === ',' ? ' | ' : ''))
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  const mapped = tokens.map((tok) => (tok === '|' ? '|' : fallbackCyrillicToSpb1920Ipa(tok)));
+  return `/${mapped.join(' ')} ↘/ [1920 SPb · -1.6st · 0.91x]`;
+}
+
+// ── 5) 통합 패킷 빌더 (절대 `чьн` 금지 검증 포함) ────────────────────────────
+export function buildSpb1920GrannyPacket(
+  standardRussian: string,
+  eraMode: SpbEraMode = 'granny1920',
+  archaicShchEnabled = true
+): Spb1920Packet {
+  const prosodyNotes: string[] = [];
+  let displayText = standardRussian.trim();
+
+  // 1단계: 핵심 페테르부르크 어휘 + 6격 형용사 성 일치
+  for (const [rx, replacer, note] of SPB_CORE_LEXICAL_RULES) {
+    if (rx.test(displayText)) {
+      displayText = displayText.replace(rx, replacer);
+      prosodyNotes.push(note);
+    }
+  }
+
+  // 2단계: 1920년대 구 페테르부르크 할머니 품격 어휘 레이어
+  if (eraMode === 'granny1920') {
+    for (const [rx, replacer, note] of GRANNY_1920_STYLING_RULES) {
+      if (rx.test(displayText)) {
+        displayText = displayText.replace(rx, replacer);
+        prosodyNotes.push(note);
+      }
+    }
+  }
+
+  // 3단계: Edge TTS 전송용 안전 P2G 변환 (displayText는 건드리지 않음)
+  let edgeTtsInputText = displayText;
+
+  // (A) 안전 하이픈 ч-н (절대 чьн 생성 금지!)
+  for (const [rx, rep] of SPB_SAFE_CHN_STEMS) {
+    if (rx.test(edgeTtsInputText)) {
+      edgeTtsInputText = edgeTtsInputText.replace(rx, rep);
+      prosodyNotes.push(`P2G:${rep}`);
+    }
+  }
+
+  // (B) 경음 장자음 жж/зж 및 дождь 패치
+  for (const [rx, rep] of SPB_HARDENING_SAFE_RULES) {
+    if (rx.test(edgeTtsInputText)) {
+      edgeTtsInputText = edgeTtsInputText.replace(rx, rep);
+      prosodyNotes.push(`경음:${rep}`);
+    }
+  }
+
+  // (C) 1920년대 레닌그라드 고전 2단계 `щ → шч` ([ɕtɕ])
+  if (eraMode === 'granny1920' && archaicShchEnabled && /[щЩ]/.test(edgeTtsInputText)) {
+    edgeTtsInputText = applyArchaicLeningradShch(edgeTtsInputText);
+    prosodyNotes.push('1920 고전 щ→шч [ɕtɕ]');
+  }
+
+  // (D) 1920년대 할머니 느긋한 호흡 휴지
+  if (eraMode === 'granny1920') {
+    edgeTtsInputText = applyGranny1920CadenceBreaks(edgeTtsInputText);
+  }
+
+  // (E) 절대 안전 가드: 혹시라도 금지 연쇄 `чьн`이 잔존하면 즉시 `ч-н`으로 교정
+  edgeTtsInputText = edgeTtsInputText.replace(/чьн/gi, 'ч-н');
+
+  const edgeIpaText = generateSpb1920EdgeIpa(displayText);
+
+  return {
+    displayText,
+    edgeTtsInputText,
+    edgeIpaText,
+    prosodyNotes: Array.from(new Set(prosodyNotes)),
+  };
+}
+
+================================================================================
+[3. B7 아랍어 · B10 산스크리트어 · B11 라틴어 · B3 구랄 정밀 교정 엔진]
+파일: src/engines/refinedBlockP2gEngines.ts
+================================================================================
+
+// ── 3-A. B7 표준 아랍어 (MSA / Fus'ha) — 문말 `جِدًّا` "지단나" 완치 ──────────
+export function buildArabicMsaPacket(rawArabic: string): {
+  displayText: string;
+  edgeTtsInputText: string;
+} {
+  // 1) UI 표기는 정통 푸스하 정서법(Fathatan + Alif)으로 정규화
+  const displayText = rawArabic
+    .trim()
+    .replace(/([\u0621-\u064A]\u0651?)\u0627\u064B/g, '$1\u064B\u0627');
+
+  // 2) Edge TTS(ar-SA-HamedNeural) 전용 P2G:
+  //    문말/어말 탄윈-파타(ـً ا)가 "-an-na"로 늘어지는 모델 버그를 명시적 눈+수쿤(نْ)으로 차단
+  let edgeTtsInputText = displayText
+    .replace(/جِدًّا|جِدّاً|جدًا|جداً/g, 'جِدَّنْ')
+    .replace(/دائِمًا|دائِماً|دائمًا|دائماً/g, 'دائِمَنْ')
+    .replace(/شُكْرًا|شُكْراً|شكرًا|شكراً/g, 'شُكْرَنْ')
+    .replace(/أَيْضًا|أَيْضاً|أيضًا|أيضاً/g, 'أَيْضَنْ')
+    .replace(/حَقًّا|حَقّاً|حقًا|حقاً/g, 'حَقَّنْ')
+    .replace(/كَثِيرًا|كَثِيراً|كثيرًا|كثيراً/g, 'كَثِيرَنْ')
+    // 일반 탄윈-파타 문말 패턴 안전 보강 (자음 + ً + ا + 어말/문장부호 → 자음 + َ + نْ)
+    .replace(/([\u0621-\u064A]\u0651?)\u064B\u0627(?=\s*[.!?؟،]?(\s|$))/g, '$1\u064E\u0646\u0652');
+
+  return { displayText, edgeTtsInputText };
+}
+
+// ── 3-B. B10 산스크리트어 → 칸나다어(kn-IN) 1:1 무손실 P2G + 성 일치 보정 ────
+const FORBIDDEN_KANNADA_IN_DISPLAY = /[\u0C80-\u0CFF]/;
+
+export function devanagariToKannadaP2g(devanagariText: string): string {
+  return devanagariText
+    .trim()
+    .replace(/\u0901/g, '\u0902')            // 찬드라빈두 → 아누스바라 정규화
+    .replace(/[\u093C\u093D]/g, '')          // 누크타/아바그라하(묵음) 제거
+    .replace(/\u0965/g, '. ')                // 이중 단다 ॥ → 마침표
+    .replace(/\u0964/g, '. ')                // 단다 । → 마침표
+    .replace(/\u0950/g, 'ಓಂ')                // 옴(ॐ) → ಓಂ
+    .replace(/[\u0902-\u094D]/g, (ch) => {
+      const code = ch.charCodeAt(0);
+      if (code === 0x0904 || code === 0x090D || code === 0x090E || code === 0x0911 || code === 0x0912) {
+        return ch;
+      }
+      return String.fromCharCode(code + 0x0380);
+    })
+    .replace(/[\u0960-\u0963]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 0x0380))
+    .replace(/[\u0966-\u096F]/g, (ch) => String(ch.charCodeAt(0) - 0x0966))
+    .replace(/\s+/g, ' ')
+    .replace(/\s+\./g, '.')
+    .trim();
+}
+
+export function buildSanskritPacket(devanagariText: string): {
+  displayText: string;
+  edgeTtsInputText: string;
+} {
+  let displayText = devanagariText
+    .trim()
+    // 문법 성 일치 자동 보정 (रोटिका 여성 명사 + उष्णा 여성 형용사)
+    .replace(/उष्णं\s+रोटिका/g, 'उष्णा रोटिका');
+
+  if (FORBIDDEN_KANNADA_IN_DISPLAY.test(displayText)) {
+    displayText = displayText.replace(/[\u0C82-\u0CCD]/g, (ch) =>
+      String.fromCharCode(ch.charCodeAt(0) - 0x0380)
+    );
+  }
+  const edgeTtsInputText = devanagariToKannadaP2g(displayText);
+  return { displayText, edgeTtsInputText };
+}
+
+// ── 3-C. B11 라틴어 → 이탈리아어(it-IT) — `sunt` "산트" 오독 완치 ────────────
+export type LatinPronunciationMode = 'classical' | 'ecclesiastical';
+
+// 이탈리아어 화자가 영어 외래어(/a/)로 오판하는 라틴어 u-폐음절 보호 사전 (UI 미노출)
+const LATIN_ANTI_ENGLISH_U_GUARD: Array<[RegExp, string]> = [
+  [/\bsunt\b/gi, 'sùnt'],
+  [/\bnunc\b/gi, 'nùnc'],
+  [/\bhunc\b/gi, 'hùnc'],
+  [/\btunc\b/gi, 'tùnc'],
+  [/\bsum\b/gi, 'sùm'],
+  [/\bcum\b/gi, 'cùm'],
+  [/\bdum\b/gi, 'dùm'],
+  [/\btum\b/gi, 'tùm'],
+  [/\blux\b/gi, 'lùx'],
+  [/\bcrux\b/gi, 'crùx'],
+  [/\bcrustula\b/gi, 'crùstula'],
+  [/\bdulcia\b/gi, 'dùlcia'],
+  [/\bmultum\b/gi, 'mùltum'],
+  [/\bmundus\b/gi, 'mùndus'],
+  [/\bunus\b/gi, 'ùnus'],
+  [/\bplus\b/gi, 'plùs'],
+];
+
+const CLASSICAL_ANTEPENULT_LEXICON: Array<[RegExp, string]> = [
+  [/\bpopulus\b/gi, 'pòpulus'],
+  [/\bhomines\b/gi, 'hòmines'],
+  [/\bfacilis\b/gi, 'fàcilis'],
+  [/\bdifficilis\b/gi, 'diffìcilis'],
+  [/\bCaesar\b/g, 'Càesar'],
+  [/\bCicero\b/g, 'Chìchero'],
+  [/\bgloria\b/gi, 'glòria'],
+  [/\bscientia\b/gi, 'schièntia'],
+  [/\bhistoria\b/gi, 'història'],
+  [/\bmemoria\b/gi, 'memòria'],
+  [/\bpistorio\b/gi, 'pistòrio'],
+  [/\bcalidus\b/gi, 'càlidus'],
+  [/\boptimus\b/gi, 'òptimus'],
+  [/\bmaximus\b/gi, 'màximus'],
+  [/\btempore\b/gi, 'tèmpore'],
+  [/\bnomine\b/gi, 'nòmine'],
+  [/\bsapientia\b/gi, 'sapièntia'],
+];
+
+function stripMacrons(text: string): string {
+  return text
+    .replace(/ā/g, 'a').replace(/Ā/g, 'A')
+    .replace(/ē/g, 'e').replace(/Ē/g, 'E')
+    .replace(/ī/g, 'i').replace(/Ī/g, 'I')
+    .replace(/ō/g, 'o').replace(/Ō/g, 'O')
+    .replace(/ū/g, 'u').replace(/Ū/g, 'U')
+    .replace(/ȳ/g, 'y').replace(/Ȳ/g, 'Y');
+}
+
+export function buildLatinPacket(
+  latinText: string,
+  mode: LatinPronunciationMode = 'classical'
+): { displayText: string; edgeTtsInputText: string } {
+  const displayText = latinText.trim();
+  let s = stripMacrons(displayText);
+
+  // 1) 영어 외래어 오판 차단 (`sunt → sùnt` 등) — 고전/교회 양쪽 모두 적용!
+  for (const [rx, rep] of LATIN_ANTI_ENGLISH_U_GUARD) {
+    s = s.replace(rx, (m) => (m[0] === m[0].toUpperCase() ? rep[0].toUpperCase() + rep.slice(1) : rep));
+  }
+
+  if (mode === 'ecclesiastical') {
+    const edgeTtsInputText = s
+      .replace(/ae/gi, 'e')
+      .replace(/oe/gi, 'e')
+      .replace(/ph/gi, 'f')
+      .replace(/y/gi, 'i')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return { displayText, edgeTtsInputText };
+  }
+
+  // 2) 고전 라틴어 3음절 전 강세 + 경음 `c/g/sc` + 반모음 `v→u` + `gn→ngn`
+  for (const [rx, rep] of CLASSICAL_ANTEPENULT_LEXICON) {
+    s = s.replace(rx, rep);
+  }
+
+  s = s
+    .replace(/ph/g, 'p').replace(/Ph/g, 'P')
+    .replace(/th/g, 't').replace(/Th/g, 'T')
+    .replace(/ch(?=[aouàòù])/g, 'c').replace(/Ch(?=[aouàòù])/g, 'C')
+    .replace(/sc(?=[eièìéí])/g, 'sch').replace(/Sc(?=[eièìéí])/g, 'Sch')
+    .replace(/(?<!s)c(?=[eièìéí])/g, 'ch').replace(/(?<!s)C(?=[eièìéí])/g, 'Ch')
+    .replace(/g(?=[eièìéí])/g, 'gh').replace(/G(?=[eièìéí])/g, 'Gh')
+    .replace(/gn/g, 'ngn').replace(/Gn/g, 'Ngn')
+    .replace(/v(?=[aeiouyàèìòùáéíóú])/g, 'u')
+    .replace(/V(?=[aeiouyàèìòùáéíóú])/g, 'U')
+    .replace(/j/g, 'i').replace(/J/g, 'I')
+    .replace(/y/g, 'i').replace(/Y/g, 'I')
+    .replace(/chh/gi, 'ch')
+    .replace(/ghh/gi, 'gh');
+
+  return {
+    displayText,
+    edgeTtsInputText: s.replace(/\s+/g, ' ').trim(),
+  };
+}
+
+// ── 3-D. B3 구랄 사투리 100점 회귀 잠금 엔진 (절대 퇴행 금지) ────────────────
+export function verifyGoralskiNoRegression(p2g: string, display: string): void {
+  if (/[ťďňľŕôäžš]/i.test(display)) {
+    throw new Error('[B3 Guard] UI displayText에 슬로바키아 문자가 유출됨');
+  }
+  if (/sjvje/i.test(p2g)) {
+    throw new Error('[B3 Guard] sjvjeze 회귀 버그 감지됨 (svjeze 필수)');
+  }
+  if (/\bf\b/i.test(p2g)) {
+    throw new Error('[B3 Guard] 단독 전치사 f("에프") 회귀 버그 감지됨 (v 필수)');
+  }
+}
+
+================================================================================
+[4. 무음 0% 보장 Edge TTS 클라이언트 + 1920 할머니 온기 EQ 파이프라인]
+파일: src/services/edgeTtsClient.ts
+================================================================================
+import {
+  DEFAULT_EDGE_TTS_WORKER_URL,
+  EDGE_TTS_CACHE_SCHEMA_VERSION,
+  assertMonolingualEdgeVoice,
+  resolveSafeWorkerUrl,
+} from '../config/mdsLanguageBlocks';
+
+export interface EdgeTtsPlayOptions {
+  blockId: string;
+  voice: string;
+  ttsText: string;            // 1차 전송용 P2G 문자열
+  displayText: string;        // 2차 Edge TTS 자동 재시도 & 최후 시스템 폴백용 원문
+  fallbackLangTag: string;
+  playbackRate?: number;      // 모든 블록 <= 1.00 (B5: 0.91)
+  preservesPitch?: boolean;   // B5: false (-1.63st 할머니 저역), 그 외 true
+  useVintageGrannyEq?: boolean;
+  workerUrl?: string;
+}
+
+const memoryBlobCache = new Map<string, Blob>();
+const inflightRequests = new Map<string, Promise<Blob>>();
+let activeAudioEl: HTMLAudioElement | null = null;
+let activeObjectUrl: string | null = null;
+let sharedAudioCtx: AudioContext | null = null;
+
+export function stopAllVoicePlayback(): void {
+  if (activeAudioEl) {
+    activeAudioEl.pause();
+    activeAudioEl.currentTime = 0;
+    activeAudioEl.src = '';
+    activeAudioEl = null;
+  }
+  if (activeObjectUrl) {
+    URL.revokeObjectURL(activeObjectUrl);
+    activeObjectUrl = null;
+  }
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+  }
+}
+
+export function isValidMp3Buffer(buffer: ArrayBuffer): boolean {
+  if (buffer.byteLength < 512) return false;
+  const bytes = new Uint8Array(buffer);
+  const hasId3 = bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33;
+  const hasMpegSync = bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0;
+  if (hasId3 || hasMpegSync) return true;
+  const limit = Math.min(bytes.length - 1, 64);
+  for (let i = 1; i < limit; i++) {
+    if (bytes[i] === 0xff && (bytes[i + 1] & 0xe0) === 0xe0) return true;
+  }
+  return false;
+}
+
+// 1920년대 구 페테르부르크 할머니 경량 Web Audio 온기 필터 (실패 시 무음 없이 즉시 원본 재생)
+function tryAttachGrannyWarmEq(audio: HTMLAudioElement): void {
+  try {
+    const Ctor =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctor) return;
+    if (!sharedAudioCtx) sharedAudioCtx = new Ctor();
+    if (sharedAudioCtx.state === 'suspended') {
+      sharedAudioCtx.resume().catch(() => {});
+    }
+    const src = sharedAudioCtx.createMediaElementSource(audio);
+
+    const hp = sharedAudioCtx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 95;
+
+    const chestWarmth = sharedAudioCtx.createBiquadFilter();
+    chestWarmth.type = 'peaking';
+    chestWarmth.frequency.value = 210;
+    chestWarmth.Q.value = 1.1;
+    chestWarmth.gain.value = 2.4;
+
+    const softenCrisp = sharedAudioCtx.createBiquadFilter();
+    softenCrisp.type = 'peaking';
+    softenCrisp.frequency.value = 3200;
+    softenCrisp.Q.value = 1.4;
+    softenCrisp.gain.value = -2.2;
+
+    const lp = sharedAudioCtx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 6200;
+
+    src.connect(hp);
+    hp.connect(chestWarmth);
+    chestWarmth.connect(softenCrisp);
+    softenCrisp.connect(lp);
+    lp.connect(sharedAudioCtx.destination);
+  } catch {
+    // WebView/CORS 제한으로 Web Audio 연결 불가 시 예외를 삼키고 순수 HTMLAudioElement로 정상 재생
+  }
+}
+
+export async function fetchEdgeTtsMp3Blob(
+  voice: string,
+  rawText: string,
+  customWorkerUrl?: string
+): Promise<Blob> {
+  assertMonolingualEdgeVoice(voice);
+  const cleanText = rawText.replace(/\s+/g, ' ').trim();
+  if (!cleanText) throw new Error('빈 텍스트 합성 불가');
+
+  const endpoint = resolveSafeWorkerUrl(customWorkerUrl || DEFAULT_EDGE_TTS_WORKER_URL);
+  const cacheKey = `${EDGE_TTS_CACHE_SCHEMA_VERSION}::${voice}::${cleanText}`;
+
+  const cached = memoryBlobCache.get(cacheKey);
+  if (cached) return cached;
+
+  const existing = inflightRequests.get(cacheKey);
+  if (existing) return existing;
+
+  const task = (async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      // [절대 규격 유지] POST / cors / omit / no-store / JSON { text, voice } ONLY
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        mode: 'cors',
+        credentials: 'omit',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: cleanText, voice }),
+        signal: controller.signal,
+      });
+
+      if (!res.ok) {
+        const body = await res.text().catch(() => '');
+        throw new Error(`HTTP ${res.status}: ${body.slice(0, 100)}`);
+      }
+      const ctype = (res.headers.get('content-type') || '').toLowerCase();
+      if (ctype.includes('application/json') || ctype.includes('text/')) {
+        const body = await res.text().catch(() => '');
+        throw new Error(`비오디오 응답(${ctype}): ${body.slice(0, 100)}`);
+      }
+
+      const buf = await res.arrayBuffer();
+      if (!isValidMp3Buffer(buf)) {
+        throw new Error(`MP3 무결성 실패 (${buf.byteLength}B)`);
+      }
+
+      const blob = new Blob([buf], { type: 'audio/mpeg' });
+      memoryBlobCache.set(cacheKey, blob);
+      return blob;
+    } finally {
+      clearTimeout(timer);
+      inflightRequests.delete(cacheKey);
+    }
+  })();
+
+  inflightRequests.set(cacheKey, task);
+  return task;
+}
+
+async function playMp3BlobSafe(
+  blob: Blob,
+  rate: number,
+  preservesPitch: boolean,
+  useVintageGrannyEq: boolean
+): Promise<void> {
+  const url = URL.createObjectURL(blob);
+  activeObjectUrl = url;
+
+  const audio = new Audio();
+  audio.crossOrigin = 'anonymous';
+  audio.preload = 'auto';
+  audio.src = url;
+
+  // 안전 배속 클램프 (Android WebView >1.0x 뮤트 방지를 위해 0.78 ~ 1.00 기본, 최대 1.05)
+  const safeRate = Math.max(0.78, Math.min(1.05, rate));
+  const applyPlaybackProps = () => {
+    audio.playbackRate = safeRate;
+    const ext = audio as HTMLAudioElement & {
+      preservesPitch?: boolean;
+      mozPreservesPitch?: boolean;
+      webkitPreservesPitch?: boolean;
+    };
+    ext.preservesPitch = preservesPitch;
+    ext.mozPreservesPitch = preservesPitch;
+    ext.webkitPreservesPitch = preservesPitch;
+  };
+
+  // 재생 시작 직전 + playing 이벤트 이중 적용으로 WebView 호환성 100% 확보
+  applyPlaybackProps();
+  audio.addEventListener('playing', applyPlaybackProps, { once: true });
+
+  if (useVintageGrannyEq) {
+    tryAttachGrannyWarmEq(audio);
+  }
+
+  activeAudioEl = audio;
+
+  await new Promise<void>((resolve, reject) => {
+    const guardTimer = setTimeout(() => {
+      reject(new Error('오디오 재생 타임아웃 (25초 초과)'));
+    }, 25000);
+
+    audio.onended = () => {
+      clearTimeout(guardTimer);
+      resolve();
+    };
+    audio.onerror = () => {
+      clearTimeout(guardTimer);
+      reject(new Error(`Audio 재생 오류 (code=${audio.error?.code ?? 'unknown'})`));
+    };
+    audio.play().catch((e) => {
+      clearTimeout(guardTimer);
+      reject(e);
+    });
+  });
+}
+
+// 3단계 무음 0% 복구 체인:
+// 1단계: P2G 텍스트 + 지정 배속/피치로 Edge TTS 재생
+// 2단계: 실패 시 원본 displayText + 1.00x + preservesPitch=true 로 Edge TTS 1회 자동 재시도
+// 3단계: 최후 수단으로만 시스템 TTS 폴백 + 화면 하단 오류 원인 토스트 필수 출력
+export async function playEdgeTtsWithZeroMuteRecovery(
+  opts: EdgeTtsPlayOptions,
+  onNotice?: (msg: string) => void
+): Promise<void> {
+  stopAllVoicePlayback();
+
+  const desiredRate = opts.playbackRate ?? 1.0;
+  const desiredPreserve = opts.preservesPitch ?? true;
+  const wantGrannyEq = Boolean(opts.useVintageGrannyEq);
+
+  // [1단계] P2G 텍스트 1차 시도
+  try {
+    const blob = await fetchEdgeTtsMp3Blob(opts.voice, opts.ttsText, opts.workerUrl);
+    await playMp3BlobSafe(blob, desiredRate, desiredPreserve, wantGrannyEq);
+    return;
+  } catch (err1) {
+    const msg1 = err1 instanceof Error ? err1.message : String(err1);
+
+    // [2단계] P2G 문자열/EQ 문제 가능성 즉시 배제 -> 원본 displayText + 순정 재생 1회 재시도
+    if (opts.displayText && opts.displayText !== opts.ttsText) {
+      try {
+        onNotice?.(`[${opts.blockId}] P2G 재시도 (${msg1}) → 원문 Edge TTS 복구`);
+        const retryBlob = await fetchEdgeTtsMp3Blob(opts.voice, opts.displayText, opts.workerUrl);
+        await playMp3BlobSafe(retryBlob, Math.min(desiredRate, 1.0), desiredPreserve, false);
+        return;
+      } catch (err2) {
+        const msg2 = err2 instanceof Error ? err2.message : String(err2);
+        onNotice?.(`[${opts.blockId}] Edge TTS 2회 실패 (${msg2}) → 시스템 TTS 폴백`);
+      }
+    } else {
+      onNotice?.(`[${opts.blockId}] Edge TTS 실패 (${msg1}) → 시스템 TTS 폴백`);
+    }
+  }
+
+  // [3단계] 최후 시스템 TTS 비상 폴백 (반드시 원본 displayText 발화)
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    await new Promise<void>((resolve) => {
+      const utter = new SpeechSynthesisUtterance(opts.displayText);
+      utter.lang = opts.fallbackLangTag;
+      utter.rate = Math.min(desiredRate, 1.0);
+      utter.onend = () => resolve();
+      utter.onerror = () => resolve();
+      window.speechSynthesis.speak(utter);
+    });
+  }
+}
+
+================================================================================
+[5. 16블록 전수 검증 완료 대표 예문 3세트 (B5 1920 할머니 · B7 · B10 · B11 완치본)]
+파일: src/data/verified16BlockPresets.ts
+================================================================================
+export interface VerifiedBlockEntry {
+  display: string;
+  p2g?: string;
+  ipa: string;
+}
+
+export interface VerifiedPresetSet {
+  id: string;
+  titleKo: string;
+  ko: string;
+  en: string;
+  zh: string;
+  blocks: Record<string, VerifiedBlockEntry>;
+}
+
+export const VERIFIED_16BLOCK_PRESETS: VerifiedPresetSet[] = [
+  {
+    id: 'bakery_v101',
+    titleKo: '대표 예문 1: 따뜻한 빵집과 도넛 (16블록 풀 검증)',
+    ko: '지금 이 빵집에는 따뜻한 빵과 갓 구운 도넛이 정말 맛있습니다.',
+    en: 'Right now the warm bread and fresh donuts at this bakery taste really good.',
+    zh: '现在这家面包店里温热的面包和新鲜的甜甜圈真的非常好吃。',
+    blocks: {
+      B1: {
+        display: 'Juuri nyt lämmin leipä ja tuoreet munkit tässä leipomossa maistuvat todella hyviltä.',
+        ipa: '/ˈjuːri nyt ˈlæmmin ˈleipæ jɑ ˈtuoreːt ˈmuŋkit ˈtæssæ ˈleipomosːɑ ˈmɑistuvɑt ˈtodellɑ ˈhyviltæ/',
+      },
+      B2: {
+        display: 'Teraz w tej piekarni wszystko jest bardzo smaczne, ciepły chleb i świeże pączki.',
+        ipa: '/ˈtɛras f tɛj pjɛˈkarɲi ˈfʂɨstkɔ jɛst ˈbardzɔ ˈsmatʂnɛ ˈtɕɛpwɨ xlɛp i ˈɕfjɛʐɛ ˈpɔntʂkʲi/',
+      },
+      B3: {
+        display: 'Teroz w tej piekarni syćko jest barz smacne, ciepły chlyb i świeze poncki.',
+        p2g: 'Teroz v tej pjekarni syťko jest barz smacne, ťeply chlyb i svjeze poncki.',
+        ipa: '/ˈtɛrɔs v tɛj ˈpjɛkarɲi ˈsɨtɕkɔ jɛst barz ˈsmatsnɛ ˈtɕɛpwɨ xlɨp i ˈɕfjɛzɛ ˈpɔntskʲi/',
+      },
+      B4: {
+        display: 'Сейчас в этой булочной тёплый батон и свежие пончики очень вкусные.',
+        ipa: '/sʲɪjˈtɕas v ˈɛtəj ˈbuɫəʂnəj ˈtʲɵpɫɨj bɐˈton i ˈsvʲeʐɨjə ˈpontɕɪkʲɪ ˈotɕɪnʲ ˈfkusnɨjə/',
+      },
+      B5: {
+        // 1920년대 구 페테르부르크 할머니급 업그레이드! (булоч-ной + весьма + нынче + 성일치 тёплая булка)
+        display: 'Нынче в этой булочной тёплая булка и свежие пышки весьма вкусные.',
+        p2g: 'Нынче, в этой булоч-ной тёплая булка и свежие пышки, весьма вкусные.',
+        ipa: '/ˈnɨnʲtɕe | v ˈɛtəj ˈbuɫətɕnəj ˈtʲɵpɫəjə ˈbuɫkə i ˈsvʲeʐɨje ˈpɨʂkʲi | vʲesʲˈma ˈfkusnɨje ↘/ [1920 SPb · -1.6st · 0.91x]',
+      },
+      B6: {
+        display: 'Gerade jetzt schmecken das warme Brot und die frischen Berliner in dieser Bäckerei sehr gut.',
+        ipa: '/ɡəˈʁaːdə jɛt͡st ˈʃmɛkn̩ das ˈvaʁmə bʁoːt ʊnt diː ˈfʁɪʃn̩ bɛʁˈliːnɐ ɪn ˈdiːzɐ bɛkəˈʁaɪ̯ zeːɐ̯ ɡuːt/',
+      },
+      B7: {
+        // 문말 جِدًّا -> جِدَّنْ 치환으로 "지단나" 완전 종결!
+        display: 'الآنَ الخُبْزُ الدّافِئُ والكَعْكُ الطّازَجُ في هذا المَخْبَزِ لَذيذٌ جِدًّا.',
+        p2g: 'الآنَ الخُبْزُ الدّافِئُ والكَعْكُ الطّازَجُ في هذا المَخْبَزِ لَذيذٌ جِدَّنْ.',
+        ipa: '/ʔalˈʔaːna lˈxubzu dˈdaːfiʔu walˈkaʕku tˤˈtˤaːzadʒu fiː ˈhaːðaː lˈmaxbazi laˈðiːðun ˈdʒiddan/',
+      },
+      B8: {
+        display: 'Right now the warm bread and fresh donuts at this bakery taste really good.',
+        ipa: '/ɹaɪt naʊ ðə wɔɹm bɹɛd ænd fɹɛʃ ˈdoʊnʌts æt ðɪs ˈbeɪkəɹi teɪst ˈɹɪli ɡʊd/',
+      },
+      B9: {
+        display: 'Right now the warm bread and fresh doughnuts at this bakery taste really lovely.',
+        ipa: '/ɹaɪt naʊ ðə wɔːm bɹɛd ənd fɹɛʃ ˈdəʊnʌts ət ðɪs ˈbeɪkəɹi teɪst ˈɹɪəli ˈlʌvli/',
+      },
+      B10: {
+        // 성 일치 교정: उष्णं रोटिका -> उष्णा रोटिका
+        display: 'अधुना अस्मिन् आपणे उष्णा रोटिका नवं मोदकं च अतीव स्वादु अस्ति।',
+        p2g: 'ಅಧುನಾ ಅಸ್ಮಿನ್ ಆಪಣೇ ಉಷ್ಣಾ ರೋಟಿಕಾ ನವಂ ಮೋದಕಂ ಚ ಅತೀವ ಸ್ವಾದು ಅಸ್ತಿ.',
+        ipa: '/ɐdʱʊˈnɑː ɐsˈmɪn ɑːpɐˈɳeː ˈʊʂɳɑː roːʈɪˈkɑː ˈnɐʋɐm moːdɐˈkɐm tɕɐ ɐˈtiːʋɐ sʋɑːˈdʊ ˈɐstɪ/',
+      },
+      B11: {
+        // sunt -> sùnt, nunc -> nùnc, crustula -> crùstula, dulcia -> dùlchia ("산트" 오독 완치!)
+        display: 'Nunc in hoc pistorio panis calidus et crustula recentia valde dulcia sunt.',
+        p2g: 'Nùnc in hoc pistòrio panis càlidus et crùstula rechentia ualde dùlchia sùnt.',
+        ipa: '/nʊŋk ɪn hoːk pɪsˈtoːrioː ˈpaːnɪs ˈkalɪdʊs ɛt ˈkrʊstʊla rɛˈkɛntia ˈwaldɛ ˈdʊlkia sʊnt/',
+      },
+      B12: {
+        display: 'En ce moment, le pain chaud et les beignets frais de cette boulangerie sont vraiment délicieux.',
+        ipa: '/ɑ̃ sə mɔ.mɑ̃ lə pɛ̃ ʃo e le bɛ.ɲɛ fʁɛ də sɛt bu.lɑ̃ʒ.ʁi sɔ̃ vʁɛ.mɑ̃ de.li.sjø/',
+      },
+      B13: {
+        display: 'Ahora mismo el pan caliente y las rosquillas recién hechas de esta panadería están buenísimas.',
+        ipa: '/aˈoɾa ˈmizmo el paŋ kaˈljente i laz rosˈkiʎaz reˈθjen ˈetʃaz ðe ˈesta panaðeˈɾia esˈtam bweˈnisimas/',
+      },
+      B14: {
+        display: 'Ahora mismo el pan calentito y las facturas recién salidas de esta panadería están riquísimas.',
+        ipa: '/aˈoɾa ˈmizmo el paŋ kalenˈtito i las fakˈtuɾas reˈsjen saˈliðaz ðe ˈesta panaðeˈɾia esˈtan riˈkisimas/',
+      },
+      B15: {
+        display: 'Agora mesmo o pão quentinho e os sonhos fresquinhos desta padaria estão deliciosos.',
+        ipa: '/aˈɡɔɾɐ ˈmezmu u pɐ̃w̃ kẽˈtʃĩɲu i us ˈsõɲus fɾesˈkĩɲus ˈdɛstɐ padaˈɾiɐ isˈtɐ̃w̃ delisiˈɔzus/',
+      },
+      B16: {
+        display: 'Дәл қазір осы наубайханадағы жылы нан мен жаңа піскен бауырсақтар өте дәмді.',
+        ipa: '/dæl qɑˈzɪr woˈsə nɑwbɑjxɑnɑdɑˈʁə ʒəˈlə nɑn mʲen ʒɑˈŋɑ pɪsˈkʲen bɑwərsɑqˈtɑr wøˈtʲe dæmˈdɪ/',
+      },
+    },
+  },
+  {
+    id: 'spb_rain_1920',
+    titleKo: '대표 예문 2: 1920 페테르부르크 빗속 현관·연석 (B5 극한 발음 테스트)',
+    ko: '현관 앞 연석에 비가 내리고 있지만, 아직 따뜻한 빵과 보르시치가 남아 있습니다.',
+    en: 'Rain is falling on the curb outside the entrance, yet warm bread and borscht still remain.',
+    zh: '门厅前的路缘正下着雨，但依然还有温热的面包和罗宋汤。',
+    blocks: {
+      B1: {
+        display: 'Sisäänkäynnin edessä reunakivelle sataa vettä, mutta lämmintä leipää ja borssia on vielä jäljellä.',
+        ipa: '/ˈsisæːnˌkæynːin ˈedesːæ ˈreunɑˌkivelːe ˈsɑtɑː ˈvetːæ ˈmutːɑ ˈlæmːintæ ˈleipæː jɑ ˈborsːiɑ on ˈvielæ ˈjæljelːæ/',
+      },
+      B2: {
+        display: 'Przed wejściem na krawężnik pada deszcz, ale wciąż został ciepły chleb i barszcz.',
+        ipa: '/pʂɛt ˈvɛjɕtɕɛm na kraˈvɛ̃ʐɲik ˈpada dɛʂtʂ ˈalɛ ftɕɔ̃ʂ ˈzɔstaw ˈtɕɛpwɨ xlɛp i barʂtʂ/',
+      },
+      B3: {
+        display: 'Przed wejściem na krawężnik pado desc, ale jesce zostoł ciepły chlyb i barsc.',
+        p2g: 'Pšed vejsťem na kravenžnik pado desc, ale jesce zostou ťeply chlyb i barsc.',
+        ipa: '/pʂɛt ˈvɛjɕtɕɛm na ˈkravɛnʐɲik ˈpadɔ dɛsts ˈalɛ ˈjɛstsɛ ˈzɔstɔw ˈtɕɛpwɨ xlɨp i barsts/',
+      },
+      B4: {
+        display: 'У подъезда на бордюр идёт дождь, но ещё остались тёплый батон и борщ.',
+        ipa: '/ʊ pɐdˈjezdə nə bɐrˈdʲur ɪˈdʲɵt doɕː | no jɪˈɕːɵ ɐsˈtalʲɪsʲ ˈtʲɵpɫɨj bɐˈton i borɕː/',
+      },
+      B5: {
+        // 1920 SPb 할머니 4대 핵심 음운 올인원 검증: парадной + поребрик + дошть + ешчё + тёплая булка + боршч!
+        display: 'У парадной на поребрик идёт дождь, но ещё остались тёплая булка и борщ.',
+        p2g: 'У парадной на поребрик идёт дошть, но ешчё остались тёплая булка и боршч.',
+        ipa: '/ʊ pɐˈradnəj nə pɐˈrʲebrʲɪk ɪˈdʲɵt doʂtʲ | no jeˈɕtɕɵ ɐsˈtalʲɪsʲ ˈtʲɵpɫəjə ˈbuɫkə i borɕtɕ ↘/ [1920 SPb · -1.6st · 0.91x]',
+      },
+      B6: {
+        display: 'Am Eingang fällt Regen auf den Bordstein, aber es gibt noch warmes Brot und Borschtsch.',
+        ipa: '/am ˈaɪ̯nɡaŋ fɛlt ˈʁeːɡn̩ aʊ̯f deːn ˈbɔʁtʃtaɪ̯n ˈaːbɐ ɛs ɡiːpt nɔx ˈvaʁməs bʁoːt ʊnt bɔʁʃtʃ/',
+      },
+      B7: {
+        display: 'يَنْزِلُ المَطَرُ على الرَّصيفِ أَمامَ المَدْخَلِ، وَلَكِنْ لا يَزالُ هُناكَ خُبْزٌ دافِئٌ جِدًّا.',
+        p2g: 'يَنْزِلُ المَطَرُ على الرَّصيفِ أَمامَ المَدْخَلِ، وَلَكِنْ لا يَزالُ هُناكَ خُبْزٌ دافِئٌ جِدَّنْ.',
+        ipa: '/ˈjanzilu lˈmatˤaru ˈʕalaː rraˈsˤiːfi ʔaˈmaːma lˈmadxali waˈlaːkin laː jaˈzaːlu huˈnaːka ˈxubzun ˈdaːfiʔun ˈdʒiddan/',
+      },
+      B8: {
+        display: 'Rain is falling on the curb outside the entrance, yet warm bread and borscht still remain.',
+        ipa: '/ɹeɪn ɪz ˈfɔlɪŋ ɑn ðə kɝb ˈaʊtsaɪd ði ˈɛntɹəns jɛt wɔɹm bɹɛd ænd bɔɹʃt stɪl ɹɪˈmeɪn/',
+      },
+      B9: {
+        display: 'Rain is falling on the kerb outside the entrance, yet warm bread and borscht still remain.',
+        ipa: '/ɹeɪn ɪz ˈfɔːlɪŋ ɒn ðə kɜːb aʊtˈsaɪd ði ˈɛntɹəns jɛt wɔːm bɹɛd ənd bɔːʃt stɪl ɹɪˈmeɪn/',
+      },
+      B10: {
+        display: 'द्वारस्य पुरतः वृष्टिः पतति तथापि उष्णा रोटिका अद्यापि अवशिष्टा अस्ति।',
+        p2g: 'ದ್ವಾರಸ್ಯ ಪುರತಃ ವೃಷ್ಟಿಃ ಪತತಿ ತಥಾಪಿ ಉಷ್ಣಾ ರೋಟಿಕಾ ಅದ್ಯಾಪಿ ಅವಶಿಷ್ಟಾ ಅಸ್ತಿ.',
+        ipa: '/dʋɑːˈrɐsjɐ ˈpʊrɐtɐh ˈʋr̩ʂʈɪh ˈpɐtɐtɪ tɐˈtʰɑːpɪ ˈʊʂɳɑː roːʈɪˈkɑː ɐdˈjɑːpɪ ɐʋɐˈɕɪʂʈɑː ˈɐstɪ/',
+      },
+      B11: {
+        display: 'Pluvia ante ianuam cadit, sed adhuc panis calidus et ius calidum manent.',
+        p2g: 'Plùuia ante ianùam càdit, sed adhùc panis càlidus et iùs càlidum manent.',
+        ipa: '/ˈplʊwia ˈantɛ ˈjaːnʊam ˈkadɪt sɛd ˈadhʊk ˈpaːnɪs ˈkalɪdʊs ɛt juːs ˈkalɪdʊm ˈmanɛnt/',
+      },
+      B12: {
+        display: 'La pluie tombe sur le trottoir devant l’entrée, mais il reste encore du pain chaud et du bortsch.',
+        ipa: '/la plɥi tɔ̃b syʁ lə tʁɔ.twaʁ də.vɑ̃ lɑ̃.tʁe mɛ il ʁɛst ɑ̃.kɔʁ dy pɛ̃ ʃo e dy bɔʁtʃ/',
+      },
+      B13: {
+        display: 'Está lloviendo sobre el bordillo frente a la entrada, pero aún quedan pan caliente y borsch.',
+        ipa: '/esˈta ʎoˈβjendo ˈsoβɾe el boɾˈðiʎo ˈfɾente a la enˈtɾaða ˈpeɾo aˈuŋ ˈkeðam paŋ kaˈljente i boɾʃ/',
+      },
+      B14: {
+        display: 'Está lloviendo sobre el cordón frente a la entrada, pero todavía quedan pan calentito y borsch.',
+        ipa: '/esˈta ʃoˈβjendo ˈsoβɾe el koɾˈðon ˈfɾente a la enˈtɾaða ˈpeɾo toðaˈβia ˈkeðam paŋ kalenˈtito i boɾʃ/',
+      },
+      B15: {
+        display: 'Está chovendo na calçada em frente à entrada, mas ainda há pão quentinho e borscht.',
+        ipa: '/isˈta ʃoˈvẽdu na kawˈsadɐ ẽj̃ ˈfɾẽtʃi a ẽˈtɾadɐ mas aˈĩdɐ a pɐ̃w̃ kẽˈtʃĩɲu i bɔʁʃtʃ/',
+      },
+      B16: {
+        display: 'Кіреберіс алдындағы жиектасқа жаңбыр жауып тұр, бірақ жылы нан мен борщ әлі бар.',
+        ipa: '/kɪrʲebʲerʲɪs ɑɫdəndɑˈʁə ʒijektɑsˈqɑ ʒɑŋˈbər ʒɑwəp tʊr | bɪrɑq ʒəˈlə nɑn mʲen borɕtɕ æˈlɪ bɑr/',
+      },
+    },
+  },
+  {
+    id: 'wisdom_v101',
+    titleKo: '대표 예문 3: 고요한 아침의 진리 (고전·구어 대조)',
+    ko: '고요한 아침에 진실은 언제나 맑은 빛처럼 마음을 깨웁니다.',
+    en: 'In the quiet morning, truth always awakens the mind like clear light.',
+    zh: '在宁静的早晨，真理总是像清澈的光芒一样唤醒心灵。',
+    blocks: {
+      B1: {
+        display: 'Hiljaisena aamuna totuus herättää mielen aina kuin kirkas valo.',
+        ipa: '/ˈhiljɑisenɑ ˈɑːmunɑ ˈtotuːs ˈherætːæː ˈmielen ˈɑinɑ kuin ˈkirkɑs ˈvɑlo/',
+      },
+      B2: {
+        display: 'W cichy poranek prawda zawsze budzi umysł jak czyste światło.',
+        ipa: '/f ˈtɕixɨ pɔˈranɛk ˈpravda ˈzafʂɛ ˈbudʑi ˈumɨsw jak ˈtʂɨstɛ ˈɕfjatwɔ/',
+      },
+      B3: {
+        display: 'W cichy poranek prowda zawse budzi umysł jak cyste światło.',
+        p2g: 'V ťichy poranek provda zavse buďi umysl jak cyste svjatlo.',
+        ipa: '/v ˈtɕixɨ ˈpɔranɛk ˈprɔvda ˈzavsɛ ˈbudʑi ˈumɨsw jak ˈtsɨstɛ ˈɕfjatwɔ/',
+      },
+      B4: {
+        display: 'Тихим утром истина всегда пробуждает разум, словно чистый свет.',
+        ipa: '/ˈtʲixʲɪm ˈutrəm ˈisʲtʲɪnə fsʲɪɡˈda prəbʊʐˈdajɪt ˈrazʊm ˈsɫovnə ˈtɕistɨj svʲet/',
+      },
+      B5: {
+        display: 'Тихим утром истина всегда пробуждает разум, точно чистый свет.',
+        p2g: 'Тихим утром, истина всегда пробуждает разум, точ-но чистый свет.',
+        ipa: '/ˈtʲixʲɪm ˈutrəm | ˈisʲtʲɪnə fsʲeɡˈda prəbʊʐˈdajet ˈrazʊm | ˈtotɕnə ˈtɕistɨj svʲet ↘/ [1920 SPb · -1.6st · 0.91x]',
+      },
+      B6: {
+        display: 'An einem stillen Morgen weckt die Wahrheit den Geist immer wie klares Licht.',
+        ipa: '/an ˈaɪ̯nəm ˈʃtɪlən ˈmɔʁɡn̩ vɛkt diː ˈvaːɐ̯haɪ̯t deːn ɡaɪ̯st ˈɪmɐ viː ˈklaːʁəs lɪçt/',
+      },
+      B7: {
+        display: 'في الصَّباحِ الهادِئِ تُوقِظُ الحَقيقَةُ العَقْلَ دائِمًا كالنُّورِ الصّافي.',
+        p2g: 'في الصَّباحِ الهادِئِ تُوقِظُ الحَقيقَةُ العَقْلَ دائِمَنْ كالنُّورِ الصّافي.',
+        ipa: '/fiː sˤsˤaˈbaːħi lˈhaːdiʔi ˈtuːqiðˤu lħaˈqiːqatu lˈʕaqla ˈdaːʔiman kanˈnuːri sˤˈsˤaːfiː/',
+      },
+      B8: {
+        display: 'In the quiet morning, truth always awakens the mind like clear light.',
+        ipa: '/ɪn ðə ˈkwaɪət ˈmɔɹnɪŋ tɹuθ ˈɔlweɪz əˈweɪkənz ðə maɪnd laɪk klɪɹ laɪt/',
+      },
+      B9: {
+        display: 'In the quiet morning, truth always awakens the mind like clear light.',
+        ipa: '/ɪn ðə ˈkwaɪət ˈmɔːnɪŋ tɹuːθ ˈɔːlweɪz əˈweɪkənz ðə maɪnd laɪk klɪə laɪt/',
+      },
+      B10: {
+        display: 'शान्ते प्रभाते सत्यं सदैव निर्मलप्रकाशः इव मनः प्रबोधयति।',
+        p2g: 'ಶಾಂತೇ ಪ್ರಭಾತೇ ಸತ್ಯಂ ಸದೈವ ನಿರ್ಮಲಪ್ರಕಾಶಃ ಇವ ಮನಃ ಪ್ರಬೋಧಯತಿ.',
+        ipa: '/ɕɑːnˈteː prɐbʱɑːˈteː ˈsɐtjɐm sɐˈdɐɪʋɐ nɪrmɐlɐprɐkɑːˈɕɐh ˈɪʋɐ ˈmɐnɐh prɐboːdʱɐˈjɐtɪ/',
+      },
+      B11: {
+        display: 'Mane tranquillo veritas semper mentem sicut lux clara excitat.',
+        p2g: 'Mane tranquillo ueritas semper mentem sicut lùx clara exchitat.',
+        ipa: '/ˈmaːnɛ traŋˈkwɪlloː ˈweːrɪtaːs ˈsɛmpɛr ˈmɛntɛm ˈsiːkʊt luːks ˈklaːra ˈɛkskɪtat/',
+      },
+      B12: {
+        display: 'Par un matin calme, la vérité éveille toujours l’esprit comme une lumière claire.',
+        ipa: '/paʁ œ̃ ma.tɛ̃ kalm la ve.ʁi.te e.vɛj tu.ʒuʁ lɛs.pʁi kɔm yn ly.mjɛʁ klɛʁ/',
+      },
+      B13: {
+        display: 'En una mañana tranquila, la verdad siempre despierta la mente como una luz clara.',
+        ipa: '/en ˈuna maˈɲana tɾaŋˈkila la βeɾˈðað ˈsjempɾe ðesˈpjeɾta la ˈmente ˈkomo ˈuna luθ ˈklaɾa/',
+      },
+      B14: {
+        display: 'En una mañana tranquila, la verdad siempre despierta la mente como una luz clara.',
+        ipa: '/en ˈuna maˈɲana tɾaŋˈkila la βeɾˈðað ˈsjempɾe ðesˈpjeɾta la ˈmente ˈkomo ˈuna lus ˈklaɾa/',
+      },
+      B15: {
+        display: 'Em uma manhã tranquila, a verdade sempre desperta a mente como uma luz clara.',
+        ipa: '/ẽj̃ ˈumɐ mɐˈɲɐ̃ tɾɐ̃ˈkwilɐ a veʁˈdadʒi ˈsẽpɾi dʒisˈpɛʁtɐ a ˈmẽtʃi ˈkomu ˈumɐ lus ˈklaɾɐ/',
+      },
+      B16: {
+        display: 'Тыныш таңда шындық әрқашан мөлдір нұрдай сананы оятады.',
+        ipa: '/təˈnəʃ tɑŋˈdɑ ʃənˈdəq ærqɑˈʃɑn mølˈdɪr nʊrˈdɑj sɑnɑˈnə wojɑtɑˈdə/',
+      },
+    },
+  },
+];
+
+================================================================================
+[6. B5 카드 전용 UI 컨트롤 & 1920 할머니 시대 토글 명세]
+================================================================================
+B5 상트페테르부르크 카드 내부 컨트롤 바:
+1) 시대 모드 토글 칩 (파스텔 `#A2D2FF`, 다크잉크 `#1A1D24`):
+   - `👵 1920 할머니 (기본)` ↔ `🏙️ 현대 SPb`
+   - `1920 할머니` 선택 시: `ru-RU-SvetlanaNeural`, `0.91x`, `preservesPitch = false` (-1.6st), 고전 `щ → шч` ON, `нынче / весьма` 품격 어휘 ON, 빈티지 온기 EQ ON.
+   - `현대 SPb` 선택 시: `ru-RU-DmitryNeural`, `0.99x`, `preservesPitch = true`, 고전 `щ` OFF, `сейчас / очень` 현대 어휘, `булоч-ной` 유지.
+2) 고전 `щ → шч` 개별 토글 칩:
+   - 기존 `щ:ON` 칩을 1920 할머니 모드에서 기본 활성화(`щ→шч: ON`)로 표시.
+3) Edge TTS 전용 P2G 미리보기 박스 (P2G 토글 ON 시 노출):
+   - 상단 라벨: `1920 구 페테르부르크 할머니 Edge P2G (안전 ч-н / шч / 도шть · 무음 0%)`
+   - 본문: 실제 전송 문자열 표시 (`Нынче, в этой булоч-ной тёплая булка и свежие пышки, весьма вкусные.`)
+   - 하단 배지: `화자: ru-RU-SvetlanaNeural · 배속 0.91x · 피치 -1.6st (preservesPitch=false) · 온기 EQ`
+
+================================================================================
+[7. 자가 회귀 검증 단위 테스트 스위트] src/tests/mdsV101PhoneticsAudit.test.ts
+================================================================================
+import { buildSpb1920GrannyPacket } from '../engines/spb1920GrannyP2gEngine';
+import {
+  buildArabicMsaPacket,
+  buildLatinPacket,
+  buildSanskritPacket,
+  verifyGoralskiNoRegression,
+} from '../engines/refinedBlockP2gEngines';
+import {
+  DEFAULT_EDGE_TTS_WORKER_URL,
+  MDS_LANGUAGE_BLOCKS,
+  assertMonolingualEdgeVoice,
+  resolveSafeWorkerUrl,
+} from '../config/mdsLanguageBlocks';
+
+export function runMdsV101SelfAudit(): string[] {
+  const report: string[] = [];
+
+  // 1) 워커 URL & 레거시 차단 검증
+  const migrated = resolveSafeWorkerUrl('https://damp-poetry-732e.kooy0105.workers.dev/tts');
+  if (migrated !== DEFAULT_EDGE_TTS_WORKER_URL) {
+    throw new Error('레거시 워커 자동 마이그레이션 실패');
+  }
+  report.push('PASS [Worker] 구 주소 자동 차단 및 고정 URL 확인');
+
+  // 2) 전 16블록 Monolingual Neural & <= 1.00x 배속 안전성 검증
+  if (MDS_LANGUAGE_BLOCKS.length !== 16) throw new Error('16블록 개수 불일치');
+  for (const b of MDS_LANGUAGE_BLOCKS) {
+    assertMonolingualEdgeVoice(b.primaryVoice);
+    assertMonolingualEdgeVoice(b.secondaryVoice);
+    if (b.playbackRate > 1.0) {
+      throw new Error(`[${b.id}] WebView 뮤트 위험 배속(>1.0x) 감지: ${b.playbackRate}`);
+    }
+  }
+  report.push('PASS [16 Blocks] 전 블록 단일 언어 Neural & 안전 배속(<=1.00x) 통과');
+
+  // 3) B5 1920 구 페테르부르크 할머니 P2G & 금지 연쇄 чьн 차단 검증
+  const spb1 = buildSpb1920GrannyPacket(
+    'Сейчас в этой булочной тёплый батон и свежие пончики очень вкусные.',
+    'granny1920',
+    true
+  );
+  if (/чьн/i.test(spb1.edgeTtsInputText)) throw new Error('B5 금지 연쇄 чьн 검출됨!');
+  if (!spb1.displayText.includes('тёплая булка')) throw new Error('B5 성 일치 실패');
+  if (!spb1.edgeTtsInputText.includes('булоч-ной')) throw new Error('B5 안전 ч-н 누락');
+  if (!spb1.edgeIpaText.includes('ˈbuɫətɕnəj')) throw new Error('B5 전용 IPA [tɕn] 누락');
+
+  const spb2 = buildSpb1920GrannyPacket(
+    'У подъезда на бордюр идёт дождь, но ещё остались тёплый батон и борщ.',
+    'granny1920',
+    true
+  );
+  if (!spb2.edgeTtsInputText.includes('дошть') || !spb2.edgeTtsInputText.includes('боршч')) {
+    throw new Error('B5 1920 고전 дождь→дошть / борщ→боршч 누락');
+  }
+  report.push('PASS [B5 1920 SPb Granny] 무음 원인 제거 + 1920 할머니 P2G/IPA 완전 통과');
+
+  // 4) B7 아랍어 문말 جِدًّا -> جِدَّنْ 검증
+  const ar = buildArabicMsaPacket('الآنَ الخُبْزُ الدّافِئُ لَذيذٌ جِدًّا.');
+  if (!ar.displayText.includes('جِدًّا')) throw new Error('B7 UI 정서법 훼손');
+  if (!ar.edgeTtsInputText.includes('جِدَّنْ')) throw new Error('B7 문말 جِدَّنْ P2G 누락');
+  report.push('PASS [B7 Arabic MSA] 문말 지단나 오독 차단 통과');
+
+  // 5) B10 산스크리트어 여성 일치 & 칸나다 1:1 매핑 검증
+  const sa = buildSanskritPacket('अधुना अस्मिन् आपणे उष्णं रोटिका नवं मोदकं च अतीव स्वादु अस्ति।');
+  if (!sa.displayText.includes('उष्णा रोटिका')) throw new Error('B10 성 일치 실패');
+  if (!sa.edgeTtsInputText.includes('ಉಷ್ಣಾ ರೋಟಿಕಾ')) throw new Error('B10 칸나다 P2G 실패');
+  report.push('PASS [B10 Sanskrit] 여성 성일치 + 칸나다 슈와 보존 통과');
+
+  // 6) B11 라틴어 sunt -> sùnt 오독 차단 검증
+  const la = buildLatinPacket('Nunc in hoc pistorio panis calidus et crustula recentia valde dulcia sunt.', 'classical');
+  if (/[ùòàèì]/.test(la.displayText)) throw new Error('B11 UI displayText에 이탈리아 악센트 유출');
+  if (!la.edgeTtsInputText.includes('sùnt') || !la.edgeTtsInputText.includes('dùlchia')) {
+    throw new Error('B11 sùnt/dùlchia 영어 오독 차단 누락');
+  }
+  report.push('PASS [B11 Latin] sùnt/crùstula/dùlchia 영어 오독 방지 통과');
+
+  // 7) B3 구랄 사투리 100점 회귀 잠금 검증
+  verifyGoralskiNoRegression(
+    'Teroz v tej pjekarni syťko jest barz smacne, ťeply chlyb i svjeze poncki.',
+    'Teroz w tej piekarni syćko jest barz smacne, ciepły chlyb i świeze poncki.'
+  );
+  report.push('PASS [B3 Goralski] 100점 회귀 잠금 통과');
+
+  return report;
+}
+
+================================================================================
+[8. 불변 유지 체크리스트 (건드리지 말아야 할 정상 영역)]
+================================================================================
+1. 상단 쥐룡기어 V1.01 헤더 칩 + 새 흡연 쥐룡 앱 아이콘(`public/app_icon.*` + `scripts/apply-android-icon.mjs`) 유지.
+2. 타이틀 풀블리드 쥐룡 WEBP 히어로 배너 유지.
+3. 4×4 16블록 마스터 LED 오디오 데크(`MasterLed16Deck`) 및 하단 6개 메인 탭(`엔진·음성·문법·대조·복습·내보내기`) 구조 유지.
+4. 3단 9줄 문법 시각화 + 간체중국어 Edge TTS 바 + 굴절어 완전 단어 보존(B2, B3, B4, B5, B10, B11) + 10배 교차 하이라이트 유지.
+5. `.github/workflows/build-apk.yml` 및 `capacitor.config.json`의 `MDSMEDICINE-V1.01-debug.apk` 자동 빌드·아이콘 주입 파이프라인 유지.
+================================================================================

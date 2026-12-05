@@ -78,12 +78,13 @@ object MdsLanguageEngine {
             "B7" -> {
                 val vocalized = StandardLanguageRules.reinforceArabicMsaTashkeel(rawText)
                 val ipa = ipaOverride?.takeIf { it.isNotBlank() } ?: "/fusˤħaː MSA/"
+                val ttsInput = StandardLanguageRules.toArabicEdgeTtsInput(vocalized)
                 LanguageRenderPacket(
                     blockId = "B7",
                     displayText = vocalized,
                     ipaText = ipa,
                     edgeVoiceId = voiceId,
-                    edgeTtsInputText = vocalized,
+                    edgeTtsInputText = ttsInput,
                     prosodyRate = rate,
                     prosodyPitch = pitch,
                     isRtl = true
@@ -152,7 +153,7 @@ object MdsLanguageEngine {
         return when (blockId) {
             "B3" -> GoralskiToSlovakP2gEngine.goralskiDisplayToSlovakP2g(cleaned)
             "B5" -> SpbRussianP2gEngine.toSpbEdgeTtsInput(cleaned, spbClassicShchEnabled)
-            "B7" -> StandardLanguageRules.reinforceArabicMsaTashkeel(cleaned)
+            "B7" -> StandardLanguageRules.toArabicEdgeTtsInput(StandardLanguageRules.reinforceArabicMsaTashkeel(cleaned))
             else -> cleaned
         }
     }
