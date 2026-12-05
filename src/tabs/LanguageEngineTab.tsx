@@ -7,7 +7,7 @@ import {
   type RenderedBlockPacket,
 } from '../engine/mdsSpecs';
 import type { LatinPronunciationMode } from '../engine/latinItalianP2gEngine';
-import type { SpbDialectEra } from '../engine/spb1920DialectP2gEngine';
+import type { SpbEraMode } from '../engine/spbEkanyeP2gEngine';
 import { MasterLed16Deck } from '../components/MasterLed16Deck';
 
 interface LanguageEngineTabProps {
@@ -21,8 +21,9 @@ interface LanguageEngineTabProps {
   filterMode: BlockFilterMode;
   showP2gDebug: boolean;
   latinMode: LatinPronunciationMode;
-  spbEraMode: SpbDialectEra;
+  spbEraMode: SpbEraMode;
   spbClassicShchEnabled: boolean;
+  spbEkanyeEnabled: boolean;
   interBlockSilenceMs: number;
   cachedBlockIds: Set<string>;
   onInputChange: (val: string) => void;
@@ -34,6 +35,7 @@ interface LanguageEngineTabProps {
   onToggleLatinMode: () => void;
   onToggleSpbEraMode: () => void;
   onToggleSpbClassicShch: () => void;
+  onToggleSpbEkanye: () => void;
   onSelectAndPlay: (blockId: string) => void;
   onPlayPacket: (blockId: string) => void;
   onToggleGender: (blockId: string) => void;
@@ -55,6 +57,7 @@ export function LanguageEngineTab({
   latinMode,
   spbEraMode,
   spbClassicShchEnabled,
+  spbEkanyeEnabled,
   interBlockSilenceMs,
   cachedBlockIds,
   onInputChange,
@@ -66,6 +69,7 @@ export function LanguageEngineTab({
   onToggleLatinMode,
   onToggleSpbEraMode,
   onToggleSpbClassicShch,
+  onToggleSpbEkanye,
   onSelectAndPlay,
   onPlayPacket,
   onToggleGender,
@@ -81,10 +85,16 @@ export function LanguageEngineTab({
 
   const getP2gBoxLabel = (blockId: string): string => {
     if (blockId === 'B3') return 'sk-SK Edge TTS P2G 입력 (UI 폴란드 문자 유지):';
+    if (blockId === 'B4') return '모스크바 표준 [ʂn] 대비 Edge P2G (UI 정서법 булочной 유지):';
     if (blockId === 'B5') {
+      if (spbEkanyeEnabled) {
+        return spbEraMode === 'classic1920'
+          ? 'SPb 정통 에까니예(ьэ/йэ/э) · ч-н · шч Edge P2G (23세 ♀ 원음):'
+          : '현대 SPb 정통 에까니예(ьэ/йэ/э) · ч-н Edge P2G (23세 ♀ 원음):';
+      }
       return spbEraMode === 'classic1920'
-        ? '1920 고전 SPb Edge P2G (안전 ч-н / шч / 경음 · 23세 ♀ 원음):'
-        : '현대 SPb Edge P2G (안전 ч-н · 23세 원음):';
+        ? '1920 고전 SPb 안전 P2G (ч-н / шч / 경음 · 23세 ♀ 원음):'
+        : '현대 SPb 안전 P2G (ч-н · 23세 원음):';
     }
     if (blockId === 'B7') return 'ar-SA 어말 탄윈-파타 → نْ P2G 입력 (UI 정서법 جِدًّا 유지):';
     if (blockId === 'B10') return 'kn-IN 칸나다(+0x0380) 1:1 P2G 입력 (슈와 탈락 0%):';
@@ -304,6 +314,15 @@ export function LanguageEngineTab({
                   )}
                   {spec.id === 'B5' && (
                     <>
+                      <button
+                        type="button"
+                        className="mds-mini-btn"
+                        style={{ backgroundColor: spbEkanyeEnabled ? '#A8E6CF' : '#EDE0D4' }}
+                        onClick={onToggleSpbEkanye}
+                        aria-label="SPb 정통 에까니예 P2G 토글"
+                      >
+                        정통 에까니예 {spbEkanyeEnabled ? 'ON' : 'OFF'}
+                      </button>
                       <button
                         type="button"
                         className="mds-mini-btn"

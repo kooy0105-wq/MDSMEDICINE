@@ -88,9 +88,12 @@ export function GrammarCompareTab({
                   </button>
                 </div>
               </div>
-              <p className="mds-compare-line">B4: {b4.displayText}</p>
+              <p className="mds-compare-line">B4 UI: {b4.displayText}</p>
+              {b4.displayText !== b4.edgeTtsInputText && (
+                <p className="mds-compare-code">B4 [ʂn] P2G: {b4.edgeTtsInputText}</p>
+              )}
               <p className="mds-compare-line">B5 UI: {b5.displayText}</p>
-              <p className="mds-compare-code">B5 P2G: {b5.edgeTtsInputText}</p>
+              <p className="mds-compare-code">B5 에까니예 P2G: {b5.edgeTtsInputText}</p>
             </div>
           )}
 

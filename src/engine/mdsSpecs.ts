@@ -152,11 +152,11 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
   {
     id: 'B4',
     order: 4,
-    nameKo: '표준 러시아어',
-    nativeSubtitle: 'Московская',
+    nameKo: '표준 러시아어 (모스크바)',
+    nativeSubtitle: 'Московская · Иканье [ʂn]',
     deckTitle: '러시아어',
     deckSubtitle: 'Московская',
-    scriptLabel: '러시아어 키릴',
+    scriptLabel: '러시아어 키릴 (모스크바 [ʂn] P2G)',
     group: 'standard',
     regionFamily: 'slavic',
     pastelHex: '#D0C4FF',
@@ -169,18 +169,19 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
     isDialect: false,
     isRtl: false,
     fullWordInflection: true,
-    usesP2gEngine: false,
+    usesP2gEngine: true,
+    p2gBadgeText: '모스크바 이까니예 + [ʂn] P2G',
   },
 
   // ── ROW 2 (B5 ~ B8) ──
   {
     id: 'B5',
     order: 5,
-    nameKo: '상트페테르부르크 (1920 고전) ★',
-    nativeSubtitle: 'Старопетербургская · 1920-е',
-    deckTitle: '1920 SPb ★',
-    deckSubtitle: '23세 ♀ 원음',
-    scriptLabel: '러시아어 키릴 (1920 SPb 사투리)',
+    nameKo: '상트페테르부르크 ★ (정통 에까니예)',
+    nativeSubtitle: 'Петербургская · Эканье [tɕn]',
+    deckTitle: 'SPb 에까니예★',
+    deckSubtitle: 'Эканье · 23세♀',
+    scriptLabel: '러시아어 키릴 (SPb 정통 에까니예)',
     group: 'dialect_regional',
     regionFamily: 'slavic',
     pastelHex: '#A2D2FF',
@@ -194,7 +195,7 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
     isRtl: false,
     fullWordInflection: true,
     usesP2gEngine: true,
-    p2gBadgeText: '1920 SPb 사투리 · ч-н/шч · 23세 ♀ 원음',
+    p2gBadgeText: '정통 에까니예(ьэ/йэ) · ч-н · шч · 23세 ♀ 원음',
   },
   {
     id: 'B6',
@@ -498,7 +499,7 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
       B2: '/ˈtɛras f tɛj pjɛˈkarɲi ˈfʂɨstkɔ jɛst ˈbardzɔ ˈsmatʂnɛ ˈtɕɛpwɨ xlɛp i ˈɕfjɛʐɛ ˈpɔntʂkʲi/',
       B3: '/ˈtɛrɔs v tɛj ˈpjɛkarɲi ˈsɨtɕkɔ jɛst barz ˈsmatsnɛ ˈtɕɛpwɨ xlɨp i ˈɕfjɛzɛ ˈpɔntskʲi/',
       B4: '/sʲɪjˈtɕas v ˈɛtəj ˈbuɫəʂnəj ˈtʲɵpɫɨj bɐˈton i ˈsvʲeʐɨjə ˈpontɕɪkʲɪ ˈotɕɪnʲ ˈfkusnɨjə/',
-      B5: '/ˈnɨnʲtɕe | v ˈɛtəj ˈbuɫətɕnəj ˈtʲɵpɫəjə ˈbuɫkə i ˈsvʲeʐɨje ˈpɨʂkʲi | vʲesʲˈma ˈfkusnɨje ↘/ [1920 SPb 사투리 · 23세 ♀ 원음 · 0.98x]',
+      B5: '/ˈnɨnʲtɕe | v ˈɛtəj ˈbuɫətɕnəj ˈtʲɵpɫəjə ˈbuɫkə i ˈsvʲeʐɨje ˈpɨʂkʲi | vʲesʲˈma ˈfkusnɨje ↘/ [SPb 정통 에까니예 · 23세 ♀ 원음 · 0.98x]',
       B6: '/ɡəˈʁaːdə jɛt͡st ˈʃmɛkn̩ das ˈvaʁmə bʁoːt ʊnt diː ˈfʁɪʃn̩ bɛʁˈliːnɐ ɪn ˈdiːzɐ bɛkəˈʁaɪ̯ zeːɐ̯ ɡuːt/',
       B7: '/ʔalˈʔaːna lˈxubzu dˈdaːfiʔu walˈkaʕku tˤˈtˤaːzadʒu fiː ˈhaːðaː lˈmaxbazi laˈðiːðun ˈdʒiddan/',
       B8: '/ɹaɪt naʊ ðə wɔɹm bɹɛd ænd fɹɛʃ ˈdoʊnʌts æt ðɪs ˈbeɪkəɹi teɪst ˈɹɪli ɡʊd/',
@@ -544,7 +545,7 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
       B2: '/pʂɛt ˈvɛjɕtɕɛm na kraˈvɛ̃ʐɲik ˈpada dɛʂtʂ ˈalɛ ftɕɔ̃ʂ ˈzɔstaw ˈtɕɛpwɨ xlɛp i barʂtʂ/',
       B3: '/pʂɛt ˈvɛjɕtɕɛm na ˈkravɛnʐɲik ˈpadɔ dɛsts ˈalɛ ˈjɛstsɛ ˈzɔstɔw ˈtɕɛpwɨ xlɨp i barsts/',
       B4: '/ʊ pɐdˈjezdə nə bɐrˈdʲur ɪˈdʲɵt doɕː | no jɪˈɕːɵ ɐsˈtalʲɪsʲ ˈtʲɵpɫɨj bɐˈton i borɕː/',
-      B5: '/ʊ pɐˈradnəj nə pɐˈrʲebrʲɪk ɪˈdʲɵt doʂtʲ | no jeˈɕtɕɵ ɐsˈtalʲɪsʲ ˈtʲɵpɫəjə ˈbuɫkə i borɕtɕ ↘/ [1920 SPb 사투리 · 23세 ♀ 원음 · 0.98x]',
+      B5: '/ʊ pɐˈradnəj nə pɐˈrʲebrʲɪk ɪˈdʲɵt doʂtʲ | no jeˈɕtɕɵ ɐsˈtalʲɪsʲ ˈtʲɵpɫəjə ˈbuɫkə i borɕtɕ ↘/ [SPb 정통 에까니예 · 23세 ♀ 원음 · 0.98x]',
       B6: '/am ˈaɪ̯nɡaŋ fɛlt ˈʁeːɡn̩ aʊ̯f deːn ˈbɔʁtʃtaɪ̯n ˈaːbɐ ɛs ɡiːpt nɔx ˈvaʁməs bʁoːt ʊnt bɔʁʃtʃ/',
       B7: '/ˈjanzilu lˈmatˤaru ˈʕalaː rraˈsˤiːfi ʔaˈmaːma lˈmadxali waˈlaːkin laː jaˈzaːlu huˈnaːka ˈxubzun ˈdaːfiʔun ˈdʒiddan/',
       B8: '/ɹeɪn ɪz ˈfɔlɪŋ ɑn ðə kɝb ˈaʊtsaɪd ði ˈɛntɹəns jɛt wɔɹm bɹɛd ænd bɔɹʃt stɪl ɹɪˈmeɪn/',
@@ -642,6 +643,7 @@ export interface RenderedBlockPacket {
   spec: LanguageBlockSpec;
   displayText: string;
   edgeTtsInputText: string;
+  safeFallbackP2gText?: string;
   ipaText: string;
   voice: string;
   playbackRate: number;

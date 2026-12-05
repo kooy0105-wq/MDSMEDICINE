@@ -1,0 +1,500 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.01 — 상트페테르부르크 정통 에까니예(Эканье) 강화 마스터본
+(B5 20대 여성 원음 고정 · 정통 에까니예 P2G/IPA · B4 모스크바 [ʂn] 대비 극대화 · 무음 0%)
+================================================================================
+
+[0. 핵심 음운 설계 원리: 모스크바 이까니예(Иканье) vs 페테르부르크 에까니예(Эканье)]
+1) 왜 기존 Edge TTS(`ru-RU-SvetlanaNeural`)에서 에까니예가 약하게 들렸는가?
+   - 현대 러시아어 신경망 TTS(`SvetlanaNeural`, `DmitryNeural`)는 모스크바 표준어(**이까니예, иканье**)로 학습되어 있어, 강세 앞 음절(제1강세전 음절)의 `е`, `я`를 자동으로 `[ɪ]`(`и`에 가까운 소리)로 축약합니다.
+     * 예: `сейчас` → `[sʲɪjˈtɕas]`("시차스"), `весьма` → `[vʲɪsʲˈma]`("비스마"), `всегда` → `[fsʲɪɡˈda]`("프시그다"), `весна` → `[vʲɪsˈna]`("비스나"), `ещё` → `[jɪˈɕːɵ]`("이쇼").
+   - 반면 **정통 상트페테르부르크 발음(Л. В. Щерба / 레닌그라드 음운학파 규범)**의 핵심인 **에까니예(эканье)**는 강세 앞 음절의 `е`, `я`가 `[i]`로 무너지지 않고 뚜렷한 **`[e / ɪᵉ]`** 음가를 유지합니다.
+     * 예: `сейчас` → `[sʲejˈtɕas]`("세이차스"), `весьма` → `[vʲesʲˈma]`("베스마"), `всегда` → `[fsʲeɡˈda]`("프세그다"), `ещё` → `[jeˈɕtɕɵ]`("예시초").
+
+2) `ru-RU-SvetlanaNeural`(20대 젊은 여성 원음)에서 정통 에까니예를 강제 구현하는 3대 P2G 기법
+   (※ 모든 P2G 치환은 Edge TTS 전송용 `edgeTtsInputText`에만 적용하며, UI `displayText`와 문법 시각화 카드에는 100% 정통 러시아어 정서법만 노출합니다!)
+   - **기법 A (연자음 뒤 비강세 `е/я` → `ьэ` 연음+에까니예 강제):**
+     * 자음 뒤에 단순히 `э`만 쓰면 러시아어 자음이 경음화(`вэ` `[vɛ]`)됩니다.
+     * 반면 **`ьэ`**(`вьэсьма`, `фсьэгда`, `сьэйчас`, `тьэперь`, `ньэпрьэмьэнно`, `вьэсна`, `льэса`, `рьэка`, `сьэгодня`)를 사용하면 **연음부호(`ь`)가 앞 자음의 구개음화(`ʲ`)를 유지**하면서 동시에 **`э`가 모스크바식 `[ɪ]` 약화를 차단하고 선명한 `[e]` 모음을 발화**시킵니다.
+   - **기법 B (항상 경음인 `ж, ш, ц` 뒤 비강세 `е` → `э` 고정):**
+     * 모스크바식에서 `ы`(`[ɨ]`)로 뭉개지는 `жена`, `шестой`, `цена`, `желать` 등을 `жэна`, `шэстой`, `цэна`, `жэлать`로 고정해 정통 페테르부르크 `[ɛ]` 유지.
+   - **기법 C (어두 비강세 `е` → `йэ` 고정):**
+     * 모스크바식 `[jɪ]`로 약화되는 `ещё`, `его`, `её`, `единый`, `если` 등을 `йэшчё`, `йэво`, `йэё`, `йэдиный`로 고정해 또렷한 `[je]` 발화.
+
+3) B4(모스크바 표준) vs B5(상트페테르부르크 정통 에까니예) 청각 대비 완성
+   - 직전 영상 검증에서 B4(`SvetlanaNeural`)가 `булочной`를 모스크바식 `[ʂn]`("불로슈노이")이 아니라 철자식 `[tɕn]`에 가깝게 읽어 B4와 B5의 대비가 약해졌습니다.
+   - 이번 수정본에서는 **B4 전용 모스크바 P2G(`moscowStandardP2gEngine.ts`)**를 추가해 UI 표기는 `булочной`를 유지하면서 전송 문자열만 `булошной`, `прачешной`, `скушно`, `конешно`, `яишница`로 매핑합니다.
+   - 결과:
+     * **B4 (모스크바 표준):** 이까니예(`[ɪ]`) + `[ʂn]`("불로슈노이") + 부드러운 연속 억양 (`1.00x`)
+     * **B5 (상트페테르부르크):** 정통 에까니예(`[e]`) + `[tɕn]`("불로치-노이") + 고전 `щ→шч`(`[ɕtɕ]`) + 경음 `дошть`/`жж` + 절제된 구절 휴지 (`0.98x`, **20대 젊은 여성 `SvetlanaNeural` 원음 고정, `preservesPitch = true`**)
+
+4) 무음 0% 보장 & 불변 유지 원칙
+   - 금지 연쇄 `чьн` 절대 사용 금지 (안전 하이픈 `ч-н` 유지).
+   - 전 16블록 `playbackRate <= 1.00`, `preservesPitch = true` 고정 (할머니 목소리 변조·노화 EQ 전면 금지).
+   - 3단계 무음 0% 복구 체인: ① 정통 에까니예 P2G 전송 → ② 오류/무음 시 안전 축약 P2G(`ч-н`만 적용) 재시도 → ③ 최후 원본 `displayText` Edge TTS 재시도 (그래도 실패 시에만 시스템 TTS + 오류 토스트).
+   - Edge TTS 워커 규격 불변: `https://cloudflare-edge-tts.kooy0105.workers.dev/tts`, `POST`, `mode: 'cors'`, `credentials: 'omit'`, `cache: 'no-store'`, `{ text: cleanText, voice }` ONLY.
+
+================================================================================
+[1. 16블록 마스터 설정 (B4 모스크바 P2G + B5 정통 에까니예)]
+파일: src/config/mdsLanguageBlocks.ts
+================================================================================
+export const APP_IDENTITY = {
+  brandTitle: '쥐룡기어',
+  projectCode: 'MDSMEDICINE',
+  version: 'V1.01',
+  versionCode: 101,
+  appId: 'com.mousedragon.mdsmedicine',
+  subtitle: '4×4 · 16블록 (유럽·슬라브·구랄·SPb 정통 에까니예·고전·중동·중앙아시아·영미)',
+  badgeSummary: 'V1.01 · 16블록 4×4 · Edge TTS · 정통 에까니예 P2G',
+} as const;
+
+export const DEFAULT_EDGE_TTS_WORKER_URL =
+  'https://cloudflare-edge-tts.kooy0105.workers.dev/tts';
+
+export const LEGACY_BLOCKED_WORKER_PATTERNS = [
+  'damp-poetry-732e.kooy0105.workers.dev',
+  'damp-poetry-732e',
+] as const;
+
+// 캐시 버전 상향: 기존 B4/B5 캐시 자동 무효화
+export const EDGE_TTS_CACHE_SCHEMA_VERSION = 'v101_spb_ekanye_v5';
+
+export type BlockId =
+  | 'B1' | 'B2' | 'B3' | 'B4'
+  | 'B5' | 'B6' | 'B7' | 'B8'
+  | 'B9' | 'B10' | 'B11' | 'B12'
+  | 'B13' | 'B14' | 'B15' | 'B16';
+
+export interface MdsBlockProfile {
+  id: BlockId;
+  order: number;
+  titleKo: string;
+  subtitleNative: string;
+  deckTitle: string;
+  deckSubtitle: string;
+  pastelHex: string;
+  primaryVoice: string;
+  secondaryVoice: string;
+  playbackRate: number;      // 전 블록 <= 1.00x (WebView 뮤트 0%)
+  preservesPitch: boolean;   // 전 블록 true 고정 (20대 원음 유지)
+  fallbackLangTag: string;
+  isRtl: boolean;
+  fullWordInflection: boolean;
+  usesP2gEngine: boolean;
+  p2gBadgeText?: string;
+}
+
+// B4 & B5 핵심 프로필 (나머지 B1~B3, B6~B16은 V1.01 4×4 규격 그대로 유지)
+export const RUSSIAN_CONTRAST_PROFILES: Record<'B4' | 'B5', MdsBlockProfile> = {
+  B4: {
+    id: 'B4',
+    order: 4,
+    titleKo: '표준 러시아어 (모스크바)',
+    subtitleNative: 'Московская · Иканье [ʂn]',
+    deckTitle: '러시아어',
+    deckSubtitle: 'Московская',
+    pastelHex: '#D0C4FF',
+    primaryVoice: 'ru-RU-SvetlanaNeural',
+    secondaryVoice: 'ru-RU-DmitryNeural',
+    playbackRate: 1.0,
+    preservesPitch: true,
+    fallbackLangTag: 'ru-RU',
+    isRtl: false,
+    fullWordInflection: true,
+    usesP2gEngine: true,
+    p2gBadgeText: '모스크바 이까니예 + [ʂn] P2G',
+  },
+  B5: {
+    id: 'B5',
+    order: 5,
+    titleKo: '상트페테르부르크 ★ (정통 에까니예)',
+    subtitleNative: 'Петербургская · Эканье [tɕn]',
+    deckTitle: 'SPb 에까니예★',
+    deckSubtitle: 'Эканье · 23세♀',
+    pastelHex: '#A2D2FF',
+    primaryVoice: 'ru-RU-SvetlanaNeural', // 20대 초반 젊은 여성 원음 고정
+    secondaryVoice: 'ru-RU-DmitryNeural', // 20대 젊은 남성 원음 고정
+    playbackRate: 0.98,
+    preservesPitch: true,                 // 절대 false 금지 (음색 노화 차단)
+    fallbackLangTag: 'ru-RU',
+    isRtl: false,
+    fullWordInflection: true,
+    usesP2gEngine: true,
+    p2gBadgeText: '정통 에까니예(ьэ/йэ) · ч-н · шч · 23세 ♀ 원음',
+  },
+};
+
+================================================================================
+[2. B4 모스크바 표준어 대비 P2G 엔진] src/engines/moscowStandardP2gEngine.ts
+================================================================================
+// 목적: B4(모스크바)와 B5(상트페테르부르크)를 나란히 들었을 때
+// 모스크바 특유의 [ʂn]("불로슈노이", "스쿠슈노", "코네슈노")을 확실하게 구현하여
+// B5의 [tɕn] + 정통 에까니예와 귀로 즉각 구별되게 함.
+
+const MOSCOW_SHN_P2G_RULES: Array<[RegExp, string]> = [
+  [/булочн/gi, 'булошн'],
+  [/прачечн/gi, 'прачешн'],
+  [/скучн/gi, 'скушн'],
+  [/конечн/gi, 'конешн'],
+  [/яичниц/gi, 'яишниц'],
+  [/скворечн/gi, 'скворешн'],
+  [/горчичн/gi, 'горчишн'],
+  [/пустячн/gi, 'пустяшн'],
+  [/нарочн/gi, 'нарошн'],
+];
+
+export function buildMoscowStandardPacket(standardRussian: string): {
+  displayText: string;
+  edgeTtsInputText: string;
+} {
+  const displayText = standardRussian.trim();
+  let edgeTtsInputText = displayText;
+
+  for (const [rx, rep] of MOSCOW_SHN_P2G_RULES) {
+    edgeTtsInputText = edgeTtsInputText.replace(rx, rep);
+  }
+
+  return { displayText, edgeTtsInputText };
+}
+
+================================================================================
+[3. B5 상트페테르부르크 정통 에까니예(Эканье) P2G + IPA 엔진]
+파일: src/engines/spbEkanyeP2gEngine.ts
+================================================================================
+export type SpbEraMode = 'classic1920' | 'modernSpb';
+export type EkanyeIntensity = 'authentic' | 'mild';
+
+export interface SpbEkanyePacket {
+  displayText: string;         // UI · 문법 시각화용 완벽한 러시아어 정서법
+  edgeTtsInputText: string;    // 정통 에까니예(ьэ/йэ/э) + ч-н + шч 적용 (1차 전송용)
+  safeFallbackP2gText: string; // ьэ 제외 안전 백업 P2G (ч-н + шч만 적용, 2차 자동 재시도용)
+  edgeIpaText: string;         // 정통 에까니예 [e / ɪᵉ] 및 호흡 경계 표기 IPA
+  appliedRules: string[];      // 적용된 에까니예·음운 규칙 배지 목록
+}
+
+function preserveCase(src: string, target: string): string {
+  if (!src) return target;
+  if (src[0] === src[0].toUpperCase() && src[0] !== src[0].toLowerCase()) {
+    return target[0].toUpperCase() + target.slice(1);
+  }
+  return target;
+}
+
+function mascAdjToFemNom(adj: string): string {
+  if (/ний$/i.test(adj)) return adj.replace(/ний$/i, 'няя');
+  if (/(жий|чий|ший|щий|гий|кий|хий)$/i.test(adj)) return adj.replace(/ий$/i, 'ая');
+  if (/(ый|ой)$/i.test(adj)) return adj.replace(/(ый|ой)$/i, 'ая');
+  return adj;
+}
+
+function femAdjToMascNom(adj: string): string {
+  if (/няя$/i.test(adj)) return adj.replace(/няя$/i, 'ний');
+  if (/(жая|чая|шая|щая|гая|кая|хая)$/i.test(adj)) return adj.replace(/ая$/i, 'ий');
+  if (/ая$/i.test(adj)) return adj.replace(/ая$/i, 'ый');
+  return adj;
+}
+
+// ── 1) 페테르부르크 어휘 + 형용사 성(Gender) 일치 치환 ────────────────────────
+const SPB_LEXICAL_RULES: Array<[RegExp, (...args: string[]) => string, string]> = [
+  [/\b([А-ЯЁа-яё]+(?:ый|ий|ой))\s+батон\b/g, (_m, adj) => `${mascAdjToFemNom(adj)} булка`, '성일치: батон→булка'],
+  [/\bбатон\b/gi, (m) => preserveCase(m, 'булка'), 'батон→булка'],
+  [/\bбатона\b/gi, (m) => preserveCase(m, 'булки'), 'батона→булки'],
+  [/\bбатоны\b/gi, (m) => preserveCase(m, 'булки'), 'батоны→булки'],
+  [/\b([А-ЯЁа-яё]+(?:ый|ий|ой))\s+пончик\b/g, (_m, adj) => `${mascAdjToFemNom(adj)} пышка`, '성일치: пончик→пышка'],
+  [/\bпончики\b/gi, (m) => preserveCase(m, 'пышки'), 'пончики→пышки'],
+  [/\bпончиков\b/gi, (m) => preserveCase(m, 'пышек'), 'пончиков→пышек'],
+  [/\bпончик\b/gi, (m) => preserveCase(m, 'пышка'), 'пончик→пышка'],
+  [/\b([А-ЯЁа-яё]+(?:ая|яя))\s+водолазка\b/g, (_m, adj) => `${femAdjToMascNom(adj)} бадлон`, '성일치: водолазка→бадлон'],
+  [/\bводолазка\b/gi, (m) => preserveCase(m, 'бадлон'), 'водолазка→бадлон'],
+  [/\bв\s+подъезде\b/gi, (m) => preserveCase(m, 'в парадной'), 'подъезд→парадная'],
+  [/\bподъезд\b/gi, (m) => preserveCase(m, 'парадная'), 'подъезд→парадная'],
+  [/\bбордюр(а|у|ом|е|ы|ов)?\b/gi, (m, end = '') => preserveCase(m, `поребрик${end}`), 'бордюр→поребрик'],
+  [/\bшаурм(а|ы|е|у|ой)\b/gi, (m, end = '') => preserveCase(m, `шаверм${end}`), 'шаурма→шаверма'],
+  [/\bгречк(а|и|е|у|ой)\b/gi, (m, end = '') => preserveCase(m, `греч${end}`), 'гречка→греча'],
+  [/\bкуриц(а|ы|е|у|ей)\b/gi, (m, end = '') => preserveCase(m, `кур${end}`), 'курица→кура'],
+];
+
+const CLASSIC_1920_LEXICAL_RULES: Array<[RegExp, (...args: string[]) => string, string]> = [
+  [/\bсейчас\b/gi, (m) => preserveCase(m, 'нынче'), '1920: сейчас→нынче'],
+  [/\bочень\b/gi, (m) => preserveCase(m, 'весьма'), '1920: очень→весьма'],
+  [/\bсловно\b/gi, (m) => preserveCase(m, 'точно'), '1920: словно→точно'],
+  [/\bобязательно\b/gi, (m) => preserveCase(m, 'непременно'), '1920: обязательно→непременно'],
+  [/\bтеперь\b/gi, (m) => preserveCase(m, 'нынче'), '1920: теперь→нынче'],
+];
+
+// ── 2) 안전 하이픈 ч-н (금지 연쇄 чьн 절대 금지!) & 경음 패치 ──────────────────
+const SPB_SAFE_CHN_STEMS: Array<[RegExp, string]> = [
+  [/булочн/gi, 'булоч-н'],
+  [/прачечн/gi, 'прачеч-н'],
+  [/пышечн/gi, 'пышеч-н'],
+  [/коричнев/gi, 'корич-нев'],
+  [/яичниц/gi, 'яич-ниц'],
+  [/скворечн/gi, 'сквореч-н'],
+  [/горчичн/gi, 'горчич-н'],
+  [/сливочн/gi, 'сливоч-н'],
+  [/молочн/gi, 'молоч-н'],
+  [/скучн/gi, 'скуч-н'],
+  [/порядочн/gi, 'порядоч-н'],
+  [/точн/gi, 'точ-н'],
+  [/сердечн/gi, 'сердеч-н'],
+  [/вечн/gi, 'веч-н'],
+  [/конечн/gi, 'конеч-н'],
+];
+
+const SPB_HARDENING_RULES: Array<[RegExp, string]> = [
+  [/\bдождь\b/gi, 'дошть'],
+  [/\bдожди\b/gi, 'дож-ди'],
+  [/\bдождя\b/gi, 'дож-дя'],
+  [/дрожжи/gi, 'дрож-жы'],
+  [/позже/gi, 'пож-жэ'],
+  [/вожжи/gi, 'вож-жы'],
+  [/приезжать/gi, 'приез-жать'],
+  [/визжать/gi, 'виз-жать'],
+];
+
+// ── 3) [핵심] 정통 상트페테르부르크 에까니예(Эканье) 4계층 P2G 사전 ────────────
+// 원칙: 강세 음절의 `е`는 건드리지 않고, 모스크바 TTS가 `[ɪ]`(`и`)로 뭉개버리는
+// 제1강세전 음절의 `е/я`와 어두 `е`, 경음(`ж,ш,ц`) 뒤 `е`만 정밀 타격!
+const AUTHENTIC_EKANYE_LEXICON: Array<[RegExp, string, string]> = [
+  // (A) 연자음 뒤 제1강세전 음절 `е` → `ьэ` (구개음화 유지 + [e] 음가 강제)
+  [/\bвесьма\b/gi, 'вьэсьма', '에까니예: весьма→вьэсьма [vʲesʲˈma]'],
+  [/\bсейчас\b/gi, 'сьэйчас', '에까니예: сейчас→сьэйчас [sʲejˈtɕas]'],
+  [/\bвсегда\b/gi, 'фсьэгда', '에까니예: всегда→фсьэгда [fsʲeɡˈda]'],
+  [/\bтеперь\b/gi, 'тьэперь', '에까니예: теперь→тьэперь [tʲeˈpʲerʲ]'],
+  [/\bвесна\b/gi, 'вьэсна', '에까니예: весна→вьэсна [vʲesˈna]'],
+  [/\bвесной\b/gi, 'вьэсной', '에까니예: весной→вьэсной [vʲesˈnoj]'],
+  [/\bлеса\b/gi, 'льэса', '에까니예: леса→льэса [lʲeˈsa]'],
+  [/\bрека\b/gi, 'рьэка', '에까니예: река→рьэка [rʲeˈka]'],
+  [/\bрекой\b/gi, 'рьэкой', '에까니예: рекой→рьэкой [rʲeˈkoj]'],
+  [/\bземля\b/gi, 'зьэмля', '에까니예: земля→зьэмля [zʲemˈlʲa]'],
+  [/\bтепло\b/gi, 'тьэпло', '에까니예: тепло→тьэпло [tʲepˈɫo]'],
+  [/\bсегодня\b/gi, 'сьэгодня', '에까니예: сегодня→сьэгодня [sʲeˈvodnʲə]'],
+  [/\bвчера\b/gi, 'фчьэра', '에까니예: вчера→фчьэра [ftɕeˈra]'],
+  [/\bсестра\b/gi, 'сьэстра', '에까니예: сестра→сьэстра [sʲesˈtra]'],
+  [/\bбежать\b/gi, 'бьэжать', '에까니예: бежать→бьэжать [bʲeˈʐatʲ]'],
+  [/\bнепременно\b/gi, 'ньэпрьэмьэнно', '에까니예: непременно [nʲeprʲeˈmʲenːə]'],
+  [/\bПетербург(а|у|ом|е)?\b/gi, 'Пьэтьэрбург$1', '에까니예: Петербург [pʲetʲerˈburk]'],
+  [/\bпереулок\b/gi, 'пьэрьэулок', '에까니예: переулок [pʲerʲeˈuɫək]'],
+  [/\bберега\b/gi, 'бьэрьэга', '에까니예: берега [bʲerʲeˈɡa]'],
+  [/\bдеревня\b/gi, 'дьэрьэвня', '에까니예: деревня [dʲeˈrʲevnʲə]'],
+  [/\bсвежие\b/gi, 'свежые', '경음 ж 뒤 모음 명료화'],
+  [/\bбулоч-ной\b/gi, 'булоч-ной', 'ч-н 보존'],
+
+  // (B) 연자음 뒤 제1강세전 음절 `я` → `ьэ` (정통 페테르부르크 야까니예 아닌 에까니예 합류!)
+  [/\bпятно\b/gi, 'пьэтно', '에까니예(я→e): пятно [pʲetˈno]'],
+  [/\bчасы\b/gi, 'чьэсы', '에까니예(а→e): часы [tɕeˈsɨ]'],
+  [/\bтяжёлый\b/gi, 'тьэжёлый', '에까니예(я→e): тяжёлый [tʲeˈʐoɫɨj]'],
+  [/\bряды\b/gi, 'рьэды', '에까니예(я→e): ряды [rʲeˈdɨ]'],
+  [/\bпятьдесят\b/gi, 'пьэтьдьэсят', '에까니예: пятьдесят'],
+
+  // (C) 항상 경음(`ж, ш, ц`) 뒤 비강세 `е` → `э` (모스크바식 ы 축약 차단)
+  [/\bжена\b/gi, 'жэна', '에까니예(же→жэ): жена [ʐɛˈna]'],
+  [/\bжелать\b/gi, 'жэлать', '에까니예(же→жэ): желать [ʐɛˈɫatʲ]'],
+  [/\bшестой\b/gi, 'шэстой', '에까니예(ше→шэ): шестой [ʂɛsˈtoj]'],
+  [/\bцена\b/gi, 'цэна', '에까니예(це→цэ): цена [t͡sɛˈna]'],
+  [/\bценить\b/gi, 'цэнить', '에까니예(це→цэ): ценить [t͡sɛˈnʲitʲ]'],
+
+  // (D) 어두 비강세 `е` → `йэ` (모스크바식 [jɪ] 약화 차단)
+  [/\bещё\b/gi, 'йэшчё', '에까니예+고전шч: ещё→йэшчё [jeˈɕtɕɵ]'],
+  [/\bешчё\b/gi, 'йэшчё', '에까니예: ешчё→йэшчё [jeˈɕtɕɵ]'],
+  [/\bего\b/gi, 'йэво', '에까니예: его→йэво [jeˈvo]'],
+  [/\bеё\b/gi, 'йэё', '에까니예: её→йэё [jeˈjɵ]'],
+  [/\bединый\b/gi, 'йэдиный', '에까니예: единый [jeˈdʲinɨj]'],
+];
+
+// 정통 에까니예 구절 휴지(억양 구획): 모스크바식 평탄 연속 낭독과 구분되는 절제된 리듬
+function applySpbCadencePauses(text: string, eraMode: SpbEraMode): string {
+  let out = text;
+  if (eraMode === 'classic1920') {
+    out = out.replace(/^(Нынче|Сьэйчас|Сейчас|Тихим утром)\s+(?![,.:;!?—])/u, '$1, ');
+    out = out.replace(/\s+(вьэсьма|весьма)\s+/u, ', $1 ');
+  } else {
+    // 현대 SPb 모드에서도 B4와 확연히 구별되는 절제된 대시/휴지 1곳 삽입
+    out = out.replace(/(булоч-ной|парадной)\s+(?=[А-ЯЁа-яё])/u, '$1 — ');
+  }
+  return out.replace(/,\s*,/g, ',').replace(/\s+/g, ' ').trim();
+}
+
+// ── 4) 정통 에까니예 전용 Edge-TTS IPA 생성기 ────────────────────────────────
+const SPB_EKANYE_IPA_DICT: Record<string, string> = {
+  'нынче': 'ˈnɨnʲtɕe',
+  'сейчас': 'sʲejˈtɕas',
+  'в': 'v',
+  'этой': 'ˈɛtəj',
+  'булочной': 'ˈbuɫətɕnəj',
+  'тёплая': 'ˈtʲɵpɫəjə',
+  'булка': 'ˈbuɫkə',
+  'и': 'i',
+  'свежие': 'ˈsvʲeʐɨje',
+  'пышки': 'ˈpɨʂkʲi',
+  'весьма': 'vʲesʲˈma',
+  'очень': 'ˈotɕenʲ',
+  'вкусные': 'ˈfkusnɨje',
+  'у': 'ʊ',
+  'парадной': 'pɐˈradnəj',
+  'на': 'nə',
+  'поребрик': 'pɐˈrʲebrʲɪk',
+  'идёт': 'ɪˈdʲɵt',
+  'дождь': 'doʂtʲ',
+  'но': 'no',
+  'ещё': 'jeˈɕtɕɵ',
+  'остались': 'ɐsˈtalʲɪsʲ',
+  'борщ': 'borɕtɕ',
+  'тихим': 'ˈtʲixʲɪm',
+  'утром': 'ˈutrəm',
+  'истина': 'ˈisʲtʲɪnə',
+  'всегда': 'fsʲeɡˈda',
+  'пробуждает': 'prəbʊʐˈdajet',
+  'разум': 'ˈrazʊm',
+  'точно': 'ˈtotɕnə',
+  'чистый': 'ˈtɕistɨj',
+  'свет': 'svʲet',
+  'весна': 'vʲesˈna',
+  'петербурге': 'pʲetʲerˈburɡʲe',
+  'сегодня': 'sʲeˈvodnʲə',
+  'теперь': 'tʲeˈpʲerʲ',
+};
+
+export function generateSpbEkanyeEdgeIpa(displayText: string): string {
+  const tokens = displayText
+    .replace(/[.,!?;:—–-]/g, (p) => (p === ',' || p === '—' ? ' | ' : ''))
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  const mapped = tokens.map((tok) => {
+    if (tok === '|') return '|';
+    const low = tok.toLowerCase();
+    if (SPB_EKANYE_IPA_DICT[low]) return SPB_EKANYE_IPA_DICT[low];
+    return low
+      .replace(/булочн/g, 'buɫətɕn')
+      .replace(/чн/g, 'tɕn')
+      .replace(/щ/g, 'ɕtɕ')
+      .replace(/жж|зж/g, 'ʐː')
+      .replace(/е/g, 'ʲe')
+      .replace(/ё/g, 'ʲɵ')
+      .replace(/ч/g, 'tɕ')
+      .replace(/ш/g, 'ʂ')
+      .replace(/ж/g, 'ʐ');
+  });
+
+  return `/${mapped.join(' ')} ↘/ [SPb 정통 에까니예 · 23세 ♀ 원음 · 0.98x]`;
+}
+
+// ── 5) 통합 패킷 빌더 (1차 에까니예 P2G + 2차 안전 백업 P2G 동시 생성) ─────────
+export function buildSpbEkanyePacket(
+  standardRussian: string,
+  eraMode: SpbEraMode = 'classic1920',
+  archaicShch = true,
+  ekanyeIntensity: EkanyeIntensity = 'authentic'
+): SpbEkanyePacket {
+  const appliedRules: string[] = [];
+  let displayText = standardRussian.trim();
+
+  // 1) 페테르부르크 어휘 + 성 일치
+  for (const [rx, replacer, label] of SPB_LEXICAL_RULES) {
+    if (rx.test(displayText)) {
+      displayText = displayText.replace(rx, replacer);
+      appliedRules.push(label);
+    }
+  }
+
+  // 2) 1920 고전 모드 어휘
+  if (eraMode === 'classic1920') {
+    for (const [rx, replacer, label] of CLASSIC_1920_LEXICAL_RULES) {
+      if (rx.test(displayText)) {
+        displayText = displayText.replace(rx, replacer);
+        appliedRules.push(label);
+      }
+    }
+  }
+
+  // 3) 안전 백업 P2G 생성 (ч-н + 경음 + шч, ьэ 없음 -> 2차 재시도용)
+  let safeFallbackP2gText = displayText;
+  for (const [rx, rep] of SPB_SAFE_CHN_STEMS) {
+    safeFallbackP2gText = safeFallbackP2gText.replace(rx, rep);
+  }
+  for (const [rx, rep] of SPB_HARDENING_RULES) {
+    safeFallbackP2gText = safeFallbackP2gText.replace(rx, rep);
+  }
+  if (archaicShch && /[щЩ]/.test(safeFallbackP2gText)) {
+    safeFallbackP2gText = safeFallbackP2gText.replace(/Щ/g, 'Шч').replace(/щ/g, 'шч');
+    appliedRules.push('고전 щ→шч [ɕtɕ]');
+  }
+  safeFallbackP2gText = applySpbCadencePauses(safeFallbackP2gText, eraMode);
+  safeFallbackP2gText = safeFallbackP2gText.replace(/чьн/gi, 'ч-н');
+
+  // 4) 1차 정통 에까니예 P2G 생성 (ьэ / йэ / э 정밀 적용)
+  let edgeTtsInputText = safeFallbackP2gText;
+  if (ekanyeIntensity === 'authentic') {
+    for (const [rx, rep, label] of AUTHENTIC_EKANYE_LEXICON) {
+      if (rx.test(edgeTtsInputText)) {
+        edgeTtsInputText = edgeTtsInputText.replace(rx, (m) => preserveCase(m, rep));
+        appliedRules.push(label);
+      }
+    }
+  }
+
+  // 절대 금지 연쇄 최종 차단
+  edgeTtsInputText = edgeTtsInputText.replace(/чьн/gi, 'ч-н');
+
+  return {
+    displayText,
+    edgeTtsInputText,
+    safeFallbackP2gText,
+    edgeIpaText: generateSpbEkanyeEdgeIpa(displayText),
+    appliedRules: Array.from(new Set(appliedRules)),
+  };
+}
+
+================================================================================
+[4. 3단계 무음 0% 복구 Edge TTS 클라이언트 (20대 원음 고정)]
+파일: src/services/edgeTtsClient.ts
+================================================================================
+// 호출 순서:
+// 1단계: edgeTtsInputText (정통 에까니예 P2G) → Edge TTS
+// 2단계: 실패 시 safeFallbackP2gText (ч-н/шч 안전 P2G) → Edge TTS
+// 3단계: 실패 시 displayText (원문) → Edge TTS
+// 최후: 3회 모두 실패 시에만 시스템 TTS 폴백 + 화면 하단 오류 토스트 출력
+
+export interface ZeroMuteEdgeOptions {
+  blockId: string;
+  voice: string;
+  ttsText: string;
+  safeFallbackP2gText?: string;
+  displayText: string;
+  fallbackLangTag: string;
+  playbackRate?: number; // 모든 블록 <= 1.00, preservesPitch = true 고정!
+  workerUrl?: string;
+}
+
+// (기존 fetchEdgeTtsMp3Blob은 POST / cors / omit / no-store / { text, voice } ONLY 불변 유지)
+// (재생 시 audio.playbackRate = Math.min(1.0, rate), audio.preservesPitch = true 고정)
+
+================================================================================
+[5. B4 vs B5 정통 에까니예 대비 검증 예문 3세트]
+================================================================================
+[예문 1 — 빵집과 도넛]
+- B4 (모스크바 표준 · 이까니예 + [ʂn]):
+  * Display: `Сейчас в этой булочной тёплый батон и свежие пончики очень вкусные.`
+  * Edge P2G: `Сейчас в этой булошной тёплый батон и свежие пончики очень вкусные.`
+- B5 (상트페테르부르크 · 1920 고전 정통 에까니예 + [tɕn] · 23세 ♀ 원음):
+  * Display: `Нынче в этой булочной тёплая булка и свежие пышки весьма вкусные.`
+  * Edge P2G: `Нынче, в этой булоч-ной тёплая булка и свежые пышки, вьэсьма вкусные.`
+  * 현대 SPb P2G: `Сьэйчас в этой булоч-ной — тёплая булка и свежые пышки очень вкусные.`
+
+[예문 2 — 비·현관·연석·보르시치]
+- B4 (모스크바 표준):
+  * Display: `У подъезда на бордюр идёт дождь, но ещё остались тёплый батон и борщ.`
+  * Edge P2G: `У подъезда на бордюр идёт дождь, но ещё остались тёплый батон и борщ.`
+- B5 (상트페테르부르크 · 정통 에까니예):
+  * Display: `У парадной на поребрик идёт дождь, но ещё остались тёплая булка и борщ.`
+  * Edge P2G: `У парадной на поребрик идёт дошть, но йэшчё остались тёплая булка и боршч.`
+
+[예문 3 — 고요한 아침의 진리 (всегда / точно 에까니예 집중 대조)]
+- B4 (모스크바 표준):
+  * Display: `Тихим утром истина всегда пробуждает разум, словно чистый свет.`
+  * Edge P2G: `Тихим утром истина всегда пробуждает разум, словно чистый свет.`
+- B5 (상트페테르부르크 · 정통 에까니예):
+  * Display: `Тихим утром истина всегда пробуждает разум, точно чистый свет.`
+  * Edge P2G: `Тихим утром, истина фсьэгда пробуждает разум, точ-но чистый свет.`
+================================================================================

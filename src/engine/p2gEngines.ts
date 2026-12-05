@@ -10,12 +10,14 @@ import {
   buildLatinPacket,
   type LatinPronunciationMode,
 } from './latinItalianP2gEngine';
+import { buildMoscowStandardPacket } from './moscowStandardP2gEngine';
 import {
-  applySpb1920Display,
-  buildSpb1920DialectPacket,
-  toSpb1920EdgeTtsInput,
-  type SpbDialectEra,
-} from './spb1920DialectP2gEngine';
+  applySpbEkanyeDisplay,
+  buildSpbEkanyePacket,
+  toSpbEkanyeEdgeTtsVariants,
+  type EkanyeIntensity,
+  type SpbEraMode,
+} from './spbEkanyeP2gEngine';
 
 const FORBIDDEN_SLOVAK_DISPLAY_RE = /[ľĽôÔäÄŕŔťŤďĎžŽšŠňŇ]/;
 
@@ -296,21 +298,26 @@ export function goralskiDisplayToSlovakP2g(displayText: string): string {
   return displayText.replace(/\p{L}+/gu, (w) => transliterateWordToSlovakP2g(w));
 }
 
-// --- B5 Saint Petersburg Russian Engine (delegates to spb1920DialectP2gEngine) ---
+// --- B4 Moscow Standard & B5 Saint Petersburg Authentic Ekan'ye Engine ---
+
+export { buildMoscowStandardPacket } from './moscowStandardP2gEngine';
 
 export function applySpbLexiconDisplay(
   standardRussian: string,
-  eraMode: SpbDialectEra = 'classic1920',
+  eraMode: SpbEraMode = 'classic1920',
 ): string {
-  return applySpb1920Display(standardRussian, eraMode).displayText;
+  return applySpbEkanyeDisplay(standardRussian, eraMode).displayText;
 }
 
 export function toSpbEdgeTtsInput(
   spbDisplayText: string,
   classicShchEnabled: boolean,
-  eraMode: SpbDialectEra = 'classic1920',
+  eraMode: SpbEraMode = 'classic1920',
+  ekanyeEnabled = true,
 ): string {
-  return toSpb1920EdgeTtsInput(spbDisplayText, eraMode, classicShchEnabled).edgeTtsInputText;
+  const intensity: EkanyeIntensity = ekanyeEnabled ? 'authentic' : 'mild';
+  return toSpbEkanyeEdgeTtsVariants(spbDisplayText, eraMode, classicShchEnabled, intensity)
+    .edgeTtsInputText;
 }
 
 // --- B6 German, B7 Arabic MSA, B14 Argentine Rioplatense ---
@@ -384,9 +391,11 @@ export function buildAllPackets(
   rateOffsetPercent: number,
   spbClassicShchEnabled: boolean,
   latinMode: LatinPronunciationMode = 'classical',
-  spbEraMode: SpbDialectEra = 'classic1920',
+  spbEraMode: SpbEraMode = 'classic1920',
+  spbEkanyeEnabled = true,
 ): Record<string, RenderedBlockPacket> {
   const result: Record<string, RenderedBlockPacket> = {};
+  const ekanyeIntensity: EkanyeIntensity = spbEkanyeEnabled ? 'authentic' : 'mild';
 
   for (const spec of MDS_BLOCKS) {
     const raw = bundle.rawBlockTexts[spec.id] ?? bundle.englishUsText;
@@ -395,15 +404,27 @@ export function buildAllPackets(
 
     let displayText = raw.trim();
     let edgeTtsInputText = displayText;
+    let safeFallbackP2gText: string | undefined;
     let ipaText = bundle.ipaOverrides[spec.id] ?? '';
 
     if (spec.id === 'B3') {
       displayText = polishToGoralskiDisplay(raw);
       edgeTtsInputText = goralskiDisplayToSlovakP2g(displayText);
+    } else if (spec.id === 'B4') {
+      const moscow = buildMoscowStandardPacket(raw);
+      displayText = moscow.displayText;
+      edgeTtsInputText = moscow.edgeTtsInputText;
     } else if (spec.id === 'B5') {
-      const spb = buildSpb1920DialectPacket(raw, spbEraMode, spbClassicShchEnabled, genderSym);
+      const spb = buildSpbEkanyePacket(
+        raw,
+        spbEraMode,
+        spbClassicShchEnabled,
+        ekanyeIntensity,
+        genderSym,
+      );
       displayText = spb.displayText;
       edgeTtsInputText = spb.edgeTtsInputText;
+      safeFallbackP2gText = spb.safeFallbackP2gText;
       ipaText = spb.edgeIpaText;
     } else if (spec.id === 'B6') {
       displayText = normalizeGermanHochdeutsch(raw);
@@ -439,6 +460,7 @@ export function buildAllPackets(
       spec,
       displayText,
       edgeTtsInputText,
+      safeFallbackP2gText,
       ipaText,
       voice,
       playbackRate,

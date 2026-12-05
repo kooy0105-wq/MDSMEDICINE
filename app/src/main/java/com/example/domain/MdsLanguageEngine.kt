@@ -40,6 +40,22 @@ object MdsLanguageEngine {
                 )
             }
 
+            "B4" -> {
+                val display = rawText.trim()
+                val p2g = StandardLanguageRules.toMoscowStandardEdgeTtsInput(display)
+                val ipa = ipaOverride?.takeIf { it.isNotBlank() } ?: "[${spec.nativeSubtitle}]"
+                LanguageRenderPacket(
+                    blockId = "B4",
+                    displayText = display,
+                    ipaText = ipa,
+                    edgeVoiceId = voiceId,
+                    edgeTtsInputText = p2g,
+                    prosodyRate = rate,
+                    prosodyPitch = pitch,
+                    isRtl = false
+                )
+            }
+
             "B5" -> {
                 val display = SpbRussianP2gEngine.applySpbLexiconDisplay(rawText)
                 val p2g = SpbRussianP2gEngine.toSpbEdgeTtsInput(
@@ -152,6 +168,7 @@ object MdsLanguageEngine {
             .trim()
         return when (blockId) {
             "B3" -> GoralskiToSlovakP2gEngine.goralskiDisplayToSlovakP2g(cleaned)
+            "B4" -> StandardLanguageRules.toMoscowStandardEdgeTtsInput(cleaned)
             "B5" -> SpbRussianP2gEngine.toSpbEdgeTtsInput(cleaned, spbClassicShchEnabled)
             "B7" -> StandardLanguageRules.toArabicEdgeTtsInput(StandardLanguageRules.reinforceArabicMsaTashkeel(cleaned))
             else -> cleaned

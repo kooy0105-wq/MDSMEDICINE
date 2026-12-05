@@ -18,13 +18,14 @@ import {
   applySpbLexiconDisplay,
   buildAllPackets,
   buildArabicMsaPacket,
+  buildMoscowStandardPacket,
   goralskiDisplayToSlovakP2g,
   normalizeGermanHochdeutsch,
   polishToGoralskiDisplay,
   refineArgentineRioplatense,
   toSpbEdgeTtsInput,
 } from './engine/p2gEngines';
-import type { SpbDialectEra } from './engine/spb1920DialectP2gEngine';
+import type { SpbEraMode } from './engine/spbEkanyeP2gEngine';
 import { devanagariToKannadaP2g } from './engine/sanskritKannadaP2gEngine';
 import {
   latinDisplayToItalianP2g,
@@ -59,6 +60,7 @@ const FAVORITES_KEY = 'mdsmedicine_favorite_words_v101';
 const THEME_KEY = 'mdsmedicine_theme_v101';
 const LATIN_MODE_KEY = 'mdsmedicine_latin_mode_v101';
 const SPB_ERA_KEY = 'mdsmedicine_spb_era_v101';
+const SPB_EKANYE_KEY = 'mdsmedicine_spb_ekanye_v101';
 
 function loadJsonStorage<T>(key: string, fallback: T): T {
   try {
@@ -89,7 +91,7 @@ export default function App() {
   const [genders, setGenders] = useState<Record<string, GenderSlot>>(initialGenderMap);
   const [interBlockSilenceMs, setInterBlockSilenceMs] = useState<number>(1000);
   const [rateOffsetPercent, setRateOffsetPercent] = useState<number>(0);
-  const [spbEraMode, setSpbEraMode] = useState<SpbDialectEra>(() => {
+  const [spbEraMode, setSpbEraMode] = useState<SpbEraMode>(() => {
     try {
       return window.localStorage.getItem(SPB_ERA_KEY) === 'modernSpb'
         ? 'modernSpb'
@@ -99,6 +101,13 @@ export default function App() {
     }
   });
   const [spbClassicShchEnabled, setSpbClassicShchEnabled] = useState<boolean>(true);
+  const [spbEkanyeEnabled, setSpbEkanyeEnabled] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(SPB_EKANYE_KEY) !== 'off';
+    } catch {
+      return true;
+    }
+  });
   const [latinMode, setLatinMode] = useState<LatinPronunciationMode>(() => {
     try {
       return window.localStorage.getItem(LATIN_MODE_KEY) === 'ecclesiastical'
@@ -196,6 +205,14 @@ export default function App() {
   }, [spbEraMode]);
 
   useEffect(() => {
+    try {
+      window.localStorage.setItem(SPB_EKANYE_KEY, spbEkanyeEnabled ? 'on' : 'off');
+    } catch {
+      // ignore
+    }
+  }, [spbEkanyeEnabled]);
+
+  useEffect(() => {
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
       activeAudioRef.current?.pause();
@@ -214,8 +231,17 @@ export default function App() {
         spbClassicShchEnabled,
         latinMode,
         spbEraMode,
+        spbEkanyeEnabled,
       ),
-    [currentBundle, genders, rateOffsetPercent, spbClassicShchEnabled, latinMode, spbEraMode],
+    [
+      currentBundle,
+      genders,
+      rateOffsetPercent,
+      spbClassicShchEnabled,
+      latinMode,
+      spbEraMode,
+      spbEkanyeEnabled,
+    ],
   );
 
   const isBatchSecondary = useMemo(
@@ -337,10 +363,11 @@ export default function App() {
   );
 
   /**
-   * 3-stage zero-mute recovery chain:
-   * 1) Edge TTS with P2G edgeTtsInputText (pure HTMLAudioElement, preservesPitch=true, <=1.00x)
-   * 2) On failure, 1 automatic Edge TTS retry with raw displayText
-   * 3) Only if both Edge TTS attempts fail, fall back to system TTS AND show real HTTP/error reason in bottom toast
+   * 3-stage zero-mute recovery chain (pure HTMLAudioElement, preservesPitch=true, <=1.00x):
+   * 1) Stage 1: Primary Edge TTS with full P2G (for B5: authentic Ekan'ye ьэ/йэ + ч-н + шч)
+   * 2) Stage 2: On failure, automatic Edge TTS retry with safeFallbackP2gText (ч-н/шч only, no ьэ/йэ)
+   * 3) Stage 3: On failure, automatic Edge TTS retry with raw displayText
+   * 4) Last resort: System TTS fallback + bottom toast showing real HTTP/error reason
    */
   const speakPacketInternal = useCallback(
     async (packet: RenderedBlockPacket, seqId: number, recordHistory: boolean) => {
@@ -353,45 +380,54 @@ export default function App() {
       }
 
       if (edgeEnabled) {
-        // Stage 1: Edge TTS with P2G text
-        try {
-          setStatusNotice(`${packet.spec.id} Edge TTS 합성 중 (${packet.voice})...`);
-          const entry = await getOrFetchEdgeEntry(packet.edgeTtsInputText, packet.voice);
-          if (playbackSeqRef.current !== seqId) return;
-          setStatusNotice(`${packet.spec.id} 재생 중 (${packet.playbackRate.toFixed(2)}x · 원음)`);
-          await playAudioUrl(entry.objectUrl, packet.playbackRate, seqId);
-          return;
-        } catch (err1) {
-          if (playbackSeqRef.current !== seqId) return;
-          const msg1 = err1 instanceof Error ? err1.message : String(err1);
+        const candidates: Array<{ label: string; text: string }> = [
+          { label: '1차 정통 P2G', text: packet.edgeTtsInputText },
+        ];
+        if (
+          packet.safeFallbackP2gText &&
+          packet.safeFallbackP2gText !== packet.edgeTtsInputText
+        ) {
+          candidates.push({ label: '2차 안전 P2G(ч-н/шч)', text: packet.safeFallbackP2gText });
+        }
+        if (
+          packet.displayText &&
+          !candidates.some((c) => c.text === packet.displayText)
+        ) {
+          candidates.push({ label: '3차 원문 Edge TTS', text: packet.displayText });
+        }
 
-          // Stage 2: Automatic 1-time Edge TTS retry with displayText
-          if (packet.displayText && packet.displayText !== packet.edgeTtsInputText) {
-            try {
-              const retryNote = `[${packet.spec.id}] P2G 오류(${msg1}) → 원문 Edge TTS 1회 자동 재시도`;
+        let lastError = '알 수 없는 오류';
+        for (let idx = 0; idx < candidates.length; idx++) {
+          if (playbackSeqRef.current !== seqId) return;
+          const step = candidates[idx];
+          try {
+            if (idx === 0) {
+              setStatusNotice(`${packet.spec.id} Edge TTS 합성 중 (${packet.voice})...`);
+            } else {
+              const retryNote = `[${packet.spec.id}] 이전 단계 오류(${lastError}) → ${step.label} 자동 재시도`;
               setStatusNotice(retryNote);
               showBottomToast(retryNote);
-              const retryEntry = await getOrFetchEdgeEntry(packet.displayText, packet.voice);
-              if (playbackSeqRef.current !== seqId) return;
-              await playAudioUrl(retryEntry.objectUrl, Math.min(packet.playbackRate, 1.0), seqId);
-              return;
-            } catch (err2) {
-              if (playbackSeqRef.current !== seqId) return;
-              const msg2 = err2 instanceof Error ? err2.message : String(err2);
-              const failMsg = `[${packet.spec.id}] Edge TTS 2회 실패 (${msg2}) → 시스템 TTS 폴백`;
-              setStatusNotice(failMsg);
-              showBottomToast(failMsg);
             }
-          } else {
-            const failMsg = `[${packet.spec.id}] Edge TTS 실패 (${msg1}) → 시스템 TTS 폴백`;
-            setStatusNotice(failMsg);
-            showBottomToast(failMsg);
+            const entry = await getOrFetchEdgeEntry(step.text, packet.voice);
+            if (playbackSeqRef.current !== seqId) return;
+            setStatusNotice(
+              `${packet.spec.id} 재생 중 (${packet.playbackRate.toFixed(2)}x · 원음)`,
+            );
+            await playAudioUrl(entry.objectUrl, Math.min(packet.playbackRate, 1.0), seqId);
+            return;
+          } catch (err) {
+            if (playbackSeqRef.current !== seqId) return;
+            lastError = err instanceof Error ? err.message : String(err);
           }
         }
+
+        const failMsg = `[${packet.spec.id}] Edge TTS ${candidates.length}단계 실패 (${lastError}) → 시스템 TTS 폴백`;
+        setStatusNotice(failMsg);
+        showBottomToast(failMsg);
       }
 
       if (playbackSeqRef.current !== seqId) return;
-      // Stage 3: Last-resort system TTS fallback
+      // Last-resort system TTS fallback
       await speakBrowserFallback(
         packet.displayText,
         packet.spec.fallbackLang,
@@ -511,11 +547,14 @@ export default function App() {
       let ttsText = rawText;
       if (blockId === 'B3') {
         ttsText = goralskiDisplayToSlovakP2g(polishToGoralskiDisplay(rawText));
+      } else if (blockId === 'B4') {
+        ttsText = buildMoscowStandardPacket(rawText).edgeTtsInputText;
       } else if (blockId === 'B5') {
         ttsText = toSpbEdgeTtsInput(
           applySpbLexiconDisplay(rawText, spbEraMode),
           spbClassicShchEnabled,
           spbEraMode,
+          spbEkanyeEnabled,
         );
       } else if (blockId === 'B6') {
         ttsText = normalizeGermanHochdeutsch(rawText);
@@ -536,7 +575,14 @@ export default function App() {
         spec.defaultRate,
       );
     },
-    [genders, handlePlayAuxiliaryText, latinMode, spbClassicShchEnabled, spbEraMode],
+    [
+      genders,
+      handlePlayAuxiliaryText,
+      latinMode,
+      spbClassicShchEnabled,
+      spbEkanyeEnabled,
+      spbEraMode,
+    ],
   );
 
   const handleTranslateSubmit = useCallback(async () => {
@@ -554,6 +600,7 @@ export default function App() {
         spbClassicShchEnabled,
         latinMode,
         spbEraMode,
+        spbEkanyeEnabled,
       );
       const preview = newPackets[selectedBlockId]?.displayText ?? translated.englishUsText;
       pushReviewHistory(translated, selectedBlockId, preview);
@@ -571,6 +618,7 @@ export default function App() {
     rateOffsetPercent,
     selectedBlockId,
     spbClassicShchEnabled,
+    spbEkanyeEnabled,
     spbEraMode,
   ]);
 
@@ -589,6 +637,7 @@ export default function App() {
           spbClassicShchEnabled,
           latinMode,
           spbEraMode,
+          spbEkanyeEnabled,
         );
         const targetPkt = newPackets[targetBlockId];
         if (targetPkt) {
@@ -620,6 +669,7 @@ export default function App() {
       latinMode,
       rateOffsetPercent,
       spbClassicShchEnabled,
+      spbEkanyeEnabled,
       spbEraMode,
       speakPacketInternal,
       stopPlayback,
@@ -659,11 +709,23 @@ export default function App() {
 
   const handleToggleSpbEraMode = useCallback(() => {
     setSpbEraMode((prev) => {
-      const next: SpbDialectEra = prev === 'classic1920' ? 'modernSpb' : 'classic1920';
+      const next: SpbEraMode = prev === 'classic1920' ? 'modernSpb' : 'classic1920';
       setStatusNotice(
         next === 'classic1920'
           ? 'B5 상트페테르부르크: 🏛️ 1920 고전 SPb 방언 (23세 ♀ 원음 · 0.98x)'
           : 'B5 상트페테르부르크: 🏙️ 현대 SPb 방언 (23세 ♀ 원음 · 0.98x)',
+      );
+      return next;
+    });
+  }, []);
+
+  const handleToggleSpbEkanye = useCallback(() => {
+    setSpbEkanyeEnabled((prev) => {
+      const next = !prev;
+      setStatusNotice(
+        next
+          ? 'B5 상트페테르부르크: 정통 에까니예(ьэ/йэ/э) ON · 23세 ♀ 원음'
+          : 'B5 상트페테르부르크: 정통 에까니예 OFF (안전 ч-н/шч 유지)',
       );
       return next;
     });
@@ -829,6 +891,7 @@ export default function App() {
               latinMode={latinMode}
               spbEraMode={spbEraMode}
               spbClassicShchEnabled={spbClassicShchEnabled}
+              spbEkanyeEnabled={spbEkanyeEnabled}
               interBlockSilenceMs={interBlockSilenceMs}
               cachedBlockIds={cacheStats.cachedBlocks}
               onInputChange={setInputText}
@@ -840,6 +903,7 @@ export default function App() {
               onToggleLatinMode={handleToggleLatinMode}
               onToggleSpbEraMode={handleToggleSpbEraMode}
               onToggleSpbClassicShch={() => setSpbClassicShchEnabled((v) => !v)}
+              onToggleSpbEkanye={handleToggleSpbEkanye}
               onSelectAndPlay={handleSelectAndPlay}
               onPlayPacket={handlePlayPacket}
               onToggleGender={handleToggleGender}
@@ -875,6 +939,7 @@ export default function App() {
               genders={genders}
               spbEraMode={spbEraMode}
               spbClassicShchEnabled={spbClassicShchEnabled}
+              spbEkanyeEnabled={spbEkanyeEnabled}
               latinMode={latinMode}
               onSelectBlock={setSelectedBlockId}
               onToggleLatinMode={handleToggleLatinMode}
@@ -915,6 +980,7 @@ export default function App() {
                   spbClassicShchEnabled,
                   latinMode,
                   spbEraMode,
+                  spbEkanyeEnabled,
                 );
                 const pkt = rebuilt[entry.selectedBlockId];
                 if (pkt) {
@@ -953,6 +1019,7 @@ export default function App() {
               packets={packets}
               spbEraMode={spbEraMode}
               spbClassicShchEnabled={spbClassicShchEnabled}
+              spbEkanyeEnabled={spbEkanyeEnabled}
               latinMode={latinMode}
               interBlockSilenceMs={interBlockSilenceMs}
               cacheCount={cacheStats.count}
@@ -967,6 +1034,7 @@ export default function App() {
               onToggleGender={handleToggleGender}
               onToggleSpbEraMode={handleToggleSpbEraMode}
               onToggleSpbClassicShch={() => setSpbClassicShchEnabled((v) => !v)}
+              onToggleSpbEkanye={handleToggleSpbEkanye}
               onToggleLatinMode={handleToggleLatinMode}
               onPlayPacket={handlePlayPacket}
               onClearCache={handleClearCache}

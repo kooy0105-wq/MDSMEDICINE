@@ -116,7 +116,45 @@ object SpbRussianP2gEngine {
     private val CLASSIC_1920_LEXICAL_PAIRS: List<Pair<Regex, String>> = listOf(
         cyrillicWord("сейчас") to "нынче",
         cyrillicWord("очень") to "весьма",
-        cyrillicWord("словно") to "точно"
+        cyrillicWord("словно") to "точно",
+        cyrillicWord("обязательно") to "непременно"
+    )
+
+    // Authentic Saint Petersburg Ekan'ye (Эканье) P2G lexicon (TTS-only, never exposed in UI)
+    private val AUTHENTIC_EKANYE_PAIRS: List<Pair<Regex, String>> = listOf(
+        cyrillicWord("весьма") to "вьэсьма",
+        cyrillicWord("сейчас") to "сьэйчас",
+        cyrillicWord("всегда") to "фсьэгда",
+        cyrillicWord("теперь") to "тьэперь",
+        cyrillicWord("весна") to "вьэсна",
+        cyrillicWord("весной") to "вьэсной",
+        cyrillicWord("леса") to "льэса",
+        cyrillicWord("река") to "рьэка",
+        cyrillicWord("земля") to "зьэмля",
+        cyrillicWord("тепло") to "тьэпло",
+        cyrillicWord("сегодня") to "сьэгодня",
+        cyrillicWord("вчера") to "фчьэра",
+        cyrillicWord("сестра") to "сьэстра",
+        cyrillicWord("бежать") to "бьэжать",
+        cyrillicWord("непременно") to "ньэпрьэмьэнно",
+        cyrillicWord("Петербург") to "Пьэтьэрбург",
+        cyrillicWord("Петербурге") to "Пьэтьэрбурге",
+        cyrillicWord("переулок") to "пьэрьэулок",
+        cyrillicWord("свежие") to "свежые",
+        cyrillicWord("пятно") to "пьэтно",
+        cyrillicWord("часы") to "чьэсы",
+        cyrillicWord("тяжёлый") to "тьэжёлый",
+        cyrillicWord("ряды") to "рьэды",
+        cyrillicWord("жена") to "жэна",
+        cyrillicWord("желать") to "жэлать",
+        cyrillicWord("шестой") to "шэстой",
+        cyrillicWord("цена") to "цэна",
+        cyrillicWord("ценить") to "цэнить",
+        cyrillicWord("ешчё") to "йэшчё",
+        cyrillicWord("ещё") to "йэщё",
+        cyrillicWord("его") to "йэво",
+        cyrillicWord("её") to "йэё",
+        cyrillicWord("единый") to "йэдиный"
     )
 
     /**
@@ -161,7 +199,8 @@ object SpbRussianP2gEngine {
     fun toSpbEdgeTtsInput(
         spbDisplayText: String,
         classicLeningradShchEnabled: Boolean = true,
-        classic1920Cadence: Boolean = true
+        classic1920Cadence: Boolean = true,
+        authenticEkanyeEnabled: Boolean = true
     ): String {
         if (spbDisplayText.isBlank()) return ""
         var tts = spbDisplayText
@@ -174,8 +213,17 @@ object SpbRussianP2gEngine {
             tts = tts.replace("Щ", "Шч").replace("щ", "шч")
         }
         if (classic1920Cadence) {
-            tts = Regex("^(Нынче|Сейчас)\\s+(?![,.:;!?])").replace(tts, "$1, ")
+            tts = Regex("^(Нынче|Сейчас|Тихим\\s+утром)\\s+(?![,.:;!?—])").replace(tts, "$1, ")
             tts = Regex("(?<!,)\\s+(весьма\\s+[А-ЯЁа-яё]+)", RegexOption.IGNORE_CASE).replace(tts, ", $1")
+        } else {
+            tts = Regex("(булоч-ной|парадной)\\s+(?=[А-ЯЁа-яё])").replace(tts, "$1 — ")
+        }
+        if (authenticEkanyeEnabled) {
+            for ((regex, replacement) in AUTHENTIC_EKANYE_PAIRS) {
+                tts = regex.replace(tts) { match ->
+                    preserveCase(match.value, replacement)
+                }
+            }
         }
         return tts.replace(Regex("\u0447\u044c\u043d", RegexOption.IGNORE_CASE), "ч-н")
     }

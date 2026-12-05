@@ -5,7 +5,7 @@ import {
 } from './mdsSpecs';
 
 const WORKER_STORAGE_KEY = 'mdsmedicine_edge_worker_url_v100';
-export const EDGE_TTS_CACHE_PREFIX = 'v101_spb1920_youth_v4::';
+export const EDGE_TTS_CACHE_PREFIX = 'v101_spb_ekanye_v5::';
 
 export interface CachedAudioEntry {
   key: string;

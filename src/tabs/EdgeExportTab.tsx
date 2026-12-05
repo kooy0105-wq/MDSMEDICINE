@@ -6,15 +6,16 @@ import {
   type RenderedBlockPacket,
 } from '../engine/mdsSpecs';
 import type { LatinPronunciationMode } from '../engine/latinItalianP2gEngine';
-import type { SpbDialectEra } from '../engine/spb1920DialectP2gEngine';
+import type { SpbEraMode } from '../engine/spbEkanyeP2gEngine';
 import { pingEdgeWorker, type WorkerPingResult } from '../engine/edgeAudioService';
 
 interface EdgeExportTabProps {
   workerUrl: string;
   genders: Record<string, GenderSlot>;
   packets: Record<string, RenderedBlockPacket>;
-  spbEraMode: SpbDialectEra;
+  spbEraMode: SpbEraMode;
   spbClassicShchEnabled: boolean;
+  spbEkanyeEnabled: boolean;
   latinMode: LatinPronunciationMode;
   interBlockSilenceMs: number;
   cacheCount: number;
@@ -25,6 +26,7 @@ interface EdgeExportTabProps {
   onToggleGender: (blockId: string) => void;
   onToggleSpbEraMode: () => void;
   onToggleSpbClassicShch: () => void;
+  onToggleSpbEkanye: () => void;
   onToggleLatinMode: () => void;
   onPlayPacket: (blockId: string) => void;
   onClearCache: () => void;
@@ -37,6 +39,7 @@ export function EdgeExportTab({
   packets,
   spbEraMode,
   spbClassicShchEnabled,
+  spbEkanyeEnabled,
   latinMode,
   interBlockSilenceMs,
   cacheCount,
@@ -47,6 +50,7 @@ export function EdgeExportTab({
   onToggleGender,
   onToggleSpbEraMode,
   onToggleSpbClassicShch,
+  onToggleSpbEkanye,
   onToggleLatinMode,
   onPlayPacket,
   onClearCache,
@@ -261,7 +265,7 @@ export function EdgeExportTab({
           <div>
             <h2 className="mds-section-title">16블록 전용 단일언어 화자 ID · 배속 규격표</h2>
             <p className="mds-helper-text">
-              B5 1920 고전 SPb 방언(ч-н / щ→шч · 23세 ♀ 원음 0.98x), B11 라틴어 고전/교회 토글 및 16개 블록 1·2순위 화자를 실시간 제어합니다.
+              B4 모스크바 [ʂn] 대비, B5 SPb 정통 에까니예(ьэ/йэ · ч-н · щ→шч · 23세 ♀ 원음 0.98x), B11 라틴어 고전/교회 토글 및 16개 블록 1·2순위 화자를 실시간 제어합니다.
             </p>
           </div>
           <div className="mds-chip-row">
@@ -272,6 +276,14 @@ export function EdgeExportTab({
               onClick={onToggleLatinMode}
             >
               B11 라틴: {latinMode === 'classical' ? '고전(기본)' : '교회'}
+            </button>
+            <button
+              type="button"
+              className="mds-pastel-btn"
+              style={{ backgroundColor: spbEkanyeEnabled ? '#A8E6CF' : '#EDE0D4' }}
+              onClick={onToggleSpbEkanye}
+            >
+              B5 정통 에까니예: {spbEkanyeEnabled ? 'ON (기본)' : 'OFF'}
             </button>
             <button
               type="button"

@@ -83,6 +83,13 @@ class MdsArchitectureUnitTest {
     @Test
     fun b5SpbRussian_exactBakeryTestCase_fixesGenderAgreementAndSafeHyphenChn() {
         val moscowBakery = "Сейчас в этой булочной тёплый батон и свежие пончики очень вкусные."
+        val b4Packet = MdsLanguageEngine.buildPacket("B4", moscowBakery)
+        assertEquals(moscowBakery, b4Packet.displayText)
+        assertEquals(
+            "Сейчас в этой булошной тёплый батон и свежие пончики очень вкусные.",
+            b4Packet.edgeTtsInputText
+        )
+
         val packet = MdsLanguageEngine.buildPacket("B5", moscowBakery, spbClassicShchEnabled = true)
 
         // Exact 1920 SPb B5 displayText (тёплый батон -> тёплая булка, сейчас -> нынче, очень -> весьма)
@@ -93,9 +100,9 @@ class MdsArchitectureUnitTest {
         assertFalse("Must never produce ungrammatical тёплый булка", packet.displayText.contains("тёплый булка"))
         assertFalse("Safe hyphen P2G must not leak into UI", packet.displayText.contains("булоч-ной"))
 
-        // Exact 1920 SPb B5 edgeTtsInputText (safe hyphen булоч-ной + cadence commas)
+        // Exact B5 Authentic Ekan'ye edgeTtsInputText (safe hyphen булоч-ной + свежые + вьэсьма + cadence)
         assertEquals(
-            "Нынче, в этой булоч-ной тёплая булка и свежие пышки, весьма вкусные.",
+            "Нынче, в этой булоч-ной тёплая булка и свежые пышки, вьэсьма вкусные.",
             packet.edgeTtsInputText
         )
         assertEquals("ru-RU-SvetlanaNeural", packet.edgeVoiceId)
@@ -108,9 +115,14 @@ class MdsArchitectureUnitTest {
         assertTrue(SpbRussianP2gEngine.toSpbEdgeTtsInput("в булочных и прачечной").contains("булоч-ных"))
         assertTrue(SpbRussianP2gEngine.toSpbEdgeTtsInput("в булочных и прачечной").contains("прачеч-ной"))
 
-        // Classical 1920 Leningrad 2-stage щ -> шч
+        // Authentic Ekan'ye + Classical Leningrad 2-stage щ -> шч
         val classicTts = SpbRussianP2gEngine.toSpbEdgeTtsInput("ещё борщ", classicLeningradShchEnabled = true)
-        assertEquals("ешчё боршч", classicTts)
+        assertEquals("йэшчё боршч", classicTts)
+        val wisdomTts = SpbRussianP2gEngine.toSpbEdgeTtsInput(
+            "Тихим утром истина всегда пробуждает разум, точно чистый свет.",
+            classicLeningradShchEnabled = true
+        )
+        assertEquals("Тихим утром, истина фсьэгда пробуждает разум, точ-но чистый свет.", wisdomTts)
     }
 
     @Test

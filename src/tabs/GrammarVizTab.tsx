@@ -14,11 +14,12 @@ import {
 } from '../engine/grammarEngine';
 import {
   buildArabicMsaPacket,
+  buildMoscowStandardPacket,
   goralskiDisplayToSlovakP2g,
   refineArgentineRioplatense,
   toSpbEdgeTtsInput,
 } from '../engine/p2gEngines';
-import type { SpbDialectEra } from '../engine/spb1920DialectP2gEngine';
+import type { SpbEraMode } from '../engine/spbEkanyeP2gEngine';
 import { devanagariToKannadaP2g } from '../engine/sanskritKannadaP2gEngine';
 import {
   latinDisplayToItalianP2g,
@@ -30,8 +31,9 @@ interface GrammarVizTabProps {
   currentBundle: MultilingualSentenceBundle;
   packets: Record<string, RenderedBlockPacket>;
   genders: Record<string, GenderSlot>;
-  spbEraMode: SpbDialectEra;
+  spbEraMode: SpbEraMode;
   spbClassicShchEnabled: boolean;
+  spbEkanyeEnabled: boolean;
   latinMode: LatinPronunciationMode;
   onSelectBlock: (blockId: string) => void;
   onToggleLatinMode: () => void;
@@ -62,6 +64,7 @@ export function GrammarVizTab({
   genders,
   spbEraMode,
   spbClassicShchEnabled,
+  spbEkanyeEnabled,
   latinMode,
   onSelectBlock,
   onToggleLatinMode,
@@ -118,8 +121,15 @@ export function GrammarVizTab({
     let ttsWord = cleanSurface;
     if (selectedBlockId === 'B3') {
       ttsWord = goralskiDisplayToSlovakP2g(cleanSurface);
+    } else if (selectedBlockId === 'B4') {
+      ttsWord = buildMoscowStandardPacket(cleanSurface).edgeTtsInputText;
     } else if (selectedBlockId === 'B5') {
-      ttsWord = toSpbEdgeTtsInput(cleanSurface, spbClassicShchEnabled, spbEraMode);
+      ttsWord = toSpbEdgeTtsInput(
+        cleanSurface,
+        spbClassicShchEnabled,
+        spbEraMode,
+        spbEkanyeEnabled,
+      );
     } else if (selectedBlockId === 'B7') {
       ttsWord = buildArabicMsaPacket(cleanSurface).edgeTtsInputText;
     } else if (selectedBlockId === 'B10') {
@@ -232,13 +242,15 @@ export function GrammarVizTab({
   const p2gCaption =
     selectedBlockId === 'B3'
       ? 'UI 폴란드 철자 유지 · 발화 시 sk-SK P2G 전송:'
-      : selectedBlockId === 'B5'
-        ? 'SPb 정서법 발음 우회 전송:'
-        : selectedBlockId === 'B10'
-          ? 'UI 데바나가리 유지 · 발화 시 kn-IN 칸나다(+0x0380) P2G 전송:'
-          : selectedBlockId === 'B11'
-            ? `UI 라틴 문자 유지 · 발화 시 it-IT ${latinMode === 'classical' ? '고전' : '교회'} P2G 전송:`
-            : 'Edge TTS P2G 전송:';
+      : selectedBlockId === 'B4'
+        ? 'UI 정서법 유지 · 발화 시 모스크바 [ʂn] P2G 전송:'
+        : selectedBlockId === 'B5'
+          ? 'UI 정서법 유지 · 발화 시 SPb 정통 에까니예(ьэ/йэ) · ч-н P2G 전송:'
+          : selectedBlockId === 'B10'
+            ? 'UI 데바나가리 유지 · 발화 시 kn-IN 칸나다(+0x0380) P2G 전송:'
+            : selectedBlockId === 'B11'
+              ? `UI 라틴 문자 유지 · 발화 시 it-IT ${latinMode === 'classical' ? '고전' : '교회'} P2G 전송:`
+              : 'Edge TTS P2G 전송:';
 
   return (
     <div className="mds-tab-stack">

@@ -99,6 +99,28 @@ object StandardLanguageRules {
     // Eliminates ar-SA-HamedNeural trailing "jiddan-na" syllable bug on جِدّاً
     private val ARABIC_ALIF_FATHATAN_REGEX = Regex("([\\u0621-\\u064A]\\u0651?)\\u0627\\u064B")
 
+    // B4 Standard Moscow Russian [ʂn] orthoepy contrast P2G (TTS-only, UI preserves булочной)
+    private val MOSCOW_SHN_P2G_RULES = listOf(
+        Regex("булочн", RegexOption.IGNORE_CASE) to "булошн",
+        Regex("прачечн", RegexOption.IGNORE_CASE) to "прачешн",
+        Regex("скучн", RegexOption.IGNORE_CASE) to "скушн",
+        Regex("конечн", RegexOption.IGNORE_CASE) to "конешн",
+        Regex("яичниц", RegexOption.IGNORE_CASE) to "яишниц",
+        Regex("скворечн", RegexOption.IGNORE_CASE) to "скворешн",
+        Regex("горчичн", RegexOption.IGNORE_CASE) to "горчишн",
+        Regex("пустячн", RegexOption.IGNORE_CASE) to "пустяшн",
+        Regex("нарочн", RegexOption.IGNORE_CASE) to "нарошн"
+    )
+
+    fun toMoscowStandardEdgeTtsInput(standardRussian: String): String {
+        if (standardRussian.isBlank()) return ""
+        var out = standardRussian.trim()
+        for ((regex, rep) in MOSCOW_SHN_P2G_RULES) {
+            out = regex.replace(out) { m -> preserveCase(m.value, rep) }
+        }
+        return out
+    }
+
     fun refineStandardGermanHochdeutsch(germanText: String): String {
         if (germanText.isBlank()) return ""
         var out = germanText.trim()
