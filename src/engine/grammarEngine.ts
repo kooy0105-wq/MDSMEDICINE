@@ -4,6 +4,7 @@ import {
   getBlockSpec,
 } from './mdsSpecs';
 import { isolateRtlCapsule, sanitizeSlovakFromDisplay } from './p2gEngines';
+import { sanitizeKannadaFromSanskritDisplay } from './sanskritKannadaP2gEngine';
 
 export interface PosSpec {
   code: string;
@@ -71,17 +72,18 @@ export interface GrammarCompareCard {
   contrastBlockB: string;
 }
 
+// --- Full-Word Inflection Pivot Hints (B2/B3 Polish 7-case, B4/B5 Russian 6-case, B10 Sanskrit 8-case, B11 Latin 6-case) ---
+
 const POLISH_CASE_HINTS: Record<string, [string, string]> = {
-  piekarni: ['LOC(전치격)', 'in bakery'],
+  piekarni: ['LOC(전치격)', 'at bakery'],
   górach: ['LOC(전치격)', 'in mountains'],
   górak: ['LOC(구랄 -k)', 'in mountains'],
   aptece: ['LOC(전치격)', 'at pharmacy'],
   windą: ['INS(조격)', 'by elevator'],
   windom: ['INS(구랄 -om)', 'by elevator'],
-  kurczaka: ['GEN(생격)', 'of chicken'],
-  zmartwień: ['GEN(생격)', 'of worries'],
-  krawężniku: ['LOC(전치격)', 'by curb'],
-  wejściem: ['INS(조격)', 'before entrance'],
+  poranek: ['ACC(대격)', 'morning'],
+  umysł: ['ACC(대격)', 'the mind'],
+  światło: ['NOM(주격)', 'light'],
   domu: ['GEN(생격)', 'to home'],
   mieszkania: ['GEN(생격)', 'to apartment'],
 };
@@ -91,20 +93,62 @@ const RUSSIAN_CASE_HINTS: Record<string, [string, string]> = {
   аптеке: ['PREP(전치격)', 'at pharmacy'],
   лифте: ['PREP(전치격)', 'by elevator'],
   квартиру: ['ACC(대격)', 'to apartment'],
-  горах: ['PREP(전치격)', 'in mountains'],
-  курицей: ['INS(조격)', 'with chicken'],
-  курой: ['INS(SPb 조격)', 'with chicken'],
-  бордюра: ['GEN(생격)', 'by curb'],
-  поребрика: ['GEN(SPb 생격)', 'by curb'],
+  утром: ['INS(조격)', 'in morning'],
+  разум: ['ACC(대격)', 'the mind'],
   подъезда: ['GEN(생격)', 'of entrance'],
   парадной: ['GEN(SPb 생격)', 'of entrance'],
   парадная: ['NOM(SPb 주격)', 'entrance hall'],
 };
 
-function analyzeSlavicFullWord(blockId: string, fullWord: string): [string, string] | null {
-  const clean = fullWord.toLowerCase().replace(/^[\s.,!?;:()]+|[\s.,!?;:()]+$/g, '');
-  if (blockId === 'B2' || blockId === 'B3') return POLISH_CASE_HINTS[clean] ?? null;
-  if (blockId === 'B4' || blockId === 'B5') return RUSSIAN_CASE_HINTS[clean] ?? null;
+const SANSKRIT_8CASE_HINTS: Record<string, [string, string]> = {
+  'अस्मिन्': ['LOC(처격·지시)', 'in this'],
+  'आपणे': ['LOC(처격 7격)', 'at bakery/shop'],
+  'उष्णं': ['NOM(주격·중성)', 'warm'],
+  'रोटिका': ['NOM(주격·여성)', 'bread'],
+  'नवं': ['NOM(주격·중성)', 'fresh'],
+  'मोदकं': ['NOM(주격·중성)', 'sweet/donut'],
+  'स्वादु': ['NOM(서술형용)', 'delicious'],
+  'अस्ति': ['VERB(3인칭단수)', 'is / tastes'],
+  'शान्ते': ['LOC(처격 7격)', 'in quiet'],
+  'प्रभाते': ['LOC(처격 7격)', 'in morning'],
+  'सत्यं': ['NOM(주격 1격)', 'truth'],
+  'निर्मलप्रकाशः': ['NOM(주격·비사르가)', 'clear light'],
+  'मनः': ['ACC(대격 2격)', 'the mind'],
+  'प्रबोधयति': ['VERB(사역현재)', 'awakens'],
+  'औषधालये': ['LOC(처격 7격)', 'at pharmacy'],
+  'समयपत्रं': ['ACC(대격 2격)', 'schedule'],
+  'गृहमन्दिरे': ['LOC(처격 7격)', 'to apartment'],
+};
+
+const LATIN_6CASE_HINTS: Record<string, [string, string]> = {
+  pistorio: ['ABL(탈격 6격)', 'in bakery'],
+  hoc: ['ABL(지시탈격)', 'in this'],
+  panis: ['NOM(주격 1격)', 'bread'],
+  calidus: ['NOM(주격·남성)', 'warm'],
+  crustula: ['NOM(복수중성)', 'donuts/pastries'],
+  recentia: ['NOM(복수중성)', 'fresh'],
+  dulcia: ['NOM(서술복수)', 'delicious/sweet'],
+  sunt: ['VERB(3인칭복수)', 'are'],
+  mane: ['ABL(시간탈격)', 'in morning'],
+  tranquillo: ['ABL(탈격 6격)', 'quiet'],
+  veritas: ['NOM(주격 1격)', 'truth'],
+  mentem: ['ACC(대격 4격)', 'the mind'],
+  lux: ['NOM(주격 1격)', 'light'],
+  clara: ['NOM(주격·여성)', 'clear'],
+  excitat: ['VERB(3인칭단수)', 'awakens'],
+  apotheca: ['ABL(탈격 6격)', 'at pharmacy'],
+  rationem: ['ACC(대격 4격)', 'schedule'],
+  domum: ['ACC(대격 4격)', 'home/flat'],
+};
+
+function analyzeInflectedFullWord(blockId: string, fullWord: string): [string, string] | null {
+  const clean = fullWord
+    .replace(/^[\s.,!?;:()"'،؟।॥]+|[\s.,!?;:()"'،؟।॥]+$/g, '');
+  const lower = clean.toLowerCase();
+  if (blockId === 'B2' || blockId === 'B3') return POLISH_CASE_HINTS[lower] ?? null;
+  if (blockId === 'B4' || blockId === 'B5') return RUSSIAN_CASE_HINTS[lower] ?? null;
+  if (blockId === 'B10') return SANSKRIT_8CASE_HINTS[clean] ?? null;
+  if (blockId === 'B11') return LATIN_6CASE_HINTS[lower] ?? null;
   return null;
 }
 
@@ -118,40 +162,245 @@ interface LexEntry {
 }
 
 const LEXICON: LexEntry[] = [
-  { conceptKey: 'TIME_NOW', pos: POS_CATEGORIES.ADV, koGloss: '지금/현재', zhGloss: '现在', enPivot: 'now', triggers: ['now', 'right', '지금', 'teraz', 'teroz', 'сейчас', 'juuri', 'nyt', 'gerade', 'jetzt', 'الْآنَ', 'الآنَ', 'الآن'] },
-  { conceptKey: 'TIME_TOMORROW', pos: POS_CATEGORIES.ADV, koGloss: '내일/아침', zhGloss: '明天早上', enPivot: 'tomorrow', triggers: ['tomorrow', 'morning', '내일', '아침', 'huomenaamulla', 'jutro', 'rano', 'завтра', 'утром', 'morgen', 'früh', 'غَدًا', 'صَبَاحًا', '오늘', '아침부터', 'today', 'heute', 'dzisiaj', 'сегодняшнего'] },
-  { conceptKey: 'LOC_BAKERY', pos: POS_CATEGORIES.OBJ, koGloss: '빵집에서', zhGloss: '面包店', enPivot: 'at bakery', triggers: ['bakery', '빵집의', '빵집에는', '빵집', 'leipomon', 'leipomossa', 'piekarni', 'булочной', 'bäckerei', 'الْمَخْبَزِ', 'المَخْبَزِ', 'المخبز'] },
-  { conceptKey: 'ADJ_WARM', pos: POS_CATEGORIES.ADJ, koGloss: '따뜻한', zhGloss: '温热的', enPivot: 'warm', triggers: ['warm', '따뜻한', 'lämmin', 'lämmintä', 'ciepły', 'ciepłą', 'ciepłom', 'тёплый', 'тёплую', 'тёплая', 'warme', 'warmes', 'الدَّافِئُ', 'الدّافِئُ', 'السَّاخِنَةَ', 'دَافِئٌ'] },
-  { conceptKey: 'NOUN_BREAD', pos: POS_CATEGORIES.SUBJ, koGloss: '빵/바톤', zhGloss: '面包', enPivot: 'bread', triggers: ['bread', '빵과', '빵', 'leipä', 'chleb', 'chlyb', 'батон', 'булка', 'brot', 'الْخُبْزُ', 'الخُبْزُ', 'الخبز'] },
-  { conceptKey: 'ADJ_FRESH', pos: POS_CATEGORIES.ADJ, koGloss: '신선한', zhGloss: '新鲜的', enPivot: 'fresh', triggers: ['fresh', '신선한', '갓', '구운', '맑은', 'tuoreet', 'raikasta', 'świeże', 'świeze', 'свежие', 'чистый', 'frischen', 'frische', 'الطَّازَجُ', 'الطّازَجُ', 'نَقِيٌّ'] },
-  { conceptKey: 'NOUN_DONUT', pos: POS_CATEGORIES.SUBJ, koGloss: '도넛/피쉬카', zhGloss: '甜甜圈', enPivot: 'donuts', triggers: ['donuts', 'doughnuts', '도넛은', '도넛이', '도넛', 'munkit', 'pączki', 'poncki', 'пончики', 'пышки', 'berliner', 'وَالْكَعْكُ', 'والكَعْكُ', 'الكعك'] },
-  { conceptKey: 'VERB_TASTE', pos: POS_CATEGORIES.VERB, koGloss: '맛있다', zhGloss: '美味', enPivot: 'delicious', triggers: ['taste', 'good', 'delicious', 'lovely', '맛있습니다', 'maistuvat', 'hyviltä', 'pyszne', 'pysne', 'smaczne', 'smacne', 'вкусные', 'schmecken', 'lecker', 'gut', 'لَذيذٌ', 'لَذِيذٌ'] },
-  { conceptKey: 'ADV_VERY', pos: POS_CATEGORIES.ADV, koGloss: '정말/매우', zhGloss: '非常', enPivot: 'really', triggers: ['really', 'very', '정말', 'todella', 'bardzo', 'barz', 'очень', 'wirklich', 'sehr', 'جِدًّا'] },
-  { conceptKey: 'VERB_BE', pos: POS_CATEGORIES.AUX, koGloss: '~이다', zhGloss: '是', enPivot: 'are / is', triggers: ['are', 'is', 'są', 'som', 'jest', 'sind'] },
-  { conceptKey: 'NOUN_RAIN', pos: POS_CATEGORIES.OBJ, koGloss: '비/우천', zhGloss: '下雨天', enPivot: 'rainy day', triggers: ['rainy', 'day', '비', '오는', '날', 'sateisena', 'päivänä', 'deszczowy', 'deszcowy', 'dzień', 'дождь', 'regentag', 'يَوْمٍ', 'مُمْطِرٍ'] },
-  { conceptKey: 'VERB_EAT', pos: POS_CATEGORIES.VERB, koGloss: '먹는다', zhGloss: '吃', enPivot: 'eat', triggers: ['eat', '먹습니다', 'syömme', 'jemy', 'едим', 'essen', 'نَأْكُلُ'] },
-  { conceptKey: 'NOUN_SHAWARMA', pos: POS_CATEGORIES.OBJ, koGloss: '샤와르마', zhGloss: '鸡肉卷', enPivot: 'shawarma', triggers: ['chicken', 'shawarma', '닭고기', '샤와르마를', 'kanashawarmaa', 'shoarmę', 'shoarme', 'kurczaka', 'kurcaka', 'шаурму', 'шаверму', 'курицей', 'курой', 'hähnchen-schawarma', 'شَاوَرْمَا', 'الدَّجَاجِ'] },
-  { conceptKey: 'LOC_CURB', pos: POS_CATEGORIES.PREP, koGloss: '연석/포레브리크', zhGloss: '路缘石', enPivot: 'by curb', triggers: ['curb', 'kerb', '연석에서', 'reunakiveyksellä', 'krawężniku', 'krawenzniku', 'бордюра', 'поребрика', 'bordstein', 'الرَّصِيفِ'] },
-  { conceptKey: 'LOC_ENTRANCE', pos: POS_CATEGORIES.PREP, koGloss: '현관/파라드나야', zhGloss: '门厅前', enPivot: 'entrance', triggers: ['entrance', '현관', '앞', 'sisäänkäynnin', 'wejściem', 'подъезда', 'подъезд', 'парадной', 'парадная', 'eingang', 'الْمَدْخَلِ'] },
-  { conceptKey: 'NOUN_SCHEDULE', pos: POS_CATEGORIES.OBJ, koGloss: '일정/처방', zhGloss: '日程', enPivot: 'schedule', triggers: ['schedule', 'check', '처방', '약을', '받고', 'aikatauluni', 'tarkistan', 'harmonogram', 'sprawdzę', 'sprawdze', 'расписание', 'проверю', 'zeitplan', 'prüfe', 'جَدْوَلِي', 'أَتَحَقَّقُ'] },
-  { conceptKey: 'LOC_PHARMACY', pos: POS_CATEGORIES.PREP, koGloss: '약국(US/UK)', zhGloss: '药店', enPivot: 'pharmacy', triggers: ['pharmacy', 'chemist', '약국에서', 'apteekissa', 'aptece', 'аптеке', 'apotheke', 'الصَّيْدَلِيَّةِ'] },
-  { conceptKey: 'NOUN_ELEVATOR', pos: POS_CATEGORIES.OBJ, koGloss: '엘리베이터', zhGloss: '电梯', enPivot: 'elevator', triggers: ['elevator', 'lift', 'take', '엘리베이터로', 'hissillä', 'nousen', 'windą', 'windom', 'pojadę', 'лифте', 'поднимусь', 'aufzug', 'fahre', 'بِالْمِصْعَدِ', 'وَأَصْعَدُ'] },
-  { conceptKey: 'LOC_APARTMENT', pos: POS_CATEGORIES.OBJ, koGloss: '아파트/플랫', zhGloss: '公寓', enPivot: 'apartment', triggers: ['apartment', 'flat', '올라갑니다', '아파트에', 'asuntooni', 'mieszkania', 'domu', 'квартиру', 'wohnung', 'شَقَّتِي'] },
-  { conceptKey: 'LOC_MOUNTAIN', pos: POS_CATEGORIES.PREP, koGloss: '산/타트라', zhGloss: '山里', enPivot: 'in mountains', triggers: ['mountains', 'here', '산에는', '여기', 'täällä', 'vuorilla', 'tutaj', 'tukej', 'górach', 'górak', 'здесь', 'горах', 'hier', 'bergen', 'هُنَا', 'الْجِبَالِ'] },
-  { conceptKey: 'NEG_NO', pos: POS_CATEGORIES.NEG, koGloss: '없다/부정', zhGloss: '没有', enPivot: 'no / none', triggers: ['no', 'worry', '없고', '걱정이', 'ei', 'ole', 'huolta', 'nie', 'ma', 'nima', 'zmartwień', 'нет', 'тревог', 'keine', 'sorgen', 'لَا', 'يُوجَدُ', 'قَلَقٌ'] },
-  { conceptKey: 'NOUN_WATER', pos: POS_CATEGORIES.OBJ, koGloss: '물', zhGloss: '温水', enPivot: 'water', triggers: ['water', '물과', 'vettä', 'wodę', 'wode', 'вода', 'wasser', 'مَاءٌ'] },
-  { conceptKey: 'NOUN_AIR', pos: POS_CATEGORIES.OBJ, koGloss: '공기', zhGloss: '空气', enPivot: 'air', triggers: ['air', '공기가', '있습니다', 'ilmaa', 'powietrze', 'воздух', 'luft', 'وَهَوَاءٌ'] },
-  { conceptKey: 'NOUN_DOCTOR', pos: POS_CATEGORIES.SUBJ, koGloss: '의사 선생님', zhGloss: '医生', enPivot: 'doctor', triggers: ['doctor', '의사', '선생님', 'lääkäri', 'panie', 'ponie', 'doktorze', 'доктор', 'herr', 'طَبِيبُ'] },
-  { conceptKey: 'NOUN_THROAT', pos: POS_CATEGORIES.SUBJ, koGloss: '목/인후', zhGloss: '喉咙痛', enPivot: 'throat hurt', triggers: ['throat', 'hurt', 'sore', '목이', '아프고', 'kurkkuni', 'kipeä', 'boli', 'gardło', 'болит', 'горло', 'hals', 'weh', 'حَلْقِي', 'يُؤْلِمُنِي'] },
-  { conceptKey: 'NOUN_FEVER', pos: POS_CATEGORIES.OBJ, koGloss: '열/미열', zhGloss: '发烧', enPivot: 'mild fever', triggers: ['fever', 'mild', 'slight', 'temperature', '열이', '조금', 'lievä', 'kuume', 'lekką', 'lekkom', 'gorączkę', 'goroncke', 'температура', 'небольшая', 'leichtes', 'fieber', 'حُمَّى', 'خَفِيفَةٌ'] },
-  { conceptKey: 'PRON_SELF', pos: POS_CATEGORIES.PRON, koGloss: '나/우리', zhGloss: '我/我们', enPivot: 'I / we', triggers: ['i', 'we', 'my', 'minulla', 'mnie', 'mam', 'mom', 'мы', 'я', 'меня', 'ich', 'wir', 'mein', 'meinen'] },
-  { conceptKey: 'CONJ_AND', pos: POS_CATEGORIES.CONJ, koGloss: '그리고/와', zhGloss: '和', enPivot: 'and', triggers: ['and', 'ja', 'i', 'и', 'und', 'و'] },
-  { conceptKey: 'DET_THIS', pos: POS_CATEGORIES.DET, koGloss: '이/그', zhGloss: '这/那', enPivot: 'this / the', triggers: ['the', 'this', 'a', '이', 'tämän', 'tässä', 'tej', 'этой', 'das', 'die', 'dieser', 'هذا', 'هٰذَا'] },
-  { conceptKey: 'PREP_IN', pos: POS_CATEGORIES.PREP, koGloss: '~에/에서', zhGloss: '在', enPivot: 'in / at', triggers: ['at', 'in', 'on', 'by', 'to', 'from', 'since', 'outside', 'w', 'przy', 'przed', 'od', 'do', 'в', 'у', 'возле', 'на', 'с', 'am', 'vor', 'dem', 'an', 'einem', 'mit', 'seit', 'في', 'فِي', 'عِنْدَ', 'أَمَامَ', 'مِنْ', 'إِلَى', 'مُنْذُ'] },
+  {
+    conceptKey: 'TIME_NOW',
+    pos: POS_CATEGORIES.ADV,
+    koGloss: '지금/현재',
+    zhGloss: '现在',
+    enPivot: 'right now',
+    triggers: [
+      'now', 'right', '지금', 'juuri', 'nyt', 'teraz', 'teroz', 'сейчас', 'gerade', 'jetzt',
+      'الآنَ', 'الْآنَ', 'الآن', 'अधुना', 'nunc', 'moment', 'ahora', 'mismo', 'agora', 'mesmo', 'дәл', 'қазір',
+    ],
+  },
+  {
+    conceptKey: 'LOC_BAKERY',
+    pos: POS_CATEGORIES.OBJ,
+    koGloss: '빵집에서',
+    zhGloss: '面包店',
+    enPivot: 'at bakery',
+    triggers: [
+      'bakery', '빵집에는', '빵집의', '빵집', 'leipomossa', 'leipomon', 'piekarni', 'булочной',
+      'bäckerei', 'المَخْبَزِ', 'الْمَخْبَزِ', 'आपणे', 'pistorio', 'boulangerie', 'panadería', 'padaria', 'наубайханадағы',
+    ],
+  },
+  {
+    conceptKey: 'ADJ_WARM',
+    pos: POS_CATEGORIES.ADJ,
+    koGloss: '따뜻한',
+    zhGloss: '温热的',
+    enPivot: 'warm',
+    triggers: [
+      'warm', '따뜻한', 'lämmin', 'ciepły', 'тёплый', 'тёплая', 'warme', 'الدّافِئُ', 'الدَّافِئُ',
+      'उष्णं', 'calidus', 'chaud', 'caliente', 'calentito', 'quentinho', 'жылы',
+    ],
+  },
+  {
+    conceptKey: 'NOUN_BREAD',
+    pos: POS_CATEGORIES.SUBJ,
+    koGloss: '빵',
+    zhGloss: '面包',
+    enPivot: 'bread',
+    triggers: [
+      'bread', '빵과', '빵', 'leipä', 'chleb', 'chlyb', 'батон', 'булка', 'brot', 'الخُبْزُ', 'الْخُبْزُ',
+      'रोटिका', 'panis', 'pain', 'pan', 'pão', 'нан',
+    ],
+  },
+  {
+    conceptKey: 'ADJ_FRESH',
+    pos: POS_CATEGORIES.ADJ,
+    koGloss: '신선한/갓 구운',
+    zhGloss: '新鲜的',
+    enPivot: 'fresh',
+    triggers: [
+      'fresh', '갓', '구운', '신선한', 'tuoreet', 'świeże', 'świeze', 'свежие', 'frischen',
+      'الطّازَجُ', 'الطَّازَجُ', 'नवं', 'recentia', 'frais', 'recién', 'hechas', 'salidas', 'fresquinhos', 'жаңа', 'піскен',
+    ],
+  },
+  {
+    conceptKey: 'NOUN_DONUT',
+    pos: POS_CATEGORIES.SUBJ,
+    koGloss: '도넛/페이스트리',
+    zhGloss: '甜甜圈',
+    enPivot: 'donuts',
+    triggers: [
+      'donuts', 'doughnuts', '도넛이', '도넛은', '도넛', 'munkit', 'pączki', 'poncki', 'пончики', 'пышки',
+      'berliner', 'والكَعْكُ', 'وَالْكَعْكُ', 'मोदकं', 'crustula', 'beignets', 'rosquillas', 'facturas', 'sonhos', 'бауырсақтар',
+    ],
+  },
+  {
+    conceptKey: 'VERB_TASTE',
+    pos: POS_CATEGORIES.VERB,
+    koGloss: '맛있다',
+    zhGloss: '美味',
+    enPivot: 'taste good',
+    triggers: [
+      'taste', 'good', 'lovely', 'delicious', '맛있습니다', 'maistuvat', 'hyviltä', 'smaczne', 'smacne',
+      'pyszne', 'pysne', 'вкусные', 'schmecken', 'gut', 'lecker', 'لَذيذٌ', 'لَذِيذٌ', 'स्वादु', 'dulcia',
+      'délicieux', 'buenísimas', 'riquísimas', 'deliciosos', 'дәмді',
+    ],
+  },
+  {
+    conceptKey: 'ADV_VERY',
+    pos: POS_CATEGORIES.ADV,
+    koGloss: '정말/매우',
+    zhGloss: '非常',
+    enPivot: 'really / very',
+    triggers: [
+      'really', 'very', '정말', 'todella', 'bardzo', 'barz', 'очень', 'sehr', 'wirklich', 'جِدًّا',
+      'अतीव', 'valde', 'vraiment', 'өте',
+    ],
+  },
+  {
+    conceptKey: 'ADJ_QUIET',
+    pos: POS_CATEGORIES.ADJ,
+    koGloss: '고요한',
+    zhGloss: '宁静的',
+    enPivot: 'quiet',
+    triggers: [
+      'quiet', '고요한', 'hiljaisena', 'cichy', 'тихим', 'stillen', 'الهادِئِ', 'शान्ते', 'tranquillo',
+      'calme', 'tranquila', 'тыныш',
+    ],
+  },
+  {
+    conceptKey: 'TIME_MORNING',
+    pos: POS_CATEGORIES.ADV,
+    koGloss: '아침에',
+    zhGloss: '早晨',
+    enPivot: 'morning',
+    triggers: [
+      'morning', 'tomorrow', '아침에', '아침', '내일', 'aamuna', 'poranek', 'утром', 'morgen',
+      'الصَّباحِ', 'صَبَاحًا', 'प्रभाते', 'mane', 'matin', 'mañana', 'manhã', 'таңда', 'таңертең',
+    ],
+  },
+  {
+    conceptKey: 'NOUN_TRUTH',
+    pos: POS_CATEGORIES.SUBJ,
+    koGloss: '진실은',
+    zhGloss: '真理',
+    enPivot: 'truth',
+    triggers: [
+      'truth', '진실은', 'totuus', 'prawda', 'prowda', 'истина', 'wahrheit', 'الحَقيقَةُ',
+      'सत्यं', 'veritas', 'vérité', 'verdad', 'verdade', 'шындық',
+    ],
+  },
+  {
+    conceptKey: 'ADV_ALWAYS',
+    pos: POS_CATEGORIES.ADV,
+    koGloss: '언제나',
+    zhGloss: '总是',
+    enPivot: 'always',
+    triggers: [
+      'always', '언제나', 'aina', 'zawsze', 'zawse', 'всегда', 'immer', 'دائِمًا', 'دائِماً',
+      'सदैव', 'semper', 'toujours', 'siempre', 'sempre', 'әрқашан',
+    ],
+  },
+  {
+    conceptKey: 'VERB_AWAKEN',
+    pos: POS_CATEGORIES.VERB,
+    koGloss: '깨웁니다',
+    zhGloss: '唤醒',
+    enPivot: 'awakens',
+    triggers: [
+      'awakens', '깨웁니다', 'herättää', 'budzi', 'пробуждает', 'weckt', 'تُوقِظُ',
+      'प्रबोधयति', 'excitat', 'éveille', 'despierta', 'desperta', 'оятады',
+    ],
+  },
+  {
+    conceptKey: 'NOUN_MIND',
+    pos: POS_CATEGORIES.OBJ,
+    koGloss: '마음을',
+    zhGloss: '心灵',
+    enPivot: 'the mind',
+    triggers: [
+      'mind', '마음을', 'mielen', 'umysł', 'разум', 'geist', 'العَقْلَ',
+      'मनः', 'mentem', 'l’esprit', 'esprit', 'mente', 'сананы',
+    ],
+  },
+  {
+    conceptKey: 'NOUN_LIGHT',
+    pos: POS_CATEGORIES.OBJ,
+    koGloss: '맑은 빛',
+    zhGloss: '清澈的光芒',
+    enPivot: 'clear light',
+    triggers: [
+      'clear', 'light', '맑은', '빛처럼', 'kirkas', 'valo', 'czyste', 'cyste', 'światło',
+      'чистый', 'свет', 'klares', 'licht', 'كالنُّورِ', 'الصّافي', 'निर्मलप्रकाशः', 'lux', 'clara',
+      'lumière', 'claire', 'luz', 'мөлдір', 'нұрдай',
+    ],
+  },
+  {
+    conceptKey: 'PREP_LIKE',
+    pos: POS_CATEGORIES.PREP,
+    koGloss: '~처럼',
+    zhGloss: '像…一样',
+    enPivot: 'like / as',
+    triggers: ['like', 'kuin', 'jak', 'словно', 'точно', 'wie', 'इव', 'sicut', 'comme', 'como'],
+  },
+  {
+    conceptKey: 'VERB_BE',
+    pos: POS_CATEGORIES.AUX,
+    koGloss: '~이다',
+    zhGloss: '是',
+    enPivot: 'is / are',
+    triggers: ['is', 'are', 'jest', 'są', 'som', 'sind', 'अस्ति', 'sunt', 'sont', 'están', 'estão'],
+  },
+  {
+    conceptKey: 'CONJ_AND',
+    pos: POS_CATEGORIES.CONJ,
+    koGloss: '그리고/와',
+    zhGloss: '和',
+    enPivot: 'and',
+    triggers: ['and', 'ja', 'i', 'и', 'und', 'و', 'च', 'et', 'y', 'e', 'мен'],
+  },
+  {
+    conceptKey: 'DET_THIS',
+    pos: POS_CATEGORIES.DET,
+    koGloss: '이/그',
+    zhGloss: '这/那',
+    enPivot: 'this / the',
+    triggers: [
+      'the', 'this', 'a', '이', 'tässä', 'tej', 'этой', 'das', 'die', 'dieser', 'هذا',
+      'अस्मिन्', 'hoc', 'ce', 'le', 'les', 'cette', 'la', 'une', 'el', 'las', 'esta', 'una', 'o', 'os', 'desta', 'uma', 'осы',
+    ],
+  },
+  {
+    conceptKey: 'PREP_IN',
+    pos: POS_CATEGORIES.PREP,
+    koGloss: '~에/에서',
+    zhGloss: '在',
+    enPivot: 'in / at',
+    triggers: ['in', 'at', 'on', 'to', 'w', 'в', 'an', 'einem', 'في', 'فِي', 'en', 'de', 'par', 'em'],
+  },
+  {
+    conceptKey: 'LOC_PHARMACY',
+    pos: POS_CATEGORIES.PREP,
+    koGloss: '약국에서',
+    zhGloss: '药店',
+    enPivot: 'at pharmacy',
+    triggers: ['pharmacy', 'chemist', '약국에서', 'apteekissa', 'aptece', 'аптеке', 'apotheke', 'الصَّيْدَلِيَّةِ', 'औषधालये', 'apotheca', 'pharmacie', 'farmacia', 'farmácia', 'дәріханада'],
+  },
+  {
+    conceptKey: 'NOUN_ELEVATOR',
+    pos: POS_CATEGORIES.OBJ,
+    koGloss: '엘리베이터',
+    zhGloss: '电梯',
+    enPivot: 'elevator / lift',
+    triggers: ['elevator', 'lift', '엘리베이터로', 'hissillä', 'windą', 'windom', 'лифте', 'aufzug', 'بِالْمِصْعَدِ', 'l’ascenseur', 'ascensor', 'elevador', 'лифтпен'],
+  },
+  {
+    conceptKey: 'LOC_APARTMENT',
+    pos: POS_CATEGORIES.OBJ,
+    koGloss: '아파트/집',
+    zhGloss: '公寓',
+    enPivot: 'apartment / flat',
+    triggers: ['apartment', 'flat', '아파트에', '올라갑니다', 'asuntooni', 'mieszkania', 'domu', 'квартиру', 'wohnung', 'شَقَّتِي', 'गृहमन्दिरे', 'domum', 'appartement', 'piso', 'departamento', 'apartamento', 'пәтеріме'],
+  },
 ];
 
 const FORBIDDEN_ISO_CODES = new Set([
-  'ar', 'pl', 'sk', 'fi', 'ru', 'de', 'en', 'ko', 'zh', 'us', 'gb', 'msa', '-', '—',
+  'ar', 'pl', 'sk', 'fi', 'ru', 'de', 'en', 'ko', 'zh', 'us', 'gb', 'msa',
+  'sa', 'kn', 'la', 'it', 'fr', 'es', 'pt', 'kk', '-', '—',
 ]);
 
 function fallbackGloss(pos: PosSpec, tierId: 'TOP_EN' | 'MID_KO' | 'BOT_TARGET'): string {
@@ -196,7 +445,7 @@ function fallbackGloss(pos: PosSpec, tierId: 'TOP_EN' | 'MID_KO' | 'BOT_TARGET')
 }
 
 function normalizeToken(token: string): string {
-  return token.replace(/^[\s.,!?;:()"'،؟]+|[\s.,!?;:()"'،؟]+$/g, '').toLowerCase();
+  return token.replace(/^[\s.,!?;:()"'،؟।॥]+|[\s.,!?;:()"'،؟।॥]+$/g, '').toLowerCase();
 }
 
 function matchConcept(cleanLower: string): LexEntry | null {
@@ -215,8 +464,8 @@ function matchConcept(cleanLower: string): LexEntry | null {
 function inferPos(token: string, tierId: 'TOP_EN' | 'MID_KO' | 'BOT_TARGET'): PosSpec {
   if (/\d/.test(token)) return POS_CATEGORIES.NUM;
   if (tierId === 'MID_KO') {
-    if (/(?:습니다|합니다|갑니다)$/.test(token)) return POS_CATEGORIES.VERB;
-    if (/(?:에서|에는|으로|로)$/.test(token)) return POS_CATEGORIES.PREP;
+    if (/(?:습니다|합니다|갑니다|웁니다)$/.test(token)) return POS_CATEGORIES.VERB;
+    if (/(?:에서|에는|으로|로|처럼)$/.test(token)) return POS_CATEGORIES.PREP;
     if (/[이가은는]$/.test(token)) return POS_CATEGORIES.SUBJ;
     if (/[을를]$/.test(token)) return POS_CATEGORIES.OBJ;
     if (token.endsWith('한')) return POS_CATEGORIES.ADJ;
@@ -231,9 +480,9 @@ function inferPos(token: string, tierId: 'TOP_EN' | 'MID_KO' | 'BOT_TARGET'): Po
 function inferKoreanChinese(word: string): string {
   if (/(?:에서|에는)$/.test(word)) return '在(처소)';
   if (/(?:으로|로)$/.test(word)) return '用/往(수단)';
-  if (word.endsWith('부터')) return '从(기점)';
+  if (word.endsWith('처럼')) return '像(비유)';
   if (/[와과]$/.test(word)) return '和(병렬)';
-  if (/(?:습니다|갑니다)$/.test(word)) return '动词(서술)';
+  if (/(?:습니다|갑니다|웁니다)$/.test(word)) return '动词(서술)';
   if (/[을를]$/.test(word)) return '宾语(목적)';
   if (/[이가은는]$/.test(word)) return '主语(주격)';
   return '实词(핵심)';
@@ -249,19 +498,22 @@ function tokenizeTier(
   return words.map((rawWord, idx) => {
     const cleanLower = normalizeToken(rawWord);
     const lex = matchConcept(cleanLower);
-    const slavic = tierId === 'BOT_TARGET' ? analyzeSlavicFullWord(blockId, rawWord) : null;
+    const inflected = tierId === 'BOT_TARGET' ? analyzeInflectedFullWord(blockId, rawWord) : null;
     const pos = lex?.pos ?? inferPos(cleanLower, tierId);
     const conceptKey = lex?.conceptKey ?? `CONCEPT_IDX_${idx % 6}`;
 
-    const row1Label = slavic ? slavic[0] : pos.labelKo;
+    const row1Label = inflected ? inflected[0] : pos.labelKo;
     let rawRow2 = '';
     if (tierId === 'TOP_EN') rawRow2 = lex?.koGloss ?? '';
     else if (tierId === 'MID_KO') rawRow2 = lex?.zhGloss ?? inferKoreanChinese(rawWord);
-    else rawRow2 = slavic ? slavic[1] : (lex?.enPivot ?? '');
+    else rawRow2 = inflected ? inflected[1] : (lex?.enPivot ?? '');
 
-    let safeRow3 = blockId === 'B3' && tierId === 'BOT_TARGET'
-      ? sanitizeSlovakFromDisplay(rawWord)
-      : rawWord;
+    let safeRow3 = rawWord;
+    if (tierId === 'BOT_TARGET' && blockId === 'B3') {
+      safeRow3 = sanitizeSlovakFromDisplay(safeRow3);
+    } else if (tierId === 'BOT_TARGET' && blockId === 'B10') {
+      safeRow3 = sanitizeKannadaFromSanskritDisplay(safeRow3);
+    }
     if (isRtl) safeRow3 = isolateRtlCapsule(safeRow3);
 
     const trimmedR2 = rawRow2.trim();
@@ -304,6 +556,10 @@ export function buildThreeTierGrammarViz(
     topText = bundle.englishUsText;
   }
 
+  const inflectionNote = spec.fullWordInflection
+    ? ' · 굴절어 완전 단어(Full Word) 보존'
+    : '';
+
   return {
     selectedBlockId,
     topEnglishTier: {
@@ -326,7 +582,7 @@ export function buildThreeTierGrammarViz(
     bottomTargetTier: {
       tierId: 'BOT_TARGET',
       title: `${spec.id} ${spec.nameKo} (${spec.nativeSubtitle})`,
-      subtitle: 'Row 1 대상 문법/격 · Row 2 영어 피벗 · Row 3 완전 단어 원문',
+      subtitle: `Row 1 대상 문법/격 · Row 2 영어 피벗 · Row 3 원문${inflectionNote}`,
       cardPastelHex: spec.pastelHex,
       tokens: tokenizeTier(targetPacket.displayText, 'BOT_TARGET', spec.id, spec.isRtl),
       isRtl: spec.isRtl,
@@ -336,105 +592,139 @@ export function buildThreeTierGrammarViz(
 
 export const GRAMMAR_COMPARE_CARDS: GrammarCompareCard[] = [
   {
-    id: 'cmp_finnish',
-    familyTitle: '1. 핀란드어 교착어 15격 구조',
+    id: 'cmp_uralic',
+    familyTitle: '1. 우랄어군 — 핀란드어 교착 15격 · 모음조화',
     blocksLabel: 'B1 Yleiskieli',
     pastelHex: '#A8E6CF',
     structuralHighlights: [
       '전치사 대신 명사 어미에 15종 격 접미사(-ssa 내부, -lla 표면, -sta 출처) 직접 결합',
-      '모음 조화(a/o/u ↔ ä/ö/y) 및 자음 계교체(k-p-t gradation: apteekki → apteekissa)',
-      '항상 첫 음절 고정 강세 + 장모음/장자음 변별(tuli 불 vs tuuli 바람)',
+      '모음 조화(a/o/u ↔ ä/ö/y) 및 자음 계교체(k-p-t gradation: leipomo → leipomossa)',
+      '항상 첫 음절 고정 강세 + 장모음·장자음 변별(lämmin, tässä)',
     ],
-    contrastExampleA: 'Tämän leipomon lämmin leipä ja tuoreet munkit maistuvat todella hyviltä.',
-    contrastExampleALabel: 'B1 핀란드어 교착',
+    contrastExampleA: 'Juuri nyt lämmin leipä ja tuoreet munkit tässä leipomossa maistuvat todella hyviltä.',
+    contrastExampleALabel: 'B1 표준 핀란드어',
     contrastBlockA: 'B1',
-    contrastExampleB: 'The warm bread and fresh donuts at this bakery are really delicious.',
-    contrastExampleBLabel: 'B8 영어 대조',
+    contrastExampleB: 'Right now the warm bread and fresh donuts at this bakery taste really good.',
+    contrastExampleBLabel: 'B8 미국식 영어 대조',
     contrastBlockB: 'B8',
   },
   {
-    id: 'cmp_polish_goralski',
-    familyTitle: '2. 폴란드어 vs 구랄 사투리 (7격 + 첫음절 강세)',
-    blocksLabel: 'B2 표준 폴란드 · B3 구랄 ★',
+    id: 'cmp_west_slavic',
+    familyTitle: '2. 서슬라브 — 표준 폴란드 7격 vs 구랄 사투리 ★',
+    blocksLabel: 'B2 Polszczyzna · B3 Góralska',
     pastelHex: '#FFC3A0',
     structuralHighlights: [
       '표준 폴란드어는 뒤에서 2음절 강세 ↔ 구랄 사투리는 타트라 산악 첫 음절 고정 강세',
-      '구랄 마주르화(sz→s, cz→c, ż→z) 적용 및 비모음 분해(są→som, pączki→poncki), rz 고어 보존',
-      'UI는 100% 폴란드 문자 유지(Ciepły chlyb i świeze poncki), 발화만 sk-SK P2G(Ťeply chlyb i svjeze poncki)',
+      '구랄 마주르화(sz→s, cz→c, ż→z) + 비모음 분해(są→som, pączki→poncki) + rz 고어 보존',
+      'UI는 폴란드 문자 100% 유지, 음성 합성만 sk-SK P2G(świeze→svjeze, pie→pje, w→v)',
     ],
-    contrastExampleA: 'Ciepły chleb i świeże pączki w tej piekarni są bardzo pyszne.',
+    contrastExampleA: 'Teraz w tej piekarni wszystko jest bardzo smaczne, ciepły chleb i świeże pączki.',
     contrastExampleALabel: 'B2 표준 폴란드어',
     contrastBlockA: 'B2',
-    contrastExampleB: 'Ciepły chlyb i świeze poncki w tej piekarni som barz pysne.',
+    contrastExampleB: 'Teroz w tej piekarni syćko jest barz smacne, ciepły chlyb i świeze poncki.',
     contrastExampleBLabel: 'B3 구랄 사투리 ★',
     contrastBlockB: 'B3',
   },
   {
-    id: 'cmp_russian_spb',
-    familyTitle: '3. 모스크바 표준 vs 상트페테르부르크 규범 (6격)',
-    blocksLabel: 'B4 표준 러시아 · B5 SPb ★',
+    id: 'cmp_east_slavic',
+    familyTitle: '3. 동슬라브 — 모스크바 표준 6격 vs 상트페테르부르크 ★',
+    blocksLabel: 'B4 Московская · B5 SPb 노르마',
     pastelHex: '#A2D2FF',
     structuralHighlights: [
-      'SPb 고유 어휘 + 성 일치: тёплый батон→тёплая булка, пончики→пышки, подъезд→парадная, бордюр→поребрик',
-      '정서법 우회: 모스크바 [ʂn] 대신 페테르부르크 [tɕn](булочн → булочьн), дождь→дошть, 옵션 щ→шчь',
-      '건조·절제 톤(ru-RU-DmitryNeural, 1.07x) · 북부 방언 오카니예 절대 미적용',
+      'SPb 고유 어휘 + 성 일치: тёплый батон→тёплая булка, пончики→пышки, подъезд→парадная',
+      '어간 기반 정서법 우회: 모스크바 [ʂn] 대신 페테르부르크 [tɕn](булочн→булочьн, точн→точьн)',
+      'ru-RU-DmitryNeural 1.07x 건조·절제 발화 · 고전 щ→шчь 선택 토글 지원',
     ],
-    contrastExampleA: 'Тёплый батон и свежие пончики в этой булочной очень вкусные.',
+    contrastExampleA: 'Сейчас в этой булочной тёплый батон и свежие пончики очень вкусные.',
     contrastExampleALabel: 'B4 모스크바 표준',
     contrastBlockA: 'B4',
-    contrastExampleB: 'Тёплая булка и свежие пышки в этой булочной очень вкусные.',
+    contrastExampleB: 'Сейчас в этой булочной тёплая булка и свежие пышки очень вкусные.',
     contrastExampleBLabel: 'B5 상트페테르부르크 ★',
     contrastBlockB: 'B5',
   },
   {
-    id: 'cmp_german',
-    familyTitle: '4. 독일어 4격 · V2 어순 및 괄호 구문',
-    blocksLabel: 'B6 Hochdeutsch',
+    id: 'cmp_germanic',
+    familyTitle: '4. 게르만어군 — 독일어 4격·V2 / 미·영 Rhoticity 대조',
+    blocksLabel: 'B6 Hochdeutsch · B8 US · B9 UK',
     pastelHex: '#D4F0C7',
     structuralHighlights: [
-      '평서문에서 정동사는 항상 2번째 위치(V2): "Gerade jetzt schmecken..."',
-      '관사 4격 변화(Nom/Gen/Dat/Akk)로 문장 성분 명시: in dieser Bäckerei (여격)',
-      '표준 Hochdeutsch 어휘(Berliner) 및 명사 첫 글자 대문자 표기',
+      '독일어 평서문 정동사 2번째 위치(V2) + 4격 관사(in dieser Bäckerei) + 표준어 Berliner',
+      '미국 영어(B8 AndrewNeural 1.00x) 권설 Rhotic ↔ 영국 영어(B9 RyanNeural 0.98x) 비권설 RP',
+      '어휘 대조: donuts/doughnuts, pharmacy/chemist, elevator/lift, apartment/flat',
     ],
-    contrastExampleA: 'Das warme Brot und die frischen Berliner in dieser Bäckerei sind wirklich lecker.',
+    contrastExampleA: 'Gerade jetzt schmecken das warme Brot und die frischen Berliner in dieser Bäckerei sehr gut.',
     contrastExampleALabel: 'B6 표준 독일어',
     contrastBlockA: 'B6',
-    contrastExampleB: 'The warm bread and fresh donuts at this bakery are really delicious.',
-    contrastExampleBLabel: 'B8 영어 SVO 어순',
-    contrastBlockB: 'B8',
+    contrastExampleB: 'Right now the warm bread and fresh doughnuts at this bakery taste really lovely.',
+    contrastExampleBLabel: 'B9 영국식 영어 (RP)',
+    contrastBlockB: 'B9',
   },
   {
-    id: 'cmp_arabic',
-    familyTitle: '5. 표준 아랍어 푸스하 (VSO · RTL · Tashkeel)',
+    id: 'cmp_semitic',
+    familyTitle: '5. 셈어군 — 표준 아랍어 푸스하 (VSO · RTL · Tashkeel)',
     blocksLabel: 'B7 MSA · فصحى',
     pastelHex: '#FFE5B4',
     structuralHighlights: [
-      '핵심 모음부호(Tashkeel: َ ُ ِ ْ ّ) 보강으로 ar-SA 화자의 푸스하(MSA) 억양 유지',
+      '핵심 모음부호(Tashkeel) 보강으로 ar-SA 화자의 푸스하(MSA) 규범 발음 유지 (0.96x)',
       '우→좌(RTL) 렌더링 + 캡슐 단위 Unicode BiDi 격리(RLI/PDI) + 문말 جِدًّا 정규화',
-      '동사-주어-목적어(VSO) 기본 어순 및 정관사 الـ 태양문자 동화',
+      '3자음 어근 파생(خ-ب-ز → خُبْز 빵 / مَخْبَز 빵집) 및 VSO 어순',
     ],
-    contrastExampleA: 'الخُبْزُ الدّافِئُ والكَعْكُ الطّازَجُ في هذا المَخْبَزِ لَذيذٌ جِدًّا.',
-    contrastExampleALabel: 'B7 표준 아랍어 (Tashkeel)',
+    contrastExampleA: 'الآنَ الخُبْزُ الدّافِئُ والكَعْكُ الطّازَجُ في هذا المَخْبَزِ لَذيذٌ جِدًّا.',
+    contrastExampleALabel: 'B7 표준 아랍어 (빵집)',
     contrastBlockA: 'B7',
-    contrastExampleB: 'يَا طَبِيبُ، يُؤْلِمُنِي حَلْقِي مُنْذُ هٰذَا الصَّبَاحِ وَلَدَيَّ حُمَّى خَفِيفَةٌ.',
-    contrastExampleBLabel: 'B7 VSO 임상 문장',
+    contrastExampleB: 'في الصَّباحِ الهادِئِ تُوقِظُ الحَقيقَةُ العَقْلَ دائِمًا كالنُّورِ الصّافي.',
+    contrastExampleBLabel: 'B7 표준 아랍어 (VSO 명상)',
     contrastBlockB: 'B7',
   },
   {
-    id: 'cmp_en_us_uk',
-    familyTitle: '6. 미국식 영어(GenAm) vs 영국식 영어(RP)',
-    blocksLabel: 'B8 US English · B9 UK English',
-    pastelHex: '#E0BBE4',
+    id: 'cmp_indic_sanskrit',
+    familyTitle: '6. 인도아리아 고전 — 산스크리트어 8격 · 슈와 0% 탈락 ★',
+    blocksLabel: 'B10 संस्कृतम् (kn-IN P2G)',
+    pastelHex: '#FFDCA8',
     structuralHighlights: [
-      'Rhoticity 대조: US는 음절말 /r/ 발음(water /ˈwɔːtər/) ↔ UK RP는 비권설(/ˈwɔːtə/)',
-      '어휘·철자 대조: donuts/doughnuts, pharmacy/chemist, elevator/lift, apartment/flat, curb/kerb',
-      '1순위 남성 화자 고정: B8 en-US-AndrewNeural (1.00x) vs B9 en-GB-RyanNeural (0.98x)',
+      '8격 굴절(주·대·구·여·탈·속·처·호격) 완전 단어 보존 + 산디(Sandhi) 연음 구조',
+      '힌디어식 슈와 탈락을 0%로 막기 위해 데바나가리 → 칸나다(+0x0380) 1:1 무손실 P2G 적용',
+      'UI는 100% 데바나가리 원문 유지, 음성만 kn-IN-GaganNeural(0.93x)로 장단모음·비사르가 정밀 발화',
     ],
-    contrastExampleA: 'Tomorrow morning I check my schedule at the pharmacy and take the elevator to my apartment.',
-    contrastExampleALabel: 'B8 미국식 영어 (US)',
-    contrastBlockA: 'B8',
-    contrastExampleB: 'Tomorrow morning I check my schedule at the chemist and take the lift to my flat.',
-    contrastExampleBLabel: 'B9 영국식 영어 (UK)',
-    contrastBlockB: 'B9',
+    contrastExampleA: 'अधुना अस्मिन् आपणे उष्णं रोटिका नवं मोदकं च अतीव स्वादु अस्ति।',
+    contrastExampleALabel: 'B10 산스크리트 (빵집)',
+    contrastBlockA: 'B10',
+    contrastExampleB: 'शान्ते प्रभाते सत्यं सदैव निर्मलप्रकाशः इव मनः प्रबोधयति।',
+    contrastExampleBLabel: 'B10 산스크리트 (진리 명상)',
+    contrastBlockB: 'B10',
+  },
+  {
+    id: 'cmp_romance_5',
+    familyTitle: '7. 로망스어군 5종 — 라틴 6격 → 불·서·아르헨·포르투갈',
+    blocksLabel: 'B11 Latina · B12 FR · B13 ES · B14 AR · B15 PT-BR',
+    pastelHex: '#F4C2C2',
+    structuralHighlights: [
+      'B11 라틴어: 6격·SOV 고전 어순 + 고전(ce/ci→che/chi, v→u, gn→ngn)/교회 이중 it-IT P2G 토글',
+      'B12 프랑스어(비모음·연음) · B13 카스티야(θ 치간음) vs B14 아르헨티나(Voseo·facturas·riquísimas)',
+      'B15 브라질 포르투갈어(비모음 ão/ões, 개방 구개음화 dʒ/tʃ: quentinho, deliciosos)',
+    ],
+    contrastExampleA: 'Nunc in hoc pistorio panis calidus et crustula recentia valde dulcia sunt.',
+    contrastExampleALabel: 'B11 고전 라틴어 ★',
+    contrastBlockA: 'B11',
+    contrastExampleB: 'Ahora mismo el pan calentito y las facturas recién salidas de esta panadería están riquísimas.',
+    contrastExampleBLabel: 'B14 아르헨티나 (Voseo)',
+    contrastBlockB: 'B14',
+  },
+  {
+    id: 'cmp_turkic_kazakh',
+    familyTitle: '8. 튀르크어군 — 카자흐어 교착 7격 · 모음조화 · SOV',
+    blocksLabel: 'B16 Қазақ тілі',
+    pastelHex: '#B5E2FA',
+    structuralHighlights: [
+      '한국어와 동일한 교착어·SOV 어순 + 7격 접미사 및 소유·복수 접사 순차 결합(наубайханадағы)',
+      '전설(ә, ө, ү, і, е) ↔ 후설(а, о, ұ, ы) 엄격한 모음조화 + 구개수음 қ/ғ 및 비음 ң 변별',
+      'kk-KZ-DauletNeural / AigulNeural(0.98x) 단일언어 화자로 카자흐 키릴 원문 정밀 발화',
+    ],
+    contrastExampleA: 'Дәл қазір осы наубайханадағы жылы нан мен жаңа піскен бауырсақтар өте дәмді.',
+    contrastExampleALabel: 'B16 카자흐어 (빵집)',
+    contrastBlockA: 'B16',
+    contrastExampleB: 'Тыныш таңда шындық әрқашан мөлдір нұрдай сананы оятады.',
+    contrastExampleBLabel: 'B16 카자흐어 (명상)',
+    contrastBlockB: 'B16',
   },
 ];

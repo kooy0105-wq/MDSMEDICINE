@@ -6,7 +6,8 @@ import {
   type MultilingualSentenceBundle,
   type RenderedBlockPacket,
 } from '../engine/mdsSpecs';
-import { MasterLed9Deck } from '../components/MasterLed9Deck';
+import type { LatinPronunciationMode } from '../engine/latinItalianP2gEngine';
+import { MasterLed16Deck } from '../components/MasterLed16Deck';
 
 interface LanguageEngineTabProps {
   inputText: string;
@@ -18,6 +19,8 @@ interface LanguageEngineTabProps {
   playingBlockId: string | null;
   filterMode: BlockFilterMode;
   showP2gDebug: boolean;
+  latinMode: LatinPronunciationMode;
+  spbClassicShchEnabled: boolean;
   interBlockSilenceMs: number;
   cachedBlockIds: Set<string>;
   onInputChange: (val: string) => void;
@@ -26,6 +29,8 @@ interface LanguageEngineTabProps {
   onCycleCatchphrase: () => void;
   onChangeFilter: (mode: BlockFilterMode) => void;
   onToggleP2gDebug: () => void;
+  onToggleLatinMode: () => void;
+  onToggleSpbClassicShch: () => void;
   onSelectAndPlay: (blockId: string) => void;
   onPlayPacket: (blockId: string) => void;
   onToggleGender: (blockId: string) => void;
@@ -44,6 +49,8 @@ export function LanguageEngineTab({
   playingBlockId,
   filterMode,
   showP2gDebug,
+  latinMode,
+  spbClassicShchEnabled,
   interBlockSilenceMs,
   cachedBlockIds,
   onInputChange,
@@ -52,6 +59,8 @@ export function LanguageEngineTab({
   onCycleCatchphrase,
   onChangeFilter,
   onToggleP2gDebug,
+  onToggleLatinMode,
+  onToggleSpbClassicShch,
   onSelectAndPlay,
   onPlayPacket,
   onToggleGender,
@@ -60,20 +69,32 @@ export function LanguageEngineTab({
   onOpenGrammarForBlock,
 }: LanguageEngineTabProps) {
   const filteredBlocks = MDS_BLOCKS.filter((b) => {
-    if (filterMode === 'standard') return !b.isDialect;
-    if (filterMode === 'dialect') return b.isDialect;
-    return true;
+    if (filterMode === 'all') return true;
+    return b.group === filterMode;
   });
+  const activeFilterIds = new Set(filteredBlocks.map((b) => b.id));
+
+  const getP2gBoxLabel = (blockId: string): string => {
+    if (blockId === 'B3') return 'sk-SK Edge TTS P2G 입력 (UI 폴란드 문자 유지):';
+    if (blockId === 'B5') return 'SPb 정서법 Edge TTS 입력 (어간 чьн 보존):';
+    if (blockId === 'B10') return 'kn-IN 칸나다(+0x0380) 1:1 P2G 입력 (슈와 탈락 0%):';
+    if (blockId === 'B11') {
+      return latinMode === 'classical'
+        ? 'it-IT 고전 라틴어(Classical) P2G 입력:'
+        : 'it-IT 교회 라틴어(Ecclesiastical) P2G 입력:';
+    }
+    return 'Edge TTS P2G 입력:';
+  };
 
   return (
     <div className="mds-tab-stack">
-      {/* Free KO/EN Input & Translation Card */}
+      {/* Free KO/EN Input & 16-Block Parallel Translation */}
       <section className="mds-panel" style={{ ['--card-pastel' as string]: '#FFE4C4' }}>
         <div className="mds-row-between">
           <div>
-            <h2 className="mds-section-title">자유 입력 · 9블록 실시간 병렬 번역</h2>
+            <h2 className="mds-section-title">자유 입력 · 16블록 실시간 병렬 번역</h2>
             <p className="mds-helper-text">
-              한국어 또는 영어를 입력하면 FI·PL·구랄·RU·SPb·DE·AR·US·UK 9개 블록과 간체중국어로 동시 변환됩니다.
+              한국어 또는 영어를 입력하면 유럽·슬라브·사투리·고전(산스크리트·라틴)·중동·중앙아시아·영미 16블록과 간체중국어로 동시 변환됩니다.
             </p>
           </div>
           <span className="mds-pastel-badge" style={{ backgroundColor: '#FFE4C4' }}>
@@ -98,7 +119,7 @@ export function LanguageEngineTab({
             onClick={onTranslateSubmit}
             disabled={isTranslating || !inputText.trim()}
           >
-            {isTranslating ? '⏳ 9블록 번역 중...' : '🌐 9블록 번역 적용'}
+            {isTranslating ? '⏳ 16블록 번역 중...' : '🌐 16블록 번역 적용'}
           </button>
 
           <button
@@ -138,7 +159,7 @@ export function LanguageEngineTab({
         </div>
       </section>
 
-      {/* Filter + Sequence Controls + 3x3 Master LED Deck */}
+      {/* Filter + Sequence Controls + 4x4 Master LED 16-Block Deck */}
       <section className="mds-panel" style={{ ['--card-pastel' as string]: '#D6E6F2' }}>
         <div className="mds-row-between mds-wrap-gap">
           <div className="mds-chip-row">
@@ -148,7 +169,7 @@ export function LanguageEngineTab({
               style={filterMode === 'all' ? { backgroundColor: '#DFD3FF' } : undefined}
               onClick={() => onChangeFilter('all')}
             >
-              전체 9블록
+              전체 16
             </button>
             <button
               type="button"
@@ -156,15 +177,23 @@ export function LanguageEngineTab({
               style={filterMode === 'standard' ? { backgroundColor: '#A8E6CF' } : undefined}
               onClick={() => onChangeFilter('standard')}
             >
-              표준 7종
+              표준 11
             </button>
             <button
               type="button"
-              className={`mds-filter-chip ${filterMode === 'dialect' ? 'active' : ''}`}
-              style={filterMode === 'dialect' ? { backgroundColor: '#FFC3A0' } : undefined}
-              onClick={() => onChangeFilter('dialect')}
+              className={`mds-filter-chip ${filterMode === 'dialect_regional' ? 'active' : ''}`}
+              style={filterMode === 'dialect_regional' ? { backgroundColor: '#FFC3A0' } : undefined}
+              onClick={() => onChangeFilter('dialect_regional')}
             >
-              사투리 2종 ★
+              사투리·지역 3
+            </button>
+            <button
+              type="button"
+              className={`mds-filter-chip ${filterMode === 'classical_p2g' ? 'active' : ''}`}
+              style={filterMode === 'classical_p2g' ? { backgroundColor: '#FFDCA8' } : undefined}
+              onClick={() => onChangeFilter('classical_p2g')}
+            >
+              고전 P2G 2 ★
             </button>
             <button
               type="button"
@@ -172,7 +201,15 @@ export function LanguageEngineTab({
               style={showP2gDebug ? { backgroundColor: '#FFF0C2' } : undefined}
               onClick={onToggleP2gDebug}
             >
-              {showP2gDebug ? '🔬 P2G 표시 ON' : '🔬 P2G 미리보기'}
+              {showP2gDebug ? '🔬 P2G ON' : '🔬 P2G'}
+            </button>
+            <button
+              type="button"
+              className="mds-filter-chip active"
+              style={{ backgroundColor: '#F4C2C2' }}
+              onClick={onToggleLatinMode}
+            >
+              B11 라틴: {latinMode === 'classical' ? '고전(기본)' : '교회'}
             </button>
           </div>
 
@@ -183,7 +220,7 @@ export function LanguageEngineTab({
               style={{ backgroundColor: '#C7F2E3' }}
               onClick={onPlayAllFiltered}
             >
-              ▶ 전체 순차 재생 ({(interBlockSilenceMs / 1000).toFixed(1)}s)
+              ▶ {filteredBlocks.length}블록 순차 재생 ({(interBlockSilenceMs / 1000).toFixed(1)}s)
             </button>
             <button
               type="button"
@@ -197,19 +234,20 @@ export function LanguageEngineTab({
           </div>
         </div>
 
-        <MasterLed9Deck
+        <MasterLed16Deck
           blocks={MDS_BLOCKS}
           genders={genders}
           selectedBlockId={selectedBlockId}
           playingBlockId={playingBlockId}
+          activeFilterIds={activeFilterIds}
           cachedBlockIds={cachedBlockIds}
           onSelectAndPlay={onSelectAndPlay}
           onToggleGender={onToggleGender}
         />
       </section>
 
-      {/* 9-Block Detailed Cards */}
-      <section className="mds-block-cards-grid" aria-label="9개 언어 블록 상세 카드">
+      {/* 16-Block Detailed Cards */}
+      <section className="mds-block-cards-grid" aria-label="16개 언어 블록 상세 카드">
         {filteredBlocks.map((spec) => {
           const packet = packets[spec.id];
           if (!packet) return null;
@@ -235,14 +273,36 @@ export function LanguageEngineTab({
                   </span>
                   <strong>{spec.nameKo}</strong>
                   <span className="mds-muted-tag">{spec.nativeSubtitle}</span>
-                  {spec.isDialect && (
+                  {spec.p2gBadgeText && (
                     <span className="mds-pastel-badge" style={{ backgroundColor: '#FFF0C2' }}>
-                      사투리·특수규범
+                      {spec.p2gBadgeText}
                     </span>
                   )}
                 </div>
 
                 <div className="mds-card-actions">
+                  {spec.id === 'B11' && (
+                    <button
+                      type="button"
+                      className="mds-mini-btn"
+                      style={{ backgroundColor: '#F4C2C2' }}
+                      onClick={onToggleLatinMode}
+                      aria-label="라틴어 고전 또는 교회 발음 모드 전환"
+                    >
+                      {latinMode === 'classical' ? '고전→교회' : '교회→고전'}
+                    </button>
+                  )}
+                  {spec.id === 'B5' && (
+                    <button
+                      type="button"
+                      className="mds-mini-btn"
+                      style={{ backgroundColor: spbClassicShchEnabled ? '#A2D2FF' : '#EDE0D4' }}
+                      onClick={onToggleSpbClassicShch}
+                      aria-label="SPb 고전 щ 발음 토글"
+                    >
+                      щ:{spbClassicShchEnabled ? 'ON' : 'OFF'}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="mds-mini-btn"
@@ -284,9 +344,7 @@ export function LanguageEngineTab({
 
               {(showP2gDebug || hasP2gDiff) && hasP2gDiff && (
                 <div className="mds-p2g-box">
-                  <span className="mds-p2g-label">
-                    {spec.id === 'B3' ? 'sk-SK Edge TTS P2G 입력:' : 'SPb 정서법 Edge TTS 입력:'}
-                  </span>
+                  <span className="mds-p2g-label">{getP2gBoxLabel(spec.id)}</span>
                   <code>{packet.edgeTtsInputText}</code>
                 </div>
               )}

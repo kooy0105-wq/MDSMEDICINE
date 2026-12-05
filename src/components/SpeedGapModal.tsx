@@ -82,7 +82,7 @@ export function SpeedGapModal({
             className="mds-range"
           />
           <p className="mds-helper-text">
-            B3 구랄(0.97x) · B5 상트페테르부르크(1.07x) · B7 아랍어(0.96x) · B9 영국(0.98x) 기본 배속에 클라이언트 Audio playbackRate(preservesPitch=true)로 안전 합산됩니다.
+            B3 구랄(0.97x) · B5 상트페테르부르크(1.07x) · B7 아랍어(0.96x) · B9 영국(0.98x) · B10 산스크리트(0.93x) · B11 라틴(0.95x) · B12 프랑스(0.98x) · B16 카자흐(0.98x) 기본 배속에 클라이언트 Audio playbackRate(preservesPitch=true)로 안전 합산됩니다.
           </p>
         </div>
       </div>

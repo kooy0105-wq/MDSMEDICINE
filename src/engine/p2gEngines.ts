@@ -5,6 +5,11 @@ import {
   MDS_BLOCKS,
   assertMonolingualEdgeVoice,
 } from './mdsSpecs';
+import { buildSanskritPacket } from './sanskritKannadaP2gEngine';
+import {
+  buildLatinPacket,
+  type LatinPronunciationMode,
+} from './latinItalianP2gEngine';
 
 const FORBIDDEN_SLOVAK_DISPLAY_RE = /[ľĽôÔäÄŕŔťŤďĎžŽšŠňŇ]/;
 
@@ -81,10 +86,8 @@ const GORALSKI_LEXICON: Array<[RegExp, string]> = [
 
 function applyWordGoralskiPhonology(word: string): string {
   let w = word;
-  // Protect rz so mazurzenie preserves rz
   w = w.replace(/Rz/g, '\uE002').replace(/RZ/g, '\uE002').replace(/rz/g, '\uE001');
 
-  // Mazurzenie: dż->dz, sz->s, cz->c, ż->z
   w = w
     .replace(/Dż/g, 'Dz')
     .replace(/DŻ/g, 'DZ')
@@ -100,17 +103,14 @@ function applyWordGoralskiPhonology(word: string): string {
 
   w = w.replace(/\uE002/g, 'Rz').replace(/\uE001/g, 'rz');
 
-  // Word-initial labialization o -> ło for content words >= 4 chars (except od-)
   if (w.length >= 4 && /^[oO]/.test(w) && !w.toLowerCase().startsWith('od')) {
     w = (w[0] === 'O' ? 'Ło' : 'ło') + w.slice(1);
   }
 
-  // Word-final -ch -> -k (except jestech)
   if (w.length >= 4 && w.toLowerCase().endsWith('ch') && w.toLowerCase() !== 'jestech') {
     w = w.slice(0, -2) + 'k';
   }
 
-  // Nasal vowel decomposition
   if (w.endsWith('ą')) w = w.slice(0, -1) + 'om';
   else if (w.endsWith('ę')) w = w.slice(0, -1) + 'e';
   w = w
@@ -122,9 +122,6 @@ function applyWordGoralskiPhonology(word: string): string {
   return w;
 }
 
-/**
- * B3 Góralski displayText (strictly Polish orthography, ZERO Slovak diacritics).
- */
 export function polishToGoralskiDisplay(polishInput: string): string {
   if (!polishInput.trim()) return '';
   let text = sanitizeSlovakFromDisplay(polishInput);
@@ -145,13 +142,16 @@ function transliterateWordToSlovakP2g(word: string): string {
   let out = '';
   let i = 0;
   while (i < lower.length) {
-    // 4-letter cluster: świe -> svje (NEVER sjvjeze!)
     if (lower.startsWith('świe', i)) {
       out += 'svje';
       i += 4;
       continue;
     }
-    // 3-letter clusters: pie -> pje, dzi -> ď/ďi
+    if (lower.startsWith('świa', i)) {
+      out += 'svja';
+      i += 4;
+      continue;
+    }
     if (lower.startsWith('pie', i)) {
       out += 'pje';
       i += 3;
@@ -164,7 +164,6 @@ function transliterateWordToSlovakP2g(word: string): string {
       continue;
     }
 
-    // 2-letter clusters
     const pair = lower.slice(i, i + 2);
     if (pair === 'ch') {
       out += 'ch';
@@ -216,7 +215,7 @@ function transliterateWordToSlovakP2g(word: string): string {
     }
     if (pair === 'ci') {
       const nextVowel = i + 2 < lower.length && SLOVAK_VOWELS.includes(lower[i + 2]);
-      out += nextVowel ? 'ť' : 'ti';
+      out += nextVowel ? 'ť' : 'ťi';
       i += 2;
       continue;
     }
@@ -286,12 +285,6 @@ function transliterateWordToSlovakP2g(word: string): string {
   return out;
 }
 
-/**
- * B3 Góralski displayText -> Slovak P2G for sk-SK Edge TTS ONLY.
- * Example:
- *  Display: "Ciepły chlyb i świeze poncki w tej piekarni som barz pysne."
- *  P2G:     "Ťeply chlyb i svjeze poncki v tej pjekarni som barz pysne."
- */
 export function goralskiDisplayToSlovakP2g(displayText: string): string {
   if (!displayText.trim()) return '';
   return displayText.replace(/\p{L}+/gu, (w) => transliterateWordToSlovakP2g(w));
@@ -367,6 +360,7 @@ const SPB_TTS_ORTHOEPY_PATCHES: Array<[RegExp, string]> = [
   [/порядочн/gi, 'порядочьн'],
   [/копеечн/gi, 'копеечьн'],
   [/конечн/gi, 'конечьн'],
+  [/точн/gi, 'точьн'],
   [/дрожжи/gi, 'дрожжы'],
   [/позже/gi, 'пожжэ'],
   [/вожжи/gi, 'вожжы'],
@@ -413,17 +407,39 @@ export function toSpbEdgeTtsInput(spbDisplayText: string, classicShchEnabled: bo
   return tts;
 }
 
-// --- B6 German & B7 Arabic MSA normalization ---
+// --- B6 German, B7 Arabic MSA, B14 Argentine Rioplatense ---
 
 export function normalizeGermanHochdeutsch(raw: string): string {
-  return raw.trim().replace(/\bKrapfen\b/g, 'Berliner');
+  return raw
+    .trim()
+    .replace(/\bKrapfen\b/g, 'Berliner')
+    .replace(/\bSemmeln?\b/g, 'Brötchen')
+    .replace(/\bServus\b/g, 'Hallo');
 }
 
 export function normalizeArabicMsa(raw: string): string {
-  // Enforce canonical Fathatan + Alif order (جِدًّا, never جِدّاً)
-  let out = raw.trim().replace(/\u0627\u064B/g, '\u064B\u0627');
+  let out = raw.trim().replace(/([\u0621-\u064A]\u0651?)\u0627\u064B/g, '$1\u064B\u0627');
+  out = out.replace(/\u0627\u064B/g, '\u064B\u0627');
   out = out.replace(/جدّاً|جدا/g, 'جِدًّا');
   return out;
+}
+
+export function refineArgentineRioplatense(spanishText: string): {
+  displayText: string;
+  edgeTtsInputText: string;
+} {
+  const out = spanishText
+    .trim()
+    .replace(unicodeWordRegex('tú'), (m) => preserveCase(m, 'vos'))
+    .replace(unicodeWordRegex('eres'), (m) => preserveCase(m, 'sos'))
+    .replace(unicodeWordRegex('tienes'), (m) => preserveCase(m, 'tenés'))
+    .replace(unicodeWordRegex('puedes'), (m) => preserveCase(m, 'podés'))
+    .replace(unicodeWordRegex('quieres'), (m) => preserveCase(m, 'querés'))
+    .replace(unicodeWordRegex('rosquillas'), (m) => preserveCase(m, 'facturas'))
+    .replace(unicodeWordRegex('donuts'), (m) => preserveCase(m, 'facturas'))
+    .replace(unicodeWordRegex('muy\\s+ricos'), (m) => preserveCase(m, 're ricos'))
+    .replace(unicodeWordRegex('deliciosos'), (m) => preserveCase(m, 'riquísimos'));
+  return { displayText: out, edgeTtsInputText: out };
 }
 
 export function isolateRtlCapsule(token: string): string {
@@ -435,6 +451,7 @@ export function buildAllPackets(
   genders: Record<string, GenderSlot>,
   rateOffsetPercent: number,
   spbClassicShchEnabled: boolean,
+  latinMode: LatinPronunciationMode = 'classical',
 ): Record<string, RenderedBlockPacket> {
   const result: Record<string, RenderedBlockPacket> = {};
 
@@ -455,6 +472,18 @@ export function buildAllPackets(
     } else if (spec.id === 'B7') {
       displayText = normalizeArabicMsa(raw);
       edgeTtsInputText = displayText;
+    } else if (spec.id === 'B10') {
+      const sa = buildSanskritPacket(raw);
+      displayText = sa.displayText;
+      edgeTtsInputText = sa.edgeTtsInputText;
+    } else if (spec.id === 'B11') {
+      const la = buildLatinPacket(raw, latinMode);
+      displayText = la.displayText;
+      edgeTtsInputText = la.edgeTtsInputText;
+    } else if (spec.id === 'B14') {
+      const ar = refineArgentineRioplatense(raw);
+      displayText = ar.displayText;
+      edgeTtsInputText = ar.edgeTtsInputText;
     }
 
     const slot = genders[spec.id] ?? 'primary';

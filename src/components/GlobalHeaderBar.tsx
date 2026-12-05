@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import appIconPng from '../assets/app_icon.png';
 import { APP_VERSION } from '../engine/mdsSpecs';
 
 interface GlobalHeaderBarProps {
@@ -21,11 +23,22 @@ export function GlobalHeaderBar({
   onOpenSpeedGapModal,
   onToggleTheme,
 }: GlobalHeaderBarProps) {
+  const [iconSrc, setIconSrc] = useState<string>(appIconPng);
   const silenceLabel = `${(interBlockSilenceMs / 1000).toFixed(3)}s`;
 
   return (
     <header className="mds-topbar">
-      <div className="mds-brand-badge" title="쥐룡기어 · MDSMEDICINE V1.00">
+      <div className="mds-brand-badge" title={`쥐룡기어 · MDSMEDICINE ${APP_VERSION}`}>
+        <img
+          src={iconSrc}
+          alt="쥐룡기어 앱 아이콘"
+          width={24}
+          height={24}
+          className="mds-brand-emblem"
+          onError={() => {
+            if (iconSrc !== './app_icon.png') setIconSrc('./app_icon.png');
+          }}
+        />
         <span>쥐룡기어 {APP_VERSION}</span>
       </div>
 
@@ -45,7 +58,7 @@ export function GlobalHeaderBar({
           className="mds-header-pill"
           style={{ backgroundColor: '#D6E6F2' }}
           onClick={onToggleBatchGender}
-          aria-label="전체 블록 화자 성별 일괄 전환"
+          aria-label="전체 16블록 화자 성별 일괄 전환"
         >
           {isBatchSecondary ? '👥 2순위 성별' : '👤 1순위'}
         </button>

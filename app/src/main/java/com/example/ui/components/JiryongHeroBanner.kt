@@ -133,7 +133,7 @@ fun JiryongHeroBanner(
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
-                        text = "쥐룡기어 · MDSMEDICINE V1.00",
+                        text = "쥐룡기어 · MDSMEDICINE V1.01",
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontSize = 15.5.sp,
                             fontWeight = FontWeight.Black
@@ -190,7 +190,7 @@ fun JiryongHeroBanner(
                     shape = RoundedCornerShape(6.dp)
                 ) {
                     Text(
-                        text = "V1.00",
+                        text = "V1.01",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold

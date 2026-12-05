@@ -1,14 +1,17 @@
 import { GRAMMAR_COMPARE_CARDS } from '../engine/grammarEngine';
 import { getBlockSpec, type RenderedBlockPacket } from '../engine/mdsSpecs';
+import type { LatinPronunciationMode } from '../engine/latinItalianP2gEngine';
 
 interface GrammarCompareTabProps {
   packets: Record<string, RenderedBlockPacket>;
+  latinMode: LatinPronunciationMode;
   onPlayPacket: (blockId: string) => void;
   onPlayCustomExample: (blockId: string, text: string) => void;
 }
 
 export function GrammarCompareTab({
   packets,
+  latinMode,
   onPlayPacket,
   onPlayCustomExample,
 }: GrammarCompareTabProps) {
@@ -18,14 +21,18 @@ export function GrammarCompareTab({
   const b5 = packets.B5;
   const b8 = packets.B8;
   const b9 = packets.B9;
+  const b10 = packets.B10;
+  const b11 = packets.B11;
+  const b13 = packets.B13;
+  const b14 = packets.B14;
 
   return (
     <div className="mds-tab-stack">
       {/* Live Current Sentence Contrast Commentary */}
       <section className="mds-panel" style={{ ['--card-pastel' as string]: '#D5E8D4' }}>
-        <h2 className="mds-section-title">현재 문장 실시간 대조 리포트</h2>
+        <h2 className="mds-section-title">현재 문장 실시간 대조 리포트 (16블록)</h2>
         <p className="mds-helper-text">
-          현재 입력된 문장에서 표준어 ↔ 사투리·지역 변이(B2↔B3, B4↔B5, B8↔B9)가 어떻게 변환되었는지 나란히 비교하고 바로 들어볼 수 있습니다.
+          표준어 ↔ 사투리·지역 변이(B2↔B3, B4↔B5, B8↔B9, B13↔B14) 및 고전 P2G(B10 산스크리트, B11 라틴어)를 나란히 비교·청취할 수 있습니다.
         </p>
 
         <div className="mds-live-compare-grid">
@@ -61,7 +68,7 @@ export function GrammarCompareTab({
           {b4 && b5 && (
             <div className="mds-mini-compare-card" style={{ ['--card-pastel' as string]: '#A2D2FF' }}>
               <div className="mds-row-between">
-                <strong>모스크바(B4) vs 상트페테르부르크(B5)</strong>
+                <strong>모스크바(B4) vs 상트페테르(B5)</strong>
                 <div className="mds-card-actions">
                   <button
                     type="button"
@@ -114,10 +121,74 @@ export function GrammarCompareTab({
               <p className="mds-compare-line">B9 UK: {b9.displayText}</p>
             </div>
           )}
+
+          {b10 && (
+            <div className="mds-mini-compare-card" style={{ ['--card-pastel' as string]: '#FFDCA8' }}>
+              <div className="mds-row-between">
+                <strong>산스크리트(B10) 데바나가리 → 칸나다 P2G</strong>
+                <button
+                  type="button"
+                  className="mds-mini-btn"
+                  style={{ backgroundColor: '#FFDCA8' }}
+                  onClick={() => onPlayPacket('B10')}
+                >
+                  ▶ B10
+                </button>
+              </div>
+              <p className="mds-compare-line">UI: {b10.displayText}</p>
+              <p className="mds-compare-code">kn-IN P2G: {b10.edgeTtsInputText}</p>
+            </div>
+          )}
+
+          {b11 && (
+            <div className="mds-mini-compare-card" style={{ ['--card-pastel' as string]: '#F4C2C2' }}>
+              <div className="mds-row-between">
+                <strong>라틴어(B11) → it-IT ({latinMode === 'classical' ? '고전' : '교회'})</strong>
+                <button
+                  type="button"
+                  className="mds-mini-btn"
+                  style={{ backgroundColor: '#F4C2C2' }}
+                  onClick={() => onPlayPacket('B11')}
+                >
+                  ▶ B11
+                </button>
+              </div>
+              <p className="mds-compare-line">UI: {b11.displayText}</p>
+              <p className="mds-compare-code">it-IT P2G: {b11.edgeTtsInputText}</p>
+            </div>
+          )}
+
+          {b13 && b14 && (
+            <div className="mds-mini-compare-card" style={{ ['--card-pastel' as string]: '#BEE9E8' }}>
+              <div className="mds-row-between">
+                <strong>카스티야(B13) vs 아르헨티나(B14)</strong>
+                <div className="mds-card-actions">
+                  <button
+                    type="button"
+                    className="mds-mini-btn"
+                    style={{ backgroundColor: '#FFDFBA' }}
+                    onClick={() => onPlayPacket('B13')}
+                  >
+                    ▶ B13
+                  </button>
+                  <button
+                    type="button"
+                    className="mds-mini-btn"
+                    style={{ backgroundColor: '#BEE9E8' }}
+                    onClick={() => onPlayPacket('B14')}
+                  >
+                    ▶ B14
+                  </button>
+                </div>
+              </div>
+              <p className="mds-compare-line">B13 ES: {b13.displayText}</p>
+              <p className="mds-compare-line">B14 AR: {b14.displayText}</p>
+            </div>
+          )}
         </div>
       </section>
 
-      {/* 6 Language-Family Parallel Comparison Cards */}
+      {/* 8 Language-Family Parallel Comparison Cards */}
       <div className="mds-compare-cards-grid">
         {GRAMMAR_COMPARE_CARDS.map((card) => {
           const specA = getBlockSpec(card.contrastBlockA);

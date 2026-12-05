@@ -12,7 +12,16 @@ import {
   type GrammarCardTier,
   type GrammarTokenCapsule,
 } from '../engine/grammarEngine';
-import { goralskiDisplayToSlovakP2g, toSpbEdgeTtsInput } from '../engine/p2gEngines';
+import {
+  goralskiDisplayToSlovakP2g,
+  refineArgentineRioplatense,
+  toSpbEdgeTtsInput,
+} from '../engine/p2gEngines';
+import { devanagariToKannadaP2g } from '../engine/sanskritKannadaP2gEngine';
+import {
+  latinDisplayToItalianP2g,
+  type LatinPronunciationMode,
+} from '../engine/latinItalianP2gEngine';
 
 interface GrammarVizTabProps {
   selectedBlockId: string;
@@ -20,7 +29,9 @@ interface GrammarVizTabProps {
   packets: Record<string, RenderedBlockPacket>;
   genders: Record<string, GenderSlot>;
   spbClassicShchEnabled: boolean;
+  latinMode: LatinPronunciationMode;
   onSelectBlock: (blockId: string) => void;
+  onToggleLatinMode: () => void;
   onPlayPacket: (blockId: string) => void;
   onPlayAuxiliaryText: (
     label: string,
@@ -47,7 +58,9 @@ export function GrammarVizTab({
   packets,
   genders,
   spbClassicShchEnabled,
+  latinMode,
   onSelectBlock,
+  onToggleLatinMode,
   onPlayPacket,
   onPlayAuxiliaryText,
   onAddFavoriteWord,
@@ -103,6 +116,12 @@ export function GrammarVizTab({
       ttsWord = goralskiDisplayToSlovakP2g(cleanSurface);
     } else if (selectedBlockId === 'B5') {
       ttsWord = toSpbEdgeTtsInput(cleanSurface, spbClassicShchEnabled);
+    } else if (selectedBlockId === 'B10') {
+      ttsWord = devanagariToKannadaP2g(cleanSurface);
+    } else if (selectedBlockId === 'B11') {
+      ttsWord = latinDisplayToItalianP2g(cleanSurface, latinMode);
+    } else if (selectedBlockId === 'B14') {
+      ttsWord = refineArgentineRioplatense(cleanSurface).edgeTtsInputText;
     }
     return {
       blockId: selectedBlockId,
@@ -147,6 +166,7 @@ export function GrammarVizTab({
     tier: GrammarCardTier,
     onPlayFull: () => void,
     playLabel: string,
+    extraHeaderActions?: ReactNode,
     extraFooter?: ReactNode,
   ) => (
     <section
@@ -158,14 +178,17 @@ export function GrammarVizTab({
           <h3 className="mds-section-title">{tier.title}</h3>
           <p className="mds-helper-text">{tier.subtitle}</p>
         </div>
-        <button
-          type="button"
-          className="mds-mini-btn"
-          style={{ backgroundColor: tier.cardPastelHex }}
-          onClick={onPlayFull}
-        >
-          {playLabel}
-        </button>
+        <div className="mds-card-actions">
+          {extraHeaderActions}
+          <button
+            type="button"
+            className="mds-mini-btn"
+            style={{ backgroundColor: tier.cardPastelHex }}
+            onClick={onPlayFull}
+          >
+            {playLabel}
+          </button>
+        </div>
       </div>
 
       <div
@@ -200,15 +223,26 @@ export function GrammarVizTab({
     </section>
   );
 
+  const p2gCaption =
+    selectedBlockId === 'B3'
+      ? 'UI 폴란드 철자 유지 · 발화 시 sk-SK P2G 전송:'
+      : selectedBlockId === 'B5'
+        ? 'SPb 정서법 발음 우회 전송:'
+        : selectedBlockId === 'B10'
+          ? 'UI 데바나가리 유지 · 발화 시 kn-IN 칸나다(+0x0380) P2G 전송:'
+          : selectedBlockId === 'B11'
+            ? `UI 라틴 문자 유지 · 발화 시 it-IT ${latinMode === 'classical' ? '고전' : '교회'} P2G 전송:`
+            : 'Edge TTS P2G 전송:';
+
   return (
     <div className="mds-tab-stack">
-      {/* Block Selector Bar */}
+      {/* Block Selector Bar (All 16 Blocks) */}
       <section className="mds-panel" style={{ ['--card-pastel' as string]: '#F9D5E5' }}>
         <div className="mds-row-between mds-wrap-gap">
           <div>
-            <h2 className="mds-section-title">3단 9줄 문법 시각화 · 10배 크로스 하이라이트</h2>
+            <h2 className="mds-section-title">3단 9줄 문법 시각화 · 10배 크로스 하이라이트 (16블록)</h2>
             <p className="mds-helper-text">
-              어느 카드의 단어 캡슐을 눌러도 상·중·하 3단 전체에서 동일 개념이 동시 강조되며 단독 원어 발음이 재생됩니다.
+              B2/B3(폴란드 7격), B4/B5(러시아 6격), B10(산스크리트 8격), B11(라틴 6격)은 완전 단어(Full Word) 보존 · 캡슐 탭 시 단독 원어 발화!
             </p>
           </div>
           {highlightedConceptKey && (
@@ -240,7 +274,7 @@ export function GrammarVizTab({
                   setSelectedCapsule(null);
                 }}
               >
-                {spec.id} {spec.nameKo}
+                {spec.id} {spec.deckTitle}
               </button>
             );
           })}
@@ -302,6 +336,7 @@ export function GrammarVizTab({
             1.0,
           ),
         '▶ 한국어 발음',
+        undefined,
         <div className="mds-zh-bar">
           <div className="mds-zh-bar-text">
             <span className="mds-pastel-badge" style={{ backgroundColor: '#FFD6CC' }}>
@@ -333,13 +368,19 @@ export function GrammarVizTab({
         viz.bottomTargetTier,
         () => onPlayPacket(selectedBlockId),
         `▶ ${selectedBlockId} 전체 발음`,
+        selectedBlockId === 'B11' ? (
+          <button
+            type="button"
+            className="mds-mini-btn"
+            style={{ backgroundColor: '#FFF0C2' }}
+            onClick={onToggleLatinMode}
+          >
+            라틴 모드: {latinMode === 'classical' ? '고전' : '교회'}
+          </button>
+        ) : undefined,
         targetPacket.displayText !== targetPacket.edgeTtsInputText ? (
           <div className="mds-p2g-box">
-            <span className="mds-p2g-label">
-              {selectedBlockId === 'B3'
-                ? 'UI 폴란드 철자 유지 · 발화 시 sk-SK P2G 전송:'
-                : 'SPb 정서법 발음 우회 전송:'}
-            </span>
+            <span className="mds-p2g-label">{p2gCaption}</span>
             <code>{targetPacket.edgeTtsInputText}</code>
           </div>
         ) : undefined,

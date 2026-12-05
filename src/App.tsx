@@ -21,8 +21,14 @@ import {
   normalizeArabicMsa,
   normalizeGermanHochdeutsch,
   polishToGoralskiDisplay,
+  refineArgentineRioplatense,
   toSpbEdgeTtsInput,
 } from './engine/p2gEngines';
+import { devanagariToKannadaP2g } from './engine/sanskritKannadaP2gEngine';
+import {
+  latinDisplayToItalianP2g,
+  type LatinPronunciationMode,
+} from './engine/latinItalianP2gEngine';
 import {
   applyPlaybackRateWithPitchPreservation,
   buildMergedMasterMp3Blob,
@@ -35,7 +41,7 @@ import {
   triggerBlobDownload,
   type CachedAudioEntry,
 } from './engine/edgeAudioService';
-import { translateFreeInputToNineBlocks } from './engine/translatorService';
+import { translateFreeInputToSixteenBlocks } from './engine/translatorService';
 import { GlobalHeaderBar } from './components/GlobalHeaderBar';
 import { HeroBanner } from './components/HeroBanner';
 import { SpeedGapModal } from './components/SpeedGapModal';
@@ -46,9 +52,10 @@ import { GrammarCompareTab } from './tabs/GrammarCompareTab';
 import { ReviewHistoryTab } from './tabs/ReviewHistoryTab';
 import { EdgeExportTab } from './tabs/EdgeExportTab';
 
-const HISTORY_KEY = 'mdsmedicine_review_history_v100';
-const FAVORITES_KEY = 'mdsmedicine_favorite_words_v100';
-const THEME_KEY = 'mdsmedicine_theme_v100';
+const HISTORY_KEY = 'mdsmedicine_review_history_v101';
+const FAVORITES_KEY = 'mdsmedicine_favorite_words_v101';
+const THEME_KEY = 'mdsmedicine_theme_v101';
+const LATIN_MODE_KEY = 'mdsmedicine_latin_mode_v101';
 
 function loadJsonStorage<T>(key: string, fallback: T): T {
   try {
@@ -80,6 +87,15 @@ export default function App() {
   const [interBlockSilenceMs, setInterBlockSilenceMs] = useState<number>(1000);
   const [rateOffsetPercent, setRateOffsetPercent] = useState<number>(0);
   const [spbClassicShchEnabled, setSpbClassicShchEnabled] = useState<boolean>(false);
+  const [latinMode, setLatinMode] = useState<LatinPronunciationMode>(() => {
+    try {
+      return window.localStorage.getItem(LATIN_MODE_KEY) === 'ecclesiastical'
+        ? 'ecclesiastical'
+        : 'classical';
+    } catch {
+      return 'classical';
+    }
+  });
   const [workerUrl, setWorkerUrl] = useState<string>(() => resolveWorkerUrl());
 
   const [currentBundle, setCurrentBundle] = useState<MultilingualSentenceBundle>(
@@ -93,7 +109,7 @@ export default function App() {
 
   const [playingBlockId, setPlayingBlockId] = useState<string | null>(null);
   const [activePlayingLabel, setActivePlayingLabel] = useState<string | null>(null);
-  const [statusNotice, setStatusNotice] = useState<string>('9블록 Edge TTS 준비 완료');
+  const [statusNotice, setStatusNotice] = useState<string>('16블록 4×4 Edge TTS 준비 완료');
   const [showSpeedGapModal, setShowSpeedGapModal] = useState<boolean>(false);
 
   const [isExporting, setIsExporting] = useState<boolean>(false);
@@ -123,6 +139,14 @@ export default function App() {
 
   useEffect(() => {
     try {
+      window.localStorage.setItem(LATIN_MODE_KEY, latinMode);
+    } catch {
+      // ignore
+    }
+  }, [latinMode]);
+
+  useEffect(() => {
+    try {
       window.localStorage.setItem(HISTORY_KEY, JSON.stringify(reviewHistory.slice(0, 40)));
     } catch {
       // ignore
@@ -147,8 +171,15 @@ export default function App() {
   }, []);
 
   const packets = useMemo(
-    () => buildAllPackets(currentBundle, genders, rateOffsetPercent, spbClassicShchEnabled),
-    [currentBundle, genders, rateOffsetPercent, spbClassicShchEnabled],
+    () =>
+      buildAllPackets(
+        currentBundle,
+        genders,
+        rateOffsetPercent,
+        spbClassicShchEnabled,
+        latinMode,
+      ),
+    [currentBundle, genders, rateOffsetPercent, spbClassicShchEnabled, latinMode],
   );
 
   const isBatchSecondary = useMemo(
@@ -313,11 +344,7 @@ export default function App() {
   const handlePlayAllFiltered = useCallback(() => {
     stopPlayback();
     const seqId = playbackSeqRef.current;
-    const queue = MDS_BLOCKS.filter((b) => {
-      if (filterMode === 'standard') return !b.isDialect;
-      if (filterMode === 'dialect') return b.isDialect;
-      return true;
-    });
+    const queue = MDS_BLOCKS.filter((b) => filterMode === 'all' || b.group === filterMode);
 
     void (async () => {
       for (let i = 0; i < queue.length; i++) {
@@ -389,6 +416,12 @@ export default function App() {
         ttsText = normalizeGermanHochdeutsch(rawText);
       } else if (blockId === 'B7') {
         ttsText = normalizeArabicMsa(rawText);
+      } else if (blockId === 'B10') {
+        ttsText = devanagariToKannadaP2g(rawText);
+      } else if (blockId === 'B11') {
+        ttsText = latinDisplayToItalianP2g(rawText, latinMode);
+      } else if (blockId === 'B14') {
+        ttsText = refineArgentineRioplatense(rawText).edgeTtsInputText;
       }
       handlePlayAuxiliaryText(
         `${spec.id} ${spec.nameKo} 대조 예문`,
@@ -398,26 +431,27 @@ export default function App() {
         spec.defaultRate,
       );
     },
-    [genders, handlePlayAuxiliaryText, spbClassicShchEnabled],
+    [genders, handlePlayAuxiliaryText, latinMode, spbClassicShchEnabled],
   );
 
   const handleTranslateSubmit = useCallback(async () => {
     const trimmed = inputText.trim();
     if (!trimmed) return;
     setIsTranslating(true);
-    setStatusNotice('9개 언어·사투리 블록 병렬 번역 중...');
+    setStatusNotice('16개 언어·사투리·고전 블록 병렬 번역 중...');
     try {
-      const translated = await translateFreeInputToNineBlocks(trimmed);
+      const translated = await translateFreeInputToSixteenBlocks(trimmed);
       setCurrentBundle(translated);
       const newPackets = buildAllPackets(
         translated,
         genders,
         rateOffsetPercent,
         spbClassicShchEnabled,
+        latinMode,
       );
       const preview = newPackets[selectedBlockId]?.displayText ?? translated.englishUsText;
       pushReviewHistory(translated, selectedBlockId, preview);
-      setStatusNotice('9블록 번역 및 P2G 변환 완료');
+      setStatusNotice('16블록 번역 및 P2G 변환 완료');
     } catch {
       setStatusNotice('번역 네트워크 오류 — 현재 문장 유지');
     } finally {
@@ -426,6 +460,7 @@ export default function App() {
   }, [
     genders,
     inputText,
+    latinMode,
     pushReviewHistory,
     rateOffsetPercent,
     selectedBlockId,
@@ -438,13 +473,14 @@ export default function App() {
       setSelectedBlockId(targetBlockId);
       setInputText(transcript);
       try {
-        const translated = await translateFreeInputToNineBlocks(transcript);
+        const translated = await translateFreeInputToSixteenBlocks(transcript);
         setCurrentBundle(translated);
         const newPackets = buildAllPackets(
           translated,
           genders,
           rateOffsetPercent,
           spbClassicShchEnabled,
+          latinMode,
         );
         const targetPkt = newPackets[targetBlockId];
         if (targetPkt) {
@@ -471,7 +507,7 @@ export default function App() {
         setIsTranslating(false);
       }
     },
-    [genders, rateOffsetPercent, spbClassicShchEnabled, speakPacketInternal, stopPlayback],
+    [genders, latinMode, rateOffsetPercent, spbClassicShchEnabled, speakPacketInternal, stopPlayback],
   );
 
   const handleToggleGender = useCallback((blockId: string) => {
@@ -487,9 +523,23 @@ export default function App() {
     for (const b of MDS_BLOCKS) nextMap[b.id] = nextSlot;
     setGenders(nextMap);
     setStatusNotice(
-      nextSlot === 'primary' ? '전 9블록 1순위 화자로 일괄 전환' : '전 9블록 2순위 화자로 일괄 전환',
+      nextSlot === 'primary'
+        ? '전 16블록 1순위 화자로 일괄 전환'
+        : '전 16블록 2순위 화자로 일괄 전환',
     );
   }, [isBatchSecondary]);
+
+  const handleToggleLatinMode = useCallback(() => {
+    setLatinMode((prev) => {
+      const next: LatinPronunciationMode = prev === 'classical' ? 'ecclesiastical' : 'classical';
+      setStatusNotice(
+        next === 'classical'
+          ? 'B11 라틴어: 고전 라틴어(Classical Restored) P2G 모드'
+          : 'B11 라틴어: 교회 라틴어(Ecclesiastical) P2G 모드',
+      );
+      return next;
+    });
+  }, []);
 
   const handleCycleCatchphrase = useCallback(() => {
     const idx = CATCHPHRASE_BANK.findIndex((c) => c.id === currentBundle.id);
@@ -586,7 +636,9 @@ export default function App() {
   );
 
   const activeBlockCount =
-    filterMode === 'standard' ? 7 : filterMode === 'dialect' ? 2 : 9;
+    filterMode === 'all'
+      ? 16
+      : MDS_BLOCKS.filter((b) => b.group === filterMode).length;
 
   return (
     <div className="mds-app-shell" data-theme={isDarkTheme ? 'dark' : 'light'}>
@@ -646,6 +698,8 @@ export default function App() {
               playingBlockId={playingBlockId}
               filterMode={filterMode}
               showP2gDebug={showP2gDebug}
+              latinMode={latinMode}
+              spbClassicShchEnabled={spbClassicShchEnabled}
               interBlockSilenceMs={interBlockSilenceMs}
               cachedBlockIds={cacheStats.cachedBlocks}
               onInputChange={setInputText}
@@ -654,6 +708,8 @@ export default function App() {
               onCycleCatchphrase={handleCycleCatchphrase}
               onChangeFilter={setFilterMode}
               onToggleP2gDebug={() => setShowP2gDebug((v) => !v)}
+              onToggleLatinMode={handleToggleLatinMode}
+              onToggleSpbClassicShch={() => setSpbClassicShchEnabled((v) => !v)}
               onSelectAndPlay={handleSelectAndPlay}
               onPlayPacket={handlePlayPacket}
               onToggleGender={handleToggleGender}
@@ -688,7 +744,9 @@ export default function App() {
               packets={packets}
               genders={genders}
               spbClassicShchEnabled={spbClassicShchEnabled}
+              latinMode={latinMode}
               onSelectBlock={setSelectedBlockId}
+              onToggleLatinMode={handleToggleLatinMode}
               onPlayPacket={handlePlayPacket}
               onPlayAuxiliaryText={handlePlayAuxiliaryText}
               onAddFavoriteWord={handleAddFavoriteWord}
@@ -698,6 +756,7 @@ export default function App() {
           {activeTab === 'grammar_compare' && (
             <GrammarCompareTab
               packets={packets}
+              latinMode={latinMode}
               onPlayPacket={handlePlayPacket}
               onPlayCustomExample={handlePlayCustomExample}
             />
@@ -723,6 +782,7 @@ export default function App() {
                   genders,
                   rateOffsetPercent,
                   spbClassicShchEnabled,
+                  latinMode,
                 );
                 const pkt = rebuilt[entry.selectedBlockId];
                 if (pkt) {
@@ -760,6 +820,7 @@ export default function App() {
               genders={genders}
               packets={packets}
               spbClassicShchEnabled={spbClassicShchEnabled}
+              latinMode={latinMode}
               interBlockSilenceMs={interBlockSilenceMs}
               cacheCount={cacheStats.count}
               cacheTotalBytes={cacheStats.totalBytes}
@@ -772,6 +833,7 @@ export default function App() {
               }}
               onToggleGender={handleToggleGender}
               onToggleSpbClassicShch={() => setSpbClassicShchEnabled((v) => !v)}
+              onToggleLatinMode={handleToggleLatinMode}
               onPlayPacket={handlePlayPacket}
               onClearCache={handleClearCache}
               onExportMasterAudio={handleExportMasterAudio}

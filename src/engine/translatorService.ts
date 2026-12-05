@@ -28,7 +28,7 @@ function adaptUsToUkEnglish(usText: string): string {
     .replace(/\bcenter\b/gi, 'centre');
 }
 
-export async function translateFreeInputToNineBlocks(
+export async function translateFreeInputToSixteenBlocks(
   rawInput: string,
 ): Promise<MultilingualSentenceBundle> {
   const query = rawInput.trim();
@@ -42,7 +42,7 @@ export async function translateFreeInputToNineBlocks(
 
   const isKorean = /[\uAC00-\uD7A3]/.test(query);
 
-  const [ko, zh, en, fi, pl, ru, de, ar] = await Promise.all([
+  const [ko, zh, en, fi, pl, ru, de, ar, sa, la, fr, es, pt, kk] = await Promise.all([
     isKorean ? Promise.resolve(query) : translateSingleTarget(query, 'ko').catch(() => query),
     translateSingleTarget(query, 'zh-CN').catch(() => query),
     translateSingleTarget(query, 'en').catch(() => query),
@@ -51,13 +51,19 @@ export async function translateFreeInputToNineBlocks(
     translateSingleTarget(query, 'ru').catch(() => query),
     translateSingleTarget(query, 'de').catch(() => query),
     translateSingleTarget(query, 'ar').catch(() => query),
+    translateSingleTarget(query, 'sa').catch(() => query),
+    translateSingleTarget(query, 'la').catch(() => query),
+    translateSingleTarget(query, 'fr').catch(() => query),
+    translateSingleTarget(query, 'es').catch(() => query),
+    translateSingleTarget(query, 'pt').catch(() => query),
+    translateSingleTarget(query, 'kk').catch(() => query),
   ]);
 
   const uk = adaptUsToUkEnglish(en);
 
   return {
     id: `custom_${Date.now()}`,
-    titleKo: '사용자 자유 번역 문장',
+    titleKo: '사용자 자유 번역 문장 (16블록)',
     categoryTag: '자유 번역',
     sourceInput: query,
     koreanText: ko,
@@ -67,13 +73,20 @@ export async function translateFreeInputToNineBlocks(
     rawBlockTexts: {
       B1: fi,
       B2: pl,
-      B3: pl, // Automatically converted to Góralski display + Slovak P2G in buildAllPackets
+      B3: pl, // Converted to Góralski display + sk-SK P2G in buildAllPackets
       B4: ru,
-      B5: ru, // Automatically converted to SPb lexicon + orthoepy P2G in buildAllPackets
+      B5: ru, // Converted to SPb lexicon + orthoepy P2G in buildAllPackets
       B6: de,
       B7: ar,
       B8: en,
       B9: uk,
+      B10: sa, // Converted to Devanagari display + Kannada (+0x0380) P2G in buildAllPackets
+      B11: la, // Converted to Latin display + Italian classical/ecclesiastical P2G in buildAllPackets
+      B12: fr,
+      B13: es,
+      B14: es, // Converted to Argentine Rioplatense Voseo in buildAllPackets
+      B15: pt,
+      B16: kk,
     },
     ipaOverrides: {},
   };

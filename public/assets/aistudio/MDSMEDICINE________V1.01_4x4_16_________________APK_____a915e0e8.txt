@@ -1,0 +1,1605 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.01 전체 애플리케이션 아키텍처 및 마스터 수정본
+(4×4 16블록 확장 · ONNX 전면 제거 · Edge TTS 대교체 · 새 앱 아이콘 APK 자동 반영)
+================================================================================
+
+[0. V1.01 마스터 변경 요약 (V1.00 초기설계도 100% 보존 + 4×4 16블록 확장)]
+1) 버전 상향: V1.00 → V1.01 (`versionCode = 101`, `versionName = "1.01"`).
+   - 앱 브랜드 타이틀: `쥐룡기어 · MDSMEDICINE V1.01`
+   - 패키지 ID: `com.mousedragon.mdsmedicine`
+   - 산출물 APK 파일명: `MDSMEDICINE-V1.01-debug.apk`
+2) 마스터 오디오 데크 확장: 기존 3×3 (9블록, B1~B9) → **4×4 (16블록, B1~B16)**
+   - 기존 9블록(B1~B9) 100% 유지 및 초기설계도 화자 ID 완전 복원:
+     * B1  표준 핀란드어 (`fi-FI-HarriNeural` / `fi-FI-NooraNeural`)
+     * B2  표준 폴란드어 (`pl-PL-ZofiaNeural` / `pl-PL-MarekNeural`)
+     * B3  구랄 사투리 ★ (`sk-SK-LukasNeural` / `sk-SK-ViktoriaNeural` · 표기 폴란드문자 / 음성 sk-SK P2G)
+     * B4  표준 러시아어 (`ru-RU-SvetlanaNeural` / `ru-RU-DmitryNeural`)
+     * B5  상트페테르부르크 (`ru-RU-DmitryNeural` / `ru-RU-SvetlanaNeural` · 성일치 + `булочьн` 어간 P2G + `1.07x`)
+     * B6  표준 독일어 (`de-DE-ConradNeural` / `de-DE-KatjaNeural` · Hochdeutsch `Berliner`)
+     * B7  표준 아랍어 (`ar-SA-HamedNeural` / `ar-SA-ZariyahNeural` · Tashkeel + `جِدًّا` 정규화 + RTL)
+     * B8  미국식 영어 (`en-US-AndrewNeural` / `en-US-AvaNeural`)
+     * B9  영국식 영어 (`en-GB-RyanNeural` / `en-GB-SoniaNeural` · `0.98x`)
+   - 신규 7블록(B10~B16) 정밀 추가:
+     * B10 산스크리트어 ★ (`kn-IN-GaganNeural` / `kn-IN-SapnaNeural` · 표기 데바나가리 / 음성 칸나다 `+0x0380` 1:1 P2G · 슈와 탈락 0% · `0.93x`)
+     * B11 라틴어 ★ (`it-IT-DiegoNeural` / `it-IT-ElsaNeural` · 표기 라틴문자 / 음성 고전·교회 토글 이탈리아어 P2G · `0.95x`)
+     * B12 표준 프랑스어 (`fr-FR-HenriNeural` / `fr-FR-DeniseNeural` · `0.98x`)
+     * B13 카스티야 스페인어 (`es-ES-AlvaroNeural` / `es-ES-ElviraNeural` · `1.00x`)
+     * B14 아르헨티나 스페인어 (`es-AR-TomasNeural` / `es-AR-ElenaNeural` · 리오플라텐세 보세오·어휘 반영 · `1.00x`)
+     * B15 브라질 포르투갈어 (`pt-BR-AntonioNeural` / `pt-BR-FranciscaNeural` · `1.00x`)
+     * B16 카자흐어 (`kk-KZ-DauletNeural` / `kk-KZ-AigulNeural` · 카자흐 키릴 원문 · `0.98x`)
+3) 6개 메인 탭 + 3단 9줄 문법 시각화 + 10배 교차 연동 + 파스텔 테마 100% 보존:
+   - 하단 6개 탭(`language_engine`, `live_voice`, `grammar_viz`, `grammar_compare`, `review_history`, `edge_export`)을 절대 축소하지 않고 16블록 전체로 확장.
+   - 16블록 고유 파스텔 HEX 16종 + 15종 품사 파스텔 + 6탭 파스텔 전 구간 중복 0%, 강제 다크 잉크 `#1A1D24` 유지.
+   - 굴절어 완전 단어 보존(Full Word): B2/B3(폴란드 7격), B4/B5(러시아 6격), B10(산스크리트 8격), B11(라틴 6격) 확장 적용.
+4) 새 앱 아이콘 적용 파이프라인 구축:
+   - 사용자가 제시하는 새 아이콘 그림파일(`public/app_icon.png` 또는 `public/app_icon.webp`)을 웹 파비콘·PWA 아이콘·상단 헤더 엠블럼에 즉시 반영하고, GitHub Actions APK 빌드 시 `sharp` 스크립트로 Android `mipmap-mdpi`~`xxxhdpi` (`ic_launcher.png`, `ic_launcher_round.png`, `ic_launcher_foreground.png`)까지 자동 변환·주입하여 스마트폰 홈 화면 아이콘까지 완벽 교체.
+5) Edge TTS 호출 불변 규격:
+   - `const DEFAULT_EDGE_TTS_WORKER_URL = 'https://cloudflare-edge-tts.kooy0105.workers.dev/tts';`
+   - 구 주소(`damp-poetry-732e.kooy0105.workers.dev`) 전면 차단 및 자동 마이그레이션.
+   - `POST`, `mode: 'cors'`, `credentials: 'omit'`, `cache: 'no-store'`, `headers: { 'Content-Type': 'application/json' }`, 본문 `{ text: cleanText, voice }` ONLY.
+   - `MultilingualNeural` 화자 전면 금지 (`assertMonolingualEdgeVoice` 런타임 가드).
+
+================================================================================
+[1. 16블록 마스터 스펙 테이블 & 파스텔 팔레트] src/config/mdsLanguageBlocks.ts
+================================================================================
+export const APP_IDENTITY = {
+  brandTitle: '쥐룡기어',
+  projectCode: 'MDSMEDICINE',
+  version: 'V1.01',
+  versionCode: 101,
+  appId: 'com.mousedragon.mdsmedicine',
+  subtitle: '4×4 · 16블록 (유럽·슬라브·사투리·고전·중동·중앙아시아·영미)',
+  badgeSummary: 'V1.01 · 16블록 4×4 · Edge TTS · P2G 정밀합성',
+} as const;
+
+export const DEFAULT_EDGE_TTS_WORKER_URL =
+  'https://cloudflare-edge-tts.kooy0105.workers.dev/tts';
+
+export const LEGACY_BLOCKED_WORKER_PATTERNS = [
+  'damp-poetry-732e.kooy0105.workers.dev',
+  'damp-poetry-732e',
+] as const;
+
+export type BlockId =
+  | 'B1' | 'B2' | 'B3' | 'B4'
+  | 'B5' | 'B6' | 'B7' | 'B8'
+  | 'B9' | 'B10' | 'B11' | 'B12'
+  | 'B13' | 'B14' | 'B15' | 'B16';
+
+export type BlockFilterGroup =
+  | 'all'
+  | 'standard'
+  | 'dialect_regional'
+  | 'classical_p2g';
+
+export type GenderSlot = 'primary' | 'secondary';
+
+export interface MdsLanguageBlockConfig {
+  id: BlockId;
+  order: number;
+  titleKo: string;
+  subtitleNative: string;
+  deckTitle: string;       // 4×4 타일 1행 (모바일 잘림 방지 초간결 명칭)
+  deckSubtitle: string;    // 4×4 타일 2행
+  group: Exclude<BlockFilterGroup, 'all'>;
+  regionFamily: 'uralic' | 'slavic' | 'germanic' | 'semitic' | 'indic' | 'romance' | 'turkic';
+  pastelHex: string;       // 16블록 + 15품사 + 6탭 전 구간 중복 0%
+  primaryVoice: string;    // 1순위 Monolingual Neural ID
+  secondaryVoice: string;  // 2순위 반대 성별 Monolingual Neural ID
+  primaryGender: 'M' | 'F';
+  secondaryGender: 'M' | 'F';
+  playbackRate: number;    // 클라이언트 Audio 객체에만 적용 (워커 본문 전송 금지)
+  rateDisplayLabel: string;
+  pitchDisplayLabel: string;
+  fallbackLangTag: string; // 시스템 TTS 폴백 시 displayText 읽을 로케일
+  isRtl: boolean;
+  fullWordInflection: boolean; // 굴절어 완전 단어 보존 여부 (B2,B3,B4,B5,B10,B11)
+  usesP2gEngine: boolean;
+  p2gBadgeText?: string;
+}
+
+export const MDS_LANGUAGE_BLOCKS: readonly MdsLanguageBlockConfig[] = [
+  // ── ROW 1 (B1 ~ B4) ────────────────────────────────────────────────────────
+  {
+    id: 'B1',
+    order: 1,
+    titleKo: '표준 핀란드어',
+    subtitleNative: 'Yleiskieli',
+    deckTitle: '핀란드어',
+    deckSubtitle: 'Yleiskieli',
+    group: 'standard',
+    regionFamily: 'uralic',
+    pastelHex: '#A8E6CF',
+    primaryVoice: 'fi-FI-HarriNeural',
+    secondaryVoice: 'fi-FI-NooraNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 1.0,
+    rateDisplayLabel: '+0%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'fi-FI',
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: false,
+  },
+  {
+    id: 'B2',
+    order: 2,
+    titleKo: '표준 폴란드어',
+    subtitleNative: 'Polszczyzna',
+    deckTitle: '폴란드어',
+    deckSubtitle: 'Polszczyzna',
+    group: 'standard',
+    regionFamily: 'slavic',
+    pastelHex: '#FFD1DC',
+    primaryVoice: 'pl-PL-ZofiaNeural',
+    secondaryVoice: 'pl-PL-MarekNeural',
+    primaryGender: 'F',
+    secondaryGender: 'M',
+    playbackRate: 1.0,
+    rateDisplayLabel: '+0%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'pl-PL',
+    isRtl: false,
+    fullWordInflection: true,
+    usesP2gEngine: false,
+  },
+  {
+    id: 'B3',
+    order: 3,
+    titleKo: '구랄 사투리 ★',
+    subtitleNative: 'Góralska (sk-SK P2G)',
+    deckTitle: '구랄사투리★',
+    deckSubtitle: 'Góralska',
+    group: 'dialect_regional',
+    regionFamily: 'slavic',
+    pastelHex: '#FFC3A0',
+    primaryVoice: 'sk-SK-LukasNeural',
+    secondaryVoice: 'sk-SK-ViktoriaNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 0.97,
+    rateDisplayLabel: '-3%',
+    pitchDisplayLabel: '-2%',
+    fallbackLangTag: 'pl-PL',
+    isRtl: false,
+    fullWordInflection: true,
+    usesP2gEngine: true,
+    p2gBadgeText: '폴란드 표기 → sk-SK P2G',
+  },
+  {
+    id: 'B4',
+    order: 4,
+    titleKo: '표준 러시아어',
+    subtitleNative: 'Московская',
+    deckTitle: '러시아어',
+    deckSubtitle: 'Московская',
+    group: 'standard',
+    regionFamily: 'slavic',
+    pastelHex: '#D0C4FF',
+    primaryVoice: 'ru-RU-SvetlanaNeural',
+    secondaryVoice: 'ru-RU-DmitryNeural',
+    primaryGender: 'F',
+    secondaryGender: 'M',
+    playbackRate: 1.0,
+    rateDisplayLabel: '+0%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'ru-RU',
+    isRtl: false,
+    fullWordInflection: true,
+    usesP2gEngine: false,
+  },
+
+  // ── ROW 2 (B5 ~ B8) ────────────────────────────────────────────────────────
+  {
+    id: 'B5',
+    order: 5,
+    titleKo: '상트페테르부르크',
+    subtitleNative: 'SPb 노르마',
+    deckTitle: '상트페테르',
+    deckSubtitle: 'SPb 노르마',
+    group: 'dialect_regional',
+    regionFamily: 'slavic',
+    pastelHex: '#A2D2FF',
+    primaryVoice: 'ru-RU-DmitryNeural',
+    secondaryVoice: 'ru-RU-SvetlanaNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 1.07,
+    rateDisplayLabel: '+7%',
+    pitchDisplayLabel: '-2%',
+    fallbackLangTag: 'ru-RU',
+    isRtl: false,
+    fullWordInflection: true,
+    usesP2gEngine: true,
+    p2gBadgeText: 'SPb 성일치 + чьн P2G',
+  },
+  {
+    id: 'B6',
+    order: 6,
+    titleKo: '표준 독일어',
+    subtitleNative: 'Hochdeutsch',
+    deckTitle: '독일어',
+    deckSubtitle: 'Hochdeutsch',
+    group: 'standard',
+    regionFamily: 'germanic',
+    pastelHex: '#D4F0C7',
+    primaryVoice: 'de-DE-ConradNeural',
+    secondaryVoice: 'de-DE-KatjaNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 1.0,
+    rateDisplayLabel: '+0%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'de-DE',
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: false,
+  },
+  {
+    id: 'B7',
+    order: 7,
+    titleKo: '표준 아랍어',
+    subtitleNative: 'MSA · فصحى',
+    deckTitle: '표준아랍어',
+    deckSubtitle: 'MSA · فصحى',
+    group: 'standard',
+    regionFamily: 'semitic',
+    pastelHex: '#FFE5B4',
+    primaryVoice: 'ar-SA-HamedNeural',
+    secondaryVoice: 'ar-SA-ZariyahNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 0.96,
+    rateDisplayLabel: '-4%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'ar-SA',
+    isRtl: true,
+    fullWordInflection: false,
+    usesP2gEngine: true,
+    p2gBadgeText: 'Tashkeel · جِدًّا 정규화',
+  },
+  {
+    id: 'B8',
+    order: 8,
+    titleKo: '미국식 영어',
+    subtitleNative: 'General American',
+    deckTitle: '미국영어',
+    deckSubtitle: 'US (GA)',
+    group: 'standard',
+    regionFamily: 'germanic',
+    pastelHex: '#B8E0F6',
+    primaryVoice: 'en-US-AndrewNeural',
+    secondaryVoice: 'en-US-AvaNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 1.0,
+    rateDisplayLabel: '+0%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'en-US',
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: false,
+  },
+
+  // ── ROW 3 (B9 ~ B12) ───────────────────────────────────────────────────────
+  {
+    id: 'B9',
+    order: 9,
+    titleKo: '영국식 영어',
+    subtitleNative: 'Received Pronunciation',
+    deckTitle: '영국영어',
+    deckSubtitle: 'UK (RP)',
+    group: 'standard',
+    regionFamily: 'germanic',
+    pastelHex: '#E0BBE4',
+    primaryVoice: 'en-GB-RyanNeural',
+    secondaryVoice: 'en-GB-SoniaNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 0.98,
+    rateDisplayLabel: '-2%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'en-GB',
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: false,
+  },
+  {
+    id: 'B10',
+    order: 10,
+    titleKo: '산스크리트어 ★',
+    subtitleNative: 'संस्कृतम् (kn-IN P2G)',
+    deckTitle: '산스크리트★',
+    deckSubtitle: 'संस्कृतम्',
+    group: 'classical_p2g',
+    regionFamily: 'indic',
+    pastelHex: '#FFDCA8',
+    primaryVoice: 'kn-IN-GaganNeural',
+    secondaryVoice: 'kn-IN-SapnaNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 0.93,
+    rateDisplayLabel: '-7%',
+    pitchDisplayLabel: '-2%',
+    fallbackLangTag: 'hi-IN',
+    isRtl: false,
+    fullWordInflection: true,
+    usesP2gEngine: true,
+    p2gBadgeText: '데바나가리 → 칸나다(+0x0380) 슈와보존',
+  },
+  {
+    id: 'B11',
+    order: 11,
+    titleKo: '라틴어 ★',
+    subtitleNative: 'Latina (it-IT P2G)',
+    deckTitle: '라틴어★',
+    deckSubtitle: 'Latina',
+    group: 'classical_p2g',
+    regionFamily: 'romance',
+    pastelHex: '#F4C2C2',
+    primaryVoice: 'it-IT-DiegoNeural',
+    secondaryVoice: 'it-IT-ElsaNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 0.95,
+    rateDisplayLabel: '-5%',
+    pitchDisplayLabel: '-1%',
+    fallbackLangTag: 'it-IT',
+    isRtl: false,
+    fullWordInflection: true,
+    usesP2gEngine: true,
+    p2gBadgeText: '고전/교회 토글 → it-IT P2G',
+  },
+  {
+    id: 'B12',
+    order: 12,
+    titleKo: '표준 프랑스어',
+    subtitleNative: 'Français standard',
+    deckTitle: '프랑스어',
+    deckSubtitle: 'Français',
+    group: 'standard',
+    regionFamily: 'romance',
+    pastelHex: '#C7CEEA',
+    primaryVoice: 'fr-FR-HenriNeural',
+    secondaryVoice: 'fr-FR-DeniseNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 0.98,
+    rateDisplayLabel: '-2%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'fr-FR',
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: false,
+  },
+
+  // ── ROW 4 (B13 ~ B16) ──────────────────────────────────────────────────────
+  {
+    id: 'B13',
+    order: 13,
+    titleKo: '카스티야 스페인어',
+    subtitleNative: 'Español castellano',
+    deckTitle: '카스티야어',
+    deckSubtitle: 'ES (Castilla)',
+    group: 'standard',
+    regionFamily: 'romance',
+    pastelHex: '#FFDFBA',
+    primaryVoice: 'es-ES-AlvaroNeural',
+    secondaryVoice: 'es-ES-ElviraNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 1.0,
+    rateDisplayLabel: '+0%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'es-ES',
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: false,
+  },
+  {
+    id: 'B14',
+    order: 14,
+    titleKo: '아르헨티나어',
+    subtitleNative: 'Español rioplatense',
+    deckTitle: '아르헨티나',
+    deckSubtitle: 'AR (Voseo)',
+    group: 'dialect_regional',
+    regionFamily: 'romance',
+    pastelHex: '#BEE9E8',
+    primaryVoice: 'es-AR-TomasNeural',
+    secondaryVoice: 'es-AR-ElenaNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 1.0,
+    rateDisplayLabel: '+0%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'es-AR',
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: true,
+    p2gBadgeText: '리오플라텐세 Voseo · 어휘 보정',
+  },
+  {
+    id: 'B15',
+    order: 15,
+    titleKo: '브라질 포르투갈어',
+    subtitleNative: 'Português do Brasil',
+    deckTitle: '브라질어',
+    deckSubtitle: 'PT-BR',
+    group: 'standard',
+    regionFamily: 'romance',
+    pastelHex: '#CAFFBF',
+    primaryVoice: 'pt-BR-AntonioNeural',
+    secondaryVoice: 'pt-BR-FranciscaNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 1.0,
+    rateDisplayLabel: '+0%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'pt-BR',
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: false,
+  },
+  {
+    id: 'B16',
+    order: 16,
+    titleKo: '카자흐스탄어',
+    subtitleNative: 'Қазақ тілі',
+    deckTitle: '카자흐어',
+    deckSubtitle: 'Қазақ тілі',
+    group: 'standard',
+    regionFamily: 'turkic',
+    pastelHex: '#B5E2FA',
+    primaryVoice: 'kk-KZ-DauletNeural',
+    secondaryVoice: 'kk-KZ-AigulNeural',
+    primaryGender: 'M',
+    secondaryGender: 'F',
+    playbackRate: 0.98,
+    rateDisplayLabel: '-2%',
+    pitchDisplayLabel: '+0%',
+    fallbackLangTag: 'kk-KZ',
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: false,
+  },
+] as const;
+
+// 보조 TTS 화자 (한국어 카드 / 간체중국어 TTS 바)
+export const AUX_EDGE_VOICES = {
+  koPrimary: 'ko-KR-SunHiNeural',
+  koSecondary: 'ko-KR-InJoonNeural',
+  zhPrimary: 'zh-CN-XiaoxiaoNeural',
+  zhSecondary: 'zh-CN-YunxiNeural',
+} as const;
+
+// 15종 문법 시각화 품사 파스텔 (PastelThemeMds 중복 0%, 다크잉크 #1A1D24 고정)
+export const GRAMMAR_ROLE_PASTELS: Record<string, { ko: string; hex: string }> = {
+  SUBJ:      { ko: '주어·대명사',      hex: '#FFCCB6' },
+  VERB:      { ko: '동사·서술어',      hex: '#FFF3B0' },
+  NOUN2:     { ko: '주요명사',         hex: '#FFCAD4' },
+  OBJ:       { ko: '목적어·명사',      hex: '#C1E1C1' },
+  PREP:      { ko: '전치사·접속/형용', hex: '#F3C6E8' },
+  DET:       { ko: '관사·지시사',      hex: '#FFC8DD' },
+  ADV:       { ko: '시간·부사',        hex: '#D7E3FC' },
+  JOSA_LOC:  { ko: '부사격조사',       hex: '#B8F2E6' },
+  JOSA_SUBJ: { ko: '주격·보조사',      hex: '#A9DEF9' },
+  OBJ_MK:    { ko: '목적격조사',       hex: '#CDB4DB' },
+  JOSA_CONN: { ko: '소유·접속사',      hex: '#C4FAF8' },
+  EOMI_END:  { ko: '종결·시제어미',    hex: '#E4C1F9' },
+  EOMI_MOD:  { ko: '관형·전성어미',    hex: '#DCD6F7' },
+  FILLER:    { ko: '감탄·추임새',      hex: '#FDE4CF' },
+  EOMI_CONJ: { ko: '연결 어미',        hex: '#D8F3DC' },
+};
+
+export const APP_TABS_META = [
+  { id: 'language_engine', label: '엔진',     fullTitle: '언어·사투리 엔진', pastelHex: '#FFE4C4' },
+  { id: 'live_voice',      label: '음성',     fullTitle: '실시간 음성',      pastelHex: '#C1F0F6' },
+  { id: 'grammar_viz',     label: '문법',     fullTitle: '문법 시각화',      pastelHex: '#F9D5E5' },
+  { id: 'grammar_compare', label: '대조',     fullTitle: '문법·대조',        pastelHex: '#D5E8D4' },
+  { id: 'review_history',  label: '복습',     fullTitle: '복습 기록',        pastelHex: '#E3D5F9' },
+  { id: 'edge_export',     label: '내보내기', fullTitle: 'Edge·내보내기',    pastelHex: '#D6E6F2' },
+] as const;
+
+export function assertMonolingualEdgeVoice(voiceId: string): void {
+  if (/Multilingual/i.test(voiceId)) {
+    throw new Error(`[MDSMEDICINE V1.01] 다국어 화자(${voiceId}) 사용 금지`);
+  }
+}
+
+export function resolveSafeWorkerUrl(storedUrl?: string | null): string {
+  const candidate = (storedUrl ?? '').trim();
+  if (!candidate) return DEFAULT_EDGE_TTS_WORKER_URL;
+  for (const legacy of LEGACY_BLOCKED_WORKER_PATTERNS) {
+    if (candidate.includes(legacy)) return DEFAULT_EDGE_TTS_WORKER_URL;
+  }
+  return candidate;
+}
+
+================================================================================
+[2. B3 구랄 사투리 강화 P2G 엔진] src/engines/goralskiP2gEngine.ts
+================================================================================
+// UI 표기(displayText): 폴란드어 문자 100% 보존 (ť, ď, ň, ž, š 절대 노출 금지)
+// 음성 입력(edgeTtsInputText): sk-SK-LukasNeural / ViktoriaNeural 전용 정밀 변환
+// 해결된 핵심 버그:
+//   - 단독 전치사 w → v 유지 (f 치환 시 "에프" 읽힘 차단)
+//   - 자음 앞 ś/ź → j 삽입 금지 (świeze → svjeze, "세예베제" 붕괴 차단)
+//   - ci+모음 → ť, ć → ť (Ciepły → Ťeply, syćko → syťko)
+//   - ły → ly (ciepły → ťeply), pie → pje (piekarni → pjekarni)
+
+const POLISH_TO_GORALSKI_LEXICON: Array<[RegExp, string]> = [
+  [/\bwszystko\b/gi, 'syćko'],
+  [/\bwszyscy\b/gi, 'syćcy'],
+  [/\bbardzo\b/gi, 'barz'],
+  [/\bteraz\b/gi, 'teroz'],
+  [/\bnie ma\b/gi, 'nima'],
+  [/\btutaj\b/gi, 'tukej'],
+  [/\bkiedy\b/gi, 'kie'],
+  [/\bjestem\b/gi, 'jestech'],
+  [/\bchleb\b/gi, 'chlyb'],
+  [/\bchleba\b/gi, 'chlyba'],
+  [/\bpan\b/gi, 'pon'],
+  [/\bpani\b/gi, 'poni'],
+  [/\bmam\b/gi, 'mom'],
+  [/\bsą\b/gi, 'som'],
+  [/\bświeże\b/gi, 'świeze'],
+  [/\bświeży\b/gi, 'świezy'],
+  [/\bpączki\b/gi, 'poncki'],
+  [/\bpączek\b/gi, 'poncek'],
+  [/\bsmaczne\b/gi, 'smacne'],
+  [/\bsmaczny\b/gi, 'smacny'],
+  [/\bpyszne\b/gi, 'pysne'],
+  [/\boko\b/gi, 'łoko'],
+  [/\bojciec\b/gi, 'łojciec'],
+  [/\bna nogach\b/gi, 'na nogak'],
+  [/\btych\b/gi, 'tyk'],
+];
+
+const FORBIDDEN_SLOVAK_CHARS_IN_DISPLAY = /[ťďňľŕôäžš]/i;
+
+function preserveCase(src: string, target: string): string {
+  if (!src) return target;
+  if (src[0] === src[0].toUpperCase() && src[0] !== src[0].toLowerCase()) {
+    return target[0].toUpperCase() + target.slice(1);
+  }
+  return target;
+}
+
+export function polishToGoralskiDisplay(polishText: string): string {
+  let out = polishText.trim();
+  for (const [pattern, replacement] of POLISH_TO_GORALSKI_LEXICON) {
+    out = out.replace(pattern, (m) => preserveCase(m, replacement));
+  }
+  // 마주르화 (rz는 구랄 방언 원형 보존)
+  out = out
+    .replace(/dż/g, 'dz').replace(/Dż/g, 'Dz')
+    .replace(/sz/g, 's').replace(/Sz/g, 'S')
+    .replace(/cz/g, 'c').replace(/Cz/g, 'C')
+    .replace(/ż/g, 'z').replace(/Ż/g, 'Z');
+
+  // 비모음 분해
+  out = out
+    .replace(/ą(?=\b|[.,!?;:])/g, 'om')
+    .replace(/ę(?=\b|[.,!?;:])/g, 'e');
+
+  // 어말 -ch → -k
+  out = out.replace(/([aeiouyąęó])ch\b/g, '$1k');
+
+  // UI 유출 가드
+  if (FORBIDDEN_SLOVAK_CHARS_IN_DISPLAY.test(out)) {
+    out = out
+      .replace(/ť/g, 'ć').replace(/ď/g, 'dź').replace(/ň/g, 'ń')
+      .replace(/ž/g, 'rz').replace(/š/g, 'sz');
+  }
+  return out;
+}
+
+export function goralskiDisplayToSlovakP2g(goralskiDisplay: string): string {
+  let s = goralskiDisplay;
+
+  // 1) 단독 전치사 w → v
+  s = s.replace(/\bW\b/g, 'V').replace(/\bw\b/g, 'v');
+
+  // 2) 폴란드 rz → 슬로바키아 ž (무성 환경 š)
+  s = s
+    .replace(/([ptk]|ch)rz/gi, '$1š')
+    .replace(/rz/g, 'ž').replace(/Rz/g, 'Ž');
+
+  // 3) 자음 앞 ś/ź j 삽입 금지 (świeze → svjeze)
+  s = s
+    .replace(/świe/g, 'svje').replace(/Świe/g, 'Svje')
+    .replace(/św/g, 'sv').replace(/Św/g, 'Sv')
+    .replace(/źw/g, 'zv').replace(/Źw/g, 'Zv')
+    .replace(/ś(?=[bcdfghklmnprstwzłćń])/gi, 's')
+    .replace(/ź(?=[bcdfghklmnprstwzłćń])/gi, 'z');
+
+  // 4) 구개음 치환 (ciepły → ťeply, syćko → syťko)
+  s = s
+    .replace(/dzi(?=[aąeęiouyó])/g, 'ď').replace(/Dzi(?=[aąeęiouyó])/g, 'Ď')
+    .replace(/ci(?=[aąeęiouyó])/g, 'ť').replace(/Ci(?=[aąeęiouyó])/g, 'Ť')
+    .replace(/si(?=[aąeęiouyó])/g, 'sj').replace(/Si(?=[aąeęiouyó])/g, 'Sj')
+    .replace(/zi(?=[aąeęiouyó])/g, 'zj').replace(/Zi(?=[aąeęiouyó])/g, 'Zj')
+    .replace(/ni(?=[aąeęiouyó])/g, 'ň').replace(/Ni(?=[aąeęiouyó])/g, 'Ň')
+    .replace(/dź/g, 'ď').replace(/Dź/g, 'Ď')
+    .replace(/ć/g, 'ť').replace(/Ć/g, 'Ť')
+    .replace(/ń/g, 'ň').replace(/Ń/g, 'Ň')
+    .replace(/ś/g, 's').replace(/Ś/g, 'S')
+    .replace(/ź/g, 'z').replace(/Ź/g, 'Z');
+
+  // 5) ł 처리
+  s = s
+    .replace(/ły/g, 'ly').replace(/Ły/g, 'Ly')
+    .replace(/\bło/g, 'uo').replace(/\bŁo/g, 'Uo')
+    .replace(/ł(?=\b|[.,!?;:])/g, 'u')
+    .replace(/ł/g, 'l').replace(/Ł/g, 'L');
+
+  // 6) ó → u, 비모음 잔여, w → v, 단독 h → ch
+  s = s
+    .replace(/ó/g, 'u').replace(/Ó/g, 'U')
+    .replace(/ą(?=[bp])/gi, 'om').replace(/ą/g, 'on').replace(/Ą/g, 'On')
+    .replace(/ę(?=[bp])/gi, 'em').replace(/ę/g, 'en').replace(/Ę/g, 'En')
+    .replace(/w/g, 'v').replace(/W/g, 'V')
+    .replace(/(?<!c)h/g, 'ch');
+
+  // 7) pie/bie/mie/fie/vie → pje/bje...
+  s = s.replace(/([pbmfv])ie/g, '$1je').replace(/jj+/g, 'j');
+
+  // 8) 폴란드 잔여 문자 안전 소거
+  s = s.replace(/[ąćęłńóśźż]/gi, (ch) => {
+    const map: Record<string, string> = {
+      ą: 'on', ć: 'ť', ę: 'en', ł: 'l', ń: 'ň', ó: 'u', ś: 's', ź: 'z', ż: 'z',
+    };
+    return map[ch.toLowerCase()] ?? ch;
+  });
+
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+export function buildGoralskiPacket(standardPolish: string) {
+  const displayText = polishToGoralskiDisplay(standardPolish);
+  const edgeTtsInputText = goralskiDisplayToSlovakP2g(displayText);
+  return { displayText, edgeTtsInputText };
+}
+
+================================================================================
+[3. B5 상트페테르부르크 사투리 P2G 엔진] src/engines/spbRussianP2gEngine.ts
+================================================================================
+function convertMascAdjToFemNom(adj: string): string {
+  if (/(жий|чий|ший|щий|гий|кий|хий)$/i.test(adj)) return adj.replace(/ий$/i, 'ая');
+  if (/ний$/i.test(adj)) return adj.replace(/ний$/i, 'няя');
+  if (/(ый|ой)$/i.test(adj)) return adj.replace(/(ый|ой)$/i, 'ая');
+  return adj;
+}
+
+function convertFemAdjToMascNom(adj: string): string {
+  if (/няя$/i.test(adj)) return adj.replace(/няя$/i, 'ний');
+  if (/(жая|чая|шая|щая|гая|кая|хая)$/i.test(adj)) return adj.replace(/ая$/i, 'ий');
+  if (/ая$/i.test(adj)) return adj.replace(/ая$/i, 'ый');
+  return adj;
+}
+
+const SPB_LEXICAL_PHRASE_FIXES: Array<[RegExp, (...args: string[]) => string]> = [
+  [/\b([А-ЯЁа-яё]+(?:ый|ий|ой))\s+батон\b/g, (_m, adj) => `${convertMascAdjToFemNom(adj)} булка`],
+  [/\bбатон\b/gi, () => 'булка'],
+  [/\bбатона\b/gi, () => 'булки'],
+  [/\bбатоны\b/gi, () => 'булки'],
+  [/\b([А-ЯЁа-яё]+(?:ая|яя))\s+водолазка\b/g, (_m, adj) => `${convertFemAdjToMascNom(adj)} бадлон`],
+  [/\bводолазка\b/gi, () => 'бадлон'],
+  [/\b([А-ЯЁа-яё]+(?:ый|ий|ой))\s+пончик\b/g, (_m, adj) => `${convertMascAdjToFemNom(adj)} пышка`],
+  [/\bпончики\b/gi, () => 'пышки'],
+  [/\bпончиков\b/gi, () => 'пышек'],
+  [/\bпончик\b/gi, () => 'пышка'],
+  [/\bбордюр(а|у|ом|е|ы|ов)?\b/gi, (_m, end = '') => `поребрик${end}`],
+  [/\bшаурм(а|ы|е|у|ой)\b/gi, (_m, end = '') => `шаверм${end}`],
+  [/\bгречк(а|и|е|у|ой)\b/gi, (_m, end = '') => `греч${end}`],
+  [/\bкуриц(а|ы|е|у|ей)\b/gi, (_m, end = '') => `кур${end}`],
+  [/\bв\s+подъезде\b/gi, () => 'в парадной'],
+  [/\bподъезд\b/gi, () => 'парадная'],
+];
+
+// 6격 전체 굴절형 대응 어간 기반 [tɕn] 보존 패치
+const SPB_STEM_CHN_PATTERNS: Array<[RegExp, string]> = [
+  [/булочн/gi, 'булочьн'],
+  [/прачечн/gi, 'прачечьн'],
+  [/пышечн/gi, 'пышечьн'],
+  [/коричнев/gi, 'коричьнев'],
+  [/яичниц/gi, 'яичьниц'],
+  [/скворечн/gi, 'скворечьн'],
+  [/горчичн/gi, 'горчичьн'],
+  [/сливочн/gi, 'сливочьн'],
+  [/молочн/gi, 'молочьн'],
+  [/скучн/gi, 'скучьн'],
+  [/порядочн/gi, 'порядочьн'],
+];
+
+const SPB_HARDENING_PATTERNS: Array<[RegExp, string]> = [
+  [/\bдождь\b/gi, 'дошть'],
+  [/\bдожди\b/gi, 'дож-ди'],
+  [/\bдождя\b/gi, 'дож-дя'],
+  [/дрожжи/gi, 'дрожжы'],
+  [/позже/gi, 'пожжэ'],
+  [/вожжи/gi, 'вожжы'],
+  [/визжать/gi, 'вижжать'],
+];
+
+export function buildSpbRussianPacket(standardRussian: string, classicShch = false) {
+  let displayText = standardRussian.trim();
+  for (const [regex, replacer] of SPB_LEXICAL_PHRASE_FIXES) {
+    displayText = displayText.replace(regex, replacer);
+  }
+  let edgeTtsInputText = displayText;
+  for (const [regex, replacement] of SPB_STEM_CHN_PATTERNS) {
+    edgeTtsInputText = edgeTtsInputText.replace(regex, replacement);
+  }
+  for (const [regex, replacement] of SPB_HARDENING_PATTERNS) {
+    edgeTtsInputText = edgeTtsInputText.replace(regex, replacement);
+  }
+  if (classicShch) {
+    edgeTtsInputText = edgeTtsInputText.replace(/щ/g, 'шчь').replace(/Щ/g, 'Шчь');
+  }
+  return { displayText, edgeTtsInputText };
+}
+
+================================================================================
+[4. B10 산스크리트어 → 칸나다어(kn-IN) 1:1 무손실 P2G 엔진]
+파일: src/engines/sanskritKannadaP2gEngine.ts
+================================================================================
+// 설계 핵심:
+// - 힌디어(hi-IN)는 어말·어중 슈와 탈락(Schwa Deletion) 때문에 산스크리트어 음절이 붕괴됨
+//   (예: धर्म dharma → dharm, राम rāma → rām).
+// - 칸나다어(kn-IN-GaganNeural / SapnaNeural)는 슈와 탈락이 0%이며,
+//   4중 파열음(무성/유성 × 무기/유기), 3중 치찰음(स/श/ष), 장단 모음, 아누스바라(ं),
+//   비사르가(ः)를 100% 원형 보존함.
+// - 데바나가리 유니코드(U+0900~U+097F)에 +0x0380을 더하면 칸나다 문자(U+0C80~U+0CFF)로
+//   장모음 ए(U+090F)→ಏ(U+0C8F), ओ(U+0913)→ಓ(U+0C93)까지 1:1 정확 매칭됨.
+// - UI 표기(displayText)는 반드시 데바나가리 문자만 표시하고, 칸나다 문자는 TTS 전송 시만 사용!
+
+const FORBIDDEN_KANNADA_IN_DISPLAY = /[\u0C80-\u0CFF]/;
+
+export function devanagariToKannadaP2g(devanagariText: string): string {
+  const cleaned = devanagariText
+    .trim()
+    // 1) 찬드라빈두(ँ U+0901) → 안정적인 아누스바라(ं U+0902)로 정규화 후 변환
+    .replace(/\u0901/g, '\u0902')
+    // 2) 묵음 아바그라하(ऽ U+093D) 및 외래 누크타(़ U+093C) 제거
+    .replace(/[\u093C\u093D]/g, '')
+    // 3) 산스크리트 문장부호 단다(।, ॥) → 휴지 마침표(.)
+    .replace(/\u0965/g, '. ')
+    .replace(/\u0964/g, '. ')
+    // 4) 옴(ॐ U+0950) → ಓಂ (Om) 명시적 확장
+    .replace(/\u0950/g, 'ಓಂ')
+    // 5) 데바나가리 핵심 음소 블록(U+0902 ~ U+094D)을 +0x0380 시프트해 칸나다 문자로 1:1 매핑
+    .replace(/[\u0902-\u094D]/g, (ch) => {
+      const code = ch.charCodeAt(0);
+      // 데바나가리 단모음/특수기호 예외 방어: ऍ/ऑ 등 비산스크리트 문자 제외
+      if (code === 0x0904 || code === 0x090D || code === 0x090E || code === 0x0911 || code === 0x0912) {
+        return ch;
+      }
+      return String.fromCharCode(code + 0x0380);
+    })
+    // 6) 산스크리트 장음 ॠ(U+0960), ऌ(U+090C), ॡ(U+0961), ॣ(U+0963) 시프트
+    .replace(/[\u0960-\u0963]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 0x0380))
+    // 7) 데바나가리 숫자(०-९) → 아라비아 숫자
+    .replace(/[\u0966-\u096F]/g, (ch) => String(ch.charCodeAt(0) - 0x0966));
+
+  return cleaned.replace(/\s+/g, ' ').replace(/\s+\./g, '.').trim();
+}
+
+export function buildSanskritPacket(devanagariText: string) {
+  let displayText = devanagariText.trim();
+  if (FORBIDDEN_KANNADA_IN_DISPLAY.test(displayText)) {
+    // 실수로 칸나다 문자가 UI로 넘어온 경우 역변환 복구
+    displayText = displayText.replace(/[\u0C82-\u0CCD]/g, (ch) =>
+      String.fromCharCode(ch.charCodeAt(0) - 0x0380)
+    );
+  }
+  const edgeTtsInputText = devanagariToKannadaP2g(displayText);
+  return { displayText, edgeTtsInputText };
+}
+
+================================================================================
+[5. B11 라틴어 → 이탈리아어(it-IT) 고전/교회 이중 P2G 엔진]
+파일: src/engines/latinItalianP2gEngine.ts
+================================================================================
+// 설계 핵심:
+// - it-IT-DiegoNeural / it-IT-ElsaNeural은 장자음(tt, nn, ll, rr, ss), 순수 5모음,
+//   뒤에서 2·3음절 강세(Penult/Antepenult Stress)를 가장 정확히 보존함.
+// - 기본 모드: 고전 라틴어(Classical Restored) P2G
+//   * ce/ci → che/chi, ge/gi → ghe/ghi, sce/sci → sche/schi (구개음화 차단)
+//   * v(모음 앞) → u (반모음 /w/ 유도)
+//   * gn → ngn (/ŋn/ 유도, 이탈리아어 /ɲː/ 방지)
+//   * 3음절 전 강세 단어 사전/규칙으로 악센트 부착 (pòpulus, fàcilis, hòmines, Càesar)
+// - 토글 옵션: 교회 라틴어(Ecclesiastical) 모드 (설정에서 전환 가능, it-IT 원문 직결)
+
+export type LatinPronunciationMode = 'classical' | 'ecclesiastical';
+
+const CLASSICAL_ANTEPENULT_STRESS_LEXICON: Array<[RegExp, string]> = [
+  [/\bpopulus\b/gi, 'pòpulus'],
+  [/\bhomines\b/gi, 'hòmines'],
+  [/\bfacilis\b/gi, 'fàcilis'],
+  [/\bdifficilis\b/gi, 'diffìcilis'],
+  [/\bCaesar\b/g, 'Càesar'],
+  [/\bCicero\b/g, 'Chìchero'],
+  [/\bgloria\b/gi, 'glòria'],
+  [/\bscientia\b/gi, 'schièntia'],
+  [/\bhistoria\b/gi, 'història'],
+  [/\bmemoria\b/gi, 'memòria'],
+  [/\bpistorio\b/gi, 'pistòrio'],
+  [/\bcalidus\b/gi, 'càlidus'],
+  [/\boptimus\b/gi, 'òptimus'],
+  [/\bmaximus\b/gi, 'màximus'],
+  [/\btempore\b/gi, 'tèmpore'],
+  [/\bnomine\b/gi, 'nòmine'],
+  [/\bsapientia\b/gi, 'sapièntia'],
+  [/\bphilosophia\b/gi, 'philosophìa'],
+];
+
+function stripMacrons(text: string): string {
+  return text
+    .replace(/ā/g, 'a').replace(/Ā/g, 'A')
+    .replace(/ē/g, 'e').replace(/Ē/g, 'E')
+    .replace(/ī/g, 'i').replace(/Ī/g, 'I')
+    .replace(/ō/g, 'o').replace(/Ō/g, 'O')
+    .replace(/ū/g, 'u').replace(/Ū/g, 'U')
+    .replace(/ȳ/g, 'y').replace(/Ȳ/g, 'Y');
+}
+
+export function latinDisplayToItalianP2g(
+  latinText: string,
+  mode: LatinPronunciationMode = 'classical'
+): string {
+  let s = stripMacrons(latinText.trim());
+
+  if (mode === 'ecclesiastical') {
+    // 교회 라틴어는 이탈리아어 정서법과 거의 일치 (ae/oe → e, ph → f, y → i)
+    return s
+      .replace(/ae/gi, 'e')
+      .replace(/oe/gi, 'e')
+      .replace(/ph/gi, 'f')
+      .replace(/y/gi, 'i')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  // ── 고전 라틴어(Classical Restored) → 이탈리아어 정밀 P2G ──
+  // 1) 대표 3음절 전 강세 어휘 우선 적용
+  for (const [rx, rep] of CLASSICAL_ANTEPENULT_STRESS_LEXICON) {
+    s = s.replace(rx, rep);
+  }
+
+  // 2) 그리스 차용 유기음 정리 (ch+a/o/u → c, th → t, ph → p)
+  s = s
+    .replace(/ph/g, 'p').replace(/Ph/g, 'P')
+    .replace(/th/g, 't').replace(/Th/g, 'T')
+    .replace(/ch(?=[aouàòù])/g, 'c').replace(/Ch(?=[aouàòù])/g, 'C');
+
+  // 3) 구개음화 전면 차단: sce/sci → sche/schi, ce/ci → che/chi, ge/gi → ghe/ghi
+  s = s
+    .replace(/sc(?=[eièìéí])/g, 'sch').replace(/Sc(?=[eièìéí])/g, 'Sch')
+    .replace(/(?<!s)c(?=[eièìéí])/g, 'ch').replace(/(?<!s)C(?=[eièìéí])/g, 'Ch')
+    .replace(/g(?=[eièìéí])/g, 'gh').replace(/G(?=[eièìéí])/g, 'Gh');
+
+  // 4) gn → ngn (이탈리아어 /ɲː/ 방지)
+  s = s.replace(/gn/g, 'ngn').replace(/Gn/g, 'Ngn');
+
+  // 5) 반모음 v(모음 앞) → u (/w/ 유도), j → i
+  s = s
+    .replace(/v(?=[aeiouyàèìòùáéíóú])/g, 'u')
+    .replace(/V(?=[aeiouyàèìòùáéíóú])/g, 'U')
+    .replace(/j/g, 'i').replace(/J/g, 'I')
+    .replace(/y/g, 'i').replace(/Y/g, 'I');
+
+  // 중복 chh 방지
+  s = s.replace(/chh/gi, 'ch').replace(/ghh/gi, 'gh');
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+export function buildLatinPacket(latinText: string, mode: LatinPronunciationMode = 'classical') {
+  const displayText = latinText.trim();
+  const edgeTtsInputText = latinDisplayToItalianP2g(displayText, mode);
+  return { displayText, edgeTtsInputText };
+}
+
+================================================================================
+[6. B6/B7/B14/B16 정교화 및 16블록 검증 완료 대표 예문 뱅크]
+파일: src/engines/standardAndRegionalRefiners.ts
+================================================================================
+export function normalizeArabicTashkeelForEdgeTts(arabicText: string) {
+  const fixed = arabicText
+    .trim()
+    .replace(/([\u0621-\u064A]\u0651?)\u0627\u064B/g, '$1\u064B\u0627');
+  return { displayText: fixed, edgeTtsInputText: fixed };
+}
+
+export function refineStandardGermanHochdeutsch(germanText: string): string {
+  return germanText
+    .replace(/\bKrapfen\b/g, 'Berliner')
+    .replace(/\bSemmeln?\b/g, 'Brötchen')
+    .replace(/\bServus\b/g, 'Hallo');
+}
+
+// B14 아르헨티나 스페인어 (리오플라텐세 Voseo 및 현지 빵집/일상 어휘 보정)
+export function refineArgentineRioplatense(spanishText: string): {
+  displayText: string;
+  edgeTtsInputText: string;
+} {
+  const out = spanishText
+    .trim()
+    .replace(/\btú\b/gi, 'vos')
+    .replace(/\beres\b/gi, 'sos')
+    .replace(/\btienes\b/gi, 'tenés')
+    .replace(/\bpuedes\b/gi, 'podés')
+    .replace(/\bquieres\b/gi, 'querés')
+    .replace(/\brosquillas\b/gi, 'facturas')
+    .replace(/\bdonuts\b/gi, 'facturas')
+    .replace(/\bmuy ricos\b/gi, 're ricos')
+    .replace(/\bdeliciosos\b/gi, 'riquísimos');
+  return { displayText: out, edgeTtsInputText: out };
+}
+
+export interface PresetBlockEntry {
+  display: string;
+  p2g?: string;
+  ipa: string;
+}
+
+export interface PresetSentenceBank {
+  id: string;
+  titleKo: string;
+  ko: string;
+  en: string;
+  zh: string;
+  blocks: Record<string, PresetBlockEntry>;
+}
+
+export const VERIFIED_16BLOCK_PRESETS: PresetSentenceBank[] = [
+  {
+    id: 'bakery',
+    titleKo: '대표 예문 1: 따뜻한 빵집과 도넛',
+    ko: '지금 이 빵집에는 따뜻한 빵과 갓 구운 도넛이 정말 맛있습니다.',
+    en: 'Right now the warm bread and fresh donuts at this bakery taste really good.',
+    zh: '现在这家面包店里温热的面包和新鲜的甜甜圈真的非常好吃。',
+    blocks: {
+      B1: {
+        display: 'Juuri nyt lämmin leipä ja tuoreet munkit tässä leipomossa maistuvat todella hyviltä.',
+        ipa: '/ˈjuːri nyt ˈlæmmin ˈleipæ jɑ ˈtuoreːt ˈmuŋkit ˈtæssæ ˈleipomosːɑ ˈmɑistuvɑt ˈtodellɑ ˈhyviltæ/',
+      },
+      B2: {
+        display: 'Teraz w tej piekarni wszystko jest bardzo smaczne, ciepły chleb i świeże pączki.',
+        ipa: '/ˈtɛras f tɛj pjɛˈkarɲi ˈfʂɨstkɔ jɛst ˈbardzɔ ˈsmatʂnɛ ˈtɕɛpwɨ xlɛp i ˈɕfjɛʐɛ ˈpɔntʂkʲi/',
+      },
+      B3: {
+        display: 'Teroz w tej piekarni syćko jest barz smacne, ciepły chlyb i świeze poncki.',
+        p2g: 'Teroz v tej pjekarni syťko jest barz smacne, ťeply chlyb i svjeze poncki.',
+        ipa: '/ˈtɛrɔs v tɛj ˈpjɛkarɲi ˈsɨtɕkɔ jɛst barz ˈsmatsnɛ ˈtɕɛpwɨ xlɨp i ˈɕfjɛzɛ ˈpɔntskʲi/',
+      },
+      B4: {
+        display: 'Сейчас в этой булочной тёплый батон и свежие пончики очень вкусные.',
+        ipa: '/sʲɪjˈtɕas v ˈɛtəj ˈbuɫəʂnəj ˈtʲɵpɫɨj bɐˈton i ˈsvʲeʐɨjə ˈpontɕɪkʲɪ ˈotɕɪnʲ ˈfkusnɨjə/',
+      },
+      B5: {
+        display: 'Сейчас в этой булочной тёплая булка и свежие пышки очень вкусные.',
+        p2g: 'Сейчас в этой булочьной тёплая булка и свежие пышки очень вкусные.',
+        ipa: '/sʲɪjˈtɕas v ˈɛtəj ˈbuɫətɕnəj ˈtʲɵpɫəjə ˈbuɫkə i ˈsvʲeʐɨjə ˈpɨʂkʲi ˈotɕɪnʲ ˈfkusnɨjə/',
+      },
+      B6: {
+        display: 'Gerade jetzt schmecken das warme Brot und die frischen Berliner in dieser Bäckerei sehr gut.',
+        ipa: '/ɡəˈʁaːdə jɛt͡st ˈʃmɛkn̩ das ˈvaʁmə bʁoːt ʊnt diː ˈfʁɪʃn̩ bɛʁˈliːnɐ ɪn ˈdiːzɐ bɛkəˈʁaɪ̯ zeːɐ̯ ɡuːt/',
+      },
+      B7: {
+        display: 'الآنَ الخُبْزُ الدّافِئُ والكَعْكُ الطّازَجُ في هذا المَخْبَزِ لَذيذٌ جِدًّا.',
+        ipa: '/ʔalˈʔaːna lˈxubzu dˈdaːfiʔu walˈkaʕku tˤˈtˤaːzadʒu fiː ˈhaːðaː lˈmaxbazi laˈðiːðun ˈdʒiddan/',
+      },
+      B8: {
+        display: 'Right now the warm bread and fresh donuts at this bakery taste really good.',
+        ipa: '/ɹaɪt naʊ ðə wɔɹm bɹɛd ænd fɹɛʃ ˈdoʊnʌts æt ðɪs ˈbeɪkəɹi teɪst ˈɹɪli ɡʊd/',
+      },
+      B9: {
+        display: 'Right now the warm bread and fresh doughnuts at this bakery taste really lovely.',
+        ipa: '/ɹaɪt naʊ ðə wɔːm bɹɛd ənd fɹɛʃ ˈdəʊnʌts ət ðɪs ˈbeɪkəɹi teɪst ˈɹɪəli ˈlʌvli/',
+      },
+      B10: {
+        display: 'अधुना अस्मिन् आपणे उष्णं रोटिका नवं मोदकं च अतीव स्वादु अस्ति।',
+        p2g: 'ಅಧುನಾ ಅಸ್ಮಿನ್ ಆಪಣೇ ಉಷ್ಣಂ ರೋಟಿಕಾ ನವಂ ಮೋದಕಂ ಚ ಅತೀವ ಸ್ವಾದು ಅಸ್ತಿ.',
+        ipa: '/ɐdʱʊˈnɑː ɐsˈmɪn ɑːpɐˈɳeː ˈʊʂɳɐm roːʈɪˈkɑː ˈnɐʋɐm moːdɐˈkɐm tɕɐ ɐˈtiːʋɐ sʋɑːˈdʊ ˈɐstɪ/',
+      },
+      B11: {
+        display: 'Nunc in hoc pistorio panis calidus et crustula recentia valde dulcia sunt.',
+        p2g: 'Nunc in hoc pistòrio panis càlidus et crustula rechentia ualde dulchia sunt.',
+        ipa: '/nʊŋk ɪn hoːk pɪsˈtoːrioː ˈpaːnɪs ˈkalɪdʊs ɛt ˈkrʊstʊla rɛˈkɛntia ˈwaldɛ ˈdʊlkia sʊnt/',
+      },
+      B12: {
+        display: 'En ce moment, le pain chaud et les beignets frais de cette boulangerie sont vraiment délicieux.',
+        ipa: '/ɑ̃ sə mɔ.mɑ̃ lə pɛ̃ ʃo e le bɛ.ɲɛ fʁɛ də sɛt bu.lɑ̃ʒ.ʁi sɔ̃ vʁɛ.mɑ̃ de.li.sjø/',
+      },
+      B13: {
+        display: 'Ahora mismo el pan caliente y las rosquillas recién hechas de esta panadería están buenísimas.',
+        ipa: '/aˈoɾa ˈmizmo el paŋ kaˈljente i laz rosˈkiʎaz reˈθjen ˈetʃaz ðe ˈesta panaðeˈɾia esˈtam bweˈnisimas/',
+      },
+      B14: {
+        display: 'Ahora mismo el pan calentito y las facturas recién salidas de esta panadería están riquísimas.',
+        ipa: '/aˈoɾa ˈmizmo el paŋ kalenˈtito i las fakˈtuɾas reˈsjen saˈliðaz ðe ˈesta panaðeˈɾia esˈtan riˈkisimas/',
+      },
+      B15: {
+        display: 'Agora mesmo o pão quentinho e os sonhos fresquinhos desta padaria estão deliciosos.',
+        ipa: '/aˈɡɔɾɐ ˈmezmu u pɐ̃w̃ kẽˈtʃĩɲu i us ˈsõɲus fɾesˈkĩɲus ˈdɛstɐ padaˈɾiɐ isˈtɐ̃w̃ delisiˈɔzus/',
+      },
+      B16: {
+        display: 'Дәл қазір осы наубайханадағы жылы нан мен жаңа піскен бауырсақтар өте дәмді.',
+        ipa: '/dæl qɑˈzɪr woˈsə nɑwbɑjxɑnɑdɑˈʁə ʒəˈlə nɑn mʲen ʒɑˈŋɑ pɪsˈkʲen bɑwərsɑqˈtɑr wøˈtʲe dæmˈdɪ/',
+      },
+    },
+  },
+  {
+    id: 'wisdom',
+    titleKo: '대표 예문 2: 진리와 고전 명상',
+    ko: '고요한 아침에 진실은 언제나 맑은 빛처럼 마음을 깨웁니다.',
+    en: 'In the quiet morning, truth always awakens the mind like clear light.',
+    zh: '在宁静的早晨，真理总是像清澈的光芒一样唤醒心灵。',
+    blocks: {
+      B1: {
+        display: 'Hiljaisena aamuna totuus herättää mielen aina kuin kirkas valo.',
+        ipa: '/ˈhiljɑisenɑ ˈɑːmunɑ ˈtotuːs ˈherætːæː ˈmielen ˈɑinɑ kuin ˈkirkɑs ˈvɑlo/',
+      },
+      B2: {
+        display: 'W cichy poranek prawda zawsze budzi umysł jak czyste światło.',
+        ipa: '/f ˈtɕixɨ pɔˈranɛk ˈpravda ˈzafʂɛ ˈbudʑi ˈumɨsw jak ˈtʂɨstɛ ˈɕfjatwɔ/',
+      },
+      B3: {
+        display: 'W cichy poranek prowda zawse budzi umysł jak cyste światło.',
+        p2g: 'V ťichy poranek provda zavse buďi umysl jak cyste svjatlo.',
+        ipa: '/v ˈtɕixɨ ˈpɔranɛk ˈprɔvda ˈzavsɛ ˈbudʑi ˈumɨsw jak ˈtsɨstɛ ˈɕfjatwɔ/',
+      },
+      B4: {
+        display: 'Тихим утром истина всегда пробуждает разум, словно чистый свет.',
+        ipa: '/ˈtʲixʲɪm ˈutrəm ˈisʲtʲɪnə fsʲɪɡˈda prəbʊʐˈdajɪt ˈrazʊm ˈsɫovnə ˈtɕistɨj svʲet/',
+      },
+      B5: {
+        display: 'Тихим утром истина всегда пробуждает разум, точно чистый свет.',
+        p2g: 'Тихим утром истина всегда пробуждает разум, точьно чистый свет.',
+        ipa: '/ˈtʲixʲɪm ˈutrəm ˈisʲtʲɪnə fsʲɪɡˈda prəbʊʐˈdajɪt ˈrazʊm ˈtotɕnə ˈtɕistɨj svʲet/',
+      },
+      B6: {
+        display: 'An einem stillen Morgen weckt die Wahrheit den Geist immer wie klares Licht.',
+        ipa: '/an ˈaɪ̯nəm ˈʃtɪlən ˈmɔʁɡn̩ vɛkt diː ˈvaːɐ̯haɪ̯t deːn ɡaɪ̯st ˈɪmɐ viː ˈklaːʁəs lɪçt/',
+      },
+      B7: {
+        display: 'في الصَّباحِ الهادِئِ تُوقِظُ الحَقيقَةُ العَقْلَ دائِماً كالنُّورِ الصّافي.',
+        p2g: 'في الصَّباحِ الهادِئِ تُوقِظُ الحَقيقَةُ العَقْلَ دائِمًا كالنُّورِ الصّافي.',
+        ipa: '/fiː sˤsˤaˈbaːħi lˈhaːdiʔi ˈtuːqiðˤu lħaˈqiːqatu lˈʕaqla ˈdaːʔiman kanˈnuːri sˤˈsˤaːfiː/',
+      },
+      B8: {
+        display: 'In the quiet morning, truth always awakens the mind like clear light.',
+        ipa: '/ɪn ðə ˈkwaɪət ˈmɔɹnɪŋ tɹuθ ˈɔlweɪz əˈweɪkənz ðə maɪnd laɪk klɪɹ laɪt/',
+      },
+      B9: {
+        display: 'In the quiet morning, truth always awakens the mind like clear light.',
+        ipa: '/ɪn ðə ˈkwaɪət ˈmɔːnɪŋ tɹuːθ ˈɔːlweɪz əˈweɪkənz ðə maɪnd laɪk klɪə laɪt/',
+      },
+      B10: {
+        display: 'शान्ते प्रभाते सत्यं सदैव निर्मलप्रकाशः इव मनः प्रबोधयति।',
+        p2g: 'ಶಾಂತೇ ಪ್ರಭಾತೇ ಸತ್ಯಂ ಸದೈವ ನಿರ್ಮಲಪ್ರಕಾಶಃ ಇವ ಮನಃ ಪ್ರಬೋಧಯತಿ.',
+        ipa: '/ɕɑːnˈteː prɐbʱɑːˈteː ˈsɐtjɐm sɐˈdɐɪʋɐ nɪrmɐlɐprɐkɑːˈɕɐh ˈɪʋɐ ˈmɐnɐh prɐboːdʱɐˈjɐtɪ/',
+      },
+      B11: {
+        display: 'Mane tranquillo veritas semper mentem sicut lux clara excitat.',
+        p2g: 'Mane tranquillo ueritas semper mentem sicut lux clara exchitat.',
+        ipa: '/ˈmaːnɛ traŋˈkwɪlloː ˈweːrɪtaːs ˈsɛmpɛr ˈmɛntɛm ˈsiːkʊt luːks ˈklaːra ˈɛkskɪtat/',
+      },
+      B12: {
+        display: 'Par un matin calme, la vérité éveille toujours l’esprit comme une lumière claire.',
+        ipa: '/paʁ œ̃ ma.tɛ̃ kalm la ve.ʁi.te e.vɛj tu.ʒuʁ lɛs.pʁi kɔm yn ly.mjɛʁ klɛʁ/',
+      },
+      B13: {
+        display: 'En una mañana tranquila, la verdad siempre despierta la mente como una luz clara.',
+        ipa: '/en ˈuna maˈɲana tɾaŋˈkila la βeɾˈðað ˈsjempɾe ðesˈpjeɾta la ˈmente ˈkomo ˈuna luθ ˈklaɾa/',
+      },
+      B14: {
+        display: 'En una mañana tranquila, la verdad siempre despierta la mente como una luz clara.',
+        ipa: '/en ˈuna maˈɲana tɾaŋˈkila la βeɾˈðað ˈsjempɾe ðesˈpjeɾta la ˈmente ˈkomo ˈuna lus ˈklaɾa/',
+      },
+      B15: {
+        display: 'Em uma manhã tranquila, a verdade sempre desperta a mente como uma luz clara.',
+        ipa: '/ẽj̃ ˈumɐ mɐˈɲɐ̃ tɾɐ̃ˈkwilɐ a veʁˈdadʒi ˈsẽpɾi dʒisˈpɛʁtɐ a ˈmẽtʃi ˈkomu ˈumɐ lus ˈklaɾɐ/',
+      },
+      B16: {
+        display: 'Тыныш таңда шындық әрқашан мөлдір нұрдай сананы оятады.',
+        ipa: '/təˈnəʃ tɑŋˈdɑ ʃənˈdəq ærqɑˈʃɑn mølˈdɪr nʊrˈdɑj sɑnɑˈnə wojɑtɑˈdə/',
+      },
+    },
+  },
+];
+
+================================================================================
+[7. Edge TTS 엄격 호출 · 캐시 · 배속 실반영 클라이언트] src/services/edgeTtsClient.ts
+================================================================================
+import {
+  DEFAULT_EDGE_TTS_WORKER_URL,
+  assertMonolingualEdgeVoice,
+  resolveSafeWorkerUrl,
+} from '../config/mdsLanguageBlocks';
+
+export interface EdgeTtsPlayOptions {
+  voice: string;
+  ttsText: string;         // P2G 변환 텍스트 (Edge TTS 전송 전용)
+  displayText: string;     // 시스템 TTS 폴백 시 읽을 원본 표기 텍스트
+  fallbackLangTag: string;
+  playbackRate?: number;   // 클라이언트 Audio 재생 배속 (B5: 1.07, B10: 0.93, B11: 0.95 등)
+  workerUrl?: string;
+}
+
+const memoryBlobCache = new Map<string, Blob>();
+const inflightRequests = new Map<string, Promise<Blob>>();
+let activeAudioEl: HTMLAudioElement | null = null;
+let activeObjectUrl: string | null = null;
+
+export function stopAllVoicePlayback(): void {
+  if (activeAudioEl) {
+    activeAudioEl.pause();
+    activeAudioEl.currentTime = 0;
+    activeAudioEl.src = '';
+    activeAudioEl = null;
+  }
+  if (activeObjectUrl) {
+    URL.revokeObjectURL(activeObjectUrl);
+    activeObjectUrl = null;
+  }
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+  }
+}
+
+export function isValidMp3Buffer(buffer: ArrayBuffer): boolean {
+  if (buffer.byteLength < 512) return false;
+  const bytes = new Uint8Array(buffer);
+  const hasId3 = bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33;
+  const hasMpegSync = bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0;
+  if (hasId3 || hasMpegSync) return true;
+  const limit = Math.min(bytes.length - 1, 64);
+  for (let i = 1; i < limit; i++) {
+    if (bytes[i] === 0xff && (bytes[i + 1] & 0xe0) === 0xe0) return true;
+  }
+  return false;
+}
+
+export async function fetchEdgeTtsMp3Blob(
+  voice: string,
+  rawText: string,
+  customWorkerUrl?: string
+): Promise<Blob> {
+  assertMonolingualEdgeVoice(voice);
+  const cleanText = rawText.replace(/\s+/g, ' ').trim();
+  if (!cleanText) throw new Error('빈 텍스트 합성 불가');
+
+  const endpoint = resolveSafeWorkerUrl(customWorkerUrl || DEFAULT_EDGE_TTS_WORKER_URL);
+  const cacheKey = `${voice}::${cleanText}`;
+
+  const cached = memoryBlobCache.get(cacheKey);
+  if (cached) return cached;
+
+  const existing = inflightRequests.get(cacheKey);
+  if (existing) return existing;
+
+  const task = (async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        mode: 'cors',
+        credentials: 'omit',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: cleanText, voice }),
+        signal: controller.signal,
+      });
+
+      if (!res.ok) {
+        const msg = await res.text().catch(() => '');
+        throw new Error(`Worker HTTP ${res.status}: ${msg.slice(0, 100)}`);
+      }
+      const ctype = (res.headers.get('content-type') || '').toLowerCase();
+      if (ctype.includes('application/json') || ctype.includes('text/')) {
+        const msg = await res.text().catch(() => '');
+        throw new Error(`비오디오 응답(${ctype}): ${msg.slice(0, 100)}`);
+      }
+
+      const buf = await res.arrayBuffer();
+      if (!isValidMp3Buffer(buf)) {
+        throw new Error(`MP3 헤더/용량 무결성 실패 (${buf.byteLength}B)`);
+      }
+      const blob = new Blob([buf], { type: 'audio/mpeg' });
+      memoryBlobCache.set(cacheKey, blob);
+      return blob;
+    } finally {
+      clearTimeout(timer);
+      inflightRequests.delete(cacheKey);
+    }
+  })();
+
+  inflightRequests.set(cacheKey, task);
+  return task;
+}
+
+export async function playEdgeTtsWithFallback(
+  opts: EdgeTtsPlayOptions,
+  onFallback?: (reason: string) => void
+): Promise<void> {
+  stopAllVoicePlayback();
+  try {
+    const blob = await fetchEdgeTtsMp3Blob(opts.voice, opts.ttsText, opts.workerUrl);
+    const url = URL.createObjectURL(blob);
+    activeObjectUrl = url;
+
+    const audio = new Audio(url);
+    audio.playbackRate = Math.max(0.75, Math.min(1.35, opts.playbackRate ?? 1.0));
+    (audio as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = true;
+    activeAudioEl = audio;
+
+    await new Promise<void>((resolve, reject) => {
+      audio.onended = () => resolve();
+      audio.onerror = () => reject(new Error('Audio 재생 오류'));
+      audio.play().catch(reject);
+    });
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    onFallback?.(`Edge TTS 폴백 (${reason})`);
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      await new Promise<void>((resolve) => {
+        const u = new SpeechSynthesisUtterance(opts.displayText);
+        u.lang = opts.fallbackLangTag;
+        u.rate = opts.playbackRate ?? 1.0;
+        u.onend = () => resolve();
+        u.onerror = () => resolve();
+        window.speechSynthesis.speak(u);
+      });
+    }
+  }
+}
+
+export function getEdgeCacheStats() {
+  let bytes = 0;
+  memoryBlobCache.forEach((b) => { bytes += b.size; });
+  return { count: memoryBlobCache.size, bytes };
+}
+
+export function clearEdgeMemoryCache() {
+  memoryBlobCache.clear();
+}
+
+================================================================================
+[8. 4×4 마스터 LED 오디오 데크 컴포넌트] src/components/MasterLed16Deck.tsx
+================================================================================
+// 기존 3×3(9타일) → 4×4(16타일) 확장
+// 모바일 가로폭(360~412px, Galaxy A35 기준)에서 4열이 깨지지 않도록 컴팩트 패딩,
+// 명확한 B1~B16 LED 인디케이터, 파스텔 11% 블렌딩 + 활성 95% 테두리, 다크잉크 배지 적용.
+
+import React from 'react';
+import { BlockId, MdsLanguageBlockConfig } from '../config/mdsLanguageBlocks';
+
+interface MasterLed16DeckProps {
+  blocks: readonly MdsLanguageBlockConfig[];
+  selectedBlockId: BlockId;
+  playingBlockId: BlockId | null;
+  enabledIds: Set<BlockId>;
+  onTapBlock: (blockId: BlockId) => void;
+  onToggleEnable?: (blockId: BlockId) => void;
+}
+
+export const MasterLed16Deck: React.FC<MasterLed16DeckProps> = ({
+  blocks,
+  selectedBlockId,
+  playingBlockId,
+  enabledIds,
+  onTapBlock,
+}) => {
+  return (
+    <section
+      aria-label="4×4 마스터 LED 오디오 데크 (16블록)"
+      className="rounded-2xl border border-[#E5D9F2]/40 bg-[#1B202E]/90 p-2.5 shadow-md"
+    >
+      <div className="mb-2 flex items-center justify-between px-0.5">
+        <span className="text-[11px] font-bold tracking-tight text-slate-200">
+          4×4 마스터 LED 오디오 데크 · 16블록 (단건 터치 즉시 발화)
+        </span>
+        <span className="rounded-full bg-[#E5D9F2] px-2 py-0.5 text-[10px] font-extrabold text-[#1A1D24]">
+          {blocks.length} / 16
+        </span>
+      </div>
+
+      {/* 핵심: 무조건 4열(grid-cols-4) 유지하여 B1~B16을 완벽한 4×4 매트릭스로 배치 */}
+      <div className="grid grid-cols-4 gap-1.5">
+        {blocks.map((b) => {
+          const isSelected = selectedBlockId === b.id;
+          const isPlaying = playingBlockId === b.id;
+          const isEnabled = enabledIds.has(b.id);
+
+          return (
+            <button
+              key={b.id}
+              type="button"
+              onClick={() => onTapBlock(b.id)}
+              style={{
+                backgroundColor: isSelected
+                  ? `${b.pastelHex}38`
+                  : `${b.pastelHex}1C`,
+                borderColor: isPlaying || isSelected
+                  ? b.pastelHex
+                  : `${b.pastelHex}75`,
+              }}
+              className={`relative flex flex-col items-start justify-between rounded-xl border px-1.5 py-1.5 text-left transition-transform active:scale-95 ${
+                isPlaying ? 'ring-2 ring-white/80' : ''
+              } ${!isEnabled ? 'opacity-45' : ''}`}
+            >
+              <div className="flex w-full items-center justify-between gap-1">
+                <span className="flex items-center gap-1">
+                  <span
+                    style={{ backgroundColor: b.pastelHex }}
+                    className={`inline-block h-2 w-2 rounded-full ${
+                      isPlaying ? 'animate-ping' : ''
+                    }`}
+                  />
+                  <span className="text-[10px] font-black text-slate-100">
+                    {b.id}
+                  </span>
+                </span>
+                {b.usesP2gEngine && (
+                  <span
+                    style={{ backgroundColor: b.pastelHex }}
+                    className="rounded px-1 py-[1px] text-[8px] font-black text-[#1A1D24]"
+                  >
+                    P2G
+                  </span>
+                )}
+              </div>
+
+              <div className="mt-1 w-full">
+                <div className="truncate text-[10.5px] font-extrabold leading-tight text-white">
+                  {b.deckTitle}
+                </div>
+                <div className="truncate text-[8.5px] font-medium leading-tight text-slate-300/90">
+                  {b.deckSubtitle}
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+};
+
+================================================================================
+[9. 3단 9줄 문법 시각화 + 굴절어 완전 단어 보존 + 10배 교차 연동 규칙]
+================================================================================
+1) 수직 3단 9줄 카드 불변 순서 (`grammar_viz` 탭):
+   - 카드 1 (상단 · `#D6ECFF`): 영어 기준 피벗
+     * Row 1: 품사 라벨 (15종 파스텔 + 흰색 18%)
+     * Row 2: 한국어 뜻풀이 (15종 파스텔 + 흰색 35%)
+     * Row 3: 영어 원문 (15종 파스텔 100% + 강제 다크 잉크 `#1A1D24`)
+     * 특수 분기: B8(미국 영어) 선택 시 상단은 UK 대조 피벗, B9(영국 영어) 선택 시 US 대조 피벗.
+   - 카드 2 (중단 · `#FFE0EB`) + 하단 간체중국어 Edge TTS 바 (`#FFD6CC`):
+     * Row 1: 한국어 문법 성분 / Row 2: 간체중국어(`zh-CN`) 뜻 / Row 3: 한국어 원문
+     * 하단 중국어 TTS 바 터치 시 `zh-CN-XiaoxiaoNeural` / `zh-CN-YunxiNeural` 재생.
+   - 카드 3 (하단 · B1~B16 고유 파스텔):
+     * Row 1: 대상 언어 문법 성분 / Row 2: 영어 피벗 뜻 / Row 3: `displayText` 원문
+     * B3(구랄): 반드시 폴란드 문자 표시, 단독 터치 발음만 `sk-SK` P2G 변환 후 `sk-SK-LukasNeural` 호출.
+     * B10(산스크리트): 반드시 데바나가리 원문 표시, 단독 터치 발음만 칸나다 `+0x0380` P2G 변환 후 `kn-IN-GaganNeural` 호출.
+     * B11(라틴어): 반드시 라틴 문자 표시, 단독 터치 발음만 이탈리아어 P2G 변환 후 `it-IT-DiegoNeural` 호출.
+     * B7(표준 아랍어): `dir="rtl"` + Unicode BiDi 격리 문자(`U+2067` RLI / `U+2069` PDI) 적용.
+2) 굴절어 완전 단어 보존 (`SlavicAndClassicalInflectionPivot`):
+   - **B2(폴란드 7격), B3(구랄 7격), B4(러시아 6격), B5(SPb 6격), B10(산스크리트 8격), B11(라틴 6격)**은 어간+어미 절단 없이 완전 단어(Full Word) 캡슐로 유지하며, 격 의미를 영어 전치사+뜻 피벗으로 매핑.
+3) 10배 교차 연동 (`CrossTabPivotMatcherV108`):
+   - 6단계 정규화(괄호/문장부호 제거 → N:M 구 분해 → 숫자·시각 통합 맵 → 어간·동의어 클러스터 → 개념 키 바인딩 → 인접 구 확장) 유지.
+4) Zero-Leak 가드 (`GrammarVizZeroLeakGuardV108`):
+   - Row 2 원문 복사, `-` 빈값, `"ar"/"pl"/"sk"/"sa"/"kn"/"la"/"kk"` ISO 코드 노출, B3의 슬로바키아 문자(`ť,ď,ň,ž`)·B10의 칸나다 문자(`U+0C80~U+0CFF`) UI 유출 차단.
+
+================================================================================
+[10. 6개 메인 탭 + 문법·대조 16블록 확장 명세]
+================================================================================
+- 탭 1 (`language_engine` · `#FFE4C4`): 한/영 입력창 + 번역 + 대표 예문 선택 + 필터(`전체 16` / `표준 11` / `사투리·지역 3` / `고전 P2G 2`) + **4×4 마스터 LED 데크(`MasterLed16Deck`)** + 연속 재생/정지 + 16블록 상세 카드(성별 전환, B11 고전/교회 토글, B5 고전 `щ` 토글, P2G 미리보기 토글).
+- 탭 2 (`live_voice` · `#C1F0F6`): 마이크 음성인식 → 최근 전사 기록 카드 → 선택 블록(B1~B16) 즉시 번역·Edge TTS 발화.
+- 탭 3 (`grammar_viz` · `#F9D5E5`): 3단 9줄 캡슐 카드 + 10배 교차 하이라이트 + 즐겨찾기 + 캡슐 단독 Edge TTS 발음.
+- 탭 4 (`grammar_compare` · `#D5E8D4`): 8개 언어군 구조 병렬 대조:
+  1) 우랄어군 (B1 핀란드어 15격·모음조화·음장)
+  2) 서슬라브 (B2 표준 폴란드 7격 vs B3 구랄 첫음절 강세·마주르화)
+  3) 동슬라브 (B4 모스크바 표준 6격 vs B5 SPb `[tɕn]`·어휘 규범)
+  4) 게르만어군 (B6 독일 4격·V2 / B8 US Rhotic vs B9 UK Non-rhotic)
+  5) 셈어군 (B7 아랍어 MSA VSO·3자음 어근·Tashkeel·RTL)
+  6) 인도아리아 고전 (B10 산스크리트 8격·산디·슈와 보존 음절)
+  7) 로망스어군 (B11 라틴 6격·SOV → B12 프랑스 / B13 카스티야 / B14 아르헨티나 Voseo / B15 브라질 포르투갈)
+  8) 튀르크어군 (B16 카자흐어 교착 7격·모음조화·SOV)
+- 탭 5 (`review_history` · `#E3D5F9`): 번역/합성 이력 + 즐겨찾기 단어장 + 캐시 오디오 즉시 재생.
+- 탭 6 (`edge_export` · `#D6E6F2`): 16블록 화자 ID·배속 점검표, Worker URL 설정 및 Ping 테스트, 로컬 MP3 캐시 용량 확인/비우기, 다중 선택 블록 1.000s 무음 병합 마스터 MP3/WAV 추출.
+
+================================================================================
+[11. 새 앱 아이콘 자동 교체 & APK 빌드 파이프라인]
+================================================================================
+11-A. 아이콘 파일 배치 규칙
+--------------------------------------------------------------------------------
+- 사용자가 제시한 새 아이콘 그림파일을 프로젝트 아래 2곳에 저장:
+  1) `public/app_icon.png` (또는 `public/app_icon.webp` — 원본 확장자 유지 가능)
+  2) `index.html`에 파비콘·애플 터치 아이콘 연결:
+     `<link rel="icon" href="./app_icon.png" />`
+     `<link rel="apple-touch-icon" href="./app_icon.png" />`
+  3) 상단 글로벌 헤더 좌측 `[쥐룡기어 V1.01]` 칩 좌측 24×24 원형 엠블럼에도 새 아이콘 표시
+     (※ 타이틀 히어로 배너의 쥐룡 WEBP 아트워크는 기존대로 풀블리드 유지하고, 앱 런처 아이콘과 헤더 엠블럼에 새 아이콘을 적용!)
+
+11-B. 파일 경로: `scripts/apply-android-icon.mjs` (APK 런처 아이콘 자동 생성 스크립트)
+--------------------------------------------------------------------------------
+import fs from 'node:fs';
+import path from 'node:path';
+import sharp from 'sharp';
+
+const CANDIDATE_ICONS = [
+  'public/app_icon.png',
+  'public/app_icon.webp',
+  'public/app_icon.jpg',
+  'src/assets/app_icon.png',
+  'src/assets/app_icon.webp',
+];
+
+const srcIcon = CANDIDATE_ICONS.find((p) => fs.existsSync(p));
+if (!srcIcon) {
+  console.log('[icon] 새 아이콘 파일 미발견 — 기본 Capacitor 아이콘 유지');
+  process.exit(0);
+}
+
+console.log(`[icon] 새 아이콘 발견: ${srcIcon} → Android mipmap 일괄 생성 시작`);
+
+const DENSITIES = [
+  { dir: 'mipmap-mdpi',    launcher: 48,  foreground: 108 },
+  { dir: 'mipmap-hdpi',    launcher: 72,  foreground: 162 },
+  { dir: 'mipmap-xhdpi',   launcher: 96,  foreground: 216 },
+  { dir: 'mipmap-xxhdpi',  launcher: 144, foreground: 324 },
+  { dir: 'mipmap-xxxhdpi', launcher: 192, foreground: 432 },
+];
+
+const resRoot = path.join('android', 'app', 'src', 'main', 'res');
+
+for (const d of DENSITIES) {
+  const outDir = path.join(resRoot, d.dir);
+  fs.mkdirSync(outDir, { recursive: true });
+
+  // 1) 레거시 정사각 런처 아이콘 (ic_launcher.png)
+  await sharp(srcIcon)
+    .resize(d.launcher, d.launcher, { fit: 'cover' })
+    .png()
+    .toFile(path.join(outDir, 'ic_launcher.png'));
+
+  // 2) 원형 런처 아이콘 (ic_launcher_round.png)
+  const circleMask = Buffer.from(
+    `<svg width="${d.launcher}" height="${d.launcher}"><circle cx="${d.launcher / 2}" cy="${d.launcher / 2}" r="${d.launcher / 2}" fill="#fff"/></svg>`
+  );
+  await sharp(srcIcon)
+    .resize(d.launcher, d.launcher, { fit: 'cover' })
+    .composite([{ input: circleMask, blend: 'dest-in' }])
+    .png()
+    .toFile(path.join(outDir, 'ic_launcher_round.png'));
+
+  // 3) Android 8+ Adaptive Icon 전경 (안전 영역 72% 내부에 배치해 가장자리 잘림 방지)
+  const innerSize = Math.round(d.foreground * 0.72);
+  const pad = Math.floor((d.foreground - innerSize) / 2);
+  const innerBuf = await sharp(srcIcon)
+    .resize(innerSize, innerSize, { fit: 'cover' })
+    .png()
+    .toBuffer();
+
+  await sharp({
+    create: {
+      width: d.foreground,
+      height: d.foreground,
+      channels: 4,
+      background: { r: 18, g: 21, b: 30, alpha: 0 },
+    },
+  })
+    .composite([{ input: innerBuf, left: pad, top: pad }])
+    .png()
+    .toFile(path.join(outDir, 'ic_launcher_foreground.png'));
+}
+
+// 4) Adaptive Icon 배경색을 앱 다크 캔버스(#12151E)로 통일
+const valuesDir = path.join(resRoot, 'values');
+fs.mkdirSync(valuesDir, { recursive: true });
+fs.writeFileSync(
+  path.join(valuesDir, 'ic_launcher_background.xml'),
+  `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#12151E</color>\n</resources>\n`,
+  'utf8'
+);
+
+console.log('[icon] Android 모든 해상도 런처 아이콘 교체 완료');
+
+11-C. 파일 경로: `capacitor.config.json`
+--------------------------------------------------------------------------------
+{
+  "appId": "com.mousedragon.mdsmedicine",
+  "appName": "쥐룡기어",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  }
+}
+
+11-D. 파일 경로: `.github/workflows/build-apk.yml` (새 아이콘 적용 + V1.01 APK 자동 빌드)
+--------------------------------------------------------------------------------
+name: Build MDSMEDICINE V1.01 APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install dependencies and build web bundle
+        run: |
+          npm install --legacy-peer-deps
+          npm run build
+
+      - name: Generate Android project via Capacitor 6
+        run: |
+          npm install --no-save --legacy-peer-deps @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 sharp
+          rm -rf android
+          npx cap add android
+          npx cap sync android
+
+      - name: Apply V1.01 versionCode/versionName, permissions and new App Icon
+        run: |
+          node -e "
+            const fs = require('fs');
+            const mPath = 'android/app/src/main/AndroidManifest.xml';
+            let m = fs.readFileSync(mPath, 'utf8');
+            if (!m.includes('ACCESS_NETWORK_STATE')) {
+              m = m.replace('<application', '<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\" />\n    <application');
+            }
+            if (!m.includes('RECORD_AUDIO')) {
+              m = m.replace('<application', '<uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n    <application');
+            }
+            if (!m.includes('usesCleartextTraffic')) {
+              m = m.replace('<application', '<application android:usesCleartextTraffic=\"true\"');
+            }
+            fs.writeFileSync(mPath, m);
+
+            const gPath = 'android/app/build.gradle';
+            let g = fs.readFileSync(gPath, 'utf8');
+            g = g.replace(/versionCode\s+\d+/, 'versionCode 101');
+            g = g.replace(/versionName\s+\"[^\"]+\"/, 'versionName \"1.01\"');
+            fs.writeFileSync(gPath, g);
+          "
+          if [ -f scripts/apply-android-icon.mjs ]; then
+            node scripts/apply-android-icon.mjs
+          fi
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../MDSMEDICINE-V1.01-debug.apk
+
+      - name: Upload MDSMEDICINE V1.01 APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MDSMEDICINE-V1.01-debug-apk
+          path: MDSMEDICINE-V1.01-debug.apk
+          retention-days: 30

@@ -124,7 +124,7 @@ export function LiveVoiceTab({
       setIsListening(false);
       const spoken = (finalText || transcript).trim();
       if (spoken) {
-        setMicMessage(`인식 완료: "${spoken}" → 9블록 번역 및 ${selectedBlockId} 즉시 재생 중...`);
+        setMicMessage(`인식 완료: "${spoken}" → 16블록 번역 및 ${selectedBlockId} 즉시 재생 중...`);
         void onTranslateAndSpeakLive(spoken, selectedBlockId);
       } else {
         setMicMessage('인식된 음성이 없습니다. 다시 시도해 주세요.');
@@ -144,7 +144,7 @@ export function LiveVoiceTab({
 
   const handleManualTranslateSpeak = () => {
     if (!transcript.trim()) return;
-    setMicMessage(`"${transcript.trim()}" → 9블록 번역 및 ${selectedBlockId} Edge TTS 발화 요청 중...`);
+    setMicMessage(`"${transcript.trim()}" → 16블록 번역 및 ${selectedBlockId} Edge TTS 발화 요청 중...`);
     void onTranslateAndSpeakLive(transcript.trim(), selectedBlockId);
   };
 
@@ -153,7 +153,7 @@ export function LiveVoiceTab({
       <section className="mds-panel" style={{ ['--card-pastel' as string]: '#C1F0F6' }}>
         <div className="mds-row-between mds-wrap-gap">
           <div>
-            <h2 className="mds-section-title">실시간 음성 인식 · 즉시 9블록 번역·발화</h2>
+            <h2 className="mds-section-title">실시간 음성 인식 · 즉시 16블록 번역·발화</h2>
             <p className="mds-helper-text">{micMessage}</p>
           </div>
           <div className="mds-chip-row">

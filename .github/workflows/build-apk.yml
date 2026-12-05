@@ -1,9 +1,10 @@
-name: Build MDSMEDICINE Android APK
+name: Build MDSMEDICINE V1.01 APK
 
 on:
   push:
     branches:
       - main
+      - master
   workflow_dispatch:
 
 jobs:
@@ -24,30 +25,53 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install web dependencies and build
+      - name: Install dependencies and build web bundle
         run: |
           npm install --legacy-peer-deps
           npm run build
 
-      - name: Install Capacitor 6 and generate Android project
+      - name: Generate Android project via Capacitor 6
         run: |
-          npm install --no-save --legacy-peer-deps @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npm install --no-save --legacy-peer-deps @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 sharp
           rm -rf android
           npx cap add android
           npx cap sync android
 
-      - name: Inject Android permissions and cleartext traffic
+      - name: Apply V1.01 versionCode/versionName, permissions and new App Icon
         run: |
-          node -e 'const fs=require("fs"),p="android/app/src/main/AndroidManifest.xml";let s=fs.readFileSync(p,"utf8");for(const perm of ["android.permission.ACCESS_NETWORK_STATE","android.permission.RECORD_AUDIO"]){if(!s.includes(perm)){s=s.replace("</manifest>",`    <uses-permission android:name="${perm}" />\n</manifest>`);}}if(!s.includes("android:usesCleartextTraffic")){s=s.replace("<application","<application\n        android:usesCleartextTraffic=\"true\"");}fs.writeFileSync(p,s,"utf8");'
+          node -e '
+            const fs = require("fs");
+            const mPath = "android/app/src/main/AndroidManifest.xml";
+            let m = fs.readFileSync(mPath, "utf8");
+            if (!m.includes("ACCESS_NETWORK_STATE")) {
+              m = m.replace("<application", "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\" />\n    <application");
+            }
+            if (!m.includes("RECORD_AUDIO")) {
+              m = m.replace("<application", "<uses-permission android:name=\"android.permission.RECORD_AUDIO\" />\n    <application");
+            }
+            if (!m.includes("usesCleartextTraffic")) {
+              m = m.replace("<application", "<application android:usesCleartextTraffic=\"true\"");
+            }
+            fs.writeFileSync(mPath, m);
 
-      - name: Build Gradle debug APK
+            const gPath = "android/app/build.gradle";
+            let g = fs.readFileSync(gPath, "utf8");
+            g = g.replace(/versionCode\s+\d+/, "versionCode 101");
+            g = g.replace(/versionName\s+\"[^\"]+\"/, "versionName \"1.01\"");
+            fs.writeFileSync(gPath, g);
+          '
+          if [ -f scripts/apply-android-icon.mjs ]; then
+            node scripts/apply-android-icon.mjs
+          fi
+
+      - name: Build Debug APK
         run: |
           (cd android && chmod +x gradlew && ./gradlew assembleDebug)
-          cp android/app/build/outputs/apk/debug/app-debug.apk MDSMEDICINE-debug.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk MDSMEDICINE-V1.01-debug.apk
 
-      - name: Upload MDSMEDICINE-debug.apk artifact
+      - name: Upload MDSMEDICINE V1.01 APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MDSMEDICINE-debug-apk
-          path: MDSMEDICINE-debug.apk
+          name: MDSMEDICINE-V1.01-debug-apk
+          path: MDSMEDICINE-V1.01-debug.apk
           retention-days: 30

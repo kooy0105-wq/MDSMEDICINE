@@ -5,6 +5,7 @@ import {
   type GenderSlot,
   type RenderedBlockPacket,
 } from '../engine/mdsSpecs';
+import type { LatinPronunciationMode } from '../engine/latinItalianP2gEngine';
 import { pingEdgeWorker, type WorkerPingResult } from '../engine/edgeAudioService';
 
 interface EdgeExportTabProps {
@@ -12,6 +13,7 @@ interface EdgeExportTabProps {
   genders: Record<string, GenderSlot>;
   packets: Record<string, RenderedBlockPacket>;
   spbClassicShchEnabled: boolean;
+  latinMode: LatinPronunciationMode;
   interBlockSilenceMs: number;
   cacheCount: number;
   cacheTotalBytes: number;
@@ -20,6 +22,7 @@ interface EdgeExportTabProps {
   onSaveWorkerUrl: (url: string) => void;
   onToggleGender: (blockId: string) => void;
   onToggleSpbClassicShch: () => void;
+  onToggleLatinMode: () => void;
   onPlayPacket: (blockId: string) => void;
   onClearCache: () => void;
   onExportMasterAudio: (blockIds: string[], format: 'mp3' | 'wav') => Promise<void>;
@@ -30,6 +33,7 @@ export function EdgeExportTab({
   genders,
   packets,
   spbClassicShchEnabled,
+  latinMode,
   interBlockSilenceMs,
   cacheCount,
   cacheTotalBytes,
@@ -38,6 +42,7 @@ export function EdgeExportTab({
   onSaveWorkerUrl,
   onToggleGender,
   onToggleSpbClassicShch,
+  onToggleLatinMode,
   onPlayPacket,
   onClearCache,
   onExportMasterAudio,
@@ -74,11 +79,11 @@ export function EdgeExportTab({
           <div>
             <h2 className="mds-section-title">Cloudflare Edge TTS 워커 · 실시간 Ping 점검</h2>
             <p className="mds-helper-text">
-              POST {'{ text, voice }'} JSON 규격 · 속도 조절은 클라이언트 Audio playbackRate로만 처리합니다.
+              POST {'{ text, voice }'} JSON 규격 · 속도 조절은 클라이언트 Audio playbackRate(preservesPitch=true)로만 처리합니다.
             </p>
           </div>
           <span className="mds-pastel-badge" style={{ backgroundColor: '#C7F2E3' }}>
-            MultilingualNeural 전면 금지
+            단일언어 Neural 16종 고정
           </span>
         </div>
 
@@ -137,7 +142,7 @@ export function EdgeExportTab({
       <section className="mds-panel" style={{ ['--card-pastel' as string]: '#FFE4C4' }}>
         <div className="mds-row-between mds-wrap-gap">
           <div>
-            <h2 className="mds-section-title">마스터 오디오 병합 내보내기 (MP3 · WAV)</h2>
+            <h2 className="mds-section-title">마스터 오디오 병합 내보내기 (16블록 MP3 · WAV)</h2>
             <p className="mds-helper-text">
               선택한 블록들을 블록 간 무음 {(interBlockSilenceMs / 1000).toFixed(3)}s 간격으로 하나의 파일로 병합 다운로드합니다.
             </p>
@@ -153,21 +158,38 @@ export function EdgeExportTab({
             className="mds-filter-chip"
             onClick={() => setSelectedExportIds(MDS_BLOCKS.map((b) => b.id))}
           >
-            전체 9블록 선택
+            전체 16
           </button>
           <button
             type="button"
             className="mds-filter-chip"
-            onClick={() => setSelectedExportIds(MDS_BLOCKS.filter((b) => !b.isDialect).map((b) => b.id))}
+            onClick={() =>
+              setSelectedExportIds(MDS_BLOCKS.filter((b) => b.group === 'standard').map((b) => b.id))
+            }
           >
-            표준 7종
+            표준 11
           </button>
           <button
             type="button"
             className="mds-filter-chip"
-            onClick={() => setSelectedExportIds(['B3', 'B5'])}
+            onClick={() =>
+              setSelectedExportIds(
+                MDS_BLOCKS.filter((b) => b.group === 'dialect_regional').map((b) => b.id),
+              )
+            }
           >
-            사투리 2종
+            사투리·지역 3
+          </button>
+          <button
+            type="button"
+            className="mds-filter-chip"
+            onClick={() =>
+              setSelectedExportIds(
+                MDS_BLOCKS.filter((b) => b.group === 'classical_p2g').map((b) => b.id),
+              )
+            }
+          >
+            고전 P2G 2
           </button>
           <button
             type="button"
@@ -198,7 +220,7 @@ export function EdgeExportTab({
                 style={checked ? { backgroundColor: spec.pastelHex } : undefined}
                 onClick={() => toggleExportBlock(spec.id)}
               >
-                {checked ? '☑' : '☐'} {spec.id} {spec.nameKo}
+                {checked ? '☑' : '☐'} {spec.id} {spec.deckTitle}
               </button>
             );
           })}
@@ -228,23 +250,33 @@ export function EdgeExportTab({
         </div>
       </section>
 
-      {/* B5 SPb Classic Orthoepy Toggle + 9-Block Voice Spec Table */}
+      {/* P2G Options (B5 SPb Classic + B11 Latin Classical/Ecclesiastical) + 16-Block Voice Table */}
       <section className="mds-panel" style={{ ['--card-pastel' as string]: '#A2D2FF' }}>
         <div className="mds-row-between mds-wrap-gap">
           <div>
-            <h2 className="mds-section-title">9블록 전용 단일언어 화자 ID · 배속 규격표</h2>
+            <h2 className="mds-section-title">16블록 전용 단일언어 화자 ID · 배속 규격표</h2>
             <p className="mds-helper-text">
-              B5 상트페테르부르크 고전 규범 옵션(щ → шчь, 기본 OFF) 및 블록별 1·2순위 화자를 실시간 확인/전환할 수 있습니다.
+              B5 상트페테르부르크 고전 규범(щ→шчь), B11 라틴어 고전/교회 토글 및 16개 블록 1·2순위 화자를 실시간 제어합니다.
             </p>
           </div>
-          <button
-            type="button"
-            className="mds-pastel-btn"
-            style={{ backgroundColor: spbClassicShchEnabled ? '#A2D2FF' : '#EDE0D4' }}
-            onClick={onToggleSpbClassicShch}
-          >
-            B5 고전 щ→шчь: {spbClassicShchEnabled ? 'ON' : 'OFF (기본)'}
-          </button>
+          <div className="mds-chip-row">
+            <button
+              type="button"
+              className="mds-pastel-btn"
+              style={{ backgroundColor: '#F4C2C2' }}
+              onClick={onToggleLatinMode}
+            >
+              B11 라틴: {latinMode === 'classical' ? '고전(기본)' : '교회'}
+            </button>
+            <button
+              type="button"
+              className="mds-pastel-btn"
+              style={{ backgroundColor: spbClassicShchEnabled ? '#A2D2FF' : '#EDE0D4' }}
+              onClick={onToggleSpbClassicShch}
+            >
+              B5 고전 щ→шчь: {spbClassicShchEnabled ? 'ON' : 'OFF (기본)'}
+            </button>
+          </div>
         </div>
 
         <div className="mds-table-scroll">
@@ -252,7 +284,7 @@ export function EdgeExportTab({
             <thead>
               <tr>
                 <th>블록</th>
-                <th>언어 · 사투리</th>
+                <th>언어 · 사투리 · 고전</th>
                 <th>현재 활성 화자 ID</th>
                 <th>배속</th>
                 <th>동작</th>
