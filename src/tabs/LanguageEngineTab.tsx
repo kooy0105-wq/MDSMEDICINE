@@ -49,6 +49,8 @@ interface LanguageEngineTabProps {
   onPlayAllFiltered: () => void;
   onStopPlayback: () => void;
   onOpenGrammarForBlock: (blockId: string) => void;
+  copiedAllBlocks: boolean;
+  onCopyAll25Blocks: () => void;
 }
 
 export function LanguageEngineTab({
@@ -86,6 +88,8 @@ export function LanguageEngineTab({
   onPlayAllFiltered,
   onStopPlayback,
   onOpenGrammarForBlock,
+  copiedAllBlocks,
+  onCopyAll25Blocks,
 }: LanguageEngineTabProps) {
   const filteredBlocks = MDS_BLOCKS.filter((b) => {
     if (filterMode === 'all') return true;
@@ -111,10 +115,12 @@ export function LanguageEngineTab({
         ? '1920 고전 SPb 안전 P2G (ч-н / шч / 경음 · 23세 ♀ 원음):'
         : '현대 SPb 안전 P2G (ч-н · 23세 원음):';
     }
-    if (blockId === 'B09') return '북독일 저지(Plattdeutsch) 비구개음화(S-t/S-p) P2G 입력:';
+    if (blockId === 'B09') return '북독일 저지(Plattdeutsch) 비구개음화(S-t/S-p) · un→unn P2G 입력:';
     if (blockId === 'B10') return 'ar-SA 어말 탄윈-파타 → نْ P2G 입력 (UI 정서법 جِدًّا 유지):';
     if (blockId === 'B12') return 'ar-DZ 알제리 다르자 날카로운 스타카토 + 고역 EQ(2.8kHz +2.5dB) 입력:';
     if (blockId === 'B13') return 'en-US 뉴욕 Non-rhotic & aw-raising(wawm/cawfee/baykuhree) P2G 입력:';
+    if (blockId === 'B14') return 'en-CA 캐나다 현지화 (Canadian Raising · eh) 입력:';
+    if (blockId === 'B15') return 'en-GB-ThomasNeural 영국 포쉬 (Upper RP · Posh · 0.95x) 입력:';
     if (blockId === 'B16') return 'kn-IN 칸나다(+0x0380) 1:1 P2G 입력 (슈와 탈락 0%):';
     if (blockId === 'B18') {
       return latinMode === 'classical'
@@ -123,6 +129,7 @@ export function LanguageEngineTab({
     }
     if (blockId === 'B21') return 'es-CO 콜롬비아식 강화(ahorita/vea/buñuelos/deliciosísimos) 입력:';
     if (blockId === 'B22') return 'es-AR 아르헨티나식 강화(Che/Voseo/facturas/re ricas) 입력:';
+    if (blockId === 'B24') return '우즈벡 키릴 UI → 1:1 무손실 라틴 Edge TTS P2G 입력:';
     return 'Edge TTS P2G 입력:';
   };
 
@@ -178,6 +185,16 @@ export function LanguageEngineTab({
             onClick={() => onOpenGrammarForBlock(selectedBlockId)}
           >
             🧩 {selectedBlockId} 문법 시각화
+          </button>
+
+          <button
+            type="button"
+            className="mds-pastel-btn"
+            style={{ backgroundColor: '#C4FAF8' }}
+            onClick={onCopyAll25Blocks}
+            aria-label="현재 25블록 전체 번역본과 IPA를 클립보드에 복사"
+          >
+            {copiedAllBlocks ? '✅ 25블록 복사 완료!' : '📋 25블록 전체 복사'}
           </button>
         </div>
 

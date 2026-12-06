@@ -4,6 +4,8 @@ import {
   getBlockSpec,
   type FavoriteWordEntry,
   type GenderSlot,
+  type MultilingualSentenceBundle,
+  type RenderedBlockPacket,
 } from '../engine/mdsSpecs';
 import { convertTextForBlockP2g } from '../engine/p2gEngines';
 import type { SpbEraMode } from '../engine/spbEkanyeP2gEngine';
@@ -14,9 +16,17 @@ import {
   type EtymologyVocabItem,
   type VocabFamilyFilter,
 } from '../data/vocabEtymologyDb';
+import {
+  analyzeTranslatedSentenceRoots,
+  type DynamicRootResult,
+} from '../engines/dynamicRootFinderEngine';
+
+type VocabExplorerMode = 'dynamic_roots' | 'static_db';
 
 interface VocabEtymologyScreenProps {
   selectedBlockId: string;
+  currentBundle: MultilingualSentenceBundle;
+  packets: Record<string, RenderedBlockPacket>;
   genders: Record<string, GenderSlot>;
   favoriteWords: FavoriteWordEntry[];
   spbEraMode: SpbEraMode;
@@ -46,6 +56,8 @@ interface VocabEtymologyScreenProps {
 
 export function VocabEtymologyScreen({
   selectedBlockId,
+  currentBundle,
+  packets,
   genders,
   favoriteWords,
   spbEraMode,
@@ -56,6 +68,7 @@ export function VocabEtymologyScreen({
   onPlayVocabWord,
   onAddFavoriteWord,
 }: VocabEtymologyScreenProps) {
+  const [vocabMode, setVocabMode] = useState<VocabExplorerMode>('dynamic_roots');
   const [familyFilter, setFamilyFilter] = useState<VocabFamilyFilter>('all');
 
   const filteredBlocks = useMemo(() => {
@@ -68,10 +81,17 @@ export function VocabEtymologyScreen({
     return inFiltered ?? filteredBlocks[0] ?? getBlockSpec(selectedBlockId);
   }, [filteredBlocks, selectedBlockId]);
 
+  const activePacket = packets[activeSpec.id];
   const profile = BLOCK_ETYMOLOGY_DB[activeSpec.id] ?? BLOCK_ETYMOLOGY_DB.B01;
   const activeSlot = genders[activeSpec.id] ?? 'primary';
   const activeVoice =
     activeSlot === 'primary' ? activeSpec.primaryVoice : activeSpec.secondaryVoice;
+  const activeRate = activePacket?.playbackRate ?? activeSpec.defaultRate;
+
+  const dynamicRoots = useMemo(() => {
+    if (!activePacket) return [];
+    return analyzeTranslatedSentenceRoots(activeSpec.id, currentBundle, activePacket);
+  }, [activeSpec.id, currentBundle, activePacket]);
 
   const savedWordSet = useMemo(() => {
     const set = new Set<string>();
@@ -98,9 +118,8 @@ export function VocabEtymologyScreen({
     return counts;
   }, []);
 
-  const getP2gTextForItem = (item: EtymologyVocabItem): string => {
-    const rawForTts = item.ttsWord ?? item.word;
-    return convertTextForBlockP2g(activeSpec.id, rawForTts, {
+  const getP2gTextForSurface = (rawText: string): string => {
+    return convertTextForBlockP2g(activeSpec.id, rawText, {
       spbEraMode,
       spbClassicShchEnabled,
       spbEkanyeEnabled,
@@ -109,20 +128,20 @@ export function VocabEtymologyScreen({
     }).primary;
   };
 
-  const handleSpeakItem = (item: EtymologyVocabItem) => {
-    const ttsText = getP2gTextForItem(item);
+  const handleSpeakSurface = (surface: string, ttsOverride?: string) => {
+    const ttsText = getP2gTextForSurface(ttsOverride ?? surface);
     onPlayVocabWord(
-      `${activeSpec.id} 어휘 · ${item.word}`,
+      `${activeSpec.id} 어휘 · ${surface}`,
       ttsText,
       activeVoice,
       activeSpec.fallbackLang,
-      activeSpec.defaultRate,
+      activeRate,
       Boolean(activeSpec.useSharpCrispEq),
     );
   };
 
-  const handleFavoriteItem = (item: EtymologyVocabItem) => {
-    const ttsText = getP2gTextForItem(item);
+  const handleFavoriteStaticItem = (item: EtymologyVocabItem) => {
+    const ttsText = getP2gTextForSurface(item.ttsWord ?? item.word);
     onAddFavoriteWord({
       blockId: activeSpec.id,
       word: item.word,
@@ -131,24 +150,60 @@ export function VocabEtymologyScreen({
       posPastelHex: item.originHex,
       edgeTtsText: ttsText,
       voice: activeVoice,
-      playbackRate: activeSpec.defaultRate,
+      playbackRate: activeRate,
+    });
+  };
+
+  const handleFavoriteDynamicRoot = (root: DynamicRootResult) => {
+    const ttsText = getP2gTextForSurface(root.surface);
+    onAddFavoriteWord({
+      blockId: activeSpec.id,
+      word: root.surface,
+      meaning: `${root.meaningLabel} · ${root.rootForm}`,
+      posLabel: root.rootFamily,
+      posPastelHex: root.originHex,
+      edgeTtsText: ttsText,
+      voice: activeVoice,
+      playbackRate: activeRate,
     });
   };
 
   return (
     <div className="mds-tab-stack">
-      {/* Top Panel: 7 Language Family Filters + B01~B25 Selector */}
+      {/* Top Panel: Dynamic Root Finder Toggle + 7 Language Family Filters + B01~B25 Selector */}
       <section className="mds-panel" style={{ ['--card-pastel' as string]: '#FFF3B0' }}>
         <div className="mds-row-between mds-wrap-gap">
           <div>
-            <h2 className="mds-section-title">📖 25블록 어휘 · 언어군 · 어원 탐색기</h2>
+            <h2 className="mds-section-title">📖 25블록 어휘 · 뿌리찾기 · 어원 탐색기</h2>
             <p className="mds-helper-text">
-              7대 어족 필터로 블록을 좁히고, 어휘 카드를 누르면 해당 블록의 Edge TTS + P2G 엔진으로 즉시 발화합니다.
+              현재 번역 문장(프리셋·자유 입력 모두 지원)의 단어별 어근·유래·25블록 동원어를 실시간 분석하고 즉시 Edge TTS로 발화합니다.
             </p>
           </div>
           <span className="mds-pastel-badge" style={{ backgroundColor: '#FFF3B0' }}>
-            25블록 어원 DB
+            {vocabMode === 'dynamic_roots'
+              ? `실시간 뿌리찾기 · ${dynamicRoots.length}어절`
+              : '25블록 대표 어원 DB'}
           </span>
+        </div>
+
+        {/* Mode Toggle: Dynamic Translated Sentence Root Finder (Default ON) vs Static DB */}
+        <div className="mds-root-mode-row" role="group" aria-label="어휘 어원 탐색 모드 전환">
+          <button
+            type="button"
+            className={`mds-filter-chip ${vocabMode === 'dynamic_roots' ? 'active' : ''}`}
+            style={vocabMode === 'dynamic_roots' ? { backgroundColor: '#C4FAF8' } : undefined}
+            onClick={() => setVocabMode('dynamic_roots')}
+          >
+            🌱 현재 번역 문장 뿌리찾기 (기본 ON)
+          </button>
+          <button
+            type="button"
+            className={`mds-filter-chip ${vocabMode === 'static_db' ? 'active' : ''}`}
+            style={vocabMode === 'static_db' ? { backgroundColor: '#FFE4C4' } : undefined}
+            onClick={() => setVocabMode('static_db')}
+          >
+            📚 블록 대표 어원 사전
+          </button>
         </div>
 
         {/* 7대 어족 필터 */}
@@ -198,7 +253,7 @@ export function VocabEtymologyScreen({
         </div>
       </section>
 
-      {/* Lineage & Substrate Summary Card */}
+      {/* Lineage & Current Sentence Summary Card */}
       <section
         className="mds-panel"
         style={{ ['--card-pastel' as string]: activeSpec.pastelHex }}
@@ -214,7 +269,7 @@ export function VocabEtymologyScreen({
             <span className="mds-helper-text">{activeSpec.nativeSubtitle}</span>
           </div>
           <span className="mds-pastel-badge" style={{ backgroundColor: '#FFF3B0' }}>
-            {activeVoice} · {activeSpec.defaultRate.toFixed(2)}x
+            {activeVoice} · {activeRate.toFixed(2)}x
             {activeSpec.useSharpCrispEq ? ' · ⚡ EQ' : ''}
           </span>
         </div>
@@ -229,72 +284,189 @@ export function VocabEtymologyScreen({
             <span className="mds-etym-lineage-sub">{profile.substrates}</span>
           </div>
         </div>
+
+        {vocabMode === 'dynamic_roots' && activePacket && (
+          <div className="mds-root-sentence-box">
+            <div className="mds-row-between mds-wrap-gap">
+              <span className="mds-etym-lineage-label">
+                🌱 현재 분석 중인 번역 문장 ({currentBundle.titleKo})
+              </span>
+              <button
+                type="button"
+                className="mds-mini-btn"
+                style={{ backgroundColor: activeSpec.pastelHex }}
+                onClick={() =>
+                  onPlayVocabWord(
+                    `${activeSpec.id} 전체 문장`,
+                    activePacket.edgeTtsInputText,
+                    activeVoice,
+                    activeSpec.fallbackLang,
+                    activeRate,
+                    Boolean(activeSpec.useSharpCrispEq),
+                  )
+                }
+              >
+                ▶ 전체 문장 듣기
+              </button>
+            </div>
+            <div
+              className={`mds-root-sentence-text ${activeSpec.isRtl ? 'arabic-rtl' : ''}`}
+              dir={activeSpec.isRtl ? 'rtl' : 'ltr'}
+            >
+              {activePacket.displayText}
+            </div>
+            <span className="mds-helper-text">원문(KO): {currentBundle.koreanText}</span>
+          </div>
+        )}
       </section>
 
-      {/* Etymology Vocabulary Cards */}
-      <section className="mds-etym-grid" aria-label={`${activeSpec.id} 핵심 어휘 어원 카드`}>
-        {profile.items.map((item) => {
-          const isSaved = savedWordSet.has(item.word);
-          return (
-            <article
-              key={`${activeSpec.id}_${item.word}`}
-              className="mds-panel mds-etym-card"
-              style={{ ['--card-pastel' as string]: item.originHex }}
-            >
-              <div className="mds-row-between mds-wrap-gap">
-                <div className="mds-etym-head">
-                  <button
-                    type="button"
-                    className="mds-etym-word-btn"
-                    dir={activeSpec.isRtl ? 'rtl' : 'ltr'}
-                    onClick={() => handleSpeakItem(item)}
-                    title="터치하여 Edge TTS 발음 듣기"
+      {/* Dynamic Translated Sentence Root Finder Cards */}
+      {vocabMode === 'dynamic_roots' ? (
+        <section
+          className="mds-etym-grid"
+          aria-label={`${activeSpec.id} 현재 번역 문장 단어 뿌리찾기 카드`}
+        >
+          {dynamicRoots.map((root) => {
+            const isSaved = savedWordSet.has(root.surface);
+            const p2gPreview = getP2gTextForSurface(root.surface);
+            return (
+              <article
+                key={`${activeSpec.id}_dyn_${root.normalized}`}
+                className="mds-panel mds-etym-card"
+                style={{ ['--card-pastel' as string]: root.originHex }}
+              >
+                <div className="mds-row-between mds-wrap-gap">
+                  <div className="mds-etym-head">
+                    <button
+                      type="button"
+                      className={`mds-etym-word-btn ${activeSpec.isRtl ? 'arabic-rtl' : ''}`}
+                      dir={activeSpec.isRtl ? 'rtl' : 'ltr'}
+                      onClick={() => handleSpeakSurface(root.surface)}
+                      title="터치하여 Edge TTS 발음 듣기"
+                    >
+                      {root.surface}
+                    </button>
+                    <div className="mds-etym-meaning">
+                      <strong>{root.meaningLabel}</strong>
+                    </div>
+                  </div>
+
+                  <span
+                    className="mds-pastel-badge mds-etym-origin-badge"
+                    style={{ backgroundColor: root.originHex }}
                   >
-                    {item.word}
-                  </button>
-                  <div className="mds-etym-meaning">
-                    <strong>{item.meaningKo}</strong>
-                    <span className="mds-etym-en">· {item.meaningEn}</span>
+                    {root.rootFamily}
+                  </span>
+                </div>
+
+                <div className="mds-root-form-pill">🌱 어근: {root.rootForm}</div>
+
+                {root.cognateLinks.length > 0 && (
+                  <div className="mds-root-cognate-row" aria-label="25블록 동원어 연결">
+                    {root.cognateLinks.map((link) => (
+                      <span key={link} className="mds-root-cognate-chip">
+                        ↔ {link}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <p className="mds-etym-note">{root.explanation}</p>
+
+                <div className="mds-row-between mds-wrap-gap">
+                  <span className="mds-helper-text">
+                    P2G: <code>{p2gPreview}</code>
+                  </span>
+                  <div className="mds-row-gap">
+                    <button
+                      type="button"
+                      className="mds-mini-btn"
+                      style={{ backgroundColor: activeSpec.pastelHex }}
+                      onClick={() => handleSpeakSurface(root.surface)}
+                    >
+                      ▶ 발음
+                    </button>
+                    <button
+                      type="button"
+                      className="mds-mini-btn"
+                      style={{ backgroundColor: isSaved ? '#D8F3DC' : '#FFF3B0' }}
+                      onClick={() => handleFavoriteDynamicRoot(root)}
+                    >
+                      {isSaved ? '★ 저장됨' : '★ 즐겨찾기'}
+                    </button>
                   </div>
                 </div>
+              </article>
+            );
+          })}
+        </section>
+      ) : (
+        /* Static 25-Block Representative Etymology Dictionary */
+        <section className="mds-etym-grid" aria-label={`${activeSpec.id} 핵심 어휘 어원 카드`}>
+          {profile.items.map((item) => {
+            const isSaved = savedWordSet.has(item.word);
+            const p2gPreview = getP2gTextForSurface(item.ttsWord ?? item.word);
+            return (
+              <article
+                key={`${activeSpec.id}_${item.word}`}
+                className="mds-panel mds-etym-card"
+                style={{ ['--card-pastel' as string]: item.originHex }}
+              >
+                <div className="mds-row-between mds-wrap-gap">
+                  <div className="mds-etym-head">
+                    <button
+                      type="button"
+                      className={`mds-etym-word-btn ${activeSpec.isRtl ? 'arabic-rtl' : ''}`}
+                      dir={activeSpec.isRtl ? 'rtl' : 'ltr'}
+                      onClick={() => handleSpeakSurface(item.word, item.ttsWord)}
+                      title="터치하여 Edge TTS 발음 듣기"
+                    >
+                      {item.word}
+                    </button>
+                    <div className="mds-etym-meaning">
+                      <strong>{item.meaningKo}</strong>
+                      <span className="mds-etym-en">· {item.meaningEn}</span>
+                    </div>
+                  </div>
 
-                <span
-                  className="mds-pastel-badge mds-etym-origin-badge"
-                  style={{ backgroundColor: item.originHex }}
-                >
-                  {item.originTag}
-                </span>
-              </div>
-
-              <p className="mds-etym-note">{item.etymologyNote}</p>
-
-              <div className="mds-row-between mds-wrap-gap">
-                <span className="mds-helper-text">
-                  P2G: <code>{getP2gTextForItem(item)}</code>
-                </span>
-                <div className="mds-row-gap">
-                  <button
-                    type="button"
-                    className="mds-mini-btn"
-                    style={{ backgroundColor: activeSpec.pastelHex }}
-                    onClick={() => handleSpeakItem(item)}
+                  <span
+                    className="mds-pastel-badge mds-etym-origin-badge"
+                    style={{ backgroundColor: item.originHex }}
                   >
-                    ▶ 발음
-                  </button>
-                  <button
-                    type="button"
-                    className="mds-mini-btn"
-                    style={{ backgroundColor: isSaved ? '#D8F3DC' : '#FFF3B0' }}
-                    onClick={() => handleFavoriteItem(item)}
-                  >
-                    {isSaved ? '★ 저장됨' : '★ 즐겨찾기'}
-                  </button>
+                    {item.originTag}
+                  </span>
                 </div>
-              </div>
-            </article>
-          );
-        })}
-      </section>
+
+                <p className="mds-etym-note">{item.etymologyNote}</p>
+
+                <div className="mds-row-between mds-wrap-gap">
+                  <span className="mds-helper-text">
+                    P2G: <code>{p2gPreview}</code>
+                  </span>
+                  <div className="mds-row-gap">
+                    <button
+                      type="button"
+                      className="mds-mini-btn"
+                      style={{ backgroundColor: activeSpec.pastelHex }}
+                      onClick={() => handleSpeakSurface(item.word, item.ttsWord)}
+                    >
+                      ▶ 발음
+                    </button>
+                    <button
+                      type="button"
+                      className="mds-mini-btn"
+                      style={{ backgroundColor: isSaved ? '#D8F3DC' : '#FFF3B0' }}
+                      onClick={() => handleFavoriteStaticItem(item)}
+                    >
+                      {isSaved ? '★ 저장됨' : '★ 즐겨찾기'}
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </section>
+      )}
     </div>
   );
 }

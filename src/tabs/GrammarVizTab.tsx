@@ -282,7 +282,9 @@ export function GrammarVizTab({
                 {token.row2Gloss}
               </span>
               <span className="mds-cap-row3-wrap" dir={token.isRtl ? 'rtl' : 'ltr'}>
-                <span className={`mds-cap-row3 ${isTargetBlurred ? 'mds-blind-blur-row3' : ''}`}>
+                <span
+                  className={`mds-cap-row3 ${token.isRtl ? 'arabic-rtl' : ''} ${isTargetBlurred ? 'mds-blind-blur-row3' : ''}`}
+                >
                   {token.row3Surface}
                 </span>
                 {isTargetBlurred && (
@@ -308,14 +310,16 @@ export function GrammarVizTab({
         : selectedBlockId === 'B07'
           ? 'UI 정서법 유지 · 발화 시 SPb 정통 에까니예(ьэ/йэ) · ч-н P2G 전송:'
           : selectedBlockId === 'B09'
-            ? 'UI 저지독일어 유지 · 발화 시 St/Sp 비구개음화 P2G 전송:'
+            ? 'UI 저지독일어(un) 유지 · 발화 시 St/Sp 비구개음화 · un→unn P2G 전송:'
             : selectedBlockId === 'B13'
               ? 'UI 표준 영어 유지 · 발화 시 NYC Non-rhotic/aw-raising P2G 전송:'
               : selectedBlockId === 'B16'
                 ? 'UI 데바나가리 유지 · 발화 시 kn-IN 칸나다(+0x0380) P2G 전송:'
                 : selectedBlockId === 'B18'
                   ? `UI 라틴 문자 유지 · 발화 시 it-IT ${latinMode === 'classical' ? '고전' : '교회'} P2G 전송:`
-                  : 'Edge TTS P2G 전송:';
+                  : selectedBlockId === 'B24'
+                    ? 'UI 우즈벡 키릴 유지 · 발화 시 1:1 무손실 라틴 P2G 전송:'
+                    : 'Edge TTS P2G 전송:';
 
   return (
     <div className="mds-tab-stack">

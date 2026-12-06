@@ -153,10 +153,10 @@ export const BLOCK_ETYMOLOGY_DB: Record<string, BlockEtymologyProfile> = {
     familyTree: '아프로아시아어족 > 셈어파 > 마그레브 아랍어 > 모로코 다리자 (Darija)',
     substrates: '아랍어 어근 + 아마지그(베르베르) 기층 + 프랑스·스페인어 차용',
     items: [
-      { word: 'دابا', meaningKo: '지금', meaningEn: 'right now', originTag: '모로코 고유 구어', originHex: '#E0BBE4', etymologyNote: '고전 아랍어 هذا الوقت(이 시간)가 모로코식으로 극단 축약된 표현' },
-      { word: 'بزاف', meaningKo: '매우/많이', meaningEn: 'very/a lot', originTag: '마그레브 고유 구어', originHex: '#E0BBE4', etymologyNote: 'بالجزاف(한꺼번에·넘치게)에서 유래한 모로코·알제리 핵심 부사' },
-      { word: 'سفنج', meaningKo: '도넛(스펜지)', meaningEn: 'donuts', originTag: '그리스·라틴계', originHex: '#F4C2C2', etymologyNote: '그리스어 σπόγγος(스펀지)에서 온 북아프리카 전통 튀김 도넛' },
-      { word: 'بنين', meaningKo: '맛있는', meaningEn: 'delicious', originTag: '마그레브 아랍어', originHex: '#E0BBE4', etymologyNote: 'بَنَّة(풍미·향기)에서 파생된 마그레브 대표 미각 형용사' },
+      { word: 'دابَا', meaningKo: '지금', meaningEn: 'right now', originTag: '모로코 고유 구어', originHex: '#E0BBE4', etymologyNote: '고전 아랍어 هذا الوقت(이 시간)가 모로코식으로 극단 축약된 표현' },
+      { word: 'بَزّافْ', meaningKo: '매우/많이', meaningEn: 'very/a lot', originTag: '마그레브 고유 구어', originHex: '#E0BBE4', etymologyNote: 'بالجزاف(한꺼번에·넘치게)에서 유래한 모로코·알제리 핵심 부사' },
+      { word: 'سْفَنْجْ', meaningKo: '도넛(스펜지)', meaningEn: 'donuts', originTag: '그리스·라틴계', originHex: '#F4C2C2', etymologyNote: '그리스어 σπόγγος(스펀지)에서 온 북아프리카 전통 튀김 도넛' },
+      { word: 'بْنينْ', meaningKo: '맛있는', meaningEn: 'delicious', originTag: '마그레브 아랍어', originHex: '#E0BBE4', etymologyNote: 'بَنَّة(풍미·향기)에서 파생된 마그레브 대표 미각 형용사' },
     ],
   },
   B12: {
@@ -164,10 +164,10 @@ export const BLOCK_ETYMOLOGY_DB: Record<string, BlockEtymologyProfile> = {
     familyTree: '아프로아시아어족 > 셈어파 > 마그레브 아랍어 > 알제리 다르자 (Darja)',
     substrates: '아랍어 + 아마지그(카빌) 기층 + 프랑스·오스만 튀르크어 차용',
     items: [
-      { word: 'دوك', meaningKo: '지금', meaningEn: 'right now', originTag: '알제리 고유 구어', originHex: '#B8F2E6', etymologyNote: 'ذا الوقت(이 시간)가 알제리식으로 날카롭게 축약된 부사(모로코 دابا와 대조)' },
-      { word: 'الكوشة', meaningKo: '빵집/화덕', meaningEn: 'bakery', originTag: '스페인·라틴 차용', originHex: '#FFDFBA', etymologyNote: '라틴어 coquere/안달루시아 스페인어에서 유래한 알제리·튀니지식 빵집' },
-      { word: 'واش', meaningKo: '무엇/어때', meaningEn: 'what/how', originTag: '알제리 고유 의문사', originHex: '#B8F2E6', etymologyNote: 'أي شيء(무슨 것)의 알제리 대표 축약형' },
-      { word: 'بزاف', meaningKo: '매우', meaningEn: 'very', originTag: '마그레브 고유어', originHex: '#B8F2E6', etymologyNote: '북아프리카 전역에서 쓰는 강조 부사' },
+      { word: 'دوكْ', meaningKo: '지금', meaningEn: 'right now', originTag: '알제리 고유 구어', originHex: '#B8F2E6', etymologyNote: 'ذا الوقت(이 시간)가 알제리식으로 날카롭게 축약된 부사(모로코 دابَا와 대조)' },
+      { word: 'الْكوشَة', meaningKo: '빵집/화덕', meaningEn: 'bakery', originTag: '스페인·라틴 차용', originHex: '#FFDFBA', etymologyNote: '라틴어 coquere/안달루시아 스페인어에서 유래한 알제리·튀니지식 빵집' },
+      { word: 'واشْ', meaningKo: '무엇/어때', meaningEn: 'what/how', originTag: '알제리 고유 의문사', originHex: '#B8F2E6', etymologyNote: 'أي شيء(무슨 것)의 알제리 대표 축약형' },
+      { word: 'بَزّافْ', meaningKo: '매우', meaningEn: 'very', originTag: '마그레브 고유어', originHex: '#B8F2E6', etymologyNote: '북아프리카 전역에서 쓰는 강조 부사' },
     ],
   },
   B13: {
@@ -194,13 +194,13 @@ export const BLOCK_ETYMOLOGY_DB: Record<string, BlockEtymologyProfile> = {
   },
   B15: {
     blockId: 'B15',
-    familyTree: '인도유럽어족 > 서게르만어군 > 영국 영어 (Received Pronunciation)',
+    familyTree: '인도유럽어족 > 서게르만어군 > 영국 상류층 영어 (Upper RP · Posh)',
     substrates: '앵글로색슨(고대영어) + 노르만 프랑스어 + 라틴어·고대노르드어',
     items: [
-      { word: 'lovely', meaningKo: '아주 좋은/맛있는', meaningEn: 'lovely', originTag: '고유 고대영어', originHex: '#E5D9F2', etymologyNote: '고대영어 luflīc에서 유래, 영국 구어에서 맛·분위기 칭찬에 빈용' },
+      { word: 'marvellous', meaningKo: '경이로운/훌륭한', meaningEn: 'marvellous', originTag: '노르만 프랑스어 · Posh', originHex: '#E5D9F2', etymologyNote: '고대프랑스어 merveillos(라틴 mirabilis)에서 온 영국 Upper RP 상징 칭찬어' },
+      { word: 'frightfully', meaningKo: '대단히/매우', meaningEn: 'frightfully', originTag: 'Upper RP 강조부사', originHex: '#E5D9F2', etymologyNote: '영국 상류층(Posh) 회화에서 very/really 대신 쓰는 격조 있는 강조 부사' },
+      { word: 'splendid', meaningKo: '멋진/훌륭한', meaningEn: 'splendid', originTag: '라틴어 차용 · Posh', originHex: '#F4C2C2', etymologyNote: '라틴어 splendidus(빛나는)에서 유래한 영국 정통 포쉬 형용사' },
       { word: 'kerb', meaningKo: '연석', meaningEn: 'curb', originTag: '노르만 프랑스어', originHex: '#C7CEEA', etymologyNote: '고대프랑스어 courbe(굽은 것) 유래, 영국은 도로 연석에 kerb 철자 구분' },
-      { word: 'bread', meaningKo: '빵', meaningEn: 'bread', originTag: '고유 고대영어', originHex: '#E5D9F2', etymologyNote: '고대영어 brēad(조각·빵)에서 직계 계승' },
-      { word: 'fresh', meaningKo: '신선한', meaningEn: 'fresh', originTag: '게르만+프랑스 합류', originHex: '#E5D9F2', etymologyNote: '고대영어 fersc와 고대프랑스어 freis가 결합해 형성' },
     ],
   },
   B16: {
@@ -293,14 +293,14 @@ export const BLOCK_ETYMOLOGY_DB: Record<string, BlockEtymologyProfile> = {
   },
   B24: {
     blockId: 'B24',
-    familyTree: '튀르크어족 > 카를루크어파 > 우즈벡어 (Oʻzbek tili)',
+    familyTree: '튀르크어족 > 카를루크어파 > 우즈벡어 (Ўзбек тили · 키릴 정서법)',
     substrates: '원시 튀르크어 + 페르시아(타지크)어 강한 층위 + 아랍어·러시아어 차용',
     items: [
-      { word: 'non', meaningKo: '빵', meaningEn: 'bread', originTag: '페르시아어 차용', originHex: '#FDE4CF', etymologyNote: '페르시아어 نان(nān)에서 유래한 중앙아시아 전역의 빵 명칭' },
-      { word: 'novvoyxona', meaningKo: '빵집', meaningEn: 'bakery', originTag: '페르시아어 복합', originHex: '#FDE4CF', etymologyNote: '페르시아어 nānvāy(제빵사) + xāna(집/방) 결합어' },
-      { word: 'hozir', meaningKo: '지금', meaningEn: 'now', originTag: '아랍어 차용', originHex: '#FFE5B4', etymologyNote: '아랍어 حاضِر(ḥāḍir, 현재의·참석한)에서 페르시아 경유 차용' },
-      { word: 'issiq', meaningKo: '따뜻한/뜨거운', meaningEn: 'warm/hot', originTag: '고유 튀르크어', originHex: '#D8F3DC', etymologyNote: '원시 튀르크어 *ïssïg에서 직계 계승된 고유 형용사' },
-      { word: 'ponchiklar', meaningKo: '도넛들', meaningEn: 'donuts', originTag: '러시아어+튀르크복수', originHex: '#D0C4FF', etymologyNote: '러시아어 пончик + 우즈벡 고유 복수 접미사 -lar 결합' },
+      { word: 'нон', meaningKo: '빵', meaningEn: 'bread', originTag: '페르시아어 차용', originHex: '#FDE4CF', etymologyNote: '페르시아어 نان(nān)에서 유래한 중앙아시아 전역의 빵 명칭' },
+      { word: 'новвойхона', meaningKo: '빵집', meaningEn: 'bakery', originTag: '페르시아어 복합', originHex: '#FDE4CF', etymologyNote: '페르시아어 nānvāy(제빵사) + xāna(집/방) 결합어' },
+      { word: 'ҳозир', meaningKo: '지금', meaningEn: 'now', originTag: '아랍어 차용', originHex: '#FFE5B4', etymologyNote: '아랍어 حاضِر(ḥāḍir, 현재의·참석한)에서 페르시아 경유 차용' },
+      { word: 'иссиқ', meaningKo: '따뜻한/뜨거운', meaningEn: 'warm/hot', originTag: '고유 튀르크어', originHex: '#D8F3DC', etymologyNote: '원시 튀르크어 *ïssïg에서 직계 계승된 고유 형용사' },
+      { word: 'пончиклар', meaningKo: '도넛들', meaningEn: 'donuts', originTag: '러시아어+튀르크복수', originHex: '#D0C4FF', etymologyNote: '러시아어 пончик + 우즈벡 고유 복수 접미사 -лар 결합' },
     ],
   },
   B25: {

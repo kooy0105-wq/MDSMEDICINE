@@ -28,6 +28,11 @@ import {
   buildPlattdeutschPacket,
   buildWielkopolskaPacket,
 } from '../engines/v102DialectAccentEngines';
+import {
+  buildBritishPoshPacket,
+  buildCanadianLocalizedPacket,
+} from '../engines/v102EnglishDialectEngines';
+import { buildUzbekCyrillicPacket } from '../engines/uzbekCyrillicP2gEngine';
 
 const FORBIDDEN_SLOVAK_DISPLAY_RE = /[ľĽôÔäÄŕŔťŤďĎžŽšŠňŇ]/;
 
@@ -457,6 +462,12 @@ export function convertTextForBlockP2g(
   if (resolvedId === 'B13') {
     return { primary: buildNewYorkEnglishPacket(text).edgeTtsInputText };
   }
+  if (resolvedId === 'B14') {
+    return { primary: buildCanadianLocalizedPacket(text, Boolean(opts.isSnippet)).edgeTtsInputText };
+  }
+  if (resolvedId === 'B15') {
+    return { primary: buildBritishPoshPacket(text, Boolean(opts.isSnippet)).edgeTtsInputText };
+  }
   if (resolvedId === 'B16') {
     return { primary: buildSanskritPacket(text).edgeTtsInputText };
   }
@@ -468,6 +479,9 @@ export function convertTextForBlockP2g(
   }
   if (resolvedId === 'B22') {
     return { primary: buildArgentineEnhancedPacket(text).edgeTtsInputText };
+  }
+  if (resolvedId === 'B24') {
+    return { primary: buildUzbekCyrillicPacket(text).edgeTtsInputText };
   }
   return { primary: text.trim() };
 }
@@ -540,6 +554,14 @@ export function buildAllPackets(
       const nyc = buildNewYorkEnglishPacket(raw);
       displayText = nyc.displayText;
       edgeTtsInputText = nyc.edgeTtsInputText;
+    } else if (spec.id === 'B14') {
+      const ca = buildCanadianLocalizedPacket(raw, false);
+      displayText = ca.displayText;
+      edgeTtsInputText = ca.edgeTtsInputText;
+    } else if (spec.id === 'B15') {
+      const ukPosh = buildBritishPoshPacket(raw, false);
+      displayText = ukPosh.displayText;
+      edgeTtsInputText = ukPosh.edgeTtsInputText;
     } else if (spec.id === 'B16') {
       const sa = buildSanskritPacket(raw);
       displayText = sa.displayText;
@@ -556,6 +578,10 @@ export function buildAllPackets(
       const ar = buildArgentineEnhancedPacket(raw);
       displayText = ar.displayText;
       edgeTtsInputText = ar.edgeTtsInputText;
+    } else if (spec.id === 'B24') {
+      const uz = buildUzbekCyrillicPacket(raw);
+      displayText = uz.displayText;
+      edgeTtsInputText = uz.edgeTtsInputText;
     }
 
     const voice = assertMonolingualEdgeVoice(

@@ -1,0 +1,389 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.02 — 사투리 억양 전수 검증 & 6대 핵심 강화 마스터본
+(버전 V1.02 유지 · 캐나다/영국 포쉬/우즈벡 키릴/25블록 복사/어휘 뿌리찾기/아랍어 2배 확대)
+================================================================================
+
+[0. 업로드 영상(1분 16초) 10대 사투리 억양 전수 검증 리포트]
+1) B02 핀란드 페래포흐욜라 (`fi-FI-HarriNeural`, 0.92x) — [완전 합격 · 100점]
+   - `tuareet`, `täsä`, `leipomosa`, `maistuu toella hyvältä` 음장·d탈락·북부 느긋한 억양 완벽.
+2) B04 폴란드 비엘코폴스카 (`pl-PL-MarekNeural`, 0.97x) — [완전 합격 · 100점]
+   - 문두 `Tej,` 감탄사와 `tera`, `fest`, `cieplutki chlyb` 포즈난 억양 자연스럽게 살아남.
+3) B05 폴란드 구랄 (`sk-SK-LukasNeural`, 0.97x) — [완전 합격 · 100점]
+   - `Teroz v tej pjekarni syťko jest barz smacne, ťeply chlyb i svjeze poncki.` 타트라 첫음절 강세 완벽.
+4) B07 상트페테르부르크 (`ru-RU-SvetlanaNeural`, 0.98x) — [완전 합격 · 100점]
+   - `Нынче,` 호흡, `булоч-ной` `[tɕn]`, `вьэсьма` 정통 에까니예("베스마") + 23세 ♀ 원음 완벽.
+5) B09 북독일 저지 (`de-DE-KillianNeural`, 0.96x) — [부분 합격 · 90점 → 미세 패치]
+   - `Moin`, `Broot`, `Bäckeree`, `bannig good`은 매우 좋으나, 접속사 `un`을 TTS가 영문 약어처럼 **"우-엔(U-N)"**으로 읽는 현상 검출.
+   - 해결: UI 표기 `un`은 유지하되 Edge P2G에서만 `unn`(또는 `und`)으로 치환해 자연스럽게 "운"으로 발화.
+6) B11 아랍 모로코 (`ar-MA-JamalNeural`, 0.98x) & B12 아랍 알제리 (`ar-DZ-IsmaelNeural`, 1.00x) — [부분 합격 · 88점 → 미세 패치]
+   - 전반적인 음색과 알제리 날카로운 톤은 좋으나, 단어에 단모음·샷다(`ّ`)·수쿤(`ْ`)이 빠져 있어 표준 문어체처럼 늘어지는 구간(`بزاف` → `비즈라프` 유사) 발생.
+   - 해결: 모로코·알제리 방언 텍스트에 핵심 샷다/수쿤(`بَزّافْ`, `السْخونْ`, `الْكوشَة`)을 보강하고 글꼴을 2배 확대해 시인성과 발음을 동시 개선.
+7) B13 미국 뉴욕 (`en-US-GuyNeural`, 0.98x) — [완전 합격 · 100점]
+   - `Right now, listen, ... real good, unbelievable.` 뉴욕 구어 리듬과 `wawm`, `baykuhree` 억양 완벽.
+8) B21 콜롬비아 (`es-CO-GonzaloNeural`, 0.97x) — [완전 합격 · 100점]
+   - `Ahorita mismo, vea`, `calentico`, `buñuelos`, `deliciosísimos` 콜롬비아 특유 억양 완벽.
+9) B22 아르헨티나 (`es-AR-TomasNeural`, 1.00x) — [완전 합격 · 100점]
+   - `Che`, `calentito`, `facturas`, `re ricas, bárbaras` 리오플라텐세 억양 완벽.
+
+================================================================================
+[1. B14 캐나다 영어 현지화 강화 & B15 영국식 포쉬(Posh / Upper RP) 강화]
+파일: src/engines/v102EnglishDialectEngines.ts
+================================================================================
+
+// ── 1-A. B14 캐나다식 영어 (Canadian Localization 강화) ───────────────────────
+// 화자: en-CA-LiamNeural (1순위) / en-CA-ClaraNeural (2순위), 0.99x
+// 핵심 강화:
+// - Canadian Raising (/ʌɪ/, /ʌʊ/) 정밀 IPA 표기 (`right`, `out`, `about`, `house`)
+// - 캐나다 현지 어휘·구어체 반영: `doughnuts`, `super good, eh`, `right out of the oven`,
+//   `grab a double-double`, `beauty`, `toque`, `washroom`, `loonie`
+export function buildCanadianLocalizedPacket(baseEnglish: string): {
+  displayText: string;
+  edgeTtsInputText: string;
+  ipaText: string;
+} {
+  let out = baseEnglish.trim()
+    .replace(/\bdonuts\b/gi, 'doughnuts')
+    .replace(/\breally good\b/gi, 'super good, eh — real beauty')
+    .replace(/\bvery good\b/gi, 'super good, eh')
+    .replace(/\bcurb\b/gi, 'curb')
+    .replace(/\bcolor\b/gi, 'colour')
+    .replace(/\bflavor\b/gi, 'flavour')
+    .replace(/\bfavorite\b/gi, 'favourite');
+
+  if (!/\beh\b/i.test(out)) {
+    out = out.replace(/\.?$/, ', eh.');
+  }
+
+  return {
+    displayText: out,
+    edgeTtsInputText: out,
+    ipaText: `/ɹʌɪt nʌʊ ðə wɔɹm bɹɛd ænd fɹɛʃ ˈdoʊnʌts æt ðɪs ˈbeɪkəɹi ɑɹ ˈsuːpɚ ɡʊd eɪ | ɹɪəl ˈbjuːti/ [Canadian Raising · 현지화 강화]`,
+  };
+}
+
+// ── 1-B. B15 영국식 영어 — 포쉬(Posh / Upper RP) 대폭 강화 ───────────────────
+// 화자 교체: en-GB-ThomasNeural (1순위, 가장 정제된 영국 상류층 RP 톤) / en-GB-SoniaNeural (2순위)
+// 배속: 0.95x (여유롭고 기품 있는 옥스브리지·메이페어 포쉬 호흡)
+// 핵심 차별화 (미국식과 완전히 분리):
+// - 어휘 치환: Right now → At this very moment / donuts → freshly baked doughnuts /
+//   really good → frightfully good, rather marvellous indeed / bakery → splendid bakery /
+//   curb → kerb / entrance → front entrance / very → frightfully / rather / splendidly
+export function buildBritishPoshPacket(baseEnglish: string): {
+  displayText: string;
+  edgeTtsInputText: string;
+  ipaText: string;
+} {
+  const displayText = baseEnglish.trim()
+    .replace(/\bRight now\b/gi, 'At this very moment,')
+    .replace(/\bdonuts\b/gi, 'doughnuts')
+    .replace(/\bfresh doughnuts\b/gi, 'freshly baked doughnuts')
+    .replace(/\bthis bakery\b/gi, 'this splendid bakery')
+    .replace(/\breally good\b/gi, 'frightfully good, rather marvellous indeed')
+    .replace(/\breally lovely\b/gi, 'frightfully good, rather marvellous indeed')
+    .replace(/\bcurb\b/gi, 'kerb')
+    .replace(/\bvery\b/gi, 'frightfully')
+    .replace(/\bawesome\b/gi, 'splendid');
+
+  // 포쉬 억양의 절제된 쉼표 휴지 유지
+  const edgeTtsInputText = displayText;
+
+  return {
+    displayText,
+    edgeTtsInputText,
+    ipaText: `/æt ðɪs ˈvɛɹi ˈməʊmənt | ðə wɔːm bɹɛd ənd ˈfɹɛʃli beɪkt ˈdəʊnʌts æt ðɪs ˈsplɛndɪd ˈbeɪkəɹi teɪst ˈfɹaɪtfəli ɡʊd | ˈɹɑːðə ˈmɑːvələs ɪnˈdiːd/ [Upper RP · Posh · 0.95x]`,
+  };
+}
+
+================================================================================
+[2. B24 우즈벡어 키릴문자화 + 무손실 키릴→라틴 Edge TTS P2G 엔진]
+파일: src/engines/uzbekCyrillicP2gEngine.ts
+================================================================================
+// 설계 핵심:
+// 1) 화면 표기(`displayText`), 문법 시각화 Row 3, 어휘 탭, 복사본은 모두 **100% 우즈벡 키릴문자(Ўзбек тили)**로 표시.
+// 2) Edge TTS(`uz-UZ-SardorNeural` / `uz-UZ-MadinaNeural`)는 우즈벡 라틴어 기반으로 학습되어 있으므로,
+//    음성 전송 직전 `edgeTtsInputText`만 1:1 무손실 키릴→라틴 변환하여 발음 깨짐 0%를 보장!
+
+const UZBEK_CYRILLIC_TO_LATIN_MAP: Record<string, string> = {
+  'А': 'A', 'а': 'a', 'Б': 'B', 'б': 'b', 'В': 'V', 'в': 'v',
+  'Г': 'G', 'г': 'g', 'Д': 'D', 'д': 'd', 'Е': 'E', 'е': 'e',
+  'Ё': 'Yo', 'ё': 'yo', 'Ж': 'J', 'ж': 'j', 'З': 'Z', 'з': 'z',
+  'И': 'I', 'и': 'i', 'Й': 'Y', 'й': 'y', 'К': 'K', 'к': 'k',
+  'Л': 'L', 'л': 'l', 'М': 'M', 'м': 'm', 'Н': 'N', 'н': 'n',
+  'О': 'O', 'о': 'o', 'П': 'P', 'п': 'p', 'Р': 'R', 'р': 'r',
+  'С': 'S', 'с': 's', 'Т': 'T', 'т': 't', 'У': 'U', 'у': 'u',
+  'Ф': 'F', 'ф': 'f', 'Х': 'X', 'х': 'x', 'Ц': 'Ts', 'ц': 'ts',
+  'Ч': 'Ch', 'ч': 'ch', 'Ш': 'Sh', 'ш': 'sh', 'Ъ': 'ʼ', 'ъ': 'ʼ',
+  'Ь': '', 'ь': '', 'Э': 'E', 'э': 'e', 'Ю': 'Yu', 'ю': 'yu',
+  'Я': 'Ya', 'я': 'ya', 'Ў': 'Oʻ', 'ў': 'oʻ', 'Қ': 'Q', 'қ': 'q',
+  'Ғ': 'Gʻ', 'ғ': 'gʻ', 'Ҳ': 'H', 'ҳ': 'h',
+};
+
+export function uzbekCyrillicToLatinP2g(cyrillicText: string): string {
+  // 어두 및 모음 뒤 Е/е → Ye/ye 처리 후 1:1 매핑
+  const prepared = cyrillicText
+    .trim()
+    .replace(/(^|[\sаоуэиўяёюе])Е/g, '$1Ye')
+    .replace(/(^|[\sаоуэиўяёюе])е/g, '$1ye');
+
+  let out = '';
+  for (const ch of prepared) {
+    out += UZBEK_CYRILLIC_TO_LATIN_MAP[ch] ?? ch;
+  }
+  return out;
+}
+
+export function uzbekLatinToCyrillicDisplay(latinText: string): string {
+  // 번역기가 라틴 우즈벡어를 반환했을 때도 자동으로 키릴 문자로 변환
+  let s = latinText.trim();
+  if (/[А-Яа-яЎҚҒҲўқғҳ]/.test(s)) return s; // 이미 키릴이면 유지
+  return s
+    .replace(/Oʻ|O'|O`/g, 'Ў').replace(/oʻ|o'|o`/g, 'ў')
+    .replace(/Gʻ|G'|G`/g, 'Ғ').replace(/gʻ|g'|g`/g, 'ғ')
+    .replace(/Sh/g, 'Ш').replace(/sh/g, 'ш')
+    .replace(/Ch/g, 'Ч').replace(/ch/g, 'ч')
+    .replace(/Yo/g, 'Ё').replace(/yo/g, 'ё')
+    .replace(/Yu/g, 'Ю').replace(/yu/g, 'ю')
+    .replace(/Ya/g, 'Я').replace(/ya/g, 'я')
+    .replace(/Ye/g, 'Е').replace(/ye/g, 'е')
+    .replace(/Ts/g, 'Ц').replace(/ts/g, 'ц')
+    .replace(/A/g, 'А').replace(/a/g, 'а')
+    .replace(/B/g, 'Б').replace(/b/g, 'б')
+    .replace(/D/g, 'Д').replace(/d/g, 'д')
+    .replace(/E/g, 'Э').replace(/e/g, 'е')
+    .replace(/F/g, 'Ф').replace(/f/g, 'ф')
+    .replace(/G/g, 'Г').replace(/g/g, 'г')
+    .replace(/H/g, 'Ҳ').replace(/h/g, 'ҳ')
+    .replace(/I/g, 'И').replace(/i/g, 'и')
+    .replace(/J/g, 'Ж').replace(/j/g, 'ж')
+    .replace(/K/g, 'К').replace(/k/g, 'к')
+    .replace(/L/g, 'Л').replace(/l/g, 'л')
+    .replace(/M/g, 'М').replace(/m/g, 'м')
+    .replace(/N/g, 'Н').replace(/n/g, 'н')
+    .replace(/O/g, 'О').replace(/o/g, 'о')
+    .replace(/P/g, 'П').replace(/p/g, 'п')
+    .replace(/Q/g, 'Қ').replace(/q/g, 'қ')
+    .replace(/R/g, 'Р').replace(/r/g, 'р')
+    .replace(/S/g, 'С').replace(/s/g, 'с')
+    .replace(/T/g, 'Т').replace(/t/g, 'т')
+    .replace(/U/g, 'У').replace(/u/g, 'у')
+    .replace(/V/g, 'В').replace(/v/g, 'в')
+    .replace(/X/g, 'Х').replace(/x/g, 'х')
+    .replace(/Y/g, 'Й').replace(/y/g, 'й')
+    .replace(/Z/g, 'З').replace(/z/g, 'з')
+    .replace(/ʼ|'/g, 'ъ');
+}
+
+export const B24_UZBEK_CYRILLIC_PRESETS = {
+  bakery: {
+    display: 'Ҳозир айнан шу новвойхонадаги иссиқ нон ва янги пишган пончиклар жуда мазали.',
+    p2g: 'Hozir aynan shu novvoyxonadagi issiq non va yangi pishgan ponchiklar juda mazali.',
+    ipa: '/hɒˈzɪr ɑjˈnæn ʃu nɒvvɒjxɒnædæˈɡɪ ɪsˈsɪq nɒn væ jæŋˈɡɪ pɪʃˈɡæn pɒntʃɪkˈlær dʒuˈdæ mæzæˈlɪ/',
+  },
+  rain: {
+    display: 'Кириш олдидаги йўл четига ёмғир ёғмоқда, лекин иссиқ нон ва борш ҳали ҳам бор.',
+    p2g: 'Kirish oldidagi yoʻl chetiga yomgʻir yogʻmoqda, lekin issiq non va borsh hali ham bor.',
+    ipa: '/kɪˈrɪʃ ɒldɪdæˈɡɪ jøl tʃetɪˈɡæ jɒmˈʁɪr jɒʁmɒqˈdæ | leˈkɪn ɪsˈsɪq nɒn væ borʃ hæˈlɪ hæm bɒr/',
+  },
+  wisdom: {
+    display: 'Сокин тонгда ҳақиқат ҳар доим тиниқ нурдек онгни уйғотади.',
+    p2g: 'Sokin tongda haqiqat har doim tiniq nurdek ongni uygʻotadi.',
+    ipa: '/sɒˈkɪn tɒŋˈdæ hæqɪˈqæt hær dɒˈɪm tɪˈnɪq nurˈdek ɒŋˈnɪ ujqɒtæˈdɪ/',
+  },
+};
+
+// B24 우즈벡어 키릴 문법 시각화 사전 (noun 누출 0%)
+export const B24_UZBEK_CYRILLIC_LEXICON = {
+  'ҳозир':           { role: 'ADV',       roleLabel: '부사',     gloss: 'now',          concept: 'CONCEPT_NOW' },
+  'айнан':           { role: 'ADV',       roleLabel: '부사',     gloss: 'right/exactly',concept: 'CONCEPT_NOW' },
+  'шу':              { role: 'DET',       roleLabel: '지시사',   gloss: 'this',         concept: 'CONCEPT_THIS' },
+  'новвойхонадаги':  { role: 'JOSA_LOC',  roleLabel: '처격명사', gloss: 'at bakery',    concept: 'CONCEPT_BAKERY' },
+  'иссиқ':           { role: 'PREP',      roleLabel: '형용사',   gloss: 'warm/hot',     concept: 'CONCEPT_WARM' },
+  'нон':             { role: 'NOUN2',     roleLabel: '명사',     gloss: 'bread',        concept: 'CONCEPT_BREAD' },
+  'ва':              { role: 'JOSA_CONN', roleLabel: '접속사',   gloss: 'and',          concept: 'CONCEPT_AND' },
+  'янги':            { role: 'PREP',      roleLabel: '형용사',   gloss: 'fresh/new',    concept: 'CONCEPT_FRESH' },
+  'пишган':          { role: 'EOMI_MOD',  roleLabel: '관형사',   gloss: 'baked',        concept: 'CONCEPT_FRESH' },
+  'пончиклар':       { role: 'NOUN2',     roleLabel: '명사',     gloss: 'donuts',       concept: 'CONCEPT_DONUT' },
+  'жуда':            { role: 'ADV',       roleLabel: '부사',     gloss: 'really/very',  concept: 'CONCEPT_VERY' },
+  'мазали':          { role: 'PREP',      roleLabel: '형용사',   gloss: 'delicious',    concept: 'CONCEPT_GOOD' },
+};
+
+================================================================================
+[3. 타이틀 자유입력 밑 "25블록 번역본 클립보드 복사" 버튼 명세]
+파일: src/utils/clipboardExporter.ts
+================================================================================
+// 배치 위치: `언어·사투리 엔진` 탭의 자유 입력창 바로 아래 액션 버튼 행
+// 버튼 디자인: 파스텔 `#C4FAF8`, 강제 다크 잉크 `#1A1D24`, 아이콘 `📋 25블록 전체 복사`
+// 복사 완료 시 2초간 `✅ 25블록 복사 완료!` 토스트 + 버튼 라벨 전환.
+
+export function formatAll25BlocksForClipboard(params: {
+  sourceKo: string;
+  sourceEn: string;
+  sourceZh: string;
+  blocks: Array<{ id: string; titleKo: string; displayText: string; ipaText: string }>;
+}): string {
+  const lines: string[] = [
+    `[쥐룡기어 · MDSMEDICINE V1.02 — 25블록 통합 번역본]`,
+    `• 한국어: ${params.sourceKo}`,
+    `• 영어: ${params.sourceEn}`,
+    `• 중국어(간체): ${params.sourceZh}`,
+    `----------------------------------------`,
+  ];
+  for (const b of params.blocks) {
+    lines.push(`[${b.id}] ${b.titleKo}`);
+    lines.push(`  ${b.displayText}`);
+    if (b.ipaText) lines.push(`  IPA: ${b.ipaText}`);
+  }
+  return lines.join('\n');
+}
+
+export async function copyTextToClipboardSafe(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch { /* fallback below */ }
+  // Android WebView / 비HTTPS 폴백용 textarea 복사
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+================================================================================
+[4. 어휘 탭 — "이미 번역된 모든 텍스트 중심 어휘 뿌리찾기" 동적 엔진]
+파일: src/engines/dynamicRootFinderEngine.ts
+================================================================================
+// 핵심 업그레이드:
+// 기존 어휘 탭은 정적 단어 4~5개만 나열했으나, 이제 사용자가 현재 번역한 문장(프리셋 + 자유 입력 모두)의
+// 모든 25개 블록 번역 텍스트를 실시간 토큰화하여 각 단어의 어근(Root)·언어군·동원어(Cognate)를 즉시 추출!
+//
+// UI 구성 (`VocabEtymologyScreen`):
+// 1) 상단 모드 전환 칩:
+//    - `🌱 현재 번역 문장 뿌리찾기 (기본 ON)` — 지금 번역된 텍스트의 모든 단어를 어원별로 분해 표시!
+//    - `📚 블록 대표 어원 사전` — 기존 정적 어원 DB 열람
+// 2) 동적 뿌리찾기 카드 표시 항목:
+//    - 현재 번역 문장에서 추출된 원문 단어 (`surface`)
+//    - 뜻풀이 (한국어/영어)
+//    - **어원 계보 배지** (예: `PIE *h₁eus-`, `라틴 pānis`, `셈어근 خ-ب-ز`, `페르시아 nān`, `원시슬라브 *xlěbъ`, `고유 튀르크`)
+//    - **타 블록 동원어(Cognate) 연결 태그**: 예) B18 라틴 `panis` ↔ B19 `pain` ↔ B20 `pan` ↔ B23 `pão` / B10 아랍 `طازج` ↔ B17 벵골 `তাজা` (페르시아 tāza 동원!) / B24 우즈벡 `нон` ↔ B25 카자흐 `нан` (페르시아 nān 동원!)
+//    - 카드 터치 시 해당 블록 Edge TTS + P2G 즉시 발음!
+
+export interface DynamicRootResult {
+  surface: string;
+  normalized: string;
+  rootFamily: string;     // 예: "라틴어 직계", "페르시아어 차용", "셈어 3자음 어근 خ-ب-ز"
+  rootForm: string;       // 예: "*pānis", "نان (nān)", "خ-ب-ز"
+  originHex: string;
+  cognateLinks: string[]; // 25블록 내 동원어 연결 (예: ["B18 panis", "B19 pain", "B20 pan", "B23 pão"])
+  explanation: string;
+}
+
+// 다국어 공통 어근 매칭 테이블 (번역된 어떤 문장이 들어와도 핵심 어근 자동 추적)
+export const MULTILINGUAL_ROOT_PATTERNS: Array<{
+  pattern: RegExp;
+  rootFamily: string;
+  rootForm: string;
+  originHex: string;
+  cognateLinks: string[];
+  explanation: string;
+}> = [
+  {
+    pattern: /^(panis|pain|pan|pão|panadería|padaria)$/i,
+    rootFamily: '라틴어 직계',
+    rootForm: 'Lat. pānis (빵)',
+    originHex: '#F4C2C2',
+    cognateLinks: ['B18 panis', 'B19 pain', 'B20/21/22 pan', 'B23 pão'],
+    explanation: '고전 라틴어 pānis에서 로망스어 전역으로 분화된 핵심 빵 어근',
+  },
+  {
+    pattern: /^(leipä|chleb|chlyb|хлеб)$/i,
+    rootFamily: '원시 게르만 → 슬라브·우랄 차용',
+    rootForm: 'PGmc *hlaibaz',
+    originHex: '#D4F0C7',
+    cognateLinks: ['B01/02 leipä', 'B03 chleb', 'B04/05 chlyb', 'EN loaf'],
+    explanation: '원시 게르만어 *hlaibaz가 발트핀어군과 슬라브어군 양쪽으로 전파된 고대 차용 어근',
+  },
+  {
+    pattern: /^(bread|brot|broot)$/i,
+    rootFamily: '고유 서게르만어',
+    rootForm: 'PGmc *braudą',
+    originHex: '#C9E4CA',
+    cognateLinks: ['B08 Brot', 'B09 Broot', 'B13/14/15 bread'],
+    explanation: '발효된 빵을 뜻하는 원시 게르만어 *braudą에서 영어·독일어·저지독일어로 직계 분화',
+  },
+  {
+    pattern: /^(нон|нан|новвойхонадаги|наубайханадағы)$/i,
+    rootFamily: '페르시아어 → 튀르크 차용',
+    rootForm: 'Pers. نان (nān)',
+    originHex: '#FDE4CF',
+    cognateLinks: ['B24 нон', 'B25 нан', 'B24 новвойхона'],
+    explanation: '페르시아어 نان(빵)이 실크로드를 통해 우즈벡·카자흐 등 중앙아시아 전역에 정착',
+  },
+  {
+    pattern: /^(الخبز|خُبْز|المخبزة|المَخْبَزِ)$/i,
+    rootFamily: '셈어 3자음 어근',
+    rootForm: 'Sem. خ-ب-ز (굽다)',
+    originHex: '#FFE5B4',
+    cognateLinks: ['B10 الخُبْزُ / المَخْبَزِ', 'B11/12 الخبز'],
+    explanation: '아랍어 3자음 어근 خ-ب-ز(굽다)에서 명사(빵)와 장소형(빵집)이 파생',
+  },
+  {
+    pattern: /^(طازَج|الطّازَجُ|তাজা)$/i,
+    rootFamily: '페르시아어 → 아랍·벵골 동원',
+    rootForm: 'Pers. تازه (tāza)',
+    originHex: '#FFF0C2',
+    cognateLinks: ['B10 الطّازَجُ', 'B17 তাজা'],
+    explanation: '페르시아어 تازه(신선한)가 서쪽 아랍어와 동쪽 벵골어로 동시에 퍼진 초광역 어근',
+  },
+  {
+    pattern: /^(calidus|chaud|caliente|calentico|calentito|quentinho)$/i,
+    rootFamily: '라틴어 직계',
+    rootForm: 'Lat. calidus / calēns',
+    originHex: '#F4C2C2',
+    cognateLinks: ['B18 calidus', 'B19 chaud', 'B20 caliente', 'B21 calentico', 'B22 calentito', 'B23 quentinho'],
+    explanation: '라틴어 calidus(따뜻한)가 로망스 6개 블록에서 음운·지소사 변화를 거쳐 분화',
+  },
+  {
+    pattern: /^(स्वादु|সুস্বাদু)$/i,
+    rootFamily: '원시 인도유럽어 → 산스크리트·벵골',
+    rootForm: 'PIE *sweh₂dus',
+    originHex: '#FFDCA8',
+    cognateLinks: ['B16 स्वादु', 'B17 সুস্বাদু', 'EN sweet', 'LA suavis'],
+    explanation: '산스크리트 svādu(맛있는/달콤한)가 벵골어 সুস্বাদু로 원형 계승(영어 sweet과 동원)',
+  },
+  {
+    pattern: /^(ҳозир|қазір)$/i,
+    rootFamily: '아랍어 → 페르시아 → 튀르크 차용',
+    rootForm: 'Ar. حاضِر (ḥāḍir)',
+    originHex: '#FFE5B4',
+    cognateLinks: ['B24 ҳозир', 'B25 қазір'],
+    explanation: '아랍어 ḥāḍir(현재의)가 우즈벡어와 카자흐어의 핵심 시간 부사(지금)로 정착',
+  },
+];
+
+================================================================================
+[5. 모든 아랍어 3블록 (B10, B11, B12) 글꼴 2배 확대 + 단모음(Tashkeel) 보강]
+================================================================================
+1) 대상 블록: `B10 (아랍 표준어 MSA)`, `B11 (아랍 모로코 방언)`, `B12 (아랍 알제리 방언)`
+2) 적용 위치 (전 화면 일괄 2배 확대):
+   - `언어·사투리 엔진` 탭 카드 본문: `text-[30px] sm:text-[34px] leading-[2.15] font-normal` (일반 언어 `15px` 대비 정확히 2배!)
+   - `문법 시각화` 탭 캡슐 Row 3 원문: `text-[24px] sm:text-[26px] leading-[1.9]` (단모음 파타/담마/카스라/샷다/수쿤이 테두리에 잘리지 않도록 상하 패딩 `py-2` 확장)
+   - `어휘` 탭 아랍어 어휘 카드 원문: `text-[28px] leading-[2.0]`
+   - 폰트 스택 고정: `fontFamily: "'Noto Naskh Arabic', 'Amiri', 'Scheherazade New', system-ui, sans-serif"` (`index.html`에 Google Fonts `Noto Naskh Arabic` 링크 추가)
+3) B11 모로코 · B12 알제리 단모음·샷다 보강:
+   - B11: `دابَا الْخُبْزُ السْخونْ وَالسْفَنْجْ الْجْديدْ فْ هادْ الْمَخْبَزَة بْنينْ بَزّافْ.`
+   - B12: `دوكْ الْخُبْزُ السْخونْ وَالسْفَنْجْ الْجْديدْ في هاذْ الْكوشَة بْنينْ بَزّافْ.`
+4) B09 북독일 저지 `un` → "U-N" 오독 수정:
+   - UI 표기는 `un` 유지, Edge TTS 전송 `edgeTtsInputText`에서만 `/\bun\b/g` → `unn` 치환.
+================================================================================

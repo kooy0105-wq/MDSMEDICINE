@@ -121,16 +121,32 @@ export const EN_TO_KO_LEXICON: Record<string, TierLexEntry> = {
   // Preset 1: Bakery
   right:     { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',   gloss: '바로',        conceptKey: 'CONCEPT_NOW' },
   now:       { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',   gloss: '지금',        conceptKey: 'CONCEPT_NOW' },
+  very:      { pos: POS_CATEGORIES.ADJ,  roleLabel: '강조어', gloss: '바로 이',     conceptKey: 'CONCEPT_NOW' },
+  moment:    { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '순간',        conceptKey: 'CONCEPT_NOW' },
   fresh:     { pos: POS_CATEGORIES.ADJ,  roleLabel: '형용사', gloss: '신선한',      conceptKey: 'CONCEPT_FRESH' },
+  freshly:   { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',   gloss: '갓',          conceptKey: 'CONCEPT_FRESH' },
+  baked:     { pos: POS_CATEGORIES.ADJ,  roleLabel: '분사',   gloss: '구운',        conceptKey: 'CONCEPT_FRESH' },
   donuts:    { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '도넛',        conceptKey: 'CONCEPT_DONUT' },
   doughnuts: { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '도넛',        conceptKey: 'CONCEPT_DONUT' },
   at:        { pos: POS_CATEGORIES.PREP, roleLabel: '전치사', gloss: '~에서',       conceptKey: 'CONCEPT_AT' },
   this:      { pos: POS_CATEGORIES.DET,  roleLabel: '지시사', gloss: '이',          conceptKey: 'CONCEPT_THIS' },
+  splendid:  { pos: POS_CATEGORIES.ADJ,  roleLabel: '형용사', gloss: '훌륭한',      conceptKey: 'CONCEPT_GOOD' },
   bakery:    { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '빵집',        conceptKey: 'CONCEPT_BAKERY' },
+  are:       { pos: POS_CATEGORIES.VERB, roleLabel: '동사',   gloss: '~이다',       conceptKey: 'CONCEPT_BE' },
   taste:     { pos: POS_CATEGORIES.VERB, roleLabel: '동사',   gloss: '맛이 나다',   conceptKey: 'CONCEPT_TASTE' },
   really:    { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',   gloss: '정말',        conceptKey: 'CONCEPT_VERY' },
+  super:     { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',   gloss: '엄청',        conceptKey: 'CONCEPT_VERY' },
+  frightfully: { pos: POS_CATEGORIES.ADV, roleLabel: '부사',  gloss: '대단히',      conceptKey: 'CONCEPT_VERY' },
+  rather:    { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',   gloss: '꽤/참으로',   conceptKey: 'CONCEPT_VERY' },
   good:      { pos: POS_CATEGORIES.ADJ,  roleLabel: '형용사', gloss: '맛있는',      conceptKey: 'CONCEPT_GOOD' },
   lovely:    { pos: POS_CATEGORIES.ADJ,  roleLabel: '형용사', gloss: '훌륭한',      conceptKey: 'CONCEPT_GOOD' },
+  marvellous: { pos: POS_CATEGORIES.ADJ, roleLabel: '형용사', gloss: '경이로운',    conceptKey: 'CONCEPT_GOOD' },
+  indeed:    { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',   gloss: '실로',        conceptKey: 'CONCEPT_VERY' },
+  real:      { pos: POS_CATEGORIES.ADJ,  roleLabel: '형용사', gloss: '진짜',        conceptKey: 'CONCEPT_VERY' },
+  beauty:    { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '최고/진품',   conceptKey: 'CONCEPT_GOOD' },
+  eh:        { pos: POS_CATEGORIES.FILLER, roleLabel: '추임새', gloss: '그렇지?',   conceptKey: 'CONCEPT_FILLER' },
+  colour:    { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '색깔',        conceptKey: 'CONCEPT_LIGHT' },
+  flavour:   { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '풍미',        conceptKey: 'CONCEPT_TASTE' },
 
   // Preset 3: Quiet morning wisdom
   in:        { pos: POS_CATEGORIES.PREP, roleLabel: '전치사', gloss: '~에/안에서',  conceptKey: 'CONCEPT_IN' },
@@ -861,7 +877,10 @@ function tokenizeTier(
   blockId: string,
   isRtl: boolean,
 ): GrammarTokenCapsule[] {
-  const words = text.trim().split(/\s+/).filter(Boolean);
+  const words = text
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w.length > 0 && normalizeToken(w).length > 0);
   return words.map((rawWord, idx) => {
     const cleanLower = normalizeToken(rawWord);
 

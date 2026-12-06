@@ -426,6 +426,49 @@ export const V102_MISSING_BLOCKS_LEXICON: Record<string, Record<string, BlockWor
     'kabi':           { posCode: 'PREP',   roleLabel: '후치사',   gloss: 'like',           concept: 'CONCEPT_LIKE' },
     'ongni':          { posCode: 'OBJ',    roleLabel: '대격명사', gloss: 'the mind',       concept: 'CONCEPT_MIND' },
     'uygʻotadi':      { posCode: 'VERB',   roleLabel: '동사',     gloss: 'awakens',        concept: 'CONCEPT_AWAKEN' },
+    // Preset 1 (Bakery) — Uzbek Cyrillic (Ўзбек тили)
+    'ҳозир':          { posCode: 'ADV',    roleLabel: '부사',     gloss: 'now',            concept: 'CONCEPT_NOW' },
+    'айнан':          { posCode: 'ADV',    roleLabel: '부사',     gloss: 'right/exactly',  concept: 'CONCEPT_NOW' },
+    'шу':             { posCode: 'DET',    roleLabel: '지시사',   gloss: 'this',           concept: 'CONCEPT_THIS' },
+    'новвойхонадаги': { posCode: 'JOSA',   roleLabel: '처격명사', gloss: 'at bakery',      concept: 'CONCEPT_BAKERY' },
+    'иссиқ':          { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'warm/hot',       concept: 'CONCEPT_WARM' },
+    'нон':            { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'bread',          concept: 'CONCEPT_BREAD' },
+    'ва':             { posCode: 'CONJ',   roleLabel: '접속사',   gloss: 'and',            concept: 'CONCEPT_AND' },
+    'янги':           { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'fresh',          concept: 'CONCEPT_FRESH' },
+    'пишган':         { posCode: 'EOMI',   roleLabel: '관형사',   gloss: 'baked',          concept: 'CONCEPT_FRESH' },
+    'пончиклар':      { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'donuts',         concept: 'CONCEPT_DONUT' },
+    'жуда':           { posCode: 'ADV',    roleLabel: '부사',     gloss: 'really/very',    concept: 'CONCEPT_VERY' },
+    'мазали':         { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'delicious',      concept: 'CONCEPT_GOOD' },
+    // Preset 2, 3, 4 — Uzbek Cyrillic
+    'кириш':          { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'entrance',       concept: 'CONCEPT_ENTRANCE' },
+    'олдидаги':       { posCode: 'PREP',   roleLabel: '처격수식', gloss: 'outside/front',  concept: 'CONCEPT_OUTSIDE' },
+    'йўл':            { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'road/sidewalk',  concept: 'CONCEPT_CURB' },
+    'четига':         { posCode: 'JOSA',   roleLabel: '여격명사', gloss: 'on curb/edge',   concept: 'CONCEPT_CURB' },
+    'ёмғир':          { posCode: 'SUBJ',   roleLabel: '주어',     gloss: 'rain',           concept: 'CONCEPT_RAIN' },
+    'ёғмоқда':        { posCode: 'VERB',   roleLabel: '동사',     gloss: 'is falling',     concept: 'CONCEPT_FALL' },
+    'лекин':          { posCode: 'CONJ',   roleLabel: '접속사',   gloss: 'yet/but',        concept: 'CONCEPT_YET' },
+    'борш':           { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'borscht',        concept: 'CONCEPT_BORSCHT' },
+    'ҳали':           { posCode: 'ADV',    roleLabel: '부사',     gloss: 'still',          concept: 'CONCEPT_STILL' },
+    'ҳам':            { posCode: 'ADV',    roleLabel: '보조사',   gloss: 'even/still',     concept: 'CONCEPT_STILL' },
+    'бор':            { posCode: 'VERB',   roleLabel: '동사',     gloss: 'remain/exist',   concept: 'CONCEPT_REMAIN' },
+    'сокин':          { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'quiet',          concept: 'CONCEPT_QUIET' },
+    'тонгда':         { posCode: 'JOSA',   roleLabel: '처격명사', gloss: 'in morning',     concept: 'CONCEPT_MORNING' },
+    'ҳақиқат':        { posCode: 'SUBJ',   roleLabel: '주어',     gloss: 'truth',          concept: 'CONCEPT_TRUTH' },
+    'ҳар':            { posCode: 'DET',    roleLabel: '관형사',   gloss: 'every',          concept: 'CONCEPT_ALWAYS' },
+    'доим':           { posCode: 'ADV',    roleLabel: '부사',     gloss: 'always',         concept: 'CONCEPT_ALWAYS' },
+    'тиниқ':          { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'clear',          concept: 'CONCEPT_LIGHT' },
+    'нурдек':         { posCode: 'PREP',   roleLabel: '비유격',   gloss: 'like light',     concept: 'CONCEPT_LIGHT' },
+    'онгни':          { posCode: 'OBJ',    roleLabel: '대격명사', gloss: 'the mind',       concept: 'CONCEPT_MIND' },
+    'уйғотади':       { posCode: 'VERB',   roleLabel: '동사',     gloss: 'awakens',        concept: 'CONCEPT_AWAKEN' },
+    'эртага':         { posCode: 'ADV',    roleLabel: '부사',     gloss: 'tomorrow',       concept: 'CONCEPT_TOMORROW' },
+    'эрталаб':        { posCode: 'ADV',    roleLabel: '부사',     gloss: 'morning',        concept: 'CONCEPT_MORNING' },
+    'дорихонада':     { posCode: 'JOSA',   roleLabel: '처격명사', gloss: 'at pharmacy',    concept: 'CONCEPT_PHARMACY' },
+    'жадвалимни':     { posCode: 'OBJ',    roleLabel: '대격명사', gloss: 'my schedule',    concept: 'CONCEPT_SCHEDULE' },
+    'текшираман':     { posCode: 'VERB',   roleLabel: '동사',     gloss: 'I check',        concept: 'CONCEPT_SCHEDULE' },
+    'лифтда':         { posCode: 'JOSA',   roleLabel: '처격명사', gloss: 'by elevator',    concept: 'CONCEPT_ELEVATOR' },
+    'квартирамга':    { posCode: 'JOSA',   roleLabel: '여격명사', gloss: 'to apartment',   concept: 'CONCEPT_APARTMENT' },
+    'чиқаман':        { posCode: 'VERB',   roleLabel: '동사',     gloss: 'I go up',        concept: 'CONCEPT_APARTMENT' },
+    // Latin fallbacks
     'ertaga':         { posCode: 'ADV',    roleLabel: '부사',     gloss: 'tomorrow',       concept: 'CONCEPT_TOMORROW' },
     'ertalab':        { posCode: 'ADV',    roleLabel: '부사',     gloss: 'morning',        concept: 'CONCEPT_MORNING' },
     'dorixonada':     { posCode: 'JOSA',   roleLabel: '처격명사', gloss: 'at pharmacy',    concept: 'CONCEPT_PHARMACY' },
@@ -448,5 +491,12 @@ export function lookupV102BlockLexicon(
   if (blockId === 'B04' && tokenIndex === 0 && cleanLower === 'tej') {
     return table['tej_init'];
   }
-  return table[cleanLower];
+  const direct = table[cleanLower];
+  if (direct) return direct;
+  // Strip Arabic Tashkeel (diacritics/Shadda/Sukun) so vocalized B11/B12 tokens resolve cleanly
+  const strippedArabic = cleanLower.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '');
+  if (strippedArabic !== cleanLower) {
+    return table[strippedArabic];
+  }
+  return undefined;
 }

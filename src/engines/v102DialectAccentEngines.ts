@@ -93,10 +93,12 @@ export function buildPlattdeutschPacket(standardGerman: string): V102DialectPack
     .replace(/\bsehr\s+gut\b/gi, (m) => preserveCase(m, 'bannig good'))
     .replace(unicodeWordRegex('Bäckerei'), (m) => preserveCase(m, 'Bäckeree'));
 
-  // sp/st 비구개음화 근사 유도 (Edge TTS 전송 전용)
+  // sp/st 비구개음화 근사 유도 + 'un' 영문 약어("U-N") 오독 방지용 'unn' 치환 (Edge TTS 전송 전용, UI 표기는 un 유지)
   const edgeTtsInputText = displayText
     .replace(/\bSt/g, 'S-t')
-    .replace(/\bSp/g, 'S-p');
+    .replace(/\bSp/g, 'S-p')
+    .replace(/\bun\b/g, 'unn')
+    .replace(/\bUn\b/g, 'Unn');
 
   return { displayText, edgeTtsInputText };
 }

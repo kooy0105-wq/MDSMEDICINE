@@ -57,6 +57,10 @@ import { GrammarCompareTab } from './tabs/GrammarCompareTab';
 import { ReviewHistoryTab } from './tabs/ReviewHistoryTab';
 import { EdgeExportTab } from './tabs/EdgeExportTab';
 import { VocabEtymologyScreen } from './screens/VocabEtymologyScreen';
+import {
+  copyTextToClipboardSafe,
+  formatAll25BlocksForClipboard,
+} from './utils/clipboardExporter';
 
 const HISTORY_KEY = 'mdsmedicine_review_history_v101';
 const FAVORITES_KEY = 'mdsmedicine_favorite_words_v101';
@@ -140,6 +144,7 @@ export default function App() {
   const [activeShadowChunk, setActiveShadowChunk] = useState<SemanticChunk | null>(null);
   const [statusNotice, setStatusNotice] = useState<string>('25블록 5×5 Edge TTS 준비 완료');
   const [bottomToast, setBottomToast] = useState<string | null>(null);
+  const [copiedAllBlocks, setCopiedAllBlocks] = useState<boolean>(false);
   const [showSpeedGapModal, setShowSpeedGapModal] = useState<boolean>(false);
 
   const [isExporting, setIsExporting] = useState<boolean>(false);
@@ -219,9 +224,12 @@ export default function App() {
     }
   }, [spbEkanyeEnabled]);
 
+  const copyTimerRef = useRef<number | null>(null);
+
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
       stopPolyglotTraining();
       for (const entry of audioCacheRef.current.values()) {
         URL.revokeObjectURL(entry.objectUrl);
@@ -783,6 +791,39 @@ export default function App() {
     setStatusNotice('로컬 MP3 오디오 캐시 비움');
   }, []);
 
+  const handleCopyAll25Blocks = useCallback(() => {
+    const formatted = formatAll25BlocksForClipboard({
+      sourceKo: currentBundle.koreanText,
+      sourceEn: currentBundle.englishUsText,
+      sourceZh: currentBundle.chineseSimplifiedText,
+      blocks: MDS_BLOCKS.map((spec) => {
+        const pkt = packets[spec.id];
+        return {
+          id: spec.id,
+          titleKo: `${spec.nameKo} (${spec.nativeSubtitle})`,
+          displayText: pkt?.displayText ?? currentBundle.rawBlockTexts[spec.id] ?? '',
+          ipaText: pkt?.ipaText ?? '',
+        };
+      }),
+    });
+
+    void copyTextToClipboardSafe(formatted).then((ok) => {
+      if (ok) {
+        setCopiedAllBlocks(true);
+        setStatusNotice('✅ 25블록 전체 번역본 및 IPA 클립보드 복사 완료!');
+        showBottomToast('✅ 25블록 복사 완료!');
+        if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = window.setTimeout(() => {
+          setCopiedAllBlocks(false);
+          copyTimerRef.current = null;
+        }, 2200);
+      } else {
+        setStatusNotice('클립보드 복사 실패 — 브라우저 권한을 확인하세요.');
+        showBottomToast('클립보드 복사에 실패했습니다.');
+      }
+    });
+  }, [currentBundle, packets, showBottomToast]);
+
   const convertChunkForBlockP2g = useCallback(
     (blockId: string, chunkDisplay: string): { primary: string; safeFallback?: string } =>
       convertTextForBlockP2g(blockId, chunkDisplay, {
@@ -1040,6 +1081,8 @@ export default function App() {
                 setSelectedBlockId(id);
                 setActiveTab('grammar_viz');
               }}
+              copiedAllBlocks={copiedAllBlocks}
+              onCopyAll25Blocks={handleCopyAll25Blocks}
             />
           )}
 
@@ -1086,6 +1129,8 @@ export default function App() {
           {activeTab === 'vocab_etymology' && (
             <VocabEtymologyScreen
               selectedBlockId={selectedBlockId}
+              currentBundle={currentBundle}
+              packets={packets}
               genders={genders}
               favoriteWords={favoriteWords}
               spbEraMode={spbEraMode}
@@ -1224,13 +1269,26 @@ export default function App() {
       </nav>
 
       {bottomToast && (
-        <div className="mds-bottom-toast" role="status" aria-live="polite">
-          <span>⚠️ {bottomToast}</span>
+        <div
+          className="mds-bottom-toast"
+          style={
+            bottomToast.startsWith('✅') || bottomToast.startsWith('📋')
+              ? { backgroundColor: '#C4FAF8' }
+              : undefined
+          }
+          role="status"
+          aria-live="polite"
+        >
+          <span>
+            {bottomToast.startsWith('✅') || bottomToast.startsWith('📋')
+              ? bottomToast
+              : `⚠️ ${bottomToast}`}
+          </span>
           <button
             type="button"
             className="mds-toast-close"
             onClick={() => setBottomToast(null)}
-            aria-label="오류 토스트 닫기"
+            aria-label="알림 토스트 닫기"
           >
             ✕
           </button>

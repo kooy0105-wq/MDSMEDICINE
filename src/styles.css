@@ -858,9 +858,18 @@ button {
 }
 
 .mds-block-display-text.rtl {
+  font-family: 'Noto Naskh Arabic', 'Amiri', 'Scheherazade New', system-ui, sans-serif;
   text-align: right;
-  font-size: 19px;
-  line-height: 1.75;
+  font-size: 30px;
+  line-height: 2.15;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+@media (min-width: 640px) {
+  .mds-block-display-text.rtl {
+    font-size: 34px;
+  }
 }
 
 .mds-ipa-line {
@@ -993,6 +1002,20 @@ button {
   font-weight: 900;
   padding: 6px 9px;
   text-align: center;
+}
+
+.mds-cap-row3.arabic-rtl {
+  font-family: 'Noto Naskh Arabic', 'Amiri', 'Scheherazade New', system-ui, sans-serif;
+  font-size: 24px;
+  line-height: 1.9;
+  font-weight: 500;
+  padding: 8px 6px;
+}
+
+@media (min-width: 640px) {
+  .mds-cap-row3.arabic-rtl {
+    font-size: 26px;
+  }
 }
 
 /* Simplified Chinese Edge TTS Bar attached to Tier 2 */
@@ -1542,6 +1565,14 @@ button {
   text-decoration: underline;
 }
 
+.mds-etym-word-btn.arabic-rtl {
+  font-family: 'Noto Naskh Arabic', 'Amiri', 'Scheherazade New', system-ui, sans-serif;
+  font-size: 28px;
+  line-height: 2.0;
+  font-weight: 500;
+  text-align: right;
+}
+
 .mds-etym-meaning {
   display: flex;
   align-items: baseline;
@@ -1569,6 +1600,72 @@ button {
   color: var(--mds-ink);
   opacity: 0.92;
 }
+
+/* Dynamic Translated Sentence Root Finder */
+.mds-root-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mds-root-sentence-box {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--mds-ink) 5%, var(--mds-surface));
+  border: 1px solid var(--mds-border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mds-root-sentence-text {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.55;
+  color: var(--mds-ink);
+  word-break: break-word;
+}
+
+.mds-root-sentence-text.arabic-rtl {
+  font-family: 'Noto Naskh Arabic', 'Amiri', 'Scheherazade New', system-ui, sans-serif;
+  font-size: 28px;
+  line-height: 2.05;
+  font-weight: 400;
+  text-align: right;
+}
+
+.mds-root-form-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, #fff3b0 42%, var(--mds-surface));
+  border: 1px solid color-mix(in srgb, #fff3b0 80%, rgba(26, 29, 36, 0.25));
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--mds-ink);
+  width: fit-content;
+}
+
+.mds-root-cognate-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.mds-root-cognate-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #e9f5ff;
+  color: #1a1d24;
+  border: 1px solid rgba(26, 29, 36, 0.16);
+  font-size: 11px;
+  font-weight: 800;
+}
+
 
 
 
