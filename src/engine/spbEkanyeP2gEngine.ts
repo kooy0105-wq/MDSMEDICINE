@@ -269,8 +269,9 @@ const AUTHENTIC_EKANYE_LEXICON: Array<[RegExp, (...args: string[]) => string, st
 function applySpbCadencePauses(text: string, eraMode: SpbEraMode): string {
   let out = text;
   if (eraMode === 'classic1920') {
-    out = out.replace(/^(Нынче|Сьэйчас|Сейчас|Тихим\s+утром|Встарь|Право)\s+(?![,.:;!?—])/iu, '$1, ');
+    out = out.replace(/^(Нынче|Сьэйчас|Сейчас|Тихим\s+утром|У\s+парадной|Встарь|Право)\s+(?![,.:;!?—])/iu, '$1, ');
     out = out.replace(/(?<!,)\s+(вьэсьма|весьма)\s+/iu, ', $1 ');
+    out = out.replace(/,\s+(но\s+)/iu, ' — $1');
   } else {
     // Modern SPb mode: restrained dash pause after булоч-ной / парадной to contrast with flat Moscow flow
     out = out.replace(/(булоч-ной|парадной)\s+(?=[А-ЯЁа-яё])/u, '$1 — ');
@@ -408,6 +409,7 @@ export function generateSpbEkanyeEdgeIpa(
 ): string {
   // Recover canonical Russian tokens while preserving breath pause markers (,|—) from cadenceP2gText
   const restored = (cadenceP2gText || displayText)
+    .replace(/йэшчё/gi, 'ещё')
     .replace(/шч/gi, 'щ')
     .replace(/дошть/gi, 'дождь')
     .replace(/дрож-жы/gi, 'дрожжи')

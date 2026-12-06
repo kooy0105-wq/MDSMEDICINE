@@ -293,9 +293,22 @@ function transliterateWordToSlovakP2g(word: string): string {
   return out;
 }
 
+export function patchGoralskiResidualSibilant(p2gText: string): string {
+  return p2gText
+    .replace(/ś(?=[bcdfghklmnprstwzłćńťďňšž])/g, 's')
+    .replace(/Ś(?=[bcdfghklmnprstwzłćńťďňšž])/g, 'S')
+    .replace(/ź(?=[bcdfghklmnprstwzłćńťďňšž])/g, 'z')
+    .replace(/Ź(?=[bcdfghklmnprstwzłćńťďňšž])/g, 'Z')
+    .replace(/ś/g, 's')
+    .replace(/Ś/g, 'S')
+    .replace(/ź/g, 'z')
+    .replace(/Ź/g, 'Z');
+}
+
 export function goralskiDisplayToSlovakP2g(displayText: string): string {
   if (!displayText.trim()) return '';
-  return displayText.replace(/\p{L}+/gu, (w) => transliterateWordToSlovakP2g(w));
+  const converted = displayText.replace(/\p{L}+/gu, (w) => transliterateWordToSlovakP2g(w));
+  return patchGoralskiResidualSibilant(converted);
 }
 
 // --- B4 Moscow Standard & B5 Saint Petersburg Authentic Ekan'ye Engine ---

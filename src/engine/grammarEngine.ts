@@ -15,7 +15,7 @@ export interface PosSpec {
 export const POS_CATEGORIES: Record<string, PosSpec> = {
   SUBJ: { code: 'SUBJ', labelKo: '주어', pastelHex: '#FFCCB6' },
   VERB: { code: 'VERB', labelKo: '동사', pastelHex: '#CDEAC0' },
-  OBJ: { code: 'OBJ', labelKo: '목적어', pastelHex: '#C5E4FF' },
+  OBJ: { code: 'OBJ', labelKo: '명사', pastelHex: '#C5E4FF' },
   IOBJ: { code: 'IOBJ', labelKo: '간접목적어', pastelHex: '#E3D0FF' },
   ADJ: { code: 'ADJ', labelKo: '형용사', pastelHex: '#FFE5B8' },
   ADV: { code: 'ADV', labelKo: '부사', pastelHex: '#B8F2E6' },
@@ -26,8 +26,8 @@ export const POS_CATEGORIES: Record<string, PosSpec> = {
   DET: { code: 'DET', labelKo: '관사/지시', pastelHex: '#EDE0D4' },
   NEG: { code: 'NEG', labelKo: '부정어', pastelHex: '#FFC2C7' },
   AUX: { code: 'AUX', labelKo: '조동사', pastelHex: '#CAF0F8' },
-  JOSA: { code: 'JOSA', labelKo: '조사/소사', pastelHex: '#F3D5F9' },
-  EOMI: { code: 'EOMI', labelKo: '어미/연결', pastelHex: '#D8F3DC' },
+  JOSA: { code: 'JOSA', labelKo: '부사격', pastelHex: '#F3D5F9' },
+  EOMI: { code: 'EOMI', labelKo: '연결어미', pastelHex: '#D8F3DC' },
 };
 
 export interface GrammarTokenCapsule {
@@ -72,8 +72,186 @@ export interface GrammarCompareCard {
   contrastBlockB: string;
 }
 
-// --- Full-Word Inflection Pivot Hints (B2/B3 Polish 7-case, B4/B5 Russian 6-case, B10 Sanskrit 8-case, B11 Latin 6-case) ---
+// ── GrammarVizZeroLeakGuard: blocks literal placeholders, ISO codes, dashes, and raw surface echoes ──
+export const FORBIDDEN_ROW2_PLACEHOLDERS =
+  /^(concept|핵심어|의미\(핵심\)|동작\/상태|실词\(핵심\)|实词\(핵심\)|unknown|none|n\/a|-|—|\s*|ar|pl|sk|fi|ru|de|en|ko|zh|us|gb|msa|sa|kn|la|it|fr|es|pt|kk)$/i;
 
+export function isLeakedRow2Gloss(gloss: string, surface: string): boolean {
+  const g = (gloss || '').trim();
+  const s = (surface || '').replace(/[\u2066-\u2069]/g, '').trim();
+  if (!g) return true;
+  if (FORBIDDEN_ROW2_PLACEHOLDERS.test(g)) return true;
+  if (g.toLowerCase() === s.toLowerCase() && !/^\d+$/.test(s)) return true;
+  return false;
+}
+
+// ── Tier-Specific Precision Dictionaries (Preset 1, 2, 3, 4 complete 1:1 semantic concept binding) ──
+interface TierLexEntry {
+  pos: PosSpec;
+  roleLabel?: string;
+  gloss: string;
+  conceptKey: string;
+}
+
+// (A) English Pivot -> Korean Gloss + Explicit Semantic Concept Key
+// Fixes "still" -> "아직/여전히" (ADV), never mis-matched to "고요한"
+export const EN_TO_KO_LEXICON: Record<string, TierLexEntry> = {
+  // Preset 2: Rain outside entrance
+  rain:      { pos: POS_CATEGORIES.SUBJ, roleLabel: '주어',   gloss: '비',          conceptKey: 'CONCEPT_RAIN' },
+  is:        { pos: POS_CATEGORIES.AUX,  roleLabel: '조동사', gloss: '~이다',       conceptKey: 'CONCEPT_BE' },
+  falling:   { pos: POS_CATEGORIES.VERB, roleLabel: '동사',   gloss: '내리고 있다', conceptKey: 'CONCEPT_FALL' },
+  on:        { pos: POS_CATEGORIES.PREP, roleLabel: '전치사', gloss: '~위에',       conceptKey: 'CONCEPT_ON' },
+  the:       { pos: POS_CATEGORIES.DET,  roleLabel: '관사',   gloss: '그',          conceptKey: 'CONCEPT_DET' },
+  curb:      { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '연석',        conceptKey: 'CONCEPT_CURB' },
+  kerb:      { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '연석',        conceptKey: 'CONCEPT_CURB' },
+  outside:   { pos: POS_CATEGORIES.PREP, roleLabel: '전치사', gloss: '바깥/앞',     conceptKey: 'CONCEPT_OUTSIDE' },
+  entrance:  { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '현관',        conceptKey: 'CONCEPT_ENTRANCE' },
+  yet:       { pos: POS_CATEGORIES.CONJ, roleLabel: '접속사', gloss: '하지만',      conceptKey: 'CONCEPT_YET' },
+  warm:      { pos: POS_CATEGORIES.ADJ,  roleLabel: '형용사', gloss: '따뜻한',      conceptKey: 'CONCEPT_WARM' },
+  bread:     { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '빵',          conceptKey: 'CONCEPT_BREAD' },
+  and:       { pos: POS_CATEGORIES.CONJ, roleLabel: '접속사', gloss: '그리고/와',   conceptKey: 'CONCEPT_AND' },
+  borscht:   { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '보르시치',    conceptKey: 'CONCEPT_BORSCHT' },
+  still:     { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',   gloss: '아직/여전히', conceptKey: 'CONCEPT_STILL' },
+  remain:    { pos: POS_CATEGORIES.VERB, roleLabel: '동사',   gloss: '남아 있다',   conceptKey: 'CONCEPT_REMAIN' },
+
+  // Preset 1: Bakery
+  right:     { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',   gloss: '바로',        conceptKey: 'CONCEPT_NOW' },
+  now:       { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',   gloss: '지금',        conceptKey: 'CONCEPT_NOW' },
+  fresh:     { pos: POS_CATEGORIES.ADJ,  roleLabel: '형용사', gloss: '신선한',      conceptKey: 'CONCEPT_FRESH' },
+  donuts:    { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '도넛',        conceptKey: 'CONCEPT_DONUT' },
+  doughnuts: { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '도넛',        conceptKey: 'CONCEPT_DONUT' },
+  at:        { pos: POS_CATEGORIES.PREP, roleLabel: '전치사', gloss: '~에서',       conceptKey: 'CONCEPT_AT' },
+  this:      { pos: POS_CATEGORIES.DET,  roleLabel: '지시사', gloss: '이',          conceptKey: 'CONCEPT_THIS' },
+  bakery:    { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '빵집',        conceptKey: 'CONCEPT_BAKERY' },
+  taste:     { pos: POS_CATEGORIES.VERB, roleLabel: '동사',   gloss: '맛이 나다',   conceptKey: 'CONCEPT_TASTE' },
+  really:    { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',   gloss: '정말',        conceptKey: 'CONCEPT_VERY' },
+  good:      { pos: POS_CATEGORIES.ADJ,  roleLabel: '형용사', gloss: '맛있는',      conceptKey: 'CONCEPT_GOOD' },
+  lovely:    { pos: POS_CATEGORIES.ADJ,  roleLabel: '형용사', gloss: '훌륭한',      conceptKey: 'CONCEPT_GOOD' },
+
+  // Preset 3: Quiet morning wisdom
+  in:        { pos: POS_CATEGORIES.PREP, roleLabel: '전치사', gloss: '~에/안에서',  conceptKey: 'CONCEPT_IN' },
+  quiet:     { pos: POS_CATEGORIES.ADJ,  roleLabel: '형용사', gloss: '고요한',      conceptKey: 'CONCEPT_QUIET' },
+  morning:   { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '아침',        conceptKey: 'CONCEPT_MORNING' },
+  truth:     { pos: POS_CATEGORIES.SUBJ, roleLabel: '주어',   gloss: '진실',        conceptKey: 'CONCEPT_TRUTH' },
+  always:    { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',   gloss: '언제나',      conceptKey: 'CONCEPT_ALWAYS' },
+  awakens:   { pos: POS_CATEGORIES.VERB, roleLabel: '동사',   gloss: '깨운다',      conceptKey: 'CONCEPT_AWAKEN' },
+  mind:      { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '마음',        conceptKey: 'CONCEPT_MIND' },
+  like:      { pos: POS_CATEGORIES.PREP, roleLabel: '전치사', gloss: '~처럼',       conceptKey: 'CONCEPT_LIKE' },
+  clear:     { pos: POS_CATEGORIES.ADJ,  roleLabel: '형용사', gloss: '맑은',        conceptKey: 'CONCEPT_LIGHT' },
+  light:     { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '빛',          conceptKey: 'CONCEPT_LIGHT' },
+
+  // Preset 4: Clinic schedule
+  tomorrow:  { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',   gloss: '내일',        conceptKey: 'CONCEPT_TOMORROW' },
+  i:         { pos: POS_CATEGORIES.PRON, roleLabel: '대명사', gloss: '나는',        conceptKey: 'CONCEPT_SELF' },
+  check:     { pos: POS_CATEGORIES.VERB, roleLabel: '동사',   gloss: '확인하다',    conceptKey: 'CONCEPT_SCHEDULE' },
+  my:        { pos: POS_CATEGORIES.DET,  roleLabel: '소유격', gloss: '나의',        conceptKey: 'CONCEPT_SELF' },
+  schedule:  { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '일정',        conceptKey: 'CONCEPT_SCHEDULE' },
+  pharmacy:  { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '약국',        conceptKey: 'CONCEPT_PHARMACY' },
+  chemist:   { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '약국(UK)',    conceptKey: 'CONCEPT_PHARMACY' },
+  take:      { pos: POS_CATEGORIES.VERB, roleLabel: '동사',   gloss: '타다',        conceptKey: 'CONCEPT_ELEVATOR' },
+  elevator:  { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '엘리베이터',  conceptKey: 'CONCEPT_ELEVATOR' },
+  lift:      { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '승강기(UK)',  conceptKey: 'CONCEPT_ELEVATOR' },
+  to:        { pos: POS_CATEGORIES.PREP, roleLabel: '전치사', gloss: '~로',         conceptKey: 'CONCEPT_TO' },
+  apartment: { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '아파트',      conceptKey: 'CONCEPT_APARTMENT' },
+  flat:      { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '플랫(UK)',    conceptKey: 'CONCEPT_APARTMENT' },
+};
+
+// (B) Korean Card -> Simplified Chinese (zh-CN) Gloss + Explicit Semantic Concept Key
+export const KO_TO_ZH_LEXICON: Record<string, TierLexEntry> = {
+  // Preset 2: Rain outside entrance (100% coverage)
+  '현관':       { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',     gloss: '玄关',       conceptKey: 'CONCEPT_ENTRANCE' },
+  '앞':         { pos: POS_CATEGORIES.PREP, roleLabel: '위치명사', gloss: '前面',       conceptKey: 'CONCEPT_OUTSIDE' },
+  '연석에':     { pos: POS_CATEGORIES.JOSA, roleLabel: '부사격',   gloss: '在路缘上',   conceptKey: 'CONCEPT_CURB' },
+  '비가':       { pos: POS_CATEGORIES.SUBJ, roleLabel: '주어',     gloss: '雨',         conceptKey: 'CONCEPT_RAIN' },
+  '내리고':     { pos: POS_CATEGORIES.VERB, roleLabel: '동사',     gloss: '下着',       conceptKey: 'CONCEPT_FALL' },
+  '있지만':     { pos: POS_CATEGORIES.EOMI, roleLabel: '연결어미', gloss: '但是',       conceptKey: 'CONCEPT_YET' },
+  '아직':       { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',     gloss: '仍然',       conceptKey: 'CONCEPT_STILL' },
+  '따뜻한':     { pos: POS_CATEGORIES.ADJ,  roleLabel: '관형사',   gloss: '温热的',     conceptKey: 'CONCEPT_WARM' },
+  '빵과':       { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사+접속', gloss: '面包和',    conceptKey: 'CONCEPT_BREAD' },
+  '보르시치가': { pos: POS_CATEGORIES.SUBJ, roleLabel: '주어',     gloss: '罗宋汤',     conceptKey: 'CONCEPT_BORSCHT' },
+  '남아':       { pos: POS_CATEGORIES.VERB, roleLabel: '동사',     gloss: '留着',       conceptKey: 'CONCEPT_REMAIN' },
+  '있습니다':   { pos: POS_CATEGORIES.VERB, roleLabel: '종결동사', gloss: '还有',       conceptKey: 'CONCEPT_REMAIN' },
+
+  // Preset 1: Bakery
+  '지금':       { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',     gloss: '现在',       conceptKey: 'CONCEPT_NOW' },
+  '이':         { pos: POS_CATEGORIES.DET,  roleLabel: '지시사',   gloss: '这家',       conceptKey: 'CONCEPT_THIS' },
+  '빵집에는':   { pos: POS_CATEGORIES.JOSA, roleLabel: '부사격',   gloss: '面包店里',   conceptKey: 'CONCEPT_BAKERY' },
+  '갓':         { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',     gloss: '刚刚',       conceptKey: 'CONCEPT_FRESH' },
+  '구운':       { pos: POS_CATEGORIES.ADJ,  roleLabel: '관형어',   gloss: '烤好的',     conceptKey: 'CONCEPT_FRESH' },
+  '도넛이':     { pos: POS_CATEGORIES.SUBJ, roleLabel: '주어',     gloss: '甜甜圈',     conceptKey: 'CONCEPT_DONUT' },
+  '정말':       { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',     gloss: '真的',       conceptKey: 'CONCEPT_VERY' },
+  '맛있습니다': { pos: POS_CATEGORIES.VERB, roleLabel: '서술어',   gloss: '非常好吃',   conceptKey: 'CONCEPT_GOOD' },
+
+  // Preset 3: Wisdom
+  '고요한':     { pos: POS_CATEGORIES.ADJ,  roleLabel: '관형사',   gloss: '宁静的',     conceptKey: 'CONCEPT_QUIET' },
+  '아침에':     { pos: POS_CATEGORIES.JOSA, roleLabel: '부사격',   gloss: '在早晨',     conceptKey: 'CONCEPT_MORNING' },
+  '진실은':     { pos: POS_CATEGORIES.SUBJ, roleLabel: '주어',     gloss: '真理',       conceptKey: 'CONCEPT_TRUTH' },
+  '언제나':     { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',     gloss: '总是',       conceptKey: 'CONCEPT_ALWAYS' },
+  '맑은':       { pos: POS_CATEGORIES.ADJ,  roleLabel: '관형사',   gloss: '清澈的',     conceptKey: 'CONCEPT_LIGHT' },
+  '빛처럼':     { pos: POS_CATEGORIES.PREP, roleLabel: '부사격',   gloss: '像光芒一样', conceptKey: 'CONCEPT_LIGHT' },
+  '마음을':     { pos: POS_CATEGORIES.OBJ,  roleLabel: '목적어',   gloss: '心灵',       conceptKey: 'CONCEPT_MIND' },
+  '깨웁니다':   { pos: POS_CATEGORIES.VERB, roleLabel: '동사',     gloss: '唤醒',       conceptKey: 'CONCEPT_AWAKEN' },
+
+  // Preset 4: Clinic schedule
+  '내일':       { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',     gloss: '明天',       conceptKey: 'CONCEPT_TOMORROW' },
+  '아침':       { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',     gloss: '早上',       conceptKey: 'CONCEPT_MORNING' },
+  '약국에서':   { pos: POS_CATEGORIES.JOSA, roleLabel: '부사격',   gloss: '在药店',     conceptKey: 'CONCEPT_PHARMACY' },
+  '처방':       { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',     gloss: '处方',       conceptKey: 'CONCEPT_SCHEDULE' },
+  '약을':       { pos: POS_CATEGORIES.OBJ,  roleLabel: '목적어',   gloss: '药',         conceptKey: 'CONCEPT_SCHEDULE' },
+  '받고':       { pos: POS_CATEGORIES.VERB, roleLabel: '동사',     gloss: '拿好并',     conceptKey: 'CONCEPT_SCHEDULE' },
+  '엘리베이터로': { pos: POS_CATEGORIES.JOSA, roleLabel: '부사격', gloss: '乘电梯',     conceptKey: 'CONCEPT_ELEVATOR' },
+  '아파트에':   { pos: POS_CATEGORIES.JOSA, roleLabel: '부사격',   gloss: '回公寓',     conceptKey: 'CONCEPT_APARTMENT' },
+  '올라갑니다': { pos: POS_CATEGORIES.VERB, roleLabel: '동사',     gloss: '上去',       conceptKey: 'CONCEPT_APARTMENT' },
+};
+
+// (C) B16 Kazakh -> English Pivot + Exact POS + Explicit Semantic Concept Key (100% coverage)
+export const KK_TO_EN_LEXICON: Record<string, TierLexEntry> = {
+  // Preset 2: Rain outside entrance (13 words 100% exact)
+  'кіреберіс':       { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',     gloss: 'entrance',      conceptKey: 'CONCEPT_ENTRANCE' },
+  'алдындағы':       { pos: POS_CATEGORIES.ADJ,  roleLabel: '형용사',   gloss: 'outside/front', conceptKey: 'CONCEPT_OUTSIDE' },
+  'жиектасқа':       { pos: POS_CATEGORIES.JOSA, roleLabel: '부사격',   gloss: 'on curb',       conceptKey: 'CONCEPT_CURB' },
+  'жаңбыр':          { pos: POS_CATEGORIES.SUBJ, roleLabel: '주어',     gloss: 'rain',          conceptKey: 'CONCEPT_RAIN' },
+  'жауып':           { pos: POS_CATEGORIES.VERB, roleLabel: '동사',     gloss: 'falling',       conceptKey: 'CONCEPT_FALL' },
+  'тұр':             { pos: POS_CATEGORIES.AUX,  roleLabel: '조동사',   gloss: 'is/keeps',      conceptKey: 'CONCEPT_BE' },
+  'бірақ':           { pos: POS_CATEGORIES.CONJ, roleLabel: '접속사',   gloss: 'yet/but',       conceptKey: 'CONCEPT_YET' },
+  'жылы':            { pos: POS_CATEGORIES.ADJ,  roleLabel: '형용사',   gloss: 'warm',          conceptKey: 'CONCEPT_WARM' },
+  'нан':             { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',     gloss: 'bread',         conceptKey: 'CONCEPT_BREAD' },
+  'мен':             { pos: POS_CATEGORIES.CONJ, roleLabel: '접속사',   gloss: 'and',           conceptKey: 'CONCEPT_AND' },
+  'борщ':            { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',     gloss: 'borscht',       conceptKey: 'CONCEPT_BORSCHT' },
+  'әлі':             { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',     gloss: 'still',         conceptKey: 'CONCEPT_STILL' },
+  'бар':             { pos: POS_CATEGORIES.VERB, roleLabel: '동사',     gloss: 'remain/exist',  conceptKey: 'CONCEPT_REMAIN' },
+
+  // Preset 1: Bakery
+  'дәл':             { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',     gloss: 'right',         conceptKey: 'CONCEPT_NOW' },
+  'қазір':           { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',     gloss: 'now',           conceptKey: 'CONCEPT_NOW' },
+  'осы':             { pos: POS_CATEGORIES.DET,  roleLabel: '지시사',   gloss: 'this',          conceptKey: 'CONCEPT_THIS' },
+  'наубайханадағы':  { pos: POS_CATEGORIES.JOSA, roleLabel: '처격명사', gloss: 'at bakery',     conceptKey: 'CONCEPT_BAKERY' },
+  'жаңа':            { pos: POS_CATEGORIES.ADJ,  roleLabel: '형용사',   gloss: 'fresh',         conceptKey: 'CONCEPT_FRESH' },
+  'піскен':          { pos: POS_CATEGORIES.ADJ,  roleLabel: '관형사',   gloss: 'baked',         conceptKey: 'CONCEPT_FRESH' },
+  'бауырсақтар':     { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',     gloss: 'donuts',        conceptKey: 'CONCEPT_DONUT' },
+  'өте':             { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',     gloss: 'really/very',   conceptKey: 'CONCEPT_VERY' },
+  'дәмді':           { pos: POS_CATEGORIES.ADJ,  roleLabel: '형용사',   gloss: 'delicious',     conceptKey: 'CONCEPT_GOOD' },
+
+  // Preset 3 & 4
+  'тыныш':           { pos: POS_CATEGORIES.ADJ,  roleLabel: '형용사',   gloss: 'quiet',         conceptKey: 'CONCEPT_QUIET' },
+  'таңда':           { pos: POS_CATEGORIES.JOSA, roleLabel: '처격',     gloss: 'in morning',    conceptKey: 'CONCEPT_MORNING' },
+  'шындық':          { pos: POS_CATEGORIES.SUBJ, roleLabel: '주어',     gloss: 'truth',         conceptKey: 'CONCEPT_TRUTH' },
+  'әрқашан':         { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',     gloss: 'always',        conceptKey: 'CONCEPT_ALWAYS' },
+  'мөлдір':          { pos: POS_CATEGORIES.ADJ,  roleLabel: '형용사',   gloss: 'clear',         conceptKey: 'CONCEPT_LIGHT' },
+  'нұрдай':          { pos: POS_CATEGORIES.PREP, roleLabel: '비유격',   gloss: 'like light',    conceptKey: 'CONCEPT_LIGHT' },
+  'сананы':          { pos: POS_CATEGORIES.OBJ,  roleLabel: '대격',     gloss: 'the mind',      conceptKey: 'CONCEPT_MIND' },
+  'оятады':          { pos: POS_CATEGORIES.VERB, roleLabel: '동사',     gloss: 'awakens',       conceptKey: 'CONCEPT_AWAKEN' },
+  'ертең':           { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',     gloss: 'tomorrow',      conceptKey: 'CONCEPT_TOMORROW' },
+  'таңертең':        { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',     gloss: 'morning',       conceptKey: 'CONCEPT_MORNING' },
+  'дәріханада':      { pos: POS_CATEGORIES.JOSA, roleLabel: '처격',     gloss: 'at pharmacy',   conceptKey: 'CONCEPT_PHARMACY' },
+  'кестемді':        { pos: POS_CATEGORIES.OBJ,  roleLabel: '대격',     gloss: 'my schedule',   conceptKey: 'CONCEPT_SCHEDULE' },
+  'тексеріп':        { pos: POS_CATEGORIES.VERB, roleLabel: '동사',     gloss: 'checking',      conceptKey: 'CONCEPT_SCHEDULE' },
+  'лифтпен':         { pos: POS_CATEGORIES.JOSA, roleLabel: '조격',     gloss: 'by elevator',   conceptKey: 'CONCEPT_ELEVATOR' },
+  'пәтеріме':        { pos: POS_CATEGORIES.JOSA, roleLabel: '여격',     gloss: 'to apartment',  conceptKey: 'CONCEPT_APARTMENT' },
+  'көтерілемін':     { pos: POS_CATEGORIES.VERB, roleLabel: '동사',     gloss: 'go up',         conceptKey: 'CONCEPT_APARTMENT' },
+};
+
+// --- Full-Word Inflection Pivot Hints (B2/B3 Polish 7-case, B4/B5 Russian 6-case, B10 Sanskrit 8-case, B11 Latin 6-case) ---
 const POLISH_CASE_HINTS: Record<string, [string, string]> = {
   piekarni: ['LOC(전치격)', 'at bakery'],
   górach: ['LOC(전치격)', 'in mountains'],
@@ -86,6 +264,9 @@ const POLISH_CASE_HINTS: Record<string, [string, string]> = {
   światło: ['NOM(주격)', 'light'],
   domu: ['GEN(생격)', 'to home'],
   mieszkania: ['GEN(생격)', 'to apartment'],
+  wejściem: ['INS(조격)', 'entrance'],
+  krawężnik: ['ACC(대격)', 'curb'],
+  krawenznik: ['ACC(구랄)', 'curb'],
 };
 
 const RUSSIAN_CASE_HINTS: Record<string, [string, string]> = {
@@ -95,20 +276,30 @@ const RUSSIAN_CASE_HINTS: Record<string, [string, string]> = {
   квартиру: ['ACC(대격)', 'to apartment'],
   утром: ['INS(조격)', 'in morning'],
   разум: ['ACC(대격)', 'the mind'],
-  подъезда: ['GEN(생격)', 'of entrance'],
-  парадной: ['GEN(SPb 생격)', 'of entrance'],
-  парадная: ['NOM(SPb 주격)', 'entrance hall'],
+  подъезда: ['GEN(생격)', 'entrance'],
+  парадной: ['GEN(SPb 생격)', 'entrance'],
+  парадная: ['NOM(SPb 주격)', 'entrance'],
+  поребрик: ['ACC(SPb 대격)', 'curb'],
+  бордюр: ['ACC(대격)', 'curb'],
 };
 
 const SANSKRIT_8CASE_HINTS: Record<string, [string, string]> = {
   'अस्मिन्': ['LOC(처격·지시)', 'in this'],
-  'आपणे': ['LOC(처격 7격)', 'at bakery/shop'],
+  'आपणे': ['LOC(처격 7격)', 'at bakery'],
+  'उष्णा': ['NOM(주격·여성)', 'warm'],
   'उष्णं': ['NOM(주격·중성)', 'warm'],
   'रोटिका': ['NOM(주격·여성)', 'bread'],
   'नवं': ['NOM(주격·중성)', 'fresh'],
-  'मोदकं': ['NOM(주격·중성)', 'sweet/donut'],
+  'मोदकं': ['NOM(주격·중성)', 'donut/sweet'],
   'स्वादु': ['NOM(서술형용)', 'delicious'],
-  'अस्ति': ['VERB(3인칭단수)', 'is / tastes'],
+  'अस्ति': ['VERB(3인칭단수)', 'is / remains'],
+  'द्वारस्य': ['GEN(속격 6격)', 'of entrance'],
+  'पुरतः': ['ADV(위치부사)', 'outside/front'],
+  'वृष्टिः': ['NOM(주격 1격)', 'rain'],
+  'पतति': ['VERB(3인칭단수)', 'falls'],
+  'तथापि': ['CONJ(역접)', 'yet / still'],
+  'अद्यापि': ['ADV(시간부사)', 'still'],
+  'अवशिष्टा': ['NOM(완료분사)', 'remaining'],
   'शान्ते': ['LOC(처격 7격)', 'in quiet'],
   'प्रभाते': ['LOC(처격 7격)', 'in morning'],
   'सत्यं': ['NOM(주격 1격)', 'truth'],
@@ -125,10 +316,19 @@ const LATIN_6CASE_HINTS: Record<string, [string, string]> = {
   hoc: ['ABL(지시탈격)', 'in this'],
   panis: ['NOM(주격 1격)', 'bread'],
   calidus: ['NOM(주격·남성)', 'warm'],
+  calidum: ['NOM(주격·중성)', 'warm'],
   crustula: ['NOM(복수중성)', 'donuts/pastries'],
   recentia: ['NOM(복수중성)', 'fresh'],
   dulcia: ['NOM(서술복수)', 'delicious/sweet'],
   sunt: ['VERB(3인칭복수)', 'are'],
+  pluvia: ['NOM(주격 1격)', 'rain'],
+  ante: ['PREP(전치사)', 'outside/before'],
+  ianuam: ['ACC(대격 4격)', 'entrance'],
+  cadit: ['VERB(3인칭단수)', 'falls'],
+  sed: ['CONJ(접속사)', 'yet/but'],
+  adhuc: ['ADV(부사)', 'still'],
+  ius: ['NOM(주격 1격)', 'borscht/broth'],
+  manent: ['VERB(3인칭복수)', 'remain'],
   mane: ['ABL(시간탈격)', 'in morning'],
   tranquillo: ['ABL(탈격 6격)', 'quiet'],
   veritas: ['NOM(주격 1격)', 'truth'],
@@ -142,8 +342,7 @@ const LATIN_6CASE_HINTS: Record<string, [string, string]> = {
 };
 
 function analyzeInflectedFullWord(blockId: string, fullWord: string): [string, string] | null {
-  const clean = fullWord
-    .replace(/^[\s.,!?;:()"'،؟।॥]+|[\s.,!?;:()"'،؟।॥]+$/g, '');
+  const clean = fullWord.replace(/^[\s.,!?;:()"'،؟।॥]+|[\s.,!?;:()"'،؟।॥]+$/g, '');
   const lower = clean.toLowerCase();
   if (blockId === 'B2' || blockId === 'B3') return POLISH_CASE_HINTS[lower] ?? null;
   if (blockId === 'B4' || blockId === 'B5') return RUSSIAN_CASE_HINTS[lower] ?? null;
@@ -152,7 +351,7 @@ function analyzeInflectedFullWord(blockId: string, fullWord: string): [string, s
   return null;
 }
 
-interface LexEntry {
+interface CrossBlockLexEntry {
   conceptKey: string;
   pos: PosSpec;
   koGloss: string;
@@ -161,23 +360,157 @@ interface LexEntry {
   triggers: string[];
 }
 
-const LEXICON: LexEntry[] = [
+// Unified 16-Block Multilingual Semantic Concept Lexicon (explicit CONCEPT_* keys)
+const LEXICON: CrossBlockLexEntry[] = [
+  // ── Preset 2 Core Concepts (12 explicit semantic keys) ──
   {
-    conceptKey: 'TIME_NOW',
+    conceptKey: 'CONCEPT_ENTRANCE',
+    pos: POS_CATEGORIES.OBJ,
+    koGloss: '현관',
+    zhGloss: '玄关',
+    enPivot: 'entrance',
+    triggers: [
+      'entrance', '현관', 'sisäänkäynnin', 'wejściem', 'подъезда', 'парадной', 'eingang',
+      'المَدْخَلِ', 'الْمَدْخَلِ', 'द्वारस्य', 'ianuam', 'l’entrée', 'entrée', 'entrada', 'кіреберіс',
+    ],
+  },
+  {
+    conceptKey: 'CONCEPT_OUTSIDE',
+    pos: POS_CATEGORIES.PREP,
+    koGloss: '바깥/앞',
+    zhGloss: '前面',
+    enPivot: 'outside/front',
+    triggers: [
+      'outside', '앞', 'edessä', 'przed', 'у', 'am', 'أَمامَ', 'أَمَامَ',
+      'पुरतः', 'ante', 'devant', 'frente', 'алдындағы',
+    ],
+  },
+  {
+    conceptKey: 'CONCEPT_CURB',
+    pos: POS_CATEGORIES.OBJ,
+    koGloss: '연석',
+    zhGloss: '在路缘上',
+    enPivot: 'curb',
+    triggers: [
+      'curb', 'kerb', '연석에', 'reunakivelle', 'krawężnik', 'krawenznik', 'бордюр', 'поребрик',
+      'bordstein', 'الرَّصيفِ', 'الرَّصِيفِ', 'trottoir', 'bordillo', 'cordón', 'calçada', 'жиектасқа',
+    ],
+  },
+  {
+    conceptKey: 'CONCEPT_RAIN',
+    pos: POS_CATEGORIES.SUBJ,
+    koGloss: '비',
+    zhGloss: '雨',
+    enPivot: 'rain',
+    triggers: [
+      'rain', '비가', 'vettä', 'deszcz', 'desc', 'дождь', 'regen',
+      'المَطَرُ', 'वृष्टिः', 'pluvia', 'pluie', 'жаңбыр',
+    ],
+  },
+  {
+    conceptKey: 'CONCEPT_FALL',
+    pos: POS_CATEGORIES.VERB,
+    koGloss: '내리고 있다',
+    zhGloss: '下着',
+    enPivot: 'falling',
+    triggers: [
+      'falling', '내리고', 'sataa', 'pada', 'pado', 'идёт', 'fällt',
+      'يَنْزِلُ', 'पतति', 'cadit', 'tombe', 'lloviendo', 'chovendo', 'жауып',
+    ],
+  },
+  {
+    conceptKey: 'CONCEPT_YET',
+    pos: POS_CATEGORIES.CONJ,
+    koGloss: '하지만',
+    zhGloss: '但是',
+    enPivot: 'yet/but',
+    triggers: [
+      'yet', '있지만', 'mutta', 'ale', 'но', 'aber', 'وَلَكِنْ', 'तथापि',
+      'sed', 'mais', 'pero', 'mas', 'бірақ',
+    ],
+  },
+  {
+    conceptKey: 'CONCEPT_STILL',
     pos: POS_CATEGORIES.ADV,
-    koGloss: '지금/현재',
+    koGloss: '아직/여전히',
+    zhGloss: '仍然',
+    enPivot: 'still',
+    triggers: [
+      'still', '아직', 'vielä', 'wciąż', 'jeszcze', 'jesce', 'ещё', 'noch',
+      'يَزالُ', 'अद्यापि', 'adhuc', 'encore', 'aún', 'todavía', 'ainda', 'әлі',
+    ],
+  },
+  {
+    conceptKey: 'CONCEPT_WARM',
+    pos: POS_CATEGORIES.ADJ,
+    koGloss: '따뜻한',
+    zhGloss: '温热的',
+    enPivot: 'warm',
+    triggers: [
+      'warm', '따뜻한', 'lämmin', 'lämmintä', 'ciepły', 'тёплый', 'тёплая', 'warme', 'warmes',
+      'الدّافِئُ', 'الدَّافِئُ', 'دافِئٌ', 'उष्णा', 'उष्णं', 'calidus', 'calidum',
+      'chaud', 'caliente', 'calentito', 'quentinho', 'жылы',
+    ],
+  },
+  {
+    conceptKey: 'CONCEPT_BREAD',
+    pos: POS_CATEGORIES.OBJ,
+    koGloss: '빵',
+    zhGloss: '面包',
+    enPivot: 'bread',
+    triggers: [
+      'bread', '빵과', '빵', 'leipä', 'leipää', 'chleb', 'chlyb', 'батон', 'булка', 'brot',
+      'الخُبْزُ', 'الْخُبْزُ', 'خُبْزٌ', 'रोटिका', 'panis', 'pain', 'pan', 'pão', 'нан',
+    ],
+  },
+  {
+    conceptKey: 'CONCEPT_AND',
+    pos: POS_CATEGORIES.CONJ,
+    koGloss: '그리고/와',
+    zhGloss: '和',
+    enPivot: 'and',
+    triggers: ['and', 'ja', 'i', 'и', 'und', 'و', 'च', 'et', 'y', 'e', 'мен'],
+  },
+  {
+    conceptKey: 'CONCEPT_BORSCHT',
+    pos: POS_CATEGORIES.OBJ,
+    koGloss: '보르시치',
+    zhGloss: '罗宋汤',
+    enPivot: 'borscht',
+    triggers: [
+      'borscht', '보르시치가', 'borssia', 'barszcz', 'barsc', 'борщ',
+      'borschtsch', 'ius', 'bortsch', 'borsch',
+    ],
+  },
+  {
+    conceptKey: 'CONCEPT_REMAIN',
+    pos: POS_CATEGORIES.VERB,
+    koGloss: '남아 있다',
+    zhGloss: '还有',
+    enPivot: 'remain',
+    triggers: [
+      'remain', '남아', '있습니다', 'jäljellä', 'został', 'остались', 'gibt',
+      'هُناكَ', 'अवशिष्टा', 'manent', 'reste', 'quedan', 'há', 'бар',
+    ],
+  },
+
+  // ── Preset 1, 3, 4 Core Concepts ──
+  {
+    conceptKey: 'CONCEPT_NOW',
+    pos: POS_CATEGORIES.ADV,
+    koGloss: '지금',
     zhGloss: '现在',
     enPivot: 'right now',
     triggers: [
-      'now', 'right', '지금', 'juuri', 'nyt', 'teraz', 'teroz', 'сейчас', 'gerade', 'jetzt',
+      'now', 'right', '지금', 'juuri', 'nyt', 'teraz', 'teroz', 'сейчас', 'нынче', 'gerade', 'jetzt',
       'الآنَ', 'الْآنَ', 'الآن', 'अधुना', 'nunc', 'moment', 'ahora', 'mismo', 'agora', 'mesmo', 'дәл', 'қазір',
     ],
   },
   {
-    conceptKey: 'LOC_BAKERY',
+    conceptKey: 'CONCEPT_BAKERY',
     pos: POS_CATEGORIES.OBJ,
-    koGloss: '빵집에서',
-    zhGloss: '面包店',
+    koGloss: '빵집',
+    zhGloss: '面包店里',
     enPivot: 'at bakery',
     triggers: [
       'bakery', '빵집에는', '빵집의', '빵집', 'leipomossa', 'leipomon', 'piekarni', 'булочной',
@@ -185,31 +518,9 @@ const LEXICON: LexEntry[] = [
     ],
   },
   {
-    conceptKey: 'ADJ_WARM',
+    conceptKey: 'CONCEPT_FRESH',
     pos: POS_CATEGORIES.ADJ,
-    koGloss: '따뜻한',
-    zhGloss: '温热的',
-    enPivot: 'warm',
-    triggers: [
-      'warm', '따뜻한', 'lämmin', 'ciepły', 'тёплый', 'тёплая', 'warme', 'الدّافِئُ', 'الدَّافِئُ',
-      'उष्णं', 'calidus', 'chaud', 'caliente', 'calentito', 'quentinho', 'жылы',
-    ],
-  },
-  {
-    conceptKey: 'NOUN_BREAD',
-    pos: POS_CATEGORIES.SUBJ,
-    koGloss: '빵',
-    zhGloss: '面包',
-    enPivot: 'bread',
-    triggers: [
-      'bread', '빵과', '빵', 'leipä', 'chleb', 'chlyb', 'батон', 'булка', 'brot', 'الخُبْزُ', 'الْخُبْزُ',
-      'रोटिका', 'panis', 'pain', 'pan', 'pão', 'нан',
-    ],
-  },
-  {
-    conceptKey: 'ADJ_FRESH',
-    pos: POS_CATEGORIES.ADJ,
-    koGloss: '신선한/갓 구운',
+    koGloss: '신선한',
     zhGloss: '新鲜的',
     enPivot: 'fresh',
     triggers: [
@@ -218,9 +529,9 @@ const LEXICON: LexEntry[] = [
     ],
   },
   {
-    conceptKey: 'NOUN_DONUT',
-    pos: POS_CATEGORIES.SUBJ,
-    koGloss: '도넛/페이스트리',
+    conceptKey: 'CONCEPT_DONUT',
+    pos: POS_CATEGORIES.OBJ,
+    koGloss: '도넛',
     zhGloss: '甜甜圈',
     enPivot: 'donuts',
     triggers: [
@@ -229,30 +540,40 @@ const LEXICON: LexEntry[] = [
     ],
   },
   {
-    conceptKey: 'VERB_TASTE',
+    conceptKey: 'CONCEPT_TASTE',
     pos: POS_CATEGORIES.VERB,
-    koGloss: '맛있다',
+    koGloss: '맛이 나다',
     zhGloss: '美味',
     enPivot: 'taste good',
     triggers: [
-      'taste', 'good', 'lovely', 'delicious', '맛있습니다', 'maistuvat', 'hyviltä', 'smaczne', 'smacne',
-      'pyszne', 'pysne', 'вкусные', 'schmecken', 'gut', 'lecker', 'لَذيذٌ', 'لَذِيذٌ', 'स्वादु', 'dulcia',
+      'taste', 'maistuvat', 'schmecken',
+    ],
+  },
+  {
+    conceptKey: 'CONCEPT_GOOD',
+    pos: POS_CATEGORIES.ADJ,
+    koGloss: '맛있는',
+    zhGloss: '非常好吃',
+    enPivot: 'delicious',
+    triggers: [
+      'good', 'lovely', 'delicious', '맛있습니다', 'hyviltä', 'smaczne', 'smacne',
+      'pyszne', 'pysne', 'вкусные', 'gut', 'lecker', 'لَذيذٌ', 'لَذِيذٌ', 'स्वादु', 'dulcia',
       'délicieux', 'buenísimas', 'riquísimas', 'deliciosos', 'дәмді',
     ],
   },
   {
-    conceptKey: 'ADV_VERY',
+    conceptKey: 'CONCEPT_VERY',
     pos: POS_CATEGORIES.ADV,
     koGloss: '정말/매우',
     zhGloss: '非常',
-    enPivot: 'really / very',
+    enPivot: 'really/very',
     triggers: [
-      'really', 'very', '정말', 'todella', 'bardzo', 'barz', 'очень', 'sehr', 'wirklich', 'جِدًّا',
+      'really', 'very', '정말', 'todella', 'bardzo', 'barz', 'очень', 'весьма', 'sehr', 'wirklich', 'جِدًّا',
       'अतीव', 'valde', 'vraiment', 'өте',
     ],
   },
   {
-    conceptKey: 'ADJ_QUIET',
+    conceptKey: 'CONCEPT_QUIET',
     pos: POS_CATEGORIES.ADJ,
     koGloss: '고요한',
     zhGloss: '宁静的',
@@ -263,20 +584,28 @@ const LEXICON: LexEntry[] = [
     ],
   },
   {
-    conceptKey: 'TIME_MORNING',
-    pos: POS_CATEGORIES.ADV,
-    koGloss: '아침에',
+    conceptKey: 'CONCEPT_MORNING',
+    pos: POS_CATEGORIES.OBJ,
+    koGloss: '아침',
     zhGloss: '早晨',
     enPivot: 'morning',
     triggers: [
-      'morning', 'tomorrow', '아침에', '아침', '내일', 'aamuna', 'poranek', 'утром', 'morgen',
+      'morning', '아침에', '아침', 'aamuna', 'poranek', 'утром', 'morgen', 'früh',
       'الصَّباحِ', 'صَبَاحًا', 'प्रभाते', 'mane', 'matin', 'mañana', 'manhã', 'таңда', 'таңертең',
     ],
   },
   {
-    conceptKey: 'NOUN_TRUTH',
+    conceptKey: 'CONCEPT_TOMORROW',
+    pos: POS_CATEGORIES.ADV,
+    koGloss: '내일',
+    zhGloss: '明天',
+    enPivot: 'tomorrow',
+    triggers: ['tomorrow', '내일', 'huomenaamulla', 'jutro', 'завтра', 'غَدًا', 'श्वः', 'cras', 'demain', 'amanhã', 'ертең'],
+  },
+  {
+    conceptKey: 'CONCEPT_TRUTH',
     pos: POS_CATEGORIES.SUBJ,
-    koGloss: '진실은',
+    koGloss: '진실',
     zhGloss: '真理',
     enPivot: 'truth',
     triggers: [
@@ -285,7 +614,7 @@ const LEXICON: LexEntry[] = [
     ],
   },
   {
-    conceptKey: 'ADV_ALWAYS',
+    conceptKey: 'CONCEPT_ALWAYS',
     pos: POS_CATEGORIES.ADV,
     koGloss: '언제나',
     zhGloss: '总是',
@@ -296,7 +625,7 @@ const LEXICON: LexEntry[] = [
     ],
   },
   {
-    conceptKey: 'VERB_AWAKEN',
+    conceptKey: 'CONCEPT_AWAKEN',
     pos: POS_CATEGORIES.VERB,
     koGloss: '깨웁니다',
     zhGloss: '唤醒',
@@ -307,9 +636,9 @@ const LEXICON: LexEntry[] = [
     ],
   },
   {
-    conceptKey: 'NOUN_MIND',
+    conceptKey: 'CONCEPT_MIND',
     pos: POS_CATEGORIES.OBJ,
-    koGloss: '마음을',
+    koGloss: '마음',
     zhGloss: '心灵',
     enPivot: 'the mind',
     triggers: [
@@ -318,7 +647,7 @@ const LEXICON: LexEntry[] = [
     ],
   },
   {
-    conceptKey: 'NOUN_LIGHT',
+    conceptKey: 'CONCEPT_LIGHT',
     pos: POS_CATEGORIES.OBJ,
     koGloss: '맑은 빛',
     zhGloss: '清澈的光芒',
@@ -330,131 +659,159 @@ const LEXICON: LexEntry[] = [
     ],
   },
   {
-    conceptKey: 'PREP_LIKE',
+    conceptKey: 'CONCEPT_LIKE',
     pos: POS_CATEGORIES.PREP,
     koGloss: '~처럼',
     zhGloss: '像…一样',
-    enPivot: 'like / as',
+    enPivot: 'like/as',
     triggers: ['like', 'kuin', 'jak', 'словно', 'точно', 'wie', 'इव', 'sicut', 'comme', 'como'],
   },
   {
-    conceptKey: 'VERB_BE',
+    conceptKey: 'CONCEPT_BE',
     pos: POS_CATEGORIES.AUX,
     koGloss: '~이다',
     zhGloss: '是',
-    enPivot: 'is / are',
-    triggers: ['is', 'are', 'jest', 'są', 'som', 'sind', 'अस्ति', 'sunt', 'sont', 'están', 'estão'],
-  },
-  {
-    conceptKey: 'CONJ_AND',
-    pos: POS_CATEGORIES.CONJ,
-    koGloss: '그리고/와',
-    zhGloss: '和',
-    enPivot: 'and',
-    triggers: ['and', 'ja', 'i', 'и', 'und', 'و', 'च', 'et', 'y', 'e', 'мен'],
-  },
-  {
-    conceptKey: 'DET_THIS',
-    pos: POS_CATEGORIES.DET,
-    koGloss: '이/그',
-    zhGloss: '这/那',
-    enPivot: 'this / the',
+    enPivot: 'is/are',
     triggers: [
-      'the', 'this', 'a', '이', 'tässä', 'tej', 'этой', 'das', 'die', 'dieser', 'هذا',
-      'अस्मिन्', 'hoc', 'ce', 'le', 'les', 'cette', 'la', 'une', 'el', 'las', 'esta', 'una', 'o', 'os', 'desta', 'uma', 'осы',
+      'is', 'are', 'on', 'jest', 'są', 'som', 'sind', 'es', 'il', 'está', 'están', 'estão',
+      'अस्ति', 'sunt', 'sont', 'тұр',
     ],
   },
   {
-    conceptKey: 'PREP_IN',
+    conceptKey: 'CONCEPT_ON',
     pos: POS_CATEGORIES.PREP,
-    koGloss: '~에/에서',
-    zhGloss: '在',
-    enPivot: 'in / at',
-    triggers: ['in', 'at', 'on', 'to', 'w', 'в', 'an', 'einem', 'في', 'فِي', 'en', 'de', 'par', 'em'],
+    koGloss: '~위에',
+    zhGloss: '在…上',
+    enPivot: 'on',
+    triggers: ['na', 'на', 'auf', 'على', 'sur', 'sobre', 'но'],
   },
   {
-    conceptKey: 'LOC_PHARMACY',
+    conceptKey: 'CONCEPT_DET',
+    pos: POS_CATEGORIES.DET,
+    koGloss: '그',
+    zhGloss: '那',
+    enPivot: 'the',
+    triggers: [
+      'the', 'a', 'das', 'die', 'den', 'dem', 'le', 'la', 'les', 'du', 'une', 'el', 'las', 'una', 'o', 'os', 'uma',
+    ],
+  },
+  {
+    conceptKey: 'CONCEPT_THIS',
+    pos: POS_CATEGORIES.DET,
+    koGloss: '이',
+    zhGloss: '这家',
+    enPivot: 'this',
+    triggers: ['this', '이', 'tässä', 'tej', 'этой', 'dieser', 'هذا', 'अस्मिन्', 'hoc', 'ce', 'cette', 'esta', 'desta', 'осы'],
+  },
+  {
+    conceptKey: 'CONCEPT_AT',
     pos: POS_CATEGORIES.PREP,
-    koGloss: '약국에서',
+    koGloss: '~에서',
+    zhGloss: '在',
+    enPivot: 'in/at',
+    triggers: ['in', 'at', 'to', 'w', 'в', 'an', 'einem', 'في', 'فِي', 'en', 'de', 'par', 'em', 'à', 'a', 'na'],
+  },
+  {
+    conceptKey: 'CONCEPT_PHARMACY',
+    pos: POS_CATEGORIES.OBJ,
+    koGloss: '약국',
     zhGloss: '药店',
     enPivot: 'at pharmacy',
     triggers: ['pharmacy', 'chemist', '약국에서', 'apteekissa', 'aptece', 'аптеке', 'apotheke', 'الصَّيْدَلِيَّةِ', 'औषधालये', 'apotheca', 'pharmacie', 'farmacia', 'farmácia', 'дәріханада'],
   },
   {
-    conceptKey: 'NOUN_ELEVATOR',
+    conceptKey: 'CONCEPT_ELEVATOR',
     pos: POS_CATEGORIES.OBJ,
     koGloss: '엘리베이터',
     zhGloss: '电梯',
-    enPivot: 'elevator / lift',
+    enPivot: 'elevator/lift',
     triggers: ['elevator', 'lift', '엘리베이터로', 'hissillä', 'windą', 'windom', 'лифте', 'aufzug', 'بِالْمِصْعَدِ', 'l’ascenseur', 'ascensor', 'elevador', 'лифтпен'],
   },
   {
-    conceptKey: 'LOC_APARTMENT',
+    conceptKey: 'CONCEPT_APARTMENT',
     pos: POS_CATEGORIES.OBJ,
     koGloss: '아파트/집',
     zhGloss: '公寓',
-    enPivot: 'apartment / flat',
+    enPivot: 'apartment/flat',
     triggers: ['apartment', 'flat', '아파트에', '올라갑니다', 'asuntooni', 'mieszkania', 'domu', 'квартиру', 'wohnung', 'شَقَّتِي', 'गृहमन्दिरे', 'domum', 'appartement', 'piso', 'departamento', 'apartamento', 'пәтеріме'],
+  },
+  {
+    conceptKey: 'CONCEPT_ALL',
+    pos: POS_CATEGORIES.PRON,
+    koGloss: '모든 것',
+    zhGloss: '一切',
+    enPivot: 'everything',
+    triggers: ['wszystko', 'syćko', 'всё'],
+  },
+  {
+    conceptKey: 'CONCEPT_NEG',
+    pos: POS_CATEGORIES.NEG,
+    koGloss: '아니다/없다',
+    zhGloss: '不',
+    enPivot: 'not/no',
+    triggers: ['لا', 'не', 'nie', 'nicht', 'no', 'não'],
   },
 ];
 
-const FORBIDDEN_ISO_CODES = new Set([
-  'ar', 'pl', 'sk', 'fi', 'ru', 'de', 'en', 'ko', 'zh', 'us', 'gb', 'msa',
-  'sa', 'kn', 'la', 'it', 'fr', 'es', 'pt', 'kk', '-', '—',
-]);
-
-function fallbackGloss(pos: PosSpec, tierId: 'TOP_EN' | 'MID_KO' | 'BOT_TARGET'): string {
+// Clean descriptive fallback (NEVER outputs forbidden placeholders like "concept", "핵심어", "의미(핵심)", "동작/상태", "-")
+function safeFallbackGloss(pos: PosSpec, tierId: 'TOP_EN' | 'MID_KO' | 'BOT_TARGET'): string {
   if (tierId === 'MID_KO') {
     switch (pos.code) {
-      case 'JOSA': return '助词(조사)';
-      case 'EOMI': return '语尾(어미)';
-      case 'VERB': return '动词(서술)';
-      case 'SUBJ': return '主语(주어)';
-      case 'OBJ': return '宾语(대상)';
-      case 'ADJ': return '形容(수식)';
-      case 'ADV': return '副词(부사)';
-      case 'PREP': return '介词(위치)';
-      case 'NEG': return '否定(부정)';
-      default: return '实词(핵심)';
+      case 'JOSA': return '格助词';
+      case 'EOMI': return '连接词尾';
+      case 'VERB': return '谓语动词';
+      case 'SUBJ': return '主语成分';
+      case 'OBJ': return '名词成分';
+      case 'ADJ': return '定语修饰';
+      case 'ADV': return '状语副词';
+      case 'PREP': return '方位介词';
+      case 'CONJ': return '连词';
+      case 'DET': return '限定词';
+      case 'AUX': return '助动词';
+      case 'NEG': return '否定词';
+      default: return '语句成分';
     }
   }
   if (tierId === 'TOP_EN') {
     switch (pos.code) {
-      case 'VERB': return '동작/상태';
-      case 'PREP': return '위치/관계';
-      case 'DET': return '지시/한정';
-      case 'CONJ': return '연결';
-      case 'ADJ': return '수식/성질';
-      case 'ADV': return '시간/정도';
-      case 'PRON': return '인칭';
-      case 'NEG': return '부정';
-      default: return '핵심어';
+      case 'VERB': return '서술어';
+      case 'AUX': return '보조동사';
+      case 'PREP': return '위치/관계어';
+      case 'DET': return '관사/지시어';
+      case 'CONJ': return '접속 표현';
+      case 'ADJ': return '수식 형용사';
+      case 'ADV': return '부사 표현';
+      case 'PRON': return '인칭 대명사';
+      case 'NEG': return '부정 표현';
+      default: return '명사 표현';
     }
   }
   switch (pos.code) {
-    case 'VERB': return 'action';
-    case 'PREP': return 'relation';
-    case 'DET': return 'determiner';
-    case 'CONJ': return 'connector';
-    case 'ADJ': return 'modifier';
-    case 'ADV': return 'context';
+    case 'VERB': return 'verb';
+    case 'AUX': return 'auxiliary';
+    case 'PREP': return 'preposition';
+    case 'DET': return 'article';
+    case 'CONJ': return 'conjunction';
+    case 'ADJ': return 'adjective';
+    case 'ADV': return 'adverb';
     case 'PRON': return 'pronoun';
     case 'NEG': return 'negation';
-    default: return 'concept';
+    default: return 'noun';
   }
 }
 
 function normalizeToken(token: string): string {
-  return token.replace(/^[\s.,!?;:()"'،؟।॥]+|[\s.,!?;:()"'،؟।॥]+$/g, '').toLowerCase();
+  return token.replace(/^[\s.,!?;:()"'،؟।॥—–-]+|[\s.,!?;:()"'،؟।॥—–-]+$/g, '').toLowerCase();
 }
 
-function matchConcept(cleanLower: string): LexEntry | null {
+function matchCrossBlockConcept(cleanLower: string): CrossBlockLexEntry | null {
+  // Stage 1: Exact trigger match (zero false cross-language collisions like English "still" vs German "stillen")
   const exact = LEXICON.find((e) => e.triggers.includes(cleanLower));
   if (exact) return exact;
-  if (cleanLower.length >= 4) {
-    const prefix = cleanLower.slice(0, 4);
+  // Stage 2: Safe suffix-inflection match only when full trigger (length >= 5) is a prefix of cleanLower
+  if (cleanLower.length >= 6) {
     const stem = LEXICON.find((e) =>
-      e.triggers.some((t) => t.length >= 4 && (cleanLower.startsWith(t) || t.startsWith(prefix))),
+      e.triggers.some((t) => t.length >= 5 && cleanLower.startsWith(t)),
     );
     if (stem) return stem;
   }
@@ -464,8 +821,8 @@ function matchConcept(cleanLower: string): LexEntry | null {
 function inferPos(token: string, tierId: 'TOP_EN' | 'MID_KO' | 'BOT_TARGET'): PosSpec {
   if (/\d/.test(token)) return POS_CATEGORIES.NUM;
   if (tierId === 'MID_KO') {
-    if (/(?:습니다|합니다|갑니다|웁니다)$/.test(token)) return POS_CATEGORIES.VERB;
-    if (/(?:에서|에는|으로|로|처럼)$/.test(token)) return POS_CATEGORIES.PREP;
+    if (/(?:습니다|합니다|갑니다|웁니다|지만)$/.test(token)) return POS_CATEGORIES.VERB;
+    if (/(?:에서|에는|으로|로|처럼|에)$/.test(token)) return POS_CATEGORIES.JOSA;
     if (/[이가은는]$/.test(token)) return POS_CATEGORIES.SUBJ;
     if (/[을를]$/.test(token)) return POS_CATEGORIES.OBJ;
     if (token.endsWith('한')) return POS_CATEGORIES.ADJ;
@@ -478,14 +835,15 @@ function inferPos(token: string, tierId: 'TOP_EN' | 'MID_KO' | 'BOT_TARGET'): Po
 }
 
 function inferKoreanChinese(word: string): string {
-  if (/(?:에서|에는)$/.test(word)) return '在(처소)';
-  if (/(?:으로|로)$/.test(word)) return '用/往(수단)';
-  if (word.endsWith('처럼')) return '像(비유)';
-  if (/[와과]$/.test(word)) return '和(병렬)';
-  if (/(?:습니다|갑니다|웁니다)$/.test(word)) return '动词(서술)';
-  if (/[을를]$/.test(word)) return '宾语(목적)';
-  if (/[이가은는]$/.test(word)) return '主语(주격)';
-  return '实词(핵심)';
+  if (/(?:에서|에는|에)$/.test(word)) return '在(处所)';
+  if (/(?:으로|로)$/.test(word)) return '往/用';
+  if (word.endsWith('처럼')) return '像…一样';
+  if (/[와과]$/.test(word)) return '和';
+  if (word.endsWith('지만')) return '但是';
+  if (/(?:습니다|갑니다|웁니다)$/.test(word)) return '谓语动词';
+  if (/[을를]$/.test(word)) return '宾语';
+  if (/[이가은는]$/.test(word)) return '主语';
+  return '名词成分';
 }
 
 function tokenizeTier(
@@ -497,16 +855,43 @@ function tokenizeTier(
   const words = text.trim().split(/\s+/).filter(Boolean);
   return words.map((rawWord, idx) => {
     const cleanLower = normalizeToken(rawWord);
-    const lex = matchConcept(cleanLower);
-    const inflected = tierId === 'BOT_TARGET' ? analyzeInflectedFullWord(blockId, rawWord) : null;
-    const pos = lex?.pos ?? inferPos(cleanLower, tierId);
-    const conceptKey = lex?.conceptKey ?? `CONCEPT_IDX_${idx % 6}`;
 
-    const row1Label = inflected ? inflected[0] : pos.labelKo;
+    // Priority 1: Exact tier-specific lexicon (EN_TO_KO / KO_TO_ZH / KK_TO_EN)
+    let tierHit: TierLexEntry | undefined;
+    if (tierId === 'TOP_EN') {
+      tierHit = EN_TO_KO_LEXICON[cleanLower];
+    } else if (tierId === 'MID_KO') {
+      tierHit = KO_TO_ZH_LEXICON[cleanLower];
+    } else if (tierId === 'BOT_TARGET' && blockId === 'B16') {
+      tierHit = KK_TO_EN_LEXICON[cleanLower];
+    } else if (tierId === 'BOT_TARGET' && (blockId === 'B8' || blockId === 'B9')) {
+      tierHit = EN_TO_KO_LEXICON[cleanLower];
+    }
+
+    // Priority 2: Cross-block semantic lexicon & full-word case inflection hints
+    const crossLex = tierHit ? null : matchCrossBlockConcept(cleanLower);
+    const inflected = tierId === 'BOT_TARGET' ? analyzeInflectedFullWord(blockId, rawWord) : null;
+
+    const pos = tierHit?.pos ?? crossLex?.pos ?? inferPos(cleanLower, tierId);
+    // NEVER assign arbitrary positional CONCEPT_IDX_* keys!
+    const conceptKey = tierHit?.conceptKey ?? crossLex?.conceptKey ?? '';
+
+    const row1Label = inflected
+      ? inflected[0]
+      : (tierHit?.roleLabel ?? pos.labelKo);
+
     let rawRow2 = '';
-    if (tierId === 'TOP_EN') rawRow2 = lex?.koGloss ?? '';
-    else if (tierId === 'MID_KO') rawRow2 = lex?.zhGloss ?? inferKoreanChinese(rawWord);
-    else rawRow2 = inflected ? inflected[1] : (lex?.enPivot ?? '');
+    if (tierId === 'TOP_EN') {
+      rawRow2 = tierHit?.gloss ?? crossLex?.koGloss ?? '';
+    } else if (tierId === 'MID_KO') {
+      rawRow2 = tierHit?.gloss ?? crossLex?.zhGloss ?? inferKoreanChinese(cleanLower);
+    } else if (blockId === 'B16') {
+      rawRow2 = tierHit?.gloss ?? crossLex?.enPivot ?? '';
+    } else if (blockId === 'B8' || blockId === 'B9') {
+      rawRow2 = tierHit?.gloss ?? crossLex?.koGloss ?? '';
+    } else {
+      rawRow2 = inflected ? inflected[1] : (crossLex?.enPivot ?? '');
+    }
 
     let safeRow3 = rawWord;
     if (tierId === 'BOT_TARGET' && blockId === 'B3') {
@@ -516,23 +901,73 @@ function tokenizeTier(
     }
     if (isRtl) safeRow3 = isolateRtlCapsule(safeRow3);
 
-    const trimmedR2 = rawRow2.trim();
-    const leak =
-      !trimmedR2 ||
-      trimmedR2.toLowerCase() === rawWord.trim().toLowerCase() ||
-      FORBIDDEN_ISO_CODES.has(trimmedR2.toLowerCase());
+    const leaked = isLeakedRow2Gloss(rawRow2, rawWord);
+    const finalRow2 = leaked ? safeFallbackGloss(pos, tierId) : rawRow2.trim();
 
     return {
       id: `${tierId}_${idx}_${rawWord}`,
       tierId,
       pos,
       row1Label,
-      row2Gloss: leak ? fallbackGloss(pos, tierId) : trimmedR2,
+      row2Gloss: finalRow2,
       row3Surface: safeRow3,
       conceptKey,
       isRtl,
     };
   });
+}
+
+/**
+ * 10x Cross-Tab Highlight Matcher:
+ * Strictly forbids arbitrary positional index matching (CONCEPT_IDX_*).
+ * Matches ONLY via explicit semantic conceptKey, or (for unknown free-input words)
+ * via normalized non-stopword content word intersection.
+ */
+export function findCrossTabMatches(
+  selected: GrammarTokenCapsule | null,
+  allTabTokens: GrammarTokenCapsule[],
+): Set<string> {
+  if (!selected) return new Set<string>();
+  const matchedIds = new Set<string>([selected.id]);
+
+  // Stage 1: Explicit semantic concept key match
+  if (selected.conceptKey && !selected.conceptKey.startsWith('CONCEPT_IDX_')) {
+    for (const t of allTabTokens) {
+      if (t.conceptKey === selected.conceptKey) {
+        matchedIds.add(t.id);
+      }
+    }
+    return matchedIds;
+  }
+
+  // Stage 2: Free-input fallback — content word overlap excluding stopwords
+  const STOPWORDS = new Set([
+    'the', 'a', 'an', 'of', 'to', 'in', 'on', 'at', 'is', 'are', 'be',
+    'noun', 'verb', 'adjective', 'adverb', 'preposition', 'article', 'conjunction',
+  ]);
+  const normalize = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/[\u2066-\u2069]/g, '')
+      .replace(/\([^)]*\)/g, '')
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .trim();
+
+  const srcWords = normalize(selected.row2Gloss)
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 && !STOPWORDS.has(w));
+
+  if (srcWords.length === 0) return matchedIds;
+
+  for (const t of allTabTokens) {
+    const targetWords = new Set(
+      `${normalize(t.row2Gloss)} ${normalize(t.row3Surface)}`.split(/\s+/),
+    );
+    if (srcWords.some((w) => targetWords.has(w))) {
+      matchedIds.add(t.id);
+    }
+  }
+  return matchedIds;
 }
 
 export function buildThreeTierGrammarViz(
@@ -627,19 +1062,19 @@ export const GRAMMAR_COMPARE_CARDS: GrammarCompareCard[] = [
   },
   {
     id: 'cmp_east_slavic',
-    familyTitle: '3. 동슬라브 — 모스크바 표준 6격 vs 1920 고전 SPb ★',
-    blocksLabel: 'B4 Московская · B5 1920 SPb',
+    familyTitle: '3. 동슬라브 — 모스크바 표준 [ʂn/ɕː] vs SPb 정통 에까니예 ★',
+    blocksLabel: 'B4 Московская · B5 SPb 에까니예',
     pastelHex: '#A2D2FF',
     structuralHighlights: [
-      '1920 고전 SPb 어휘 + 성 일치: тёплый батон→тёплая булка, пончики→пышки, сейчас→нынче, очень→весьма',
-      'Edge 안전 하이픈 P2G: 모스크바 [ʂn] 대신 페테르부르크 [tɕn](булоч-ной, точ-но) + 2단계 щ→шч [ɕtɕ] + дождь→дошть',
+      'B4 모스크바 표준: 이까니예 + [ʂn](булошной) + 연음 дождь→дощь ("도쉬")',
+      'B5 SPb 정통 에까니예: ьэ/йэ/э + 안전 하이픈 ч-н(булоч-ной) + 2단계 щ→шч + 경음 дождь→дошть ("도쉬트")',
       'ru-RU-SvetlanaNeural 0.98x 순수 23세 ♀ 원음(preservesPitch=true) 고정 · 오카니예 절대 금지',
     ],
     contrastExampleA: 'Сейчас в этой булочной тёплый батон и свежие пончики очень вкусные.',
     contrastExampleALabel: 'B4 모스크바 표준',
     contrastBlockA: 'B4',
     contrastExampleB: 'Нынче в этой булочной тёплая булка и свежие пышки весьма вкусные.',
-    contrastExampleBLabel: 'B5 1920 고전 SPb ★',
+    contrastExampleBLabel: 'B5 SPb 정통 에까니예 ★',
     contrastBlockB: 'B5',
   },
   {
@@ -666,7 +1101,7 @@ export const GRAMMAR_COMPARE_CARDS: GrammarCompareCard[] = [
     pastelHex: '#FFE5B4',
     structuralHighlights: [
       '핵심 모음부호(Tashkeel) 보강으로 ar-SA 화자의 푸스하(MSA) 규범 발음 유지 (0.96x)',
-      '우→좌(RTL) 렌더링 + 캡슐 단위 Unicode BiDi 격리(RLI/PDI) + 문말 جِدًّا 정규화',
+      '우→좌(RTL) 렌더링 + 캡슐 단위 Unicode BiDi 격리(RLI/PDI) + 문말 جِدَّنْ 정규화',
       '3자음 어근 파생(خ-ب-ز → خُبْز 빵 / مَخْبَز 빵집) 및 VSO 어순',
     ],
     contrastExampleA: 'الآنَ الخُبْزُ الدّافِئُ والكَعْكُ الطّازَجُ في هذا المَخْبَزِ لَذيذٌ جِدًّا.',
@@ -686,7 +1121,7 @@ export const GRAMMAR_COMPARE_CARDS: GrammarCompareCard[] = [
       '힌디어식 슈와 탈락을 0%로 막기 위해 데바나가리 → 칸나다(+0x0380) 1:1 무손실 P2G 적용',
       'UI는 100% 데바나가리 원문 유지, 음성만 kn-IN-GaganNeural(0.93x)로 장단모음·비사르가 정밀 발화',
     ],
-    contrastExampleA: 'अधुना अस्मिन् आपणे उष्णं रोटिका नवं मोदकं च अतीव स्वादु अस्ति।',
+    contrastExampleA: 'अधुना अस्मिन् आपणे उष्णा रोटिका नवं मोदकं च अतीव स्वादु अस्ति।',
     contrastExampleALabel: 'B10 산스크리트 (빵집)',
     contrastBlockA: 'B10',
     contrastExampleB: 'शान्ते प्रभाते सत्यं सदैव निर्मलप्रकाशः इव मनः प्रबोधयति।',

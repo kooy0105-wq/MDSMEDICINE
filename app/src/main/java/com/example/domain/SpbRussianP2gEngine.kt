@@ -213,8 +213,9 @@ object SpbRussianP2gEngine {
             tts = tts.replace("Щ", "Шч").replace("щ", "шч")
         }
         if (classic1920Cadence) {
-            tts = Regex("^(Нынче|Сейчас|Тихим\\s+утром)\\s+(?![,.:;!?—])").replace(tts, "$1, ")
+            tts = Regex("^(Нынче|Сейчас|Тихим\\s+утром|У\\s+парадной)\\s+(?![,.:;!?—])", RegexOption.IGNORE_CASE).replace(tts, "$1, ")
             tts = Regex("(?<!,)\\s+(весьма\\s+[А-ЯЁа-яё]+)", RegexOption.IGNORE_CASE).replace(tts, ", $1")
+            tts = Regex(",\\s+(но\\s+)", RegexOption.IGNORE_CASE).replace(tts, " — $1")
         } else {
             tts = Regex("(булоч-ной|парадной)\\s+(?=[А-ЯЁа-яё])").replace(tts, "$1 — ")
         }

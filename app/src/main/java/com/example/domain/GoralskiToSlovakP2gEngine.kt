@@ -123,12 +123,23 @@ object GoralskiToSlovakP2gEngine {
      * Converts Polish-script Góralski displayText into Slovak P2G text exclusively for sk-SK Edge TTS.
      * NEVER expose the output of this function to UI display cards or grammar visualization.
      */
+    fun patchGoralskiResidualSibilant(p2gText: String): String = p2gText
+        .replace(Regex("ś(?=[bcdfghklmnprstwzłćńťďňšž])"), "s")
+        .replace(Regex("Ś(?=[bcdfghklmnprstwzłćńťďňšž])"), "S")
+        .replace(Regex("ź(?=[bcdfghklmnprstwzłćńťďňšž])"), "z")
+        .replace(Regex("Ź(?=[bcdfghklmnprstwzłćńťďňšž])"), "Z")
+        .replace("ś", "s")
+        .replace("Ś", "S")
+        .replace("ź", "z")
+        .replace("Ź", "Z")
+
     fun goralskiDisplayToSlovakP2g(displayText: String): String {
         if (displayText.isBlank()) return ""
         val wordRegex = Regex("[\\p{L}]+")
-        return wordRegex.replace(displayText) { match ->
+        val converted = wordRegex.replace(displayText) { match ->
             transliterateWordToSlovakP2g(match.value)
         }
+        return patchGoralskiResidualSibilant(converted)
     }
 
     private fun transliterateWordToSlovakP2g(word: String): String {

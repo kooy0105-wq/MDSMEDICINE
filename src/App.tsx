@@ -32,15 +32,17 @@ import {
   type LatinPronunciationMode,
 } from './engine/latinItalianP2gEngine';
 import {
-  applyPlaybackRateWithPitchPreservation,
+  beginTrackedFetchAbortController,
   buildMergedMasterMp3Blob,
   buildMergedMasterWavBlob,
   cacheKeyForPacket,
   fetchEdgeTtsBytes,
   makeEdgeCacheKey,
+  playAudioUrlWithGeneration,
   resolveWorkerUrl,
   saveWorkerUrl,
   speakBrowserFallback,
+  stopAllVoicePlayback,
   triggerBlobDownload,
   type CachedAudioEntry,
 } from './engine/edgeAudioService';
@@ -147,7 +149,6 @@ export default function App() {
 
   const audioCacheRef = useRef<Map<string, CachedAudioEntry>>(new Map());
   const [cacheVersion, setCacheVersion] = useState<number>(0);
-  const activeAudioRef = useRef<HTMLAudioElement | null>(null);
   const playbackSeqRef = useRef<number>(0);
 
   useEffect(() => {
@@ -215,7 +216,7 @@ export default function App() {
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-      activeAudioRef.current?.pause();
+      stopAllVoicePlayback();
       for (const entry of audioCacheRef.current.values()) {
         URL.revokeObjectURL(entry.objectUrl);
       }
@@ -270,26 +271,20 @@ export default function App() {
   }, [packets, cacheVersion]);
 
   const stopPlayback = useCallback(() => {
-    playbackSeqRef.current += 1;
-    if (activeAudioRef.current) {
-      activeAudioRef.current.pause();
-      activeAudioRef.current.currentTime = 0;
-      activeAudioRef.current = null;
-    }
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    const nextGen = stopAllVoicePlayback();
+    playbackSeqRef.current = nextGen;
     setPlayingBlockId(null);
     setActivePlayingLabel(null);
   }, []);
 
   const getOrFetchEdgeEntry = useCallback(
-    async (text: string, voice: string): Promise<CachedAudioEntry> => {
+    async (text: string, voice: string, trackAbort = false): Promise<CachedAudioEntry> => {
       const key = makeEdgeCacheKey(voice, text);
       const existing = audioCacheRef.current.get(key);
       if (existing) return existing;
 
-      const bytes = await fetchEdgeTtsBytes(workerUrl, text, voice);
+      const signal = trackAbort ? beginTrackedFetchAbortController().signal : undefined;
+      const bytes = await fetchEdgeTtsBytes(workerUrl, text, voice, signal);
       const blob = new Blob([bytes], { type: 'audio/mpeg' });
       const objectUrl = URL.createObjectURL(blob);
       const created: CachedAudioEntry = { key, voice, text, bytes, objectUrl };
@@ -302,43 +297,7 @@ export default function App() {
 
   const playAudioUrl = useCallback(
     (objectUrl: string, rate: number, seqId: number): Promise<void> =>
-      new Promise((resolve, reject) => {
-        if (playbackSeqRef.current !== seqId) {
-          resolve();
-          return;
-        }
-        const audio = new Audio(objectUrl);
-        applyPlaybackRateWithPitchPreservation(audio, rate);
-        activeAudioRef.current = audio;
-
-        const guardTimer = window.setTimeout(() => {
-          if (activeAudioRef.current === audio) {
-            audio.pause();
-            activeAudioRef.current = null;
-          }
-          reject(new Error('Audio playback timeout (25s)'));
-        }, 25000);
-
-        const cleanup = () => {
-          window.clearTimeout(guardTimer);
-          if (activeAudioRef.current === audio) {
-            activeAudioRef.current = null;
-          }
-        };
-
-        audio.onended = () => {
-          cleanup();
-          resolve();
-        };
-        audio.onerror = () => {
-          cleanup();
-          reject(new Error(`Audio error code=${audio.error?.code ?? 'unknown'}`));
-        };
-        audio.play().catch((err) => {
-          cleanup();
-          reject(err instanceof Error ? err : new Error(String(err)));
-        });
-      }),
+      playAudioUrlWithGeneration(objectUrl, rate, seqId),
     [],
   );
 
@@ -408,7 +367,7 @@ export default function App() {
               setStatusNotice(retryNote);
               showBottomToast(retryNote);
             }
-            const entry = await getOrFetchEdgeEntry(step.text, packet.voice);
+            const entry = await getOrFetchEdgeEntry(step.text, packet.voice, true);
             if (playbackSeqRef.current !== seqId) return;
             setStatusNotice(
               `${packet.spec.id} 재생 중 (${packet.playbackRate.toFixed(2)}x · 원음)`,
@@ -416,7 +375,12 @@ export default function App() {
             await playAudioUrl(entry.objectUrl, Math.min(packet.playbackRate, 1.0), seqId);
             return;
           } catch (err) {
-            if (playbackSeqRef.current !== seqId) return;
+            if (
+              playbackSeqRef.current !== seqId ||
+              (err instanceof Error && err.name === 'AbortError')
+            ) {
+              return;
+            }
             lastError = err instanceof Error ? err.message : String(err);
           }
         }
@@ -508,12 +472,18 @@ export default function App() {
         if (edgeEnabled) {
           try {
             setStatusNotice(`${label} Edge TTS 합성 중...`);
-            const entry = await getOrFetchEdgeEntry(text, voice);
+            const entry = await getOrFetchEdgeEntry(text, voice, true);
             if (playbackSeqRef.current !== seqId) return;
             setStatusNotice(`${label} 재생 중 (${adjustedRate.toFixed(2)}x)`);
             await playAudioUrl(entry.objectUrl, adjustedRate, seqId);
             return;
           } catch (err) {
+            if (
+              playbackSeqRef.current !== seqId ||
+              (err instanceof Error && err.name === 'AbortError')
+            ) {
+              return;
+            }
             const msg = err instanceof Error ? err.message : String(err);
             const failNote = `${label} Edge TTS 오류(${msg}) → 시스템 TTS 폴백`;
             setStatusNotice(failNote);

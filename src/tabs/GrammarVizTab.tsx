@@ -9,6 +9,7 @@ import {
 } from '../engine/mdsSpecs';
 import {
   buildThreeTierGrammarViz,
+  findCrossTabMatches,
   type GrammarCardTier,
   type GrammarTokenCapsule,
 } from '../engine/grammarEngine';
@@ -96,7 +97,13 @@ export function GrammarVizTab({
   const topPivotText =
     selectedBlockId === 'B8' ? currentBundle.englishUkText : currentBundle.englishUsText;
 
-  const highlightedConceptKey = selectedCapsule?.conceptKey ?? null;
+  const allTabTokens = [
+    ...viz.topEnglishTier.tokens,
+    ...viz.middleKoreanTier.tokens,
+    ...viz.bottomTargetTier.tokens,
+  ];
+  const matchedTokenIds = findCrossTabMatches(selectedCapsule, allTabTokens);
+  const hasHighlight = selectedCapsule !== null;
 
   const resolveSoloAudioForCapsule = (token: GrammarTokenCapsule) => {
     const cleanSurface = token.row3Surface.replace(/[\u2066-\u2069]/g, '').trim();
@@ -212,8 +219,8 @@ export function GrammarVizTab({
         dir={tier.isRtl ? 'rtl' : 'ltr'}
       >
         {tier.tokens.map((token) => {
-          const isMatch = highlightedConceptKey !== null && token.conceptKey === highlightedConceptKey;
-          const isDimmed = highlightedConceptKey !== null && !isMatch;
+          const isMatch = hasHighlight && matchedTokenIds.has(token.id);
+          const isDimmed = hasHighlight && !isMatch;
           const isExact = selectedCapsule?.id === token.id;
 
           return (
@@ -263,7 +270,7 @@ export function GrammarVizTab({
               B2/B3(폴란드 7격), B4/B5(러시아 6격), B10(산스크리트 8격), B11(라틴 6격)은 완전 단어(Full Word) 보존 · 캡슐 탭 시 단독 원어 발화!
             </p>
           </div>
-          {highlightedConceptKey && (
+          {hasHighlight && (
             <button
               type="button"
               className="mds-mini-btn"
@@ -310,7 +317,9 @@ export function GrammarVizTab({
               </span>
               <strong>{selectedCapsule.row3Surface.replace(/[\u2066-\u2069]/g, '')}</strong>
               <span className="mds-muted-tag">→ {selectedCapsule.row2Gloss}</span>
-              <span className="mds-muted-tag">[{selectedCapsule.conceptKey}]</span>
+              {selectedCapsule.conceptKey && (
+                <span className="mds-muted-tag">[{selectedCapsule.conceptKey}]</span>
+              )}
             </div>
 
             <div className="mds-card-actions">

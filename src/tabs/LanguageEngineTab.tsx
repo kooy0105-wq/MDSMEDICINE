@@ -392,7 +392,13 @@ export function LanguageEngineTab({
               <div className="mds-card-meta-footer">
                 <span>화자: {packet.voice}</span>
                 <span>
-                  배속: {packet.playbackRate.toFixed(2)}x · {spec.scriptLabel}
+                  {spec.id === 'B5'
+                    ? `배속 ${packet.playbackRate.toFixed(2)}x · SPb 정통 에까니예 (23세 ${
+                        (genders[spec.id] ?? 'primary') === 'primary'
+                          ? spec.primarySymbol
+                          : spec.secondarySymbol
+                      } 원음)`
+                    : `배속: ${packet.playbackRate.toFixed(2)}x · ${spec.scriptLabel}`}
                 </span>
               </div>
             </article>

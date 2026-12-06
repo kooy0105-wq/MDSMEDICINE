@@ -78,6 +78,8 @@ class MdsArchitectureUnitTest {
         assertEquals("ď", GoralskiToSlovakP2gEngine.goralskiDisplayToSlovakP2g("dź"))
         assertEquals("gura", GoralskiToSlovakP2gEngine.goralskiDisplayToSlovakP2g("góra"))
         assertEquals("uoko", GoralskiToSlovakP2gEngine.goralskiDisplayToSlovakP2g("łoko"))
+        assertEquals("vejsťem", GoralskiToSlovakP2gEngine.goralskiDisplayToSlovakP2g("wejściem"))
+        assertEquals("vejsťem", GoralskiToSlovakP2gEngine.patchGoralskiResidualSibilant("vejśťem"))
     }
 
     @Test
@@ -123,6 +125,20 @@ class MdsArchitectureUnitTest {
             classicLeningradShchEnabled = true
         )
         assertEquals("Тихим утром, истина фсьэгда пробуждает разум, точ-но чистый свет.", wisdomTts)
+
+        // Preset 2 contrast: B4 Moscow дождь->дощь vs B5 SPb Preset 2 cadence + дошть + йэшчё
+        val rainMoscow = "У подъезда на бордюр идёт дождь, но ещё остались тёплый батон и борщ."
+        val b4Rain = MdsLanguageEngine.buildPacket("B4", rainMoscow)
+        assertEquals(rainMoscow, b4Rain.displayText)
+        assertEquals(
+            "У подъезда на бордюр идёт дощь, но ещё остались тёплый батон и борщ.",
+            b4Rain.edgeTtsInputText
+        )
+        val b5Rain = MdsLanguageEngine.buildPacket("B5", rainMoscow, spbClassicShchEnabled = true)
+        assertEquals(
+            "У парадной, на поребрик идёт дошть — но йэшчё остались тёплая булка и боршч.",
+            b5Rain.edgeTtsInputText
+        )
     }
 
     @Test
@@ -235,11 +251,20 @@ class MdsArchitectureUnitTest {
         assertFalse(sanitized.row2Gloss.equals("sk", ignoreCase = true))
         assertFalse(sanitized.row2Gloss == "-")
 
-        // B8 selection switches Top Pivot automatically to UK Contrast
+        // Block literal placeholders ("concept", "핵심어", "의미(핵심)", "동작/상태")
+        listOf("concept", "핵심어", "의미(핵심)", "동작/상태").forEach { forbidden ->
+            val bad = leaked.copy(row2Gloss = forbidden)
+            val fixed = GrammarVizZeroLeakGuardV108.sanitizeCapsule(bad, blockId = "B5")
+            assertFalse("Placeholder '$forbidden' must never survive", fixed.row2Gloss.equals(forbidden, ignoreCase = true))
+        }
+
+        // B8 selection switches Top Pivot automatically to UK Contrast & zero CONCEPT_IDX_ fallback
         val bundle = DialectCatchphraseEngine.defaultBundle()
         val b8Packet = MdsLanguageEngine.buildPacket("B8", bundle.englishUsText)
         val vizB8 = GrammarViz9RowEnhancerV107.buildThreeTierViz("B8", bundle, b8Packet)
         assertTrue(vizB8.topEnglishTier.title.contains("UK Contrast"))
+        val allCapsules = vizB8.topEnglishTier.tokens + vizB8.middleKoreanTier.tokens + vizB8.bottomTargetTier.tokens
+        assertTrue(allCapsules.none { it.conceptKey.startsWith("CONCEPT_IDX_") })
     }
 
     @Test

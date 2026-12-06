@@ -34,6 +34,7 @@ const MOSCOW_SHN_P2G_RULES: Array<[RegExp, string, string]> = [
   [/горчичн/gi, 'горчишн', '모스크바 [ʂn]: горчичн→горчишн'],
   [/пустячн/gi, 'пустяшн', '모스크바 [ʂn]: пустячн→пустяшн'],
   [/нарочн/gi, 'нарошн', '모스크바 [ʂn]: нарочн→нарошн'],
+  [/(?<!\p{L})дождь(?!\p{L})/giu, 'дощь', '모스크바 연음 [doɕː]: дождь→дощь'],
 ];
 
 export function buildMoscowStandardPacket(standardRussian: string): MoscowStandardPacket {

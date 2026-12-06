@@ -62,6 +62,87 @@ export function isValidMp3Buffer(bytes: Uint8Array): boolean {
   return false;
 }
 
+let playbackGenerationId = 0;
+let activeAudioEl: HTMLAudioElement | null = null;
+let activeGuardTimer: ReturnType<typeof setTimeout> | null = null;
+let activeCancelResolver: (() => void) | null = null;
+let activeAbortController: AbortController | null = null;
+
+export function getCurrentPlaybackGeneration(): number {
+  return playbackGenerationId;
+}
+
+/**
+ * Global single-channel voice playback stop/cancellation guard:
+ * - Increments playbackGenerationId so any in-flight fetch/playback immediately retires.
+ * - Clears any pending 25s guard timer so rapid consecutive taps NEVER emit late timeout toasts.
+ * - Resolves (NEVER rejects) the interrupted playback Promise cleanly.
+ * - Detaches event handlers, pauses active HTMLAudioElement, aborts in-flight fetch, and cancels SpeechSynthesis.
+ */
+export function stopAllVoicePlayback(): number {
+  playbackGenerationId += 1;
+
+  if (activeGuardTimer !== null) {
+    clearTimeout(activeGuardTimer);
+    activeGuardTimer = null;
+  }
+
+  if (activeCancelResolver !== null) {
+    const resolvePrev = activeCancelResolver;
+    activeCancelResolver = null;
+    resolvePrev();
+  }
+
+  if (activeAudioEl !== null) {
+    const audio = activeAudioEl;
+    activeAudioEl = null;
+    try {
+      audio.onended = null;
+      audio.onerror = null;
+      audio.onpause = null;
+      audio.pause();
+      audio.currentTime = 0;
+      audio.removeAttribute('src');
+      audio.load?.();
+    } catch {
+      // ignore teardown errors on detached elements
+    }
+  }
+
+  if (activeAbortController !== null) {
+    const ctrl = activeAbortController;
+    activeAbortController = null;
+    try {
+      ctrl.abort();
+    } catch {
+      // ignore abort errors
+    }
+  }
+
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // ignore speechSynthesis errors
+    }
+  }
+
+  return playbackGenerationId;
+}
+
+export function beginTrackedFetchAbortController(): AbortController {
+  if (activeAbortController !== null) {
+    try {
+      activeAbortController.abort();
+    } catch {
+      // ignore
+    }
+  }
+  const ctrl = new AbortController();
+  activeAbortController = ctrl;
+  return ctrl;
+}
+
 /**
  * Strict Edge TTS Cloudflare Worker request:
  * POST, mode: 'cors', credentials: 'omit', cache: 'no-store',
@@ -72,13 +153,28 @@ export async function fetchEdgeTtsBytes(
   workerUrl: string,
   text: string,
   voice: string,
+  externalSignal?: AbortSignal,
 ): Promise<Uint8Array> {
   const safeVoice = assertMonolingualEdgeVoice(voice);
   const cleanText = text.replace(/\s+/g, ' ').trim();
   if (!cleanText) throw new Error('Empty TTS text');
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 8000);
+  let abortedByTimeout = false;
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      const abortErr = new Error('Playback fetch aborted');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
+    externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+
+  const timeoutId = setTimeout(() => {
+    abortedByTimeout = true;
+    controller.abort();
+  }, 8000);
   try {
     const res = await fetch(workerUrl, {
       method: 'POST',
@@ -103,8 +199,18 @@ export async function fetchEdgeTtsBytes(
       throw new Error(`Invalid MP3 (${bytes.byteLength}B)`);
     }
     return bytes;
+  } catch (err) {
+    if (externalSignal?.aborted && !abortedByTimeout) {
+      const abortErr = new Error('Playback fetch aborted');
+      abortErr.name = 'AbortError';
+      throw abortErr;
+    }
+    throw err;
   } finally {
     clearTimeout(timeoutId);
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
   }
 }
 
@@ -152,6 +258,95 @@ export function applyPlaybackRateWithPitchPreservation(
   };
   apply();
   audio.addEventListener('playing', apply, { once: true });
+}
+
+/**
+ * Plays an audio object URL tied to a specific playbackGenerationId.
+ * - If superseded by stopAllVoicePlayback(), the 25s guard timer is immediately cleared
+ *   and the Promise resolves cleanly (NEVER rejects with a false timeout error).
+ */
+export function playAudioUrlWithGeneration(
+  objectUrl: string,
+  rate: number,
+  myGen: number,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (myGen !== playbackGenerationId) {
+      resolve();
+      return;
+    }
+
+    const audio = new Audio(objectUrl);
+    applyPlaybackRateWithPitchPreservation(audio, rate);
+    activeAudioEl = audio;
+
+    let settled = false;
+
+    const cleanup = () => {
+      if (activeGuardTimer !== null) {
+        clearTimeout(activeGuardTimer);
+        activeGuardTimer = null;
+      }
+      if (activeCancelResolver === finishOk) {
+        activeCancelResolver = null;
+      }
+      if (activeAudioEl === audio) {
+        activeAudioEl = null;
+      }
+      audio.onended = null;
+      audio.onerror = null;
+    };
+
+    const finishOk = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve();
+    };
+
+    const finishErr = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (myGen !== playbackGenerationId) {
+        resolve();
+        return;
+      }
+      reject(err);
+    };
+
+    activeCancelResolver = finishOk;
+
+    activeGuardTimer = setTimeout(() => {
+      if (myGen !== playbackGenerationId) {
+        finishOk();
+        return;
+      }
+      try {
+        audio.pause();
+      } catch {
+        // ignore
+      }
+      finishErr(new Error('Audio playback timeout (25s)'));
+    }, 25000);
+
+    audio.onended = () => finishOk();
+    audio.onerror = () => {
+      if (myGen !== playbackGenerationId) {
+        finishOk();
+        return;
+      }
+      finishErr(new Error(`Audio error code=${audio.error?.code ?? 'unknown'}`));
+    };
+
+    audio.play().catch((err) => {
+      if (myGen !== playbackGenerationId) {
+        finishOk();
+        return;
+      }
+      finishErr(err instanceof Error ? err : new Error(String(err)));
+    });
+  });
 }
 
 export function speakBrowserFallback(

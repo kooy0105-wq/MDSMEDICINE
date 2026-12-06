@@ -126,6 +126,11 @@ object GrammarVizZeroLeakGuardV108 {
         "ar", "pl", "sk", "fi", "ru", "de", "en", "ko", "zh", "us", "gb", "msa", "-"
     )
 
+    private val FORBIDDEN_ROW2_PLACEHOLDERS = Regex(
+        "^(concept|핵심어|의미\\(핵심\\)|동작/상태|-|\\s*)$",
+        RegexOption.IGNORE_CASE
+    )
+
     fun sanitizeCapsule(capsule: GrammarTokenCapsule, blockId: String): GrammarTokenCapsule {
         val safeRow3 = if (blockId == "B3" && capsule.tierId == "BOT_TARGET") {
             GoralskiToSlovakP2gEngine.sanitizeSlovakFromDisplay(capsule.row3Surface)
@@ -136,9 +141,10 @@ object GrammarVizZeroLeakGuardV108 {
         val rawRow2 = capsule.row2Gloss.trim()
         val isRawCopy = rawRow2.equals(safeRow3.trim(), ignoreCase = true)
         val isIsoLeak = rawRow2.lowercase() in FORBIDDEN_ISO_CODES
+        val isPlaceholderLeak = FORBIDDEN_ROW2_PLACEHOLDERS.matches(rawRow2)
         val isEmptyOrDash = rawRow2.isBlank() || rawRow2 == "-" || rawRow2 == "—"
 
-        val safeRow2 = if (isRawCopy || isIsoLeak || isEmptyOrDash) {
+        val safeRow2 = if (isRawCopy || isIsoLeak || isPlaceholderLeak || isEmptyOrDash) {
             fallbackGlossFor(capsule.pos, capsule.tierId)
         } else {
             rawRow2
@@ -152,7 +158,7 @@ object GrammarVizZeroLeakGuardV108 {
 
     private fun fallbackGlossFor(pos: PosCategory, tierId: String): String = when (tierId) {
         "MID_KO" -> when (pos) {
-            PosCategory.JOSA_PART -> "助词(기능표지)"
+            PosCategory.JOSA_PART -> "助词(기능)"
             PosCategory.EOMI_CONJ -> "语尾(연결)"
             PosCategory.VERB -> "动词(서술)"
             PosCategory.SUBJ -> "主语(주체)"
@@ -161,29 +167,31 @@ object GrammarVizZeroLeakGuardV108 {
             PosCategory.ADV -> "副词(상황)"
             PosCategory.PREP -> "介词(위치)"
             PosCategory.NEG -> "否定(부정)"
-            else -> "实词(핵심)"
+            else -> "词语(문맥)"
         }
         "TOP_EN" -> when (pos) {
-            PosCategory.VERB -> "동작/상태"
-            PosCategory.PREP -> "위치/관계"
-            PosCategory.DET -> "지시/한정"
-            PosCategory.CONJ -> "연결"
-            PosCategory.ADJ -> "수식/성질"
-            PosCategory.ADV -> "시간/정도"
-            PosCategory.PRON -> "인칭"
-            PosCategory.NEG -> "부정"
-            else -> "핵심어"
+            PosCategory.VERB -> "서술어(동사)"
+            PosCategory.PREP -> "위치·관계"
+            PosCategory.DET -> "지시·한정"
+            PosCategory.CONJ -> "연결어"
+            PosCategory.ADJ -> "수식·성질"
+            PosCategory.ADV -> "부사·정도"
+            PosCategory.PRON -> "인칭대명사"
+            PosCategory.NEG -> "부정 표현"
+            PosCategory.AUX -> "조동사·연결"
+            else -> "명사(문맥)"
         }
         else -> when (pos) {
-            PosCategory.VERB -> "action"
-            PosCategory.PREP -> "relation"
+            PosCategory.VERB -> "verb (action)"
+            PosCategory.PREP -> "preposition"
             PosCategory.DET -> "determiner"
-            PosCategory.CONJ -> "connector"
-            PosCategory.ADJ -> "modifier"
-            PosCategory.ADV -> "context"
+            PosCategory.CONJ -> "conjunction"
+            PosCategory.ADJ -> "adjective"
+            PosCategory.ADV -> "adverb"
             PosCategory.PRON -> "pronoun"
             PosCategory.NEG -> "negation"
-            else -> "concept"
+            PosCategory.AUX -> "auxiliary"
+            else -> "noun (ctx)"
         }
     }
 }
@@ -209,31 +217,40 @@ object GrammarViz9RowEnhancerV107 {
         LexEntry("TIME_NOW", PosCategory.ADV, "지금/현재", "现在", "now", setOf("now", "right", "지금", "teraz", "teroz", "сейчас", "juuri", "nyt", "gerade", "jetzt", "الْآنَ", "الآن")),
         LexEntry("TIME_TOMORROW", PosCategory.ADV, "내일/아침", "明天早上", "tomorrow", setOf("tomorrow", "morning", "내일", "아침", "huomenaamulla", "jutro", "rano", "завтра", "утром", "morgen", "früh", "غَدًا", "صَبَاحًا", "오늘", "아침부터", "today", "heute", "dzisiaj", "сегодняшнего")),
         LexEntry("LOC_BAKERY", PosCategory.OBJ, "빵집에서", "面包店", "at bakery", setOf("bakery", "빵집에는", "빵집", "leipomossa", "piekarni", "булочной", "bäckerei", "الْمَخْبَزِ", "المخبز")),
-        LexEntry("ADJ_WARM", PosCategory.ADJ, "따뜻한", "温热的", "warm", setOf("warm", "따뜻한", "lämmin", "lämmintä", "ciepły", "ciepłą", "ciepłom", "тёплый", "тёплую", "тёплая", "warme", "warmes", "الدَّافِئُ", "السَّاخِنَةَ", "دَافِئٌ")),
-        LexEntry("NOUN_BREAD", PosCategory.SUBJ, "빵/바톤", "面包", "bread", setOf("bread", "빵과", "빵", "leipä", "chleb", "chlyb", "батон", "булка", "brot", "الْخُبْزُ", "الخبز")),
+        LexEntry("ADJ_WARM", PosCategory.ADJ, "따뜻한", "温热的", "warm", setOf("warm", "따뜻한", "lämmin", "lämmintä", "ciepły", "ciepłą", "ciepłom", "тёплый", "тёплую", "тёплая", "warme", "warmes", "الدَّافِئُ", "السَّاخِنَةَ", "دَافِئٌ", "жылы")),
+        LexEntry("NOUN_BREAD", PosCategory.SUBJ, "빵", "面包和", "bread", setOf("bread", "빵과", "빵", "leipä", "leipää", "chleb", "chlyb", "батон", "булка", "brot", "الْخُبْزُ", "الخبز", "نان", "нан")),
         LexEntry("ADJ_FRESH", PosCategory.ADJ, "신선한/갓구운", "新鲜的", "fresh", setOf("fresh", "갓", "구운", "맑은", "tuoreet", "raikasta", "świeże", "świeze", "свежие", "чистый", "frischen", "frische", "الطَّازَجُ", "نَقِيٌّ")),
         LexEntry("NOUN_DONUT", PosCategory.SUBJ, "도넛/피쉬카", "甜甜圈", "donuts", setOf("donuts", "doughnuts", "도넛이", "도넛", "munkit", "pączki", "poncki", "пончики", "пышки", "krapfen", "وَالْكَعْكُ", "الكعك")),
         LexEntry("VERB_TASTE", PosCategory.VERB, "맛있다", "美味", "taste good", setOf("taste", "good", "lovely", "맛있습니다", "maistuvat", "hyviltä", "smaczne", "smacne", "вкусные", "schmecken", "gut", "لَذِيذٌ")),
-        LexEntry("ADV_VERY", PosCategory.ADV, "정말/매우", "非常", "really", setOf("really", "very", "정말", "todella", "bardzo", "barz", "очень", "sehr", "جِدًّا")),
-        LexEntry("NOUN_RAIN", PosCategory.OBJ, "비/우천", "下雨天", "rainy day", setOf("rainy", "day", "비", "오는", "날", "sateisena", "päivänä", "deszczowy", "deszcowy", "dzień", "дождь", "regentag", "يَوْمٍ", "مُمْطِرٍ")),
+        LexEntry("ADV_VERY", PosCategory.ADV, "정말/매우", "非常", "really", setOf("really", "very", "정말", "todella", "bardzo", "barz", "очень", "весьма", "sehr", "جِدًّا")),
+        LexEntry("CONCEPT_RAIN", PosCategory.SUBJ, "비", "雨", "rain", setOf("rain", "rainy", "day", "비가", "비", "오는", "날", "sateisena", "päivänä", "vettä", "deszcz", "deszczowy", "deszcowy", "dzień", "дождь", "regen", "regentag", "يَوْمٍ", "مُمْطِرٍ", "жаңбыр")),
+        LexEntry("CONCEPT_FALL", PosCategory.VERB, "내리고 있다", "下着", "falling", setOf("falling", "falls", "내리고", "sataa", "pada", "идёт", "fällt", "жауып")),
+        LexEntry("CONCEPT_BE_AUX", PosCategory.AUX, "~이다", "着", "is/keeps", setOf("is", "are", "тұр")),
+        LexEntry("CONCEPT_YET", PosCategory.CONJ, "하지만", "但是", "yet/but", setOf("yet", "but", "있지만", "하지만", "mutta", "ale", "но", "aber", "бірақ")),
+        LexEntry("CONCEPT_STILL", PosCategory.ADV, "아직/여전히", "仍然", "still", setOf("still", "아직", "여전히", "vielä", "wciąż", "jeszcze", "ещё", "noch", "әлі")),
+        LexEntry("CONCEPT_BORSCHT", PosCategory.SUBJ, "보르시치", "罗宋汤", "borscht", setOf("borscht", "보르시치가", "보르시치", "borssia", "barszcz", "борщ", "borschtsch")),
+        LexEntry("CONCEPT_REMAIN", PosCategory.VERB, "남아 있다", "留着", "remain/exist", setOf("remain", "남아", "있습니다", "jäljellä", "został", "остались", "gibt", "бар")),
+        LexEntry("CONCEPT_OUTSIDE", PosCategory.ADJ, "바깥/앞", "前面", "outside/front", setOf("outside", "앞", "edessä", "przed", "у", "алдындағы")),
         LexEntry("VERB_EAT", PosCategory.VERB, "먹는다", "吃", "eat", setOf("eat", "먹습니다", "syömme", "jemy", "едим", "essen", "نَأْكُلُ")),
         LexEntry("NOUN_SHAWARMA", PosCategory.OBJ, "샤와르마/샤베르마", "鸡肉卷", "shawarma", setOf("chicken", "shawarma", "닭고기", "샤와르마를", "kanashawarmaa", "shoarmę", "shoarme", "kurczaka", "kurcaka", "шаурму", "шаверму", "курицей", "курой", "hähnchen-schawarma", "شَاوَرْمَا", "الدَّجَاجِ")),
-        LexEntry("LOC_CURB", PosCategory.PREP, "연석/포레브리크", "路缘石", "by curb", setOf("curb", "kerb", "연석에서", "reunakiveyksellä", "krawężniku", "krawenzniku", "бордюра", "поребрика", "bordstein", "الرَّصِيفِ")),
-        LexEntry("LOC_ENTRANCE", PosCategory.PREP, "현관/파라드나야", "门厅前", "entrance", setOf("entrance", "현관", "앞", "sisäänkäynnin", "wejściem", "подъезда", "подъезд", "парадной", "парадная", "eingang", "الْمَدْخَلِ")),
+        LexEntry("LOC_CURB", PosCategory.PREP, "연석", "在路缘上", "on curb", setOf("curb", "kerb", "연석에", "연석에서", "reunakivelle", "reunakiveyksellä", "krawężnik", "krawężniku", "krawenzniku", "бордюр", "бордюра", "поребрик", "поребрика", "bordstein", "الرَّصِيفِ", "жиектасқа")),
+        LexEntry("LOC_ENTRANCE", PosCategory.SUBJ, "현관", "玄关", "entrance", setOf("entrance", "현관", "sisäänkäynnin", "wejściem", "подъезда", "подъезд", "парадной", "парадная", "eingang", "الْمَدْخَلِ", "кіреберіс")),
         LexEntry("NOUN_SCHEDULE", PosCategory.OBJ, "일정/처방", "日程", "schedule", setOf("schedule", "check", "처방", "약을", "받고", "aikatauluni", "tarkistan", "harmonogram", "sprawdzę", "sprawdze", "расписание", "проверю", "zeitplan", "prüfe", "جَدْوَلِي", "أَتَحَقَّقُ")),
         LexEntry("LOC_PHARMACY", PosCategory.PREP, "약국(US/UK)", "药店", "pharmacy", setOf("pharmacy", "chemist", "약국에서", "apteekissa", "aptece", "аптеке", "apotheke", "الصَّيْدَلِيَّةِ")),
         LexEntry("NOUN_ELEVATOR", PosCategory.OBJ, "엘리베이터/리프트", "电梯", "elevator", setOf("elevator", "lift", "take", "엘리베이터로", "hissillä", "nousen", "windą", "windom", "pojadę", "лифте", "поднимусь", "aufzug", "fahre", "بِالْمِصْعَدِ", "وَأَصْعَدُ")),
         LexEntry("LOC_APARTMENT", PosCategory.OBJ, "아파트/플랫", "公寓", "apartment", setOf("apartment", "flat", "올라갑니다", "아파트에", "asuntooni", "mieszkania", "domu", "квартиру", "wohnung", "شَقَّتِي")),
         LexEntry("LOC_MOUNTAIN", PosCategory.PREP, "산/타트라", "山里", "in mountains", setOf("mountains", "here", "산에는", "여기", "täällä", "vuorilla", "tutaj", "tukej", "górach", "górak", "здесь", "горах", "hier", "bergen", "هُنَا", "الْجِبَالِ")),
         LexEntry("NEG_NO", PosCategory.NEG, "없다/부정", "没有", "no / none", setOf("no", "worry", "없고", "걱정이", "ei", "ole", "huolta", "nie", "ma", "nima", "zmartwień", "нет", "тревог", "keine", "sorgen", "لَا", "يُوجَدُ", "قَلَقٌ")),
-        LexEntry("NOUN_WATER", PosCategory.OBJ, "물", "温水", "water", setOf("water", "물과", "vettä", "wodę", "wode", "вода", "wasser", "مَاءٌ")),
-        LexEntry("NOUN_AIR", PosCategory.OBJ, "공기", "空气", "air", setOf("air", "공기가", "있습니다", "ilmaa", "powietrze", "воздух", "luft", "وَهَوَاءٌ")),
+        LexEntry("NOUN_WATER", PosCategory.OBJ, "물", "温水", "water", setOf("water", "물과", "wodę", "wode", "вода", "wasser", "مَاءٌ")),
+        LexEntry("NOUN_AIR", PosCategory.OBJ, "공기", "空气", "air", setOf("air", "공기가", "ilmaa", "powietrze", "воздух", "luft", "وَهَوَاءٌ")),
         LexEntry("NOUN_DOCTOR", PosCategory.SUBJ, "의사 선생님", "医生", "doctor", setOf("doctor", "의사", "선생님", "lääkäri", "panie", "ponie", "doktorze", "доктор", "herr", "طَبِيبُ")),
         LexEntry("NOUN_THROAT", PosCategory.SUBJ, "목/인후", "喉咙痛", "throat hurt", setOf("throat", "hurt", "sore", "목이", "아프고", "kurkkuni", "kipeä", "boli", "gardło", "болит", "горло", "hals", "weh", "حَلْقِي", "يُؤْلِمُنِي")),
         LexEntry("NOUN_FEVER", PosCategory.OBJ, "열/미열", "发烧", "mild fever", setOf("fever", "mild", "slight", "temperature", "열이", "조금", "lievä", "kuume", "lekką", "lekkom", "gorączkę", "goroncke", "температура", "небольшая", "leichtes", "fieber", "حُمَّى", "خَفِيفَةٌ")),
         LexEntry("PRON_SELF", PosCategory.PRON, "나/우리", "我/我们", "I / we", setOf("i", "we", "my", "minulla", "mnie", "mam", "mom", "мы", "я", "меня", "ich", "wir", "mein", "meinen")),
-        LexEntry("CONJ_AND", PosCategory.CONJ, "그리고/와", "和", "and", setOf("and", "ja", "i", "и", "und", "و")),
-        LexEntry("PREP_IN", PosCategory.PREP, "~에/에서", "在", "in / at", setOf("at", "in", "on", "by", "to", "from", "since", "outside", "this", "the", "a", "tässä", "w", "tej", "przy", "przed", "od", "do", "в", "этой", "у", "возле", "на", "с", "in", "dieser", "am", "vor", "dem", "an", "einem", "mit", "seit", "فِي", "هٰذَا", "عِنْدَ", "أَمَامَ", "مِنْ", "إِلَى", "مُنْذُ"))
+        LexEntry("CONJ_AND", PosCategory.CONJ, "그리고/와", "和", "and", setOf("and", "ja", "i", "и", "und", "و", "мен")),
+        LexEntry("DET_THE", PosCategory.DET, "그", "这", "the", setOf("the", "a", "an", "this", "den")),
+        LexEntry("PREP_ON", PosCategory.PREP, "~위에", "在…上", "on", setOf("on", "auf", "на")),
+        LexEntry("PREP_IN", PosCategory.PREP, "~에/에서", "在", "in / at", setOf("at", "in", "by", "to", "from", "since", "tässä", "w", "tej", "przy", "od", "do", "в", "этой", "возле", "с", "dieser", "am", "vor", "dem", "einem", "mit", "seit", "فِي", "هٰذَا", "عِنْدَ", "أَمَامَ", "مِنْ", "إِلَى", "مُنْذُ"))
     )
 
     fun buildThreeTierViz(
@@ -335,7 +352,7 @@ object GrammarViz9RowEnhancerV107 {
             }
 
             val pos = lex?.pos ?: inferPosHeuristically(cleanLower, tierId)
-            val conceptKey = lex?.conceptKey ?: "CONCEPT_IDX_${index % 6}"
+            val conceptKey = lex?.conceptKey ?: "CONCEPT_WORD_${cleanLower.ifBlank { index.toString() }}"
 
             val row1 = slavicCase?.first ?: pos.labelKo
             val row2 = when (tierId) {
@@ -371,11 +388,10 @@ object GrammarViz9RowEnhancerV107 {
     private fun matchConcept(cleanLower: String): LexEntry? {
         // Stage 1: Exact normalized match
         LEXICON.firstOrNull { cleanLower in it.triggers }?.let { return it }
-        // Stage 2: Light stem / prefix match (4+ chars) for agglutinative/inflected forms
-        if (cleanLower.length >= 4) {
-            val prefix = cleanLower.take(4)
+        // Stage 2: Safe suffix-inflection match only when full trigger (5+ chars) is a prefix of cleanLower
+        if (cleanLower.length >= 6) {
             LEXICON.firstOrNull { entry ->
-                entry.triggers.any { t -> t.length >= 4 && (cleanLower.startsWith(t) || t.startsWith(prefix)) }
+                entry.triggers.any { t -> t.length >= 5 && cleanLower.startsWith(t) }
             }?.let { return it }
         }
         return null

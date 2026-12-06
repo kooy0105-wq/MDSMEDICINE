@@ -109,7 +109,8 @@ object StandardLanguageRules {
         Regex("скворечн", RegexOption.IGNORE_CASE) to "скворешн",
         Regex("горчичн", RegexOption.IGNORE_CASE) to "горчишн",
         Regex("пустячн", RegexOption.IGNORE_CASE) to "пустяшн",
-        Regex("нарочн", RegexOption.IGNORE_CASE) to "нарошн"
+        Regex("нарочн", RegexOption.IGNORE_CASE) to "нарошн",
+        Regex("(?<!\\p{L})дождь(?!\\p{L})", RegexOption.IGNORE_CASE) to "дощь"
     )
 
     fun toMoscowStandardEdgeTtsInput(standardRussian: String): String {

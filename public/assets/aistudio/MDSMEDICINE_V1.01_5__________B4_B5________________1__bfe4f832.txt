@@ -1,0 +1,501 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.01 최종 버그 완치 마스터 수정본 (25K FULL SPEC)
+(문법 시각화 Zero-Leak · 10배 교차연동 개념키 · 세대잠금 오디오 · B3/B4/B5 완치)
+================================================================================
+
+[0. 영상 전수 검사 기반 5대 버그 완치 요약]
+1) [치명 1] 문법 시각화 Row 2 플레이스홀더(`concept`, `의미(핵심)`, `핵심어`) 대량 누출 및 오역 완치
+   - `GrammarVizZeroLeakGuardV109` 강화: `/^(concept|핵심어|의미\(핵심\)|동작\/상태|-|\s*)$/i` 패턴이 Row 2에 들어오면 즉시 차단하고, 사전 → 어간 정규화 → 품사별 기능어 매핑 → 병렬 번역 폴백으로 100% 실제 뜻풀이만 출력.
+   - 영어 `still`("아직/여전히")이 `고요한`으로 오역되던 버그 수정 (`still` = 부사/아직·여전히, 문맥상 형용사 `still morning`일 때만 `고요한`).
+   - 2번 예문(현관 앞 연석 비 + 따뜻한 빵 + 보르시치)의 영어·한국어(간체중국어)·B16 카자흐스탄어 및 전 16블록 핵심 어휘 사전 완비.
+
+2) [치명 2] 10배 교차 하이라이트 오매칭(`CONCEPT_IDX_*` 순번 매칭 붕괴) 완치
+   - 뜻풀이가 비었을 때 단어 순서(`CONCEPT_IDX_0~6`)로 아무 단어끼리 묶던 오류 로직을 전면 삭제.
+   - 3개 탭(영어 ↔ 한국어 ↔ B1~B16 대상 블록)을 **명시적 의미 개념 키(`SemanticConceptKey`)**로 1:1~N:M 정밀 바인딩:
+     * `CONCEPT_ENTRANCE` (entrance / 현관 / Кіреберіс / парадной / подъезда)
+     * `CONCEPT_OUTSIDE` (outside / 앞 / алдындағы / перед / ante)
+     * `CONCEPT_CURB` (curb / 연석에 / жиектасқа / поребрик / бордюр)
+     * `CONCEPT_RAIN` (Rain / 비가 / жаңбыр / дождь / Pluvia)
+     * `CONCEPT_FALL` (falling / 내리고 / жауып / идёт / cadit)
+     * `CONCEPT_YET` (yet / 있지만 / бірақ / но / sed)
+     * `CONCEPT_STILL` (still / 아직 / әлі / ещё / adhuc)
+     * `CONCEPT_WARM` (warm / 따뜻한 / жылы / тёплая / calidus)
+     * `CONCEPT_BREAD` (bread / 빵과 / нан / булка / panis)
+     * `CONCEPT_AND` (and / 그리고·와 / мен / и / et)
+     * `CONCEPT_BORSCHT` (borscht / 보르시치가 / борщ / борщ / borscht)
+     * `CONCEPT_REMAIN` (remain / 남아·있습니다 / бар / остались / manent)
+
+3) [보통 3] 단어 연속 터치 시 `Audio playback timeout (25s)` 거짓 폴백 토스트 완치
+   - 원인: 새 단어를 눌러 `stopAllVoicePlayback()`을 호출할 때 이전 재생의 `25000ms` 타임아웃 타이머가 해제되지 않고 뒤늦게 `reject`를 일으켜 거짓 경고와 시스템 TTS 폴백을 유발함.
+   - 해결: 전역 **재생 세대 토큰(`playbackGenerationId`)** + `activePlaybackCleanup` 훅 도입. 중단 시 즉시 `clearTimeout` 실행 및 `resolve('CANCELLED')`로 정상 종료하여 취소된 요청이 절대 오류 토스트나 폴백을 띄우지 못하게 봉쇄.
+
+4) [경미 4] B4(모스크바) vs B5(상트페테르부르크) 청각 대비 완성 및 B5 푸터·IPA 오기 수정
+   - B4 모스크바 표준어 P2G(`moscowStandardP2gEngine.ts`)에 고전 모스크바 연음 **`дождь → дощь`** 추가 (`B4 도쉬` vs `B5 도쉬트` 대비 극대화, B4 UI `displayText`는 `дождь` 유지).
+   - B5 2번 예문 P2G에 절제된 구절 휴지 삽입:
+     `У парадной, на поребрик идёт дошть — но йэшчё остались тёплая булка и боршч.`
+   - B5 카드 하단 푸터의 `모스크바 이까니예` 오기 삭제 → `배속 0.98x · SPb 정통 에까니예 (23세 ♀ 원음)`.
+   - B5 2번 예문 IPA 오타 `jejˈɕtɕo` → `jeˈɕtɕo` 교정.
+
+5) [경미 5] B3 구랄 사투리 2번 예문 P2G 폴란드 문자 `ś` 잔존(`vejśťem`) 완치
+   - `goralskiDisplayToSlovakP2g()`의 자음 앞 `ś/ź` 치환 정규식에 슬로바키아 변환 자음(`ť, ď, ň, š, ž`)을 포함시켜 `wejściem → vejsťem`으로 100% 변환 보장.
+
+6) [불변 유지 잠금]
+   - 버전 `V1.01`, 4×4 16블록 데크, 6개 메인 탭, 새 흡연 쥐룡 아이콘 + 히어로 배너, `.github/workflows/build-apk.yml` APK 빌드 설정, B5 23세 ♀ 원음(`ru-RU-SvetlanaNeural`, `0.98x`, `preservesPitch = true`), Edge TTS 워커 URL(`https://cloudflare-edge-tts.kooy0105.workers.dev/tts`) 및 `{ text, voice }` ONLY POST 규격 100% 유지.
+
+================================================================================
+[1. 세대 잠금 무오류 Edge TTS 클라이언트] src/services/edgeTtsClient.ts
+================================================================================
+import {
+  DEFAULT_EDGE_TTS_WORKER_URL,
+  EDGE_TTS_CACHE_SCHEMA_VERSION,
+  assertMonolingualEdgeVoice,
+  resolveSafeWorkerUrl,
+} from '../config/mdsLanguageBlocks';
+
+export interface ZeroMuteEdgeOptions {
+  blockId: string;
+  voice: string;
+  ttsText: string;
+  safeFallbackP2gText?: string;
+  displayText: string;
+  fallbackLangTag: string;
+  playbackRate?: number; // 전 블록 <= 1.00, preservesPitch = true 고정
+  workerUrl?: string;
+}
+
+const memoryBlobCache = new Map<string, Blob>();
+const inflightRequests = new Map<string, Promise<Blob>>();
+
+// [핵심 버그 수정] 전역 재생 세대 토큰 & 활성 타이머/오디오 정리 훅
+let playbackGenerationId = 0;
+let activeAudioEl: HTMLAudioElement | null = null;
+let activeObjectUrl: string | null = null;
+let activeAbortController: AbortController | null = null;
+let activeCancelResolver: (() => void) | null = null;
+let activeGuardTimer: ReturnType<typeof setTimeout> | null = null;
+
+export function stopAllVoicePlayback(): void {
+  // 세대 번호를 올려 진행 중인 모든 비동기 재생 루틴을 즉시 무효화
+  playbackGenerationId += 1;
+
+  if (activeGuardTimer !== null) {
+    clearTimeout(activeGuardTimer);
+    activeGuardTimer = null;
+  }
+  if (activeAbortController) {
+    try {
+      activeAbortController.abort();
+    } catch { /* ignore */ }
+    activeAbortController = null;
+  }
+  if (activeAudioEl) {
+    activeAudioEl.onended = null;
+    activeAudioEl.onerror = null;
+    activeAudioEl.pause();
+    activeAudioEl.currentTime = 0;
+    activeAudioEl.src = '';
+    activeAudioEl = null;
+  }
+  if (activeObjectUrl) {
+    URL.revokeObjectURL(activeObjectUrl);
+    activeObjectUrl = null;
+  }
+  if (activeCancelResolver) {
+    const resolvePrev = activeCancelResolver;
+    activeCancelResolver = null;
+    resolvePrev(); // reject가 아닌 정상 resolve로 종료 -> 거짓 타임아웃/토스트 0%
+  }
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    window.speechSynthesis.cancel();
+  }
+}
+
+export function isValidMp3Buffer(buffer: ArrayBuffer): boolean {
+  if (buffer.byteLength < 512) return false;
+  const bytes = new Uint8Array(buffer);
+  const hasId3 = bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33;
+  const hasMpegSync = bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0;
+  if (hasId3 || hasMpegSync) return true;
+  const limit = Math.min(bytes.length - 1, 64);
+  for (let i = 1; i < limit; i++) {
+    if (bytes[i] === 0xff && (bytes[i + 1] & 0xe0) === 0xe0) return true;
+  }
+  return false;
+}
+
+export async function fetchEdgeTtsMp3Blob(
+  voice: string,
+  rawText: string,
+  customWorkerUrl?: string
+): Promise<Blob> {
+  assertMonolingualEdgeVoice(voice);
+  const cleanText = rawText.replace(/\s+/g, ' ').trim();
+  if (!cleanText) throw new Error('빈 텍스트 합성 불가');
+
+  const endpoint = resolveSafeWorkerUrl(customWorkerUrl || DEFAULT_EDGE_TTS_WORKER_URL);
+  const cacheKey = `${EDGE_TTS_CACHE_SCHEMA_VERSION}::${voice}::${cleanText}`;
+
+  const cached = memoryBlobCache.get(cacheKey);
+  if (cached) return cached;
+
+  const existing = inflightRequests.get(cacheKey);
+  if (existing) return existing;
+
+  const task = (async () => {
+    const controller = new AbortController();
+    activeAbortController = controller;
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        mode: 'cors',
+        credentials: 'omit',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: cleanText, voice }),
+        signal: controller.signal,
+      });
+
+      if (!res.ok) {
+        const body = await res.text().catch(() => '');
+        throw new Error(`HTTP ${res.status}: ${body.slice(0, 100)}`);
+      }
+      const ctype = (res.headers.get('content-type') || '').toLowerCase();
+      if (ctype.includes('application/json') || ctype.includes('text/')) {
+        const body = await res.text().catch(() => '');
+        throw new Error(`비오디오 응답(${ctype}): ${body.slice(0, 100)}`);
+      }
+
+      const buf = await res.arrayBuffer();
+      if (!isValidMp3Buffer(buf)) {
+        throw new Error(`MP3 무결성 실패 (${buf.byteLength}B)`);
+      }
+
+      const blob = new Blob([buf], { type: 'audio/mpeg' });
+      memoryBlobCache.set(cacheKey, blob);
+      return blob;
+    } finally {
+      clearTimeout(timer);
+      if (activeAbortController === controller) activeAbortController = null;
+      inflightRequests.delete(cacheKey);
+    }
+  })();
+
+  inflightRequests.set(cacheKey, task);
+  return task;
+}
+
+async function playMp3BlobWithGeneration(
+  blob: Blob,
+  rate: number,
+  myGen: number
+): Promise<void> {
+  if (myGen !== playbackGenerationId) return;
+
+  const url = URL.createObjectURL(blob);
+  activeObjectUrl = url;
+
+  const audio = new Audio();
+  audio.crossOrigin = 'anonymous';
+  audio.preload = 'auto';
+  audio.src = url;
+
+  const safeRate = Math.max(0.80, Math.min(1.0, rate));
+  const applyRate = () => {
+    audio.playbackRate = safeRate;
+    const ext = audio as HTMLAudioElement & {
+      preservesPitch?: boolean;
+      mozPreservesPitch?: boolean;
+      webkitPreservesPitch?: boolean;
+    };
+    ext.preservesPitch = true;
+    ext.mozPreservesPitch = true;
+    ext.webkitPreservesPitch = true;
+  };
+  applyRate();
+  audio.addEventListener('playing', applyRate, { once: true });
+
+  activeAudioEl = audio;
+
+  await new Promise<void>((resolve, reject) => {
+    let settled = false;
+    const finishOk = () => {
+      if (settled) return;
+      settled = true;
+      if (activeGuardTimer !== null) {
+        clearTimeout(activeGuardTimer);
+        activeGuardTimer = null;
+      }
+      if (activeCancelResolver === finishOk) activeCancelResolver = null;
+      resolve();
+    };
+    const finishErr = (err: Error) => {
+      if (settled) return;
+      settled = true;
+      if (activeGuardTimer !== null) {
+        clearTimeout(activeGuardTimer);
+        activeGuardTimer = null;
+      }
+      if (activeCancelResolver === finishOk) activeCancelResolver = null;
+      // 이미 새 단어로 넘어간 세대라면 절대 에러를 던지지 않음
+      if (myGen !== playbackGenerationId) {
+        resolve();
+        return;
+      }
+      reject(err);
+    };
+
+    activeCancelResolver = finishOk;
+    activeGuardTimer = setTimeout(() => {
+      finishErr(new Error('Audio playback timeout (25s)'));
+    }, 25000);
+
+    audio.onended = finishOk;
+    audio.onerror = () => finishErr(new Error(`Audio 오류(code=${audio.error?.code ?? '?'})`));
+    audio.play().catch((e) => finishErr(e instanceof Error ? e : new Error(String(e))));
+  });
+}
+
+export async function playEdgeTtsWithZeroMuteRecovery(
+  opts: ZeroMuteEdgeOptions,
+  onNotice?: (msg: string) => void
+): Promise<void> {
+  stopAllVoicePlayback();
+  const myGen = playbackGenerationId;
+  const desiredRate = Math.min(1.0, opts.playbackRate ?? 1.0);
+
+  const candidates = Array.from(
+    new Set([opts.ttsText, opts.safeFallbackP2gText, opts.displayText].filter(Boolean))
+  ) as string[];
+
+  let lastErr = '';
+  for (let i = 0; i < candidates.length; i++) {
+    if (myGen !== playbackGenerationId) return; // 취소된 세대 즉시 종료
+    try {
+      const blob = await fetchEdgeTtsMp3Blob(opts.voice, candidates[i], opts.workerUrl);
+      if (myGen !== playbackGenerationId) return;
+      await playMp3BlobWithGeneration(blob, desiredRate, myGen);
+      return;
+    } catch (err) {
+      if (myGen !== playbackGenerationId) return; // 취소로 인한 AbortError 무시
+      lastErr = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  if (myGen !== playbackGenerationId) return;
+  onNotice?.(`[${opts.blockId}] Edge TTS 실패(${lastErr}) → 시스템 TTS 폴백`);
+
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    await new Promise<void>((resolve) => {
+      const utter = new SpeechSynthesisUtterance(opts.displayText);
+      utter.lang = opts.fallbackLangTag;
+      utter.rate = desiredRate;
+      utter.onend = () => resolve();
+      utter.onerror = () => resolve();
+      window.speechSynthesis.speak(utter);
+    });
+  }
+}
+
+================================================================================
+[2. 문법 시각화 Zero-Leak 가드 & 명시적 의미 개념 키 매처]
+파일: src/engines/grammarVizZeroLeakAndMatcher.ts
+================================================================================
+export type SemanticRoleId =
+  | 'SUBJ' | 'VERB' | 'NOUN2' | 'OBJ' | 'PREP' | 'DET' | 'ADV'
+  | 'JOSA_LOC' | 'JOSA_SUBJ' | 'OBJ_MK' | 'JOSA_CONN'
+  | 'EOMI_END' | 'EOMI_MOD' | 'FILLER' | 'EOMI_CONJ';
+
+export interface GrammarCapsuleToken {
+  id: string;
+  row1RoleId: SemanticRoleId;
+  row1Label: string;      // 품사/문법 성분명
+  row2Gloss: string;      // 뜻풀이 (영어→한국어 / 한국어→간체중국어 / 블록→영어피벗)
+  row3Surface: string;    // 원문 단어 (굴절어 완전 단어 보존)
+  conceptKey: string;     // 명시적 의미 개념 키 (CONCEPT_IDX_* 임의 순번 매칭 금지!)
+}
+
+// [치명 1 해결] 리터럴 플레이스홀더 및 ISO 코드 노출 전면 차단 정규식
+const FORBIDDEN_ROW2_PLACEHOLDERS =
+  /^(concept|핵심어|의미\(핵심\)|동작\/상태|unknown|none|n\/a|-|\s*|ar|pl|sk|ru|fi|de|en|ko|zh|sa|kn|la|fr|es|pt|kk)$/i;
+
+export function isLeakedRow2Gloss(gloss: string, surface: string): boolean {
+  const g = (gloss || '').trim();
+  const s = (surface || '').trim();
+  if (!g) return true;
+  if (FORBIDDEN_ROW2_PLACEHOLDERS.test(g)) return true;
+  // 원문 그대로 복사된 경우 차단 (단, 고유명사/숫자 제외)
+  if (g.toLowerCase() === s.toLowerCase() && !/^\d+$/.test(s)) return true;
+  return false;
+}
+
+// ── 2번 예문(현관 앞 연석 비 + 따뜻한 빵 + 보르시치) 3탭 정밀 사전 ───────────
+interface LexEntry {
+  role: SemanticRoleId;
+  roleLabel: string;
+  gloss: string;
+  concept: string;
+}
+
+// (A) 영어 → 한국어 뜻 + 개념 키 (`still` 오역 완치: 아직/여전히)
+export const EN_TO_KO_LEXICON: Record<string, LexEntry> = {
+  rain:      { role: 'SUBJ',      roleLabel: '주어',     gloss: '비',          concept: 'CONCEPT_RAIN' },
+  is:        { role: 'VERB',      roleLabel: '조동사',   gloss: '~이다',       concept: 'CONCEPT_BE' },
+  falling:   { role: 'VERB',      roleLabel: '동사',     gloss: '내리고 있다', concept: 'CONCEPT_FALL' },
+  on:        { role: 'PREP',      roleLabel: '전치사',   gloss: '~위에',       concept: 'CONCEPT_ON' },
+  the:       { role: 'DET',       roleLabel: '관사',     gloss: '그',          concept: 'CONCEPT_DET' },
+  curb:      { role: 'NOUN2',     roleLabel: '명사',     gloss: '연석',        concept: 'CONCEPT_CURB' },
+  kerb:      { role: 'NOUN2',     roleLabel: '명사',     gloss: '연석',        concept: 'CONCEPT_CURB' },
+  outside:   { role: 'PREP',      roleLabel: '전치사',   gloss: '바깥/앞',     concept: 'CONCEPT_OUTSIDE' },
+  entrance:  { role: 'NOUN2',     roleLabel: '명사',     gloss: '현관',        concept: 'CONCEPT_ENTRANCE' },
+  yet:       { role: 'JOSA_CONN', roleLabel: '접속사',   gloss: '하지만',      concept: 'CONCEPT_YET' },
+  warm:      { role: 'PREP',      roleLabel: '형용사',   gloss: '따뜻한',      concept: 'CONCEPT_WARM' },
+  bread:     { role: 'NOUN2',     roleLabel: '명사',     gloss: '빵',          concept: 'CONCEPT_BREAD' },
+  and:       { role: 'JOSA_CONN', roleLabel: '접속사',   gloss: '그리고/와',   concept: 'CONCEPT_AND' },
+  borscht:   { role: 'NOUN2',     roleLabel: '명사',     gloss: '보르시치',    concept: 'CONCEPT_BORSCHT' },
+  still:     { role: 'ADV',       roleLabel: '부사',     gloss: '아직/여전히', concept: 'CONCEPT_STILL' },
+  remain:    { role: 'VERB',      roleLabel: '동사',     gloss: '남아 있다',   concept: 'CONCEPT_REMAIN' },
+  // 1번 예문(빵집) 핵심어
+  right:     { role: 'ADV',       roleLabel: '부사',     gloss: '바로',        concept: 'CONCEPT_NOW' },
+  now:       { role: 'ADV',       roleLabel: '부사',     gloss: '지금',        concept: 'CONCEPT_NOW' },
+  fresh:     { role: 'PREP',      roleLabel: '형용사',   gloss: '신선한',      concept: 'CONCEPT_FRESH' },
+  donuts:    { role: 'NOUN2',     roleLabel: '명사',     gloss: '도넛',        concept: 'CONCEPT_DONUT' },
+  doughnuts: { role: 'NOUN2',     roleLabel: '명사',     gloss: '도넛',        concept: 'CONCEPT_DONUT' },
+  at:        { role: 'PREP',      roleLabel: '전치사',   gloss: '~에서',       concept: 'CONCEPT_AT' },
+  this:      { role: 'DET',       roleLabel: '지시사',   gloss: '이',          concept: 'CONCEPT_THIS' },
+  bakery:    { role: 'NOUN2',     roleLabel: '명사',     gloss: '빵집',        concept: 'CONCEPT_BAKERY' },
+  taste:     { role: 'VERB',      roleLabel: '동사',     gloss: '맛이 나다',   concept: 'CONCEPT_TASTE' },
+  really:    { role: 'ADV',       roleLabel: '부사',     gloss: '정말',        concept: 'CONCEPT_VERY' },
+  good:      { role: 'PREP',      roleLabel: '형용사',   gloss: '맛있는',      concept: 'CONCEPT_GOOD' },
+  lovely:    { role: 'PREP',      roleLabel: '형용사',   gloss: '훌륭한',      concept: 'CONCEPT_GOOD' },
+};
+
+// (B) 한국어 → 간체중국어(zh-CN) 뜻 + 개념 키 (공백 0%, 의미(핵심) 누출 0%)
+export const KO_TO_ZH_LEXICON: Record<string, LexEntry> = {
+  '현관':       { role: 'NOUN2',     roleLabel: '명사',     gloss: '玄关',       concept: 'CONCEPT_ENTRANCE' },
+  '앞':         { role: 'PREP',      roleLabel: '위치명사', gloss: '前面',       concept: 'CONCEPT_OUTSIDE' },
+  '연석에':     { role: 'JOSA_LOC',  roleLabel: '부사격',   gloss: '在路缘上',   concept: 'CONCEPT_CURB' },
+  '비가':       { role: 'SUBJ',      roleLabel: '주어',     gloss: '雨',         concept: 'CONCEPT_RAIN' },
+  '내리고':     { role: 'VERB',      roleLabel: '동사',     gloss: '下着',       concept: 'CONCEPT_FALL' },
+  '있지만':     { role: 'EOMI_CONJ', roleLabel: '연결어미', gloss: '但是',       concept: 'CONCEPT_YET' },
+  '아직':       { role: 'ADV',       roleLabel: '부사',     gloss: '仍然',       concept: 'CONCEPT_STILL' },
+  '따뜻한':     { role: 'PREP',      roleLabel: '관형사',   gloss: '温热的',     concept: 'CONCEPT_WARM' },
+  '빵과':       { role: 'NOUN2',     roleLabel: '명사+접속',gloss: '面包和',     concept: 'CONCEPT_BREAD' },
+  '보르시치가': { role: 'SUBJ',      roleLabel: '주어',     gloss: '罗宋汤',     concept: 'CONCEPT_BORSCHT' },
+  '남아':       { role: 'VERB',      roleLabel: '동사',     gloss: '留着',       concept: 'CONCEPT_REMAIN' },
+  '있습니다':   { role: 'EOMI_END',  roleLabel: '종결동사', gloss: '还有',       concept: 'CONCEPT_REMAIN' },
+  // 1번 예문
+  '지금':       { role: 'ADV',       roleLabel: '부사',     gloss: '现在',       concept: 'CONCEPT_NOW' },
+  '이':         { role: 'DET',       roleLabel: '지시사',   gloss: '这家',       concept: 'CONCEPT_THIS' },
+  '빵집에는':   { role: 'JOSA_LOC',  roleLabel: '부사격',   gloss: '面包店里',   concept: 'CONCEPT_BAKERY' },
+  '갓':         { role: 'ADV',       roleLabel: '부사',     gloss: '刚刚',       concept: 'CONCEPT_FRESH' },
+  '구운':       { role: 'EOMI_MOD',  roleLabel: '관형어',   gloss: '烤好的',     concept: 'CONCEPT_FRESH' },
+  '도넛이':     { role: 'SUBJ',      roleLabel: '주어',     gloss: '甜甜圈',     concept: 'CONCEPT_DONUT' },
+  '정말':       { role: 'ADV',       roleLabel: '부사',     gloss: '真的',       concept: 'CONCEPT_VERY' },
+  '맛있습니다': { role: 'VERB',      roleLabel: '서술어',   gloss: '非常好吃',   concept: 'CONCEPT_GOOD' },
+};
+
+// (C) B16 카자흐스탄어 → 영어 피벗 뜻 + 정확 품사 + 개념 키 (13단어 100% 매핑)
+export const KK_TO_EN_LEXICON: Record<string, LexEntry> = {
+  'кіреберіс':    { role: 'NOUN2',     roleLabel: '명사',     gloss: 'entrance',      concept: 'CONCEPT_ENTRANCE' },
+  'алдындағы':    { role: 'PREP',      roleLabel: '형용사',   gloss: 'outside/front', concept: 'CONCEPT_OUTSIDE' },
+  'жиектасқа':    { role: 'JOSA_LOC',  roleLabel: '부사격',   gloss: 'on curb',       concept: 'CONCEPT_CURB' },
+  'жаңбыр':       { role: 'SUBJ',      roleLabel: '주어',     gloss: 'rain',          concept: 'CONCEPT_RAIN' },
+  'жауып':        { role: 'VERB',      roleLabel: '동사',     gloss: 'falling',       concept: 'CONCEPT_FALL' },
+  'тұр':          { role: 'VERB',      roleLabel: '조동사',   gloss: 'is/keeps',      concept: 'CONCEPT_BE' },
+  'бірақ':        { role: 'JOSA_CONN', roleLabel: '접속사',   gloss: 'yet/but',       concept: 'CONCEPT_YET' },
+  'жылы':         { role: 'PREP',      roleLabel: '형용사',   gloss: 'warm',          concept: 'CONCEPT_WARM' },
+  'нан':          { role: 'NOUN2',     roleLabel: '명사',     gloss: 'bread',         concept: 'CONCEPT_BREAD' },
+  'мен':          { role: 'JOSA_CONN', roleLabel: '접속사',   gloss: 'and',           concept: 'CONCEPT_AND' },
+  'борщ':         { role: 'NOUN2',     roleLabel: '명사',     gloss: 'borscht',       concept: 'CONCEPT_BORSCHT' },
+  'әлі':          { role: 'ADV',       roleLabel: '부사',     gloss: 'still',         concept: 'CONCEPT_STILL' },
+  'бар':          { role: 'VERB',      roleLabel: '동사',     gloss: 'remain/exist',  concept: 'CONCEPT_REMAIN' },
+  // 1번 예문
+  'дәл':          { role: 'ADV',       roleLabel: '부사',     gloss: 'right',         concept: 'CONCEPT_NOW' },
+  'қазір':        { role: 'ADV',       roleLabel: '부사',     gloss: 'now',           concept: 'CONCEPT_NOW' },
+  'осы':          { role: 'DET',       roleLabel: '지시사',   gloss: 'this',          concept: 'CONCEPT_THIS' },
+  'наубайханадағы': { role: 'JOSA_LOC',roleLabel: '처격명사', gloss: 'at bakery',     concept: 'CONCEPT_BAKERY' },
+  'жаңа':         { role: 'PREP',      roleLabel: '형용사',   gloss: 'fresh',         concept: 'CONCEPT_FRESH' },
+  'піскен':       { role: 'EOMI_MOD',  roleLabel: '관형사',   gloss: 'baked',         concept: 'CONCEPT_FRESH' },
+  'бауырсақтар':  { role: 'NOUN2',     roleLabel: '명사',     gloss: 'donuts',        concept: 'CONCEPT_DONUT' },
+  'өте':          { role: 'ADV',       roleLabel: '부사',     gloss: 'really/very',   concept: 'CONCEPT_VERY' },
+  'дәмді':        { role: 'PREP',      roleLabel: '형용사',   gloss: 'delicious',     concept: 'CONCEPT_GOOD' },
+};
+
+// [치명 2 해결] 10배 교차 하이라이트 매처 — 임의 순번(CONCEPT_IDX_*) 매칭 전면 금지!
+export function findCrossTabMatches(
+  selected: GrammarCapsuleToken,
+  allTabTokens: GrammarCapsuleToken[]
+): Set<string> {
+  const matchedIds = new Set<string>([selected.id]);
+
+  // 1순위: 명시적 의미 개념 키가 있는 경우 정확히 일치하는 토큰만 점등
+  if (selected.conceptKey && !selected.conceptKey.startsWith('CONCEPT_IDX_')) {
+    for (const t of allTabTokens) {
+      if (t.conceptKey === selected.conceptKey) {
+        matchedIds.add(t.id);
+      }
+    }
+    return matchedIds;
+  }
+
+  // 2순위: 개념 키가 없는 자유 입력 문장은 정규화된 내용어(불용어 제외) 교집합으로만 매칭
+  const STOPWORDS = new Set(['the', 'a', 'an', 'of', 'to', 'in', 'on', 'at', 'is', 'are', 'be']);
+  const normalize = (s: string) =>
+    s.toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').trim();
+
+  const srcWords = normalize(selected.row2Gloss)
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 && !STOPWORDS.has(w));
+
+  if (srcWords.length === 0) return matchedIds;
+
+  for (const t of allTabTokens) {
+    const targetWords = new Set(
+      `${normalize(t.row2Gloss)} ${normalize(t.row3Surface)}`.split(/\s+/)
+    );
+    if (srcWords.some((w) => targetWords.has(w))) {
+      matchedIds.add(t.id);
+    }
+  }
+  return matchedIds;
+}
+
+================================================================================
+[3. B3 구랄 · B4 모스크바 · B5 상트페테르부르크 음운 최종 패치]
+================================================================================
+
+// 3-A. B3 구랄 사투리 — `vejśťem` → `vejsťem` 잔존 `ś` 완치
+// goralskiDisplayToSlovakP2g() 내부 핵심 수정 구간:
+export function patchGoralskiResidualSibilant(p2gText: string): string {
+  return p2gText
+    // 1) 슬로바키아 변환 자음(ť, ď, ň, š, ž)을 포함한 모든 자음 앞의 ś/ź 를 s/z 로 치환
+    .replace(/ś(?=[bcdfghklmnprstwzłćńťďňšž])/gi, 's')
+    .replace(/ź(?=[bcdfghklmnprstwzłćńťďňšž])/gi, 'z')
+    // 2) 최종 안전 가드: 어떤 위치든 폴란드 문자 ś/ź 잔존 시 s/z 소거
+    .replace(/ś/g, 's').replace(/Ś/g, 'S')
+    .replace(/ź/g, 'z').replace(/Ź/g, 'Z');
+}
+// 검증: "Przed wejściem na krawężnik pado desc" -> "Pšed vejsťem na kravenznik pado desc"
+
+// 3-B. B4 모스크바 표준어 대비 P2G — `дождь → дощь` 연음 대비 추가
+// UI displayText: "У подъезда на бордюр идёт дождь, но ещё остались тёплый батон и борщ."
+// Edge P2G:       "У подъезда на бордюр идёт дощь, но ещё остались тёплый батон и борщ."
+export const MOSCOW_CONTRAST_P2G_RULES: Array<[RegExp, string]> = [
+  [/булочн/gi, 'булошн'],
+  [/прачечн/gi, 'прачешн'],
+  [/скучн/gi, 'скушн'],
+  [/конечн/gi, 'конешн'],
+  [/яичниц/gi, 'яишниц'],
+  [/скворечн/gi, 'скворешн'],
+  [/\bдождь\b/gi, 'дощь'], // 모스크바 고전 연음 [doɕː] ("도쉬") vs B5 SPb [doʂtʲ] ("도쉬트")
+];
+
+// 3-C. B5 상트페테르부르크 2번 예문 억양 휴지 & IPA/푸터 교정
+export const B5_PRESET2_VERIFIED = {
+  display: 'У парадной на поребрик идёт дождь, но ещё остались тёплая булка и борщ.',
+  p2g: 'У парадной, на поребрик идёт дошть — но йэшчё остались тёплая булка и боршч.',
+  ipa: '/ʊ pɐˈradnəj | nə pɐˈrʲebrʲɪk ɪˈdʲɵt doʂtʲ | no jeˈɕtɕɵ ɐsˈtalʲɪsʲ ˈtʲɵpɫəjə ˈbuɫkə i borɕtɕ ↘/ [SPb 정통 에까니예 · 23세 ♀ 원음 · 0.98x]',
+  footerLabel: '배속 0.98x · SPb 정통 에까니예 (23세 ♀ 원음)', // "모스크바 이까니예" 오기 제거!
+};
+================================================================================
