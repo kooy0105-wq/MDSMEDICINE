@@ -150,7 +150,7 @@ button {
   gap: 14px;
 }
 
-/* Bottom Navigation Bar (< 680px) */
+/* Bottom Navigation Bar (< 680px) — Compact 7-Tab Grid */
 .mds-nav-bar {
   position: fixed;
   left: 0;
@@ -158,9 +158,9 @@ button {
   bottom: 0;
   z-index: 45;
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 4px;
-  padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  padding: 5px 4px calc(5px + env(safe-area-inset-bottom, 0px));
   background: color-mix(in srgb, var(--mds-surface) 96%, transparent);
   backdrop-filter: blur(12px);
   border-top: 1px solid var(--mds-border-subtle);
@@ -170,15 +170,16 @@ button {
   border: 1px solid transparent;
   background: transparent;
   color: var(--mds-ink-muted);
-  border-radius: 12px;
-  padding: 6px 2px;
-  min-height: 50px;
+  border-radius: 10px;
+  padding: 5px 1px;
+  min-height: 48px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
   transition: all 0.14s ease;
 }
@@ -190,14 +191,18 @@ button {
 }
 
 .mds-nav-icon {
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1;
 }
 
 .mds-nav-short {
-  font-size: 10.5px;
-  line-height: 1.1;
+  font-size: 10px;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 @media (min-width: 680px) {
@@ -1429,5 +1434,141 @@ button {
   background: color-mix(in srgb, #dfd3ff 14%, var(--mds-surface));
   border: 1.5px solid color-mix(in srgb, #dfd3ff 65%, transparent);
 }
+
+/* ── 7th Tab: Vocab & Etymology Explorer (어휘·어원) ── */
+.mds-block-scroll-row {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 0 6px;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mds-block-pill {
+  flex: 0 0 auto;
+  border: 1.5px solid rgba(26, 29, 36, 0.18);
+  color: #1a1d24;
+  border-radius: 11px;
+  padding: 7px 11px;
+  min-height: 36px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0.78;
+  transition: transform 0.12s ease, opacity 0.12s ease, box-shadow 0.12s ease;
+}
+
+.mds-block-pill.active {
+  opacity: 1;
+  border-color: #1a1d24;
+  box-shadow: 0 0 0 2px rgba(26, 29, 36, 0.25), 0 3px 10px rgba(0, 0, 0, 0.18);
+  transform: translateY(-1px);
+}
+
+.mds-etym-lineage-box {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--mds-ink) 5%, var(--mds-surface));
+  border: 1px solid var(--mds-border-subtle);
+}
+
+.mds-etym-lineage-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mds-etym-lineage-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--mds-ink-muted);
+}
+
+.mds-etym-lineage-value {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--mds-ink);
+  line-height: 1.4;
+}
+
+.mds-etym-lineage-sub {
+  font-size: 12.5px;
+  color: var(--mds-ink-muted);
+  line-height: 1.4;
+}
+
+.mds-etym-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 720px) {
+  .mds-etym-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.mds-etym-card {
+  gap: 9px;
+}
+
+.mds-etym-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.mds-etym-word-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  text-align: left;
+  font-size: 20px;
+  font-weight: 900;
+  color: var(--mds-ink);
+  letter-spacing: -0.01em;
+  cursor: pointer;
+}
+
+.mds-etym-word-btn:hover {
+  text-decoration: underline;
+}
+
+.mds-etym-meaning {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  color: var(--mds-ink);
+}
+
+.mds-etym-en {
+  font-size: 12.5px;
+  color: var(--mds-ink-muted);
+  font-weight: 600;
+}
+
+.mds-etym-origin-badge {
+  color: #1a1d24 !important;
+  font-weight: 900;
+}
+
+.mds-etym-note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--mds-ink);
+  opacity: 0.92;
+}
+
 
 

@@ -1,0 +1,452 @@
+// Strict Zero-Leak guard & 10-block V1.02 precision lexicon patch
+// Eliminates Row 2 POS literal leaks ("noun", "preposition", etc.) and restores 10x cross-tab highlights.
+
+export const STRICT_FORBIDDEN_ROW2_REGEX =
+  /^(concept|핵심어|의미\(핵심\)|동작\/상태|실词\(핵심\)|实词\(핵심\)|unknown|none|n\/a|-|—|\s*|noun|verb|adjective|adverb|preposition|conjunction|determiner|pronoun|interjection|particle|article|auxiliary|negation|ar|pl|sk|ru|fi|de|en|ko|zh|us|gb|ca|ma|dz|co|msa|sa|kn|la|it|fr|es|pt|kk|uz|bn)$/i;
+
+export type V102SemanticRole =
+  | 'SUBJ'
+  | 'VERB'
+  | 'OBJ'
+  | 'ADJ'
+  | 'ADV'
+  | 'PREP'
+  | 'CONJ'
+  | 'PRON'
+  | 'DET'
+  | 'NEG'
+  | 'AUX'
+  | 'JOSA'
+  | 'EOMI'
+  | 'FILLER';
+
+export interface BlockWordLexEntry {
+  posCode: V102SemanticRole;
+  roleLabel: string;
+  gloss: string;   // Row 2 actual English meaning (NEVER noun/preposition!)
+  concept: string; // Explicit CONCEPT_* key for 3-tier cross-tab highlighting
+}
+
+export const V102_MISSING_BLOCKS_LEXICON: Record<string, Record<string, BlockWordLexEntry>> = {
+  // ── B02 핀란드 페래포흐욜라 사투리 ──────────────────────────────────────────
+  B02: {
+    // Preset 1 (Bakery)
+    'juuri':          { posCode: 'ADV',    roleLabel: '부사',     gloss: 'right',          concept: 'CONCEPT_NOW' },
+    'nyt':            { posCode: 'ADV',    roleLabel: '부사',     gloss: 'now',            concept: 'CONCEPT_NOW' },
+    'lämmin':         { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'warm',           concept: 'CONCEPT_WARM' },
+    'leipä':          { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'bread',          concept: 'CONCEPT_BREAD' },
+    'ja':             { posCode: 'CONJ',   roleLabel: '접속사',   gloss: 'and',            concept: 'CONCEPT_AND' },
+    'tuareet':        { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'fresh',          concept: 'CONCEPT_FRESH' },
+    'munkit':         { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'donuts',         concept: 'CONCEPT_DONUT' },
+    'täsä':           { posCode: 'DET',    roleLabel: '지시사',   gloss: 'in this',        concept: 'CONCEPT_THIS' },
+    'leipomosa':      { posCode: 'JOSA',   roleLabel: '처격명사', gloss: 'at bakery',      concept: 'CONCEPT_BAKERY' },
+    'maistuu':        { posCode: 'VERB',   roleLabel: '동사',     gloss: 'taste',          concept: 'CONCEPT_TASTE' },
+    'toella':         { posCode: 'ADV',    roleLabel: '부사',     gloss: 'really',         concept: 'CONCEPT_VERY' },
+    'hyvältä':        { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'good',           concept: 'CONCEPT_GOOD' },
+    // Preset 2 (SPb Rain)
+    'sisähäkäynnin':  { posCode: 'OBJ',    roleLabel: '속격명사', gloss: 'of entrance',    concept: 'CONCEPT_ENTRANCE' },
+    'eessä':          { posCode: 'PREP',   roleLabel: '후치사',   gloss: 'outside/front',  concept: 'CONCEPT_OUTSIDE' },
+    'reunakivelle':   { posCode: 'JOSA',   roleLabel: '향격명사', gloss: 'on curb',        concept: 'CONCEPT_CURB' },
+    'sataa':          { posCode: 'VERB',   roleLabel: '동사',     gloss: 'falling',        concept: 'CONCEPT_FALL' },
+    'vettä':          { posCode: 'SUBJ',   roleLabel: '분격명사', gloss: 'rain/water',     concept: 'CONCEPT_RAIN' },
+    'mutta':          { posCode: 'CONJ',   roleLabel: '접속사',   gloss: 'yet/but',        concept: 'CONCEPT_YET' },
+    'lämmintä':       { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'warm',           concept: 'CONCEPT_WARM' },
+    'leipää':         { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'bread',          concept: 'CONCEPT_BREAD' },
+    'borssia':        { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'borscht',        concept: 'CONCEPT_BORSCHT' },
+    'on':             { posCode: 'AUX',    roleLabel: '동사',     gloss: 'is',             concept: 'CONCEPT_BE' },
+    'vielä':          { posCode: 'ADV',    roleLabel: '부사',     gloss: 'still',          concept: 'CONCEPT_STILL' },
+    'jäljellä':       { posCode: 'VERB',   roleLabel: '처격술어', gloss: 'remain/left',    concept: 'CONCEPT_REMAIN' },
+    // Preset 3 & 4
+    'hilijasena':     { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'quiet',          concept: 'CONCEPT_QUIET' },
+    'aamuna':         { posCode: 'JOSA',   roleLabel: '시간격',   gloss: 'in morning',     concept: 'CONCEPT_MORNING' },
+    'totuus':         { posCode: 'SUBJ',   roleLabel: '주어',     gloss: 'truth',          concept: 'CONCEPT_TRUTH' },
+    'herättää':       { posCode: 'VERB',   roleLabel: '동사',     gloss: 'awakens',        concept: 'CONCEPT_AWAKEN' },
+    'mielen':         { posCode: 'OBJ',    roleLabel: '목적어',   gloss: 'mind',           concept: 'CONCEPT_MIND' },
+    'aina':           { posCode: 'ADV',    roleLabel: '부사',     gloss: 'always',         concept: 'CONCEPT_ALWAYS' },
+    'ko':             { posCode: 'PREP',   roleLabel: '비유사',   gloss: 'like/as',        concept: 'CONCEPT_LIKE' },
+    'kirkas':         { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'clear/bright',   concept: 'CONCEPT_LIGHT' },
+    'valo':           { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'light',          concept: 'CONCEPT_LIGHT' },
+    'huomenaamula':   { posCode: 'ADV',    roleLabel: '시간부사', gloss: 'tomorrow morning', concept: 'CONCEPT_TOMORROW' },
+    'tarkistan':      { posCode: 'VERB',   roleLabel: '동사',     gloss: 'I check',        concept: 'CONCEPT_SCHEDULE' },
+    'aikatauluni':    { posCode: 'OBJ',    roleLabel: '소유명사', gloss: 'my schedule',    concept: 'CONCEPT_SCHEDULE' },
+    'apteekisa':      { posCode: 'JOSA',   roleLabel: '처격명사', gloss: 'at pharmacy',    concept: 'CONCEPT_PHARMACY' },
+    'nousen':         { posCode: 'VERB',   roleLabel: '동사',     gloss: 'I take/go up',   concept: 'CONCEPT_ELEVATOR' },
+    'hissilä':        { posCode: 'JOSA',   roleLabel: '도구격',   gloss: 'by elevator',    concept: 'CONCEPT_ELEVATOR' },
+    'asuntohon':      { posCode: 'JOSA',   roleLabel: '향격명사', gloss: 'to apartment',   concept: 'CONCEPT_APARTMENT' },
+  },
+
+  // ── B04 폴란드 비엘코폴스카 사투리 (포즈난) ─────────────────────────────────
+  B04: {
+    'tej_init':       { posCode: 'FILLER', roleLabel: '감탄사',   gloss: 'hey/listen',     concept: 'CONCEPT_FILLER' },
+    'tera':           { posCode: 'ADV',    roleLabel: '부사',     gloss: 'right now',      concept: 'CONCEPT_NOW' },
+    'w':              { posCode: 'PREP',   roleLabel: '전치사',   gloss: 'in/at',          concept: 'CONCEPT_AT' },
+    'tej':            { posCode: 'DET',    roleLabel: '지시사',   gloss: 'this',           concept: 'CONCEPT_THIS' },
+    'piekarni':       { posCode: 'JOSA',   roleLabel: '전치격',   gloss: 'at bakery',      concept: 'CONCEPT_BAKERY' },
+    'wszytko':        { posCode: 'PRON',   roleLabel: '대명사',   gloss: 'everything',     concept: 'CONCEPT_ALL' },
+    'jest':           { posCode: 'VERB',   roleLabel: '동사',     gloss: 'is',             concept: 'CONCEPT_BE' },
+    'fest':           { posCode: 'ADV',    roleLabel: '부사',     gloss: 'really/very',    concept: 'CONCEPT_VERY' },
+    'smaczne':        { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'delicious',      concept: 'CONCEPT_GOOD' },
+    'cieplutki':      { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'warm/cozy',      concept: 'CONCEPT_WARM' },
+    'chlyb':          { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'bread',          concept: 'CONCEPT_BREAD' },
+    'i':              { posCode: 'CONJ',   roleLabel: '접속사',   gloss: 'and',            concept: 'CONCEPT_AND' },
+    'świeżutkie':     { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'fresh',          concept: 'CONCEPT_FRESH' },
+    'pączki':         { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'donuts',         concept: 'CONCEPT_DONUT' },
+    // Preset 2, 3, 4
+    'przed':          { posCode: 'PREP',   roleLabel: '전치사',   gloss: 'outside/before', concept: 'CONCEPT_OUTSIDE' },
+    'wejściem':       { posCode: 'JOSA',   roleLabel: '조격명사', gloss: 'entrance',       concept: 'CONCEPT_ENTRANCE' },
+    'na':             { posCode: 'PREP',   roleLabel: '전치사',   gloss: 'on',             concept: 'CONCEPT_ON' },
+    'krawężnik':      { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'curb',           concept: 'CONCEPT_CURB' },
+    'pada':           { posCode: 'VERB',   roleLabel: '동사',     gloss: 'falling',        concept: 'CONCEPT_FALL' },
+    'deszcz':         { posCode: 'SUBJ',   roleLabel: '주어',     gloss: 'rain',           concept: 'CONCEPT_RAIN' },
+    'ale':            { posCode: 'CONJ',   roleLabel: '접속사',   gloss: 'yet/but',        concept: 'CONCEPT_YET' },
+    'wciąż':          { posCode: 'ADV',    roleLabel: '부사',     gloss: 'still',          concept: 'CONCEPT_STILL' },
+    'został':         { posCode: 'VERB',   roleLabel: '동사',     gloss: 'remained',       concept: 'CONCEPT_REMAIN' },
+    'barszcz':        { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'borscht',        concept: 'CONCEPT_BORSCHT' },
+    'cichy':          { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'quiet',          concept: 'CONCEPT_QUIET' },
+    'poranek':        { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'morning',        concept: 'CONCEPT_MORNING' },
+    'prawda':         { posCode: 'SUBJ',   roleLabel: '주어',     gloss: 'truth',          concept: 'CONCEPT_TRUTH' },
+    'zawsze':         { posCode: 'ADV',    roleLabel: '부사',     gloss: 'always',         concept: 'CONCEPT_ALWAYS' },
+    'budzi':          { posCode: 'VERB',   roleLabel: '동사',     gloss: 'awakens',        concept: 'CONCEPT_AWAKEN' },
+    'umysł':          { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'mind',           concept: 'CONCEPT_MIND' },
+    'jak':            { posCode: 'PREP',   roleLabel: '비유사',   gloss: 'like',           concept: 'CONCEPT_LIKE' },
+    'czyste':         { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'clear',          concept: 'CONCEPT_LIGHT' },
+    'światło':        { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'light',          concept: 'CONCEPT_LIGHT' },
+    'jutro':          { posCode: 'ADV',    roleLabel: '부사',     gloss: 'tomorrow',       concept: 'CONCEPT_TOMORROW' },
+    'rano':           { posCode: 'ADV',    roleLabel: '부사',     gloss: 'morning',        concept: 'CONCEPT_MORNING' },
+    'sprawdzę':       { posCode: 'VERB',   roleLabel: '동사',     gloss: 'I check',        concept: 'CONCEPT_SCHEDULE' },
+    'harmonogram':    { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'schedule',       concept: 'CONCEPT_SCHEDULE' },
+    'aptece':         { posCode: 'JOSA',   roleLabel: '전치격',   gloss: 'at pharmacy',    concept: 'CONCEPT_PHARMACY' },
+    'pojadę':         { posCode: 'VERB',   roleLabel: '동사',     gloss: 'I take/go',      concept: 'CONCEPT_ELEVATOR' },
+    'windą':          { posCode: 'JOSA',   roleLabel: '조격명사', gloss: 'by elevator',    concept: 'CONCEPT_ELEVATOR' },
+    'do':             { posCode: 'PREP',   roleLabel: '전치사',   gloss: 'to',             concept: 'CONCEPT_TO' },
+    'chaty':          { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'home/flat',      concept: 'CONCEPT_APARTMENT' },
+  },
+
+  // ── B09 독일 북독일 저지 방언 (Plattdeutsch) ────────────────────────────────
+  B09: {
+    // Preset 1 (Bakery)
+    'moin':           { posCode: 'FILLER', roleLabel: '감탄사',   gloss: 'hello/hi',       concept: 'CONCEPT_FILLER' },
+    'jüst':           { posCode: 'ADV',    roleLabel: '부사',     gloss: 'right',          concept: 'CONCEPT_NOW' },
+    'nu':             { posCode: 'ADV',    roleLabel: '부사',     gloss: 'now',            concept: 'CONCEPT_NOW' },
+    'smeckt':         { posCode: 'VERB',   roleLabel: '동사',     gloss: 'taste',          concept: 'CONCEPT_TASTE' },
+    'dat':            { posCode: 'DET',    roleLabel: '관사',     gloss: 'the',            concept: 'CONCEPT_DET' },
+    'warme':          { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'warm',           concept: 'CONCEPT_WARM' },
+    'broot':          { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'bread',          concept: 'CONCEPT_BREAD' },
+    'un':             { posCode: 'CONJ',   roleLabel: '접속사',   gloss: 'and',            concept: 'CONCEPT_AND' },
+    'de':             { posCode: 'DET',    roleLabel: '관사',     gloss: 'the',            concept: 'CONCEPT_DET' },
+    'frischen':       { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'fresh',          concept: 'CONCEPT_FRESH' },
+    'berliner':       { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'donuts',         concept: 'CONCEPT_DONUT' },
+    'in':             { posCode: 'PREP',   roleLabel: '전치사',   gloss: 'in/at',          concept: 'CONCEPT_AT' },
+    'disse':          { posCode: 'DET',    roleLabel: '지시사',   gloss: 'this',           concept: 'CONCEPT_THIS' },
+    'bäckeree':       { posCode: 'JOSA',   roleLabel: '명사',     gloss: 'bakery',         concept: 'CONCEPT_BAKERY' },
+    'bannig':         { posCode: 'ADV',    roleLabel: '부사',     gloss: 'really/very',    concept: 'CONCEPT_VERY' },
+    'good':           { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'good',           concept: 'CONCEPT_GOOD' },
+    // Preset 2, 3, 4
+    'am':             { posCode: 'PREP',   roleLabel: '전치사',   gloss: 'at the',         concept: 'CONCEPT_OUTSIDE' },
+    'ingang':         { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'entrance',       concept: 'CONCEPT_ENTRANCE' },
+    'fallt':          { posCode: 'VERB',   roleLabel: '동사',     gloss: 'falls',          concept: 'CONCEPT_FALL' },
+    'regen':          { posCode: 'SUBJ',   roleLabel: '주어',     gloss: 'rain',           concept: 'CONCEPT_RAIN' },
+    'op':             { posCode: 'PREP',   roleLabel: '전치사',   gloss: 'on',             concept: 'CONCEPT_ON' },
+    'den':            { posCode: 'DET',    roleLabel: '관사',     gloss: 'the',            concept: 'CONCEPT_DET' },
+    'bordsteen':      { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'curb',           concept: 'CONCEPT_CURB' },
+    'ober':           { posCode: 'CONJ',   roleLabel: '접속사',   gloss: 'yet/but',        concept: 'CONCEPT_YET' },
+    'gifft':          { posCode: 'VERB',   roleLabel: '동사',     gloss: 'there is',       concept: 'CONCEPT_REMAIN' },
+    'noch':           { posCode: 'ADV',    roleLabel: '부사',     gloss: 'still',          concept: 'CONCEPT_STILL' },
+    'warm':           { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'warm',           concept: 'CONCEPT_WARM' },
+    'borschtsch':     { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'borscht',        concept: 'CONCEPT_BORSCHT' },
+    'an':             { posCode: 'PREP',   roleLabel: '전치사',   gloss: 'on/in',          concept: 'CONCEPT_IN' },
+    'en':             { posCode: 'DET',    roleLabel: '관사',     gloss: 'a',              concept: 'CONCEPT_DET' },
+    'stillen':        { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'quiet',          concept: 'CONCEPT_QUIET' },
+    'morgen':         { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'morning',        concept: 'CONCEPT_MORNING' },
+    'weckt':          { posCode: 'VERB',   roleLabel: '동사',     gloss: 'awakens',        concept: 'CONCEPT_AWAKEN' },
+    'wahrheit':       { posCode: 'SUBJ',   roleLabel: '주어',     gloss: 'truth',          concept: 'CONCEPT_TRUTH' },
+    'geist':          { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'mind/spirit',    concept: 'CONCEPT_MIND' },
+    'jümmers':        { posCode: 'ADV',    roleLabel: '부사',     gloss: 'always',         concept: 'CONCEPT_ALWAYS' },
+    'as':             { posCode: 'PREP',   roleLabel: '비유사',   gloss: 'like/as',        concept: 'CONCEPT_LIKE' },
+    'klaar':          { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'clear',          concept: 'CONCEPT_LIGHT' },
+    'licht':          { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'light',          concept: 'CONCEPT_LIGHT' },
+    'froh':           { posCode: 'ADV',    roleLabel: '부사',     gloss: 'early',          concept: 'CONCEPT_MORNING' },
+    'kiek':           { posCode: 'VERB',   roleLabel: '동사',     gloss: 'check/look',     concept: 'CONCEPT_SCHEDULE' },
+    'ik':             { posCode: 'PRON',   roleLabel: '대명사',   gloss: 'I',              concept: 'CONCEPT_SELF' },
+    'na':             { posCode: 'PREP',   roleLabel: '전치사',   gloss: 'at/after',       concept: 'CONCEPT_AT' },
+    'mien':           { posCode: 'DET',    roleLabel: '소유격',   gloss: 'my',             concept: 'CONCEPT_SELF' },
+    'tiedplan':       { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'schedule',       concept: 'CONCEPT_SCHEDULE' },
+    'aftheek':        { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'pharmacy',       concept: 'CONCEPT_PHARMACY' },
+    'fahr':           { posCode: 'VERB',   roleLabel: '동사',     gloss: 'ride/take',      concept: 'CONCEPT_ELEVATOR' },
+    'mit':            { posCode: 'PREP',   roleLabel: '전치사',   gloss: 'with',           concept: 'CONCEPT_AT' },
+    'fohrstohl':      { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'elevator',       concept: 'CONCEPT_ELEVATOR' },
+    'wahnung':        { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'apartment',      concept: 'CONCEPT_APARTMENT' },
+  },
+
+  // ── B11 아랍 모로코 방언 (Darija) ───────────────────────────────────────────
+  B11: {
+    // Preset 1 (Bakery)
+    'دابا':           { posCode: 'ADV',    roleLabel: '부사',     gloss: 'right now',      concept: 'CONCEPT_NOW' },
+    'الخبز':          { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'the bread',      concept: 'CONCEPT_BREAD' },
+    'السخون':         { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'warm/hot',       concept: 'CONCEPT_WARM' },
+    'والسفنج':        { posCode: 'OBJ',    roleLabel: '접속+명사',gloss: 'and donuts',     concept: 'CONCEPT_DONUT' },
+    'الجديد':         { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'fresh',          concept: 'CONCEPT_FRESH' },
+    'ف':              { posCode: 'PREP',   roleLabel: '전치사',   gloss: 'in/at',          concept: 'CONCEPT_AT' },
+    'هاد':            { posCode: 'DET',    roleLabel: '지시사',   gloss: 'this',           concept: 'CONCEPT_THIS' },
+    'المخبزة':        { posCode: 'JOSA',   roleLabel: '명사',     gloss: 'bakery',         concept: 'CONCEPT_BAKERY' },
+    'بنين':           { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'delicious',      concept: 'CONCEPT_GOOD' },
+    'بزاف':           { posCode: 'ADV',    roleLabel: '부사',     gloss: 'really/very',    concept: 'CONCEPT_VERY' },
+    // Preset 2, 3, 4
+    'الشتا':          { posCode: 'SUBJ',   roleLabel: '주어',     gloss: 'the rain',       concept: 'CONCEPT_RAIN' },
+    'كاتطيح':         { posCode: 'VERB',   roleLabel: '동사',     gloss: 'is falling',     concept: 'CONCEPT_FALL' },
+    'على':            { posCode: 'PREP',   roleLabel: '전치사',   gloss: 'on',             concept: 'CONCEPT_ON' },
+    'الطروطوار':      { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'the curb',       concept: 'CONCEPT_CURB' },
+    'قدام':           { posCode: 'PREP',   roleLabel: '전치사',   gloss: 'outside/front',  concept: 'CONCEPT_OUTSIDE' },
+    'الباب':          { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'the entrance',   concept: 'CONCEPT_ENTRANCE' },
+    'ولكن':           { posCode: 'CONJ',   roleLabel: '접속사',   gloss: 'yet/but',        concept: 'CONCEPT_YET' },
+    'باقي':           { posCode: 'ADV',    roleLabel: '부사/술어',gloss: 'still remains',  concept: 'CONCEPT_STILL' },
+    'الصباح':         { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'the morning',    concept: 'CONCEPT_MORNING' },
+    'الهادي':         { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'quiet',          concept: 'CONCEPT_QUIET' },
+    'الحقيقة':        { posCode: 'SUBJ',   roleLabel: '주어',     gloss: 'the truth',      concept: 'CONCEPT_TRUTH' },
+    'ديما':           { posCode: 'ADV',    roleLabel: '부사',     gloss: 'always',         concept: 'CONCEPT_ALWAYS' },
+    'كتفيّق':         { posCode: 'VERB',   roleLabel: '동사',     gloss: 'awakens',        concept: 'CONCEPT_AWAKEN' },
+    'العقل':          { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'the mind',       concept: 'CONCEPT_MIND' },
+    'بحال':           { posCode: 'PREP',   roleLabel: '전치사',   gloss: 'like',           concept: 'CONCEPT_LIKE' },
+    'الضو':           { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'the light',      concept: 'CONCEPT_LIGHT' },
+    'الصافي':         { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'clear',          concept: 'CONCEPT_LIGHT' },
+    'غدا':            { posCode: 'ADV',    roleLabel: '부사',     gloss: 'tomorrow',       concept: 'CONCEPT_TOMORROW' },
+    'غادي':           { posCode: 'AUX',    roleLabel: '미래조동', gloss: 'will',           concept: 'CONCEPT_SCHEDULE' },
+    'نشوف':           { posCode: 'VERB',   roleLabel: '동사',     gloss: 'I check',        concept: 'CONCEPT_SCHEDULE' },
+    'الموعد':         { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'schedule',       concept: 'CONCEPT_SCHEDULE' },
+    'ديالي':          { posCode: 'DET',    roleLabel: '소유격',   gloss: 'my',             concept: 'CONCEPT_SELF' },
+    'الفرماسيان':     { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'pharmacy',       concept: 'CONCEPT_PHARMACY' },
+    'ونطلع':          { posCode: 'VERB',   roleLabel: '접속+동사',gloss: 'and go up',      concept: 'CONCEPT_ELEVATOR' },
+    'السانسور':       { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'elevator',       concept: 'CONCEPT_ELEVATOR' },
+    'للدار':          { posCode: 'JOSA',   roleLabel: '향격명사', gloss: 'to apartment',   concept: 'CONCEPT_APARTMENT' },
+  },
+
+  // ── B12 아랍 알제리 방언 (Sharp Darja) ──────────────────────────────────────
+  B12: {
+    // Preset 1 (Bakery)
+    'دوك':            { posCode: 'ADV',    roleLabel: '부사',     gloss: 'right now',      concept: 'CONCEPT_NOW' },
+    'الخبز':          { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'the bread',      concept: 'CONCEPT_BREAD' },
+    'السخون':         { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'warm/hot',       concept: 'CONCEPT_WARM' },
+    'والسفنج':        { posCode: 'OBJ',    roleLabel: '접속+명사',gloss: 'and donuts',     concept: 'CONCEPT_DONUT' },
+    'الجديد':         { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'fresh',          concept: 'CONCEPT_FRESH' },
+    'في':             { posCode: 'PREP',   roleLabel: '전치사',   gloss: 'in/at',          concept: 'CONCEPT_AT' },
+    'هاذ':            { posCode: 'DET',    roleLabel: '지시사',   gloss: 'this',           concept: 'CONCEPT_THIS' },
+    'الكوشة':         { posCode: 'JOSA',   roleLabel: '명사',     gloss: 'bakery',         concept: 'CONCEPT_BAKERY' },
+    'بنين':           { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'delicious',      concept: 'CONCEPT_GOOD' },
+    'بزاف':           { posCode: 'ADV',    roleLabel: '부사',     gloss: 'really/very',    concept: 'CONCEPT_VERY' },
+    // Preset 2, 3, 4
+    'الشتا':          { posCode: 'SUBJ',   roleLabel: '주어',     gloss: 'the rain',       concept: 'CONCEPT_RAIN' },
+    'راهي':           { posCode: 'AUX',    roleLabel: '진행조동', gloss: 'is (now)',       concept: 'CONCEPT_BE' },
+    'تطيح':           { posCode: 'VERB',   roleLabel: '동사',     gloss: 'falling',        concept: 'CONCEPT_FALL' },
+    'على':            { posCode: 'PREP',   roleLabel: '전치사',   gloss: 'on',             concept: 'CONCEPT_ON' },
+    'الرصيف':         { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'the curb',       concept: 'CONCEPT_CURB' },
+    'قدام':           { posCode: 'PREP',   roleLabel: '전치사',   gloss: 'outside/front',  concept: 'CONCEPT_OUTSIDE' },
+    'الباب':          { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'the entrance',   concept: 'CONCEPT_ENTRANCE' },
+    'بصح':            { posCode: 'CONJ',   roleLabel: '접속사',   gloss: 'yet/but',        concept: 'CONCEPT_YET' },
+    'مازال':          { posCode: 'ADV',    roleLabel: '부사/술어',gloss: 'still remains',  concept: 'CONCEPT_STILL' },
+    'الصباح':         { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'the morning',    concept: 'CONCEPT_MORNING' },
+    'الهادي':         { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'quiet',          concept: 'CONCEPT_QUIET' },
+    'الحق':           { posCode: 'SUBJ',   roleLabel: '주어',     gloss: 'the truth',      concept: 'CONCEPT_TRUTH' },
+    'ديما':           { posCode: 'ADV',    roleLabel: '부사',     gloss: 'always',         concept: 'CONCEPT_ALWAYS' },
+    'يفيّق':          { posCode: 'VERB',   roleLabel: '동사',     gloss: 'awakens',        concept: 'CONCEPT_AWAKEN' },
+    'العقل':          { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'the mind',       concept: 'CONCEPT_MIND' },
+    'كيما':           { posCode: 'PREP',   roleLabel: '전치사',   gloss: 'like',           concept: 'CONCEPT_LIKE' },
+    'النور':          { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'the light',      concept: 'CONCEPT_LIGHT' },
+    'الصافي':         { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'clear',          concept: 'CONCEPT_LIGHT' },
+    'غدوة':           { posCode: 'ADV',    roleLabel: '부사',     gloss: 'tomorrow',       concept: 'CONCEPT_TOMORROW' },
+    'نشوف':           { posCode: 'VERB',   roleLabel: '동사',     gloss: 'I check',        concept: 'CONCEPT_SCHEDULE' },
+    'الرونديفو':      { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'schedule',       concept: 'CONCEPT_SCHEDULE' },
+    'تاعي':           { posCode: 'DET',    roleLabel: '소유격',   gloss: 'my',             concept: 'CONCEPT_SELF' },
+    'الفرماسي':       { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'pharmacy',       concept: 'CONCEPT_PHARMACY' },
+    'ونطلع':          { posCode: 'VERB',   roleLabel: '접속+동사',gloss: 'and go up',      concept: 'CONCEPT_ELEVATOR' },
+    'بالسانسور':      { posCode: 'JOSA',   roleLabel: '도구격',   gloss: 'by elevator',    concept: 'CONCEPT_ELEVATOR' },
+    'للدار':          { posCode: 'JOSA',   roleLabel: '향격명사', gloss: 'to apartment',   concept: 'CONCEPT_APARTMENT' },
+  },
+
+  // ── B14 캐나다식 영어 (추임새 eh 보정) ──────────────────────────────────────
+  B14: {
+    'eh':             { posCode: 'FILLER', roleLabel: '추임새',   gloss: 'right?/eh',      concept: 'CONCEPT_FILLER' },
+  },
+
+  // ── B17 벵골어 (বাংলা) ───────────────────────────────────────────────────────
+  B17: {
+    // Preset 1 (Bakery)
+    'এই':             { posCode: 'DET',    roleLabel: '지시사',   gloss: 'this',           concept: 'CONCEPT_THIS' },
+    'মুহূর্তে':        { posCode: 'ADV',    roleLabel: '부사',     gloss: 'right now',      concept: 'CONCEPT_NOW' },
+    'বেকারির':        { posCode: 'JOSA',   roleLabel: '속격명사', gloss: 'of bakery',      concept: 'CONCEPT_BAKERY' },
+    'গরম':            { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'warm',           concept: 'CONCEPT_WARM' },
+    'রুটি':           { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'bread',          concept: 'CONCEPT_BREAD' },
+    'আর':             { posCode: 'CONJ',   roleLabel: '접속사',   gloss: 'and',            concept: 'CONCEPT_AND' },
+    'তাজা':           { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'fresh',          concept: 'CONCEPT_FRESH' },
+    'ডোনাট':          { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'donuts',         concept: 'CONCEPT_DONUT' },
+    'সত্যিই':         { posCode: 'ADV',    roleLabel: '부사',     gloss: 'really',         concept: 'CONCEPT_VERY' },
+    'খুব':            { posCode: 'ADV',    roleLabel: '부사',     gloss: 'very',           concept: 'CONCEPT_VERY' },
+    'সুস্বাদু':       { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'delicious',      concept: 'CONCEPT_GOOD' },
+    // Preset 2, 3, 4
+    'প্রবেশদ্বারের':  { posCode: 'OBJ',    roleLabel: '속격명사', gloss: 'of entrance',    concept: 'CONCEPT_ENTRANCE' },
+    'বাইরে':          { posCode: 'PREP',   roleLabel: '후치사',   gloss: 'outside',        concept: 'CONCEPT_OUTSIDE' },
+    'রাস্তার':        { posCode: 'OBJ',    roleLabel: '속격명사', gloss: 'of road',        concept: 'CONCEPT_CURB' },
+    'ধারে':           { posCode: 'JOSA',   roleLabel: '처격명사', gloss: 'on curb/edge',   concept: 'CONCEPT_CURB' },
+    'বৃষ্টি':         { posCode: 'SUBJ',   roleLabel: '주어',     gloss: 'rain',           concept: 'CONCEPT_RAIN' },
+    'পড়ছে':          { posCode: 'VERB',   roleLabel: '동사',     gloss: 'is falling',     concept: 'CONCEPT_FALL' },
+    'তবুও':           { posCode: 'CONJ',   roleLabel: '접속사',   gloss: 'yet/still',      concept: 'CONCEPT_YET' },
+    'এখনো':           { posCode: 'ADV',    roleLabel: '부사',     gloss: 'still',          concept: 'CONCEPT_STILL' },
+    'বর্শট':          { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'borscht',        concept: 'CONCEPT_BORSCHT' },
+    'আছে':            { posCode: 'VERB',   roleLabel: '동사',     gloss: 'remain/exist',   concept: 'CONCEPT_REMAIN' },
+    'নীরব':           { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'quiet',          concept: 'CONCEPT_QUIET' },
+    'সকালে':          { posCode: 'JOSA',   roleLabel: '처격명사', gloss: 'in morning',     concept: 'CONCEPT_MORNING' },
+    'সত্য':           { posCode: 'SUBJ',   roleLabel: '주어',     gloss: 'truth',          concept: 'CONCEPT_TRUTH' },
+    'সর্বদা':         { posCode: 'ADV',    roleLabel: '부사',     gloss: 'always',         concept: 'CONCEPT_ALWAYS' },
+    'স্বচ্ছ':         { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'clear',          concept: 'CONCEPT_LIGHT' },
+    'আলোর':           { posCode: 'OBJ',    roleLabel: '속격명사', gloss: 'of light',       concept: 'CONCEPT_LIGHT' },
+    'মতো':            { posCode: 'PREP',   roleLabel: '후치사',   gloss: 'like',           concept: 'CONCEPT_LIKE' },
+    'মনকে':           { posCode: 'OBJ',    roleLabel: '목적어',   gloss: 'the mind',       concept: 'CONCEPT_MIND' },
+    'জাগিয়ে':        { posCode: 'VERB',   roleLabel: '동사',     gloss: 'awakening',      concept: 'CONCEPT_AWAKEN' },
+    'তোলে':           { posCode: 'AUX',    roleLabel: '보조동사', gloss: 'lifts/wakes',    concept: 'CONCEPT_AWAKEN' },
+    'আগামীকাল':       { posCode: 'ADV',    roleLabel: '부사',     gloss: 'tomorrow',       concept: 'CONCEPT_TOMORROW' },
+    'আমি':            { posCode: 'PRON',   roleLabel: '대명사',   gloss: 'I',              concept: 'CONCEPT_SELF' },
+    'ফার্মেসিতে':     { posCode: 'JOSA',   roleLabel: '처격명사', gloss: 'at pharmacy',    concept: 'CONCEPT_PHARMACY' },
+    'আমার':           { posCode: 'DET',    roleLabel: '소유격',   gloss: 'my',             concept: 'CONCEPT_SELF' },
+    'সময়সূচী':       { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'schedule',       concept: 'CONCEPT_SCHEDULE' },
+    'দেখব':           { posCode: 'VERB',   roleLabel: '동사',     gloss: 'will check',     concept: 'CONCEPT_SCHEDULE' },
+    'এবং':            { posCode: 'CONJ',   roleLabel: '접속사',   gloss: 'and',            concept: 'CONCEPT_AND' },
+    'লিফটে':          { posCode: 'JOSA',   roleLabel: '도구격',   gloss: 'by elevator',    concept: 'CONCEPT_ELEVATOR' },
+    'করে':            { posCode: 'PREP',   roleLabel: '연결사',   gloss: 'taking/by',      concept: 'CONCEPT_ELEVATOR' },
+    'ফ্ল্যাটে':       { posCode: 'JOSA',   roleLabel: '향격명사', gloss: 'to apartment',   concept: 'CONCEPT_APARTMENT' },
+    'উঠব':            { posCode: 'VERB',   roleLabel: '동사',     gloss: 'will go up',     concept: 'CONCEPT_APARTMENT' },
+  },
+
+  // ── B21 콜롬비아 스페인어 (강화) ────────────────────────────────────────────
+  B21: {
+    // Preset 1 (Bakery)
+    'ahorita':        { posCode: 'ADV',    roleLabel: '부사',     gloss: 'right now',      concept: 'CONCEPT_NOW' },
+    'mismo':          { posCode: 'ADV',    roleLabel: '부사',     gloss: 'right now',      concept: 'CONCEPT_NOW' },
+    'vea':            { posCode: 'FILLER', roleLabel: '추임새',   gloss: 'look/listen',    concept: 'CONCEPT_FILLER' },
+    'el':             { posCode: 'DET',    roleLabel: '관사',     gloss: 'the',            concept: 'CONCEPT_DET' },
+    'pan':            { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'bread',          concept: 'CONCEPT_BREAD' },
+    'calentico':      { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'warm/cozy',      concept: 'CONCEPT_WARM' },
+    'y':              { posCode: 'CONJ',   roleLabel: '접속사',   gloss: 'and',            concept: 'CONCEPT_AND' },
+    'los':            { posCode: 'DET',    roleLabel: '관사',     gloss: 'the',            concept: 'CONCEPT_DET' },
+    'buñuelos':       { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'donuts/fritters', concept: 'CONCEPT_DONUT' },
+    'recién':         { posCode: 'ADV',    roleLabel: '부사',     gloss: 'freshly',        concept: 'CONCEPT_FRESH' },
+    'hechos':         { posCode: 'EOMI',   roleLabel: '분사',     gloss: 'made/baked',     concept: 'CONCEPT_FRESH' },
+    'de':             { posCode: 'PREP',   roleLabel: '전치사',   gloss: 'of/from',        concept: 'CONCEPT_AT' },
+    'esta':           { posCode: 'DET',    roleLabel: '지시사',   gloss: 'this',           concept: 'CONCEPT_THIS' },
+    'panadería':      { posCode: 'JOSA',   roleLabel: '명사',     gloss: 'bakery',         concept: 'CONCEPT_BAKERY' },
+    'están':          { posCode: 'VERB',   roleLabel: '동사',     gloss: 'are/taste',      concept: 'CONCEPT_TASTE' },
+    'deliciosísimos': { posCode: 'ADJ',    roleLabel: '최상급',   gloss: 'super delicious', concept: 'CONCEPT_GOOD' },
+    // Preset 2, 3, 4
+    'está':           { posCode: 'AUX',    roleLabel: '조동사',   gloss: 'is',             concept: 'CONCEPT_BE' },
+    'lloviendo':      { posCode: 'VERB',   roleLabel: '동사',     gloss: 'raining',        concept: 'CONCEPT_FALL' },
+    'en':             { posCode: 'PREP',   roleLabel: '전치사',   gloss: 'on/in',          concept: 'CONCEPT_ON' },
+    'andén':          { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'curb/sidewalk',  concept: 'CONCEPT_CURB' },
+    'frente':         { posCode: 'PREP',   roleLabel: '전치사',   gloss: 'outside/front',  concept: 'CONCEPT_OUTSIDE' },
+    'a':              { posCode: 'PREP',   roleLabel: '전치사',   gloss: 'to/at',          concept: 'CONCEPT_TO' },
+    'la':             { posCode: 'DET',    roleLabel: '관사',     gloss: 'the',            concept: 'CONCEPT_DET' },
+    'entrada':        { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'entrance',       concept: 'CONCEPT_ENTRANCE' },
+    'pero':           { posCode: 'CONJ',   roleLabel: '접속사',   gloss: 'yet/but',        concept: 'CONCEPT_YET' },
+    'todavía':        { posCode: 'ADV',    roleLabel: '부사',     gloss: 'still',          concept: 'CONCEPT_STILL' },
+    'quedan':         { posCode: 'VERB',   roleLabel: '동사',     gloss: 'remain',         concept: 'CONCEPT_REMAIN' },
+    'borsch':         { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'borscht',        concept: 'CONCEPT_BORSCHT' },
+    'clarita':        { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'clear/bright',   concept: 'CONCEPT_LIGHT' },
+    'droguería':      { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'pharmacy',       concept: 'CONCEPT_PHARMACY' },
+    'apartamento':    { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'apartment',      concept: 'CONCEPT_APARTMENT' },
+  },
+
+  // ── B22 아르헨티나 스페인어 (강화) ──────────────────────────────────────────
+  B22: {
+    // Preset 1 (Bakery)
+    'che':            { posCode: 'FILLER', roleLabel: '감탄사',   gloss: 'hey/man',        concept: 'CONCEPT_FILLER' },
+    'ahora':          { posCode: 'ADV',    roleLabel: '부사',     gloss: 'now',            concept: 'CONCEPT_NOW' },
+    'mismo':          { posCode: 'ADV',    roleLabel: '부사',     gloss: 'right now',      concept: 'CONCEPT_NOW' },
+    'el':             { posCode: 'DET',    roleLabel: '관사',     gloss: 'the',            concept: 'CONCEPT_DET' },
+    'pan':            { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'bread',          concept: 'CONCEPT_BREAD' },
+    'calentito':      { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'warm',           concept: 'CONCEPT_WARM' },
+    'y':              { posCode: 'CONJ',   roleLabel: '접속사',   gloss: 'and',            concept: 'CONCEPT_AND' },
+    'las':            { posCode: 'DET',    roleLabel: '관사',     gloss: 'the',            concept: 'CONCEPT_DET' },
+    'facturas':       { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'pastries/donuts', concept: 'CONCEPT_DONUT' },
+    'recién':         { posCode: 'ADV',    roleLabel: '부사',     gloss: 'freshly',        concept: 'CONCEPT_FRESH' },
+    'salidas':        { posCode: 'EOMI',   roleLabel: '분사',     gloss: 'freshly baked',  concept: 'CONCEPT_FRESH' },
+    'de':             { posCode: 'PREP',   roleLabel: '전치사',   gloss: 'of/from',        concept: 'CONCEPT_AT' },
+    'esta':           { posCode: 'DET',    roleLabel: '지시사',   gloss: 'this',           concept: 'CONCEPT_THIS' },
+    'panadería':      { posCode: 'JOSA',   roleLabel: '명사',     gloss: 'bakery',         concept: 'CONCEPT_BAKERY' },
+    'están':          { posCode: 'VERB',   roleLabel: '동사',     gloss: 'are/taste',      concept: 'CONCEPT_TASTE' },
+    're':             { posCode: 'ADV',    roleLabel: '강조부사', gloss: 'really/super',   concept: 'CONCEPT_VERY' },
+    'ricas':          { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'delicious',      concept: 'CONCEPT_GOOD' },
+    'bárbaras':       { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'awesome/great',  concept: 'CONCEPT_GOOD' },
+    // Preset 2, 3, 4
+    'está':           { posCode: 'AUX',    roleLabel: '조동사',   gloss: 'is',             concept: 'CONCEPT_BE' },
+    'lloviendo':      { posCode: 'VERB',   roleLabel: '동사',     gloss: 'raining',        concept: 'CONCEPT_FALL' },
+    'sobre':          { posCode: 'PREP',   roleLabel: '전치사',   gloss: 'on/over',        concept: 'CONCEPT_ON' },
+    'cordón':         { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'curb',           concept: 'CONCEPT_CURB' },
+    'frente':         { posCode: 'PREP',   roleLabel: '전치사',   gloss: 'outside/front',  concept: 'CONCEPT_OUTSIDE' },
+    'a':              { posCode: 'PREP',   roleLabel: '전치사',   gloss: 'to/at',          concept: 'CONCEPT_TO' },
+    'la':             { posCode: 'DET',    roleLabel: '관사',     gloss: 'the',            concept: 'CONCEPT_DET' },
+    'entrada':        { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'entrance',       concept: 'CONCEPT_ENTRANCE' },
+    'pero':           { posCode: 'CONJ',   roleLabel: '접속사',   gloss: 'yet/but',        concept: 'CONCEPT_YET' },
+    'todavía':        { posCode: 'ADV',    roleLabel: '부사',     gloss: 'still',          concept: 'CONCEPT_STILL' },
+    'quedan':         { posCode: 'VERB',   roleLabel: '동사',     gloss: 'remain',         concept: 'CONCEPT_REMAIN' },
+    'borsch':         { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'borscht',        concept: 'CONCEPT_BORSCHT' },
+    'departamento':   { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'apartment',      concept: 'CONCEPT_APARTMENT' },
+  },
+
+  // ── B24 우즈벡어 (Oʻzbek tili) ──────────────────────────────────────────────
+  B24: {
+    // Preset 1 (Bakery)
+    'hozir':          { posCode: 'ADV',    roleLabel: '부사',     gloss: 'now',            concept: 'CONCEPT_NOW' },
+    'aynan':          { posCode: 'ADV',    roleLabel: '부사',     gloss: 'right/exactly',  concept: 'CONCEPT_NOW' },
+    'shu':            { posCode: 'DET',    roleLabel: '지시사',   gloss: 'this',           concept: 'CONCEPT_THIS' },
+    'novvoyxonadagi': { posCode: 'JOSA',   roleLabel: '처격명사', gloss: 'at bakery',      concept: 'CONCEPT_BAKERY' },
+    'issiq':          { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'warm/hot',       concept: 'CONCEPT_WARM' },
+    'non':            { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'bread',          concept: 'CONCEPT_BREAD' },
+    'va':             { posCode: 'CONJ',   roleLabel: '접속사',   gloss: 'and',            concept: 'CONCEPT_AND' },
+    'yangi':          { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'fresh',          concept: 'CONCEPT_FRESH' },
+    'pishgan':        { posCode: 'EOMI',   roleLabel: '관형사',   gloss: 'baked',          concept: 'CONCEPT_FRESH' },
+    'ponchiklar':     { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'donuts',         concept: 'CONCEPT_DONUT' },
+    'juda':           { posCode: 'ADV',    roleLabel: '부사',     gloss: 'really/very',    concept: 'CONCEPT_VERY' },
+    'mazali':         { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'delicious',      concept: 'CONCEPT_GOOD' },
+    // Preset 2, 3, 4
+    'kirish':         { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'entrance',       concept: 'CONCEPT_ENTRANCE' },
+    'eshigi':         { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'door',           concept: 'CONCEPT_ENTRANCE' },
+    'oldidagi':       { posCode: 'PREP',   roleLabel: '처격수식', gloss: 'outside/front',  concept: 'CONCEPT_OUTSIDE' },
+    'yoʻlak':         { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'sidewalk',       concept: 'CONCEPT_CURB' },
+    'chetiga':        { posCode: 'JOSA',   roleLabel: '여격명사', gloss: 'on curb/edge',   concept: 'CONCEPT_CURB' },
+    'yomgʻir':        { posCode: 'SUBJ',   roleLabel: '주어',     gloss: 'rain',           concept: 'CONCEPT_RAIN' },
+    'yogʻmoqda':      { posCode: 'VERB',   roleLabel: '동사',     gloss: 'is falling',     concept: 'CONCEPT_FALL' },
+    'ammo':           { posCode: 'CONJ',   roleLabel: '접속사',   gloss: 'yet/but',        concept: 'CONCEPT_YET' },
+    'hali':           { posCode: 'ADV',    roleLabel: '부사',     gloss: 'still',          concept: 'CONCEPT_STILL' },
+    'borshch':        { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'borscht',        concept: 'CONCEPT_BORSCHT' },
+    'bor':            { posCode: 'VERB',   roleLabel: '동사',     gloss: 'remain/exist',   concept: 'CONCEPT_REMAIN' },
+    'sokin':          { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'quiet',          concept: 'CONCEPT_QUIET' },
+    'tongda':         { posCode: 'JOSA',   roleLabel: '처격명사', gloss: 'in morning',     concept: 'CONCEPT_MORNING' },
+    'haqiqat':        { posCode: 'SUBJ',   roleLabel: '주어',     gloss: 'truth',          concept: 'CONCEPT_TRUTH' },
+    'har':            { posCode: 'DET',    roleLabel: '관형사',   gloss: 'every',          concept: 'CONCEPT_ALWAYS' },
+    'doim':           { posCode: 'ADV',    roleLabel: '부사',     gloss: 'always',         concept: 'CONCEPT_ALWAYS' },
+    'tiniq':          { posCode: 'ADJ',    roleLabel: '형용사',   gloss: 'clear',          concept: 'CONCEPT_LIGHT' },
+    'nur':            { posCode: 'OBJ',    roleLabel: '명사',     gloss: 'light',          concept: 'CONCEPT_LIGHT' },
+    'kabi':           { posCode: 'PREP',   roleLabel: '후치사',   gloss: 'like',           concept: 'CONCEPT_LIKE' },
+    'ongni':          { posCode: 'OBJ',    roleLabel: '대격명사', gloss: 'the mind',       concept: 'CONCEPT_MIND' },
+    'uygʻotadi':      { posCode: 'VERB',   roleLabel: '동사',     gloss: 'awakens',        concept: 'CONCEPT_AWAKEN' },
+    'ertaga':         { posCode: 'ADV',    roleLabel: '부사',     gloss: 'tomorrow',       concept: 'CONCEPT_TOMORROW' },
+    'ertalab':        { posCode: 'ADV',    roleLabel: '부사',     gloss: 'morning',        concept: 'CONCEPT_MORNING' },
+    'dorixonada':     { posCode: 'JOSA',   roleLabel: '처격명사', gloss: 'at pharmacy',    concept: 'CONCEPT_PHARMACY' },
+    'jadvalimni':     { posCode: 'OBJ',    roleLabel: '대격명사', gloss: 'my schedule',    concept: 'CONCEPT_SCHEDULE' },
+    'tekshiraman':    { posCode: 'VERB',   roleLabel: '동사',     gloss: 'I check',        concept: 'CONCEPT_SCHEDULE' },
+    'liftda':         { posCode: 'JOSA',   roleLabel: '처격명사', gloss: 'by elevator',    concept: 'CONCEPT_ELEVATOR' },
+    'kvartiramga':    { posCode: 'JOSA',   roleLabel: '여격명사', gloss: 'to apartment',   concept: 'CONCEPT_APARTMENT' },
+    'chiqaman':       { posCode: 'VERB',   roleLabel: '동사',     gloss: 'I go up',        concept: 'CONCEPT_APARTMENT' },
+  },
+};
+
+export function lookupV102BlockLexicon(
+  blockId: string,
+  cleanLower: string,
+  tokenIndex: number,
+): BlockWordLexEntry | undefined {
+  const table = V102_MISSING_BLOCKS_LEXICON[blockId];
+  if (!table) return undefined;
+  // B04 Poznań sentence-initial "Tej," is an interjection ("hey/listen"), whereas mid-sentence "tej" is demonstrative ("this")
+  if (blockId === 'B04' && tokenIndex === 0 && cleanLower === 'tej') {
+    return table['tej_init'];
+  }
+  return table[cleanLower];
+}

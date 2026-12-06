@@ -1,0 +1,540 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.02 — 신규 블록 버그 완치 & 어휘(어원·언어군) 탭 신설본
+(Row 2 `noun`/`preposition` 누출 0% · 25블록 전 어휘 어원/계통 DB · 7탭 확장)
+================================================================================
+
+[0. 영상(V1.02 3분 09초) 전수 검사 버그 진단 및 완치 요약]
+1) [치명 버그] 신규 추가된 V1.02 블록들에서 Row 2 뜻풀이 대신 영문 품사명(`noun`, `preposition`) 대량 누출
+   - 발생 블록 (총 10개 블록):
+     * B02 페래포흐욜라: `tuareet`, `täsä`, `leipomosa`, `maistuu`, `toella`, `hyvältä` → 전부 `noun` 누출
+     * B04 비엘코폴스카: `tera`, `wszytko`, `fest`, `cieplutki`, `świeżutkie` → `noun` 누출 + 문두 감탄사 `Tej,`가 `관사/지시사 this`로 오분류
+     * B09 북독일 저지: `Moin,`, `jüst`, `smeckt`, `dat`, `Broot`, `disse`, `Bäckeree`, `bannig` → `noun`, `nu`/`un` → `preposition` 누출
+     * B11 아랍 모로코 & B12 아랍 알제리: 거의 전 단어(`دابا`, `الخبز`, `السخون`, `والسفنج`, `الجديد`, `هاد`, `المخبزة`, `بنين`, `بزاف`, `دوك`, `هاذ`, `الكوشة`) → `noun`, `ف` → `preposition` 누출
+     * B14 캐나다 영어: 문말 추임새 `eh.` → `전치사/격 preposition` 오분류
+     * B17 벵골어: 거의 전 단어(`মুহূর্তে`, `বেকারির`, `গরম`, `রুটি`, `তাজা`, `ডোনাট`, `সত্যিই`, `খুব`, `সুস্বাদু`) → `noun`, `এই`/`আর` → `preposition` 누출
+     * B21 콜롬비아 스페인어: `Ahorita`, `vea,`, `calentico`, `los`, `buñuelos`, `hechos`, `deliciosísimos.` → `noun` 누출
+     * B22 아르헨티나 스페인어: `Che,`, `calentito`, `ricas,`, `bárbaras.` → `noun`, 강조 부사 `re` → `preposition` 누출
+     * B24 우즈벡어: 거의 전 단어(`Hozir`, `aynan`, `shu`, `novvoyxonadagi`, `issiq`, `non`, `yangi`, `pishgan`, `ponchiklar`, `juda`, `mazali.`) → `noun`, `va` → `preposition` 누출
+   - 근본 원인 2가지:
+     ① `GrammarVizZeroLeakGuard`의 금지어 정규식에 영문 품사 리터럴(`noun`, `verb`, `preposition`, `adjective`, `adverb`, `conjunction`, `determiner`)이 빠져 있어 폴백 품사명이 Row 2 뜻풀이로 그대로 통과됨.
+     ② V1.02에서 새로 늘어난 10개 블록의 단어들이 `CONCEPT_*` 매핑 사전에 등록되지 않아 교차 하이라이트까지 함께 끊김.
+   - 완치 대책:
+     ① `FORBIDDEN_ROW2_PLACEHOLDERS`에 모든 영문 품사 리터럴 추가 차단.
+     ② 누락된 10개 블록(B02, B04, B09, B11, B12, B14, B17, B21, B22, B24)의 **100% 정밀 단어 뜻풀이 + 품사 + 명시적 `CONCEPT_*` 키 사전** 탑재.
+
+2) [신규 기능] 6개 탭 → 7개 탭 확장: **`어휘 (vocab_etymology)` 탭 신설**
+   - 하단 7개 메인 탭 배치 (모바일 컴팩트 7열 / 태블릿 좌측 NavigationRail):
+     `엔진` · `음성` · `문법` · **`어휘`(신설, `#FFF3B0`)** · `대조` · `복습` · `내보내기`
+   - `어휘` 탭 핵심 구성:
+     * **25블록 전체 어족·어파 계보 트리(Lineage Tree)** 표시 (예: 우랄어족 > 발트핀어군 > 페래포흐욜라 방언).
+     * **각 블록별 핵심 어휘의 언어군·어원 출처 배지(Etymology Tag)** 제공:
+       - 고유어(Native) / 라틴·로망스계 / 게르만계 / 슬라브계 / 우랄계 / 셈·아랍계 / 베르베르(아마지그) 기층 / 페르시아계 / 산스크리트·인도아리아계 / 튀르크계 / 프랑스·러시아 차용어 등
+     * 어휘 카드 터치 시 해당 블록의 **Edge TTS 단독 발음(P2G 자동 적용)** + 즐겨찾기 단어장 연동.
+
+================================================================================
+[1. Zero-Leak 가드 강화 & 10개 신규 블록 정밀 사전]
+파일: src/engines/v102GrammarLexiconPatch.ts
+================================================================================
+import { SemanticRoleId } from './grammarVizZeroLeakAndMatcher';
+
+// [치명 버그 완치] 영문 품사 리터럴(noun, preposition 등)이 Row 2에 절대 못 뜨게 원천 차단
+export const STRICT_FORBIDDEN_ROW2_REGEX =
+  /^(concept|핵심어|의미\(핵심\)|동작\/상태|unknown|none|n\/a|-|\s*|noun|verb|adjective|adverb|preposition|conjunction|determiner|pronoun|interjection|particle|ar|pl|sk|ru|fi|de|en|ko|zh|sa|kn|la|fr|es|pt|kk|uz|bn)$/i;
+
+export interface BlockWordLexEntry {
+  role: SemanticRoleId;
+  roleLabel: string;
+  gloss: string;    // Row 2 영어 피벗 뜻풀이 (절대 noun/preposition 금지!)
+  concept: string;  // 3탭 10배 교차 하이라이트용 명시적 개념 키
+}
+
+export const V102_MISSING_BLOCKS_LEXICON: Record<string, Record<string, BlockWordLexEntry>> = {
+  // ── B02 핀란드 페래포흐욜라 사투리 ──────────────────────────────────────────
+  B02: {
+    'juuri':      { role: 'ADV',       roleLabel: '부사',     gloss: 'right',        concept: 'CONCEPT_NOW' },
+    'nyt':        { role: 'ADV',       roleLabel: '부사',     gloss: 'now',          concept: 'CONCEPT_NOW' },
+    'lämmin':     { role: 'PREP',      roleLabel: '형용사',   gloss: 'warm',         concept: 'CONCEPT_WARM' },
+    'leipä':      { role: 'NOUN2',     roleLabel: '명사',     gloss: 'bread',        concept: 'CONCEPT_BREAD' },
+    'ja':         { role: 'JOSA_CONN', roleLabel: '접속사',   gloss: 'and',          concept: 'CONCEPT_AND' },
+    'tuareet':    { role: 'PREP',      roleLabel: '형용사',   gloss: 'fresh',        concept: 'CONCEPT_FRESH' },
+    'munkit':     { role: 'NOUN2',     roleLabel: '명사',     gloss: 'donuts',       concept: 'CONCEPT_DONUT' },
+    'täsä':       { role: 'DET',       roleLabel: '지시사',   gloss: 'in this',      concept: 'CONCEPT_THIS' },
+    'leipomosa':  { role: 'JOSA_LOC',  roleLabel: '처격명사', gloss: 'at bakery',    concept: 'CONCEPT_BAKERY' },
+    'maistuu':    { role: 'VERB',      roleLabel: '동사',     gloss: 'taste',        concept: 'CONCEPT_TASTE' },
+    'toella':     { role: 'ADV',       roleLabel: '부사',     gloss: 'really',       concept: 'CONCEPT_VERY' },
+    'hyvältä':    { role: 'PREP',      roleLabel: '형용사',   gloss: 'good',         concept: 'CONCEPT_GOOD' },
+  },
+
+  // ── B04 폴란드 비엘코폴스카 사투리 (포즈난) ─────────────────────────────────
+  B04: {
+    'tej_init':   { role: 'FILLER',    roleLabel: '감탄사',   gloss: 'hey/listen',   concept: 'CONCEPT_FILLER' },
+    'tera':       { role: 'ADV',       roleLabel: '부사',     gloss: 'right now',    concept: 'CONCEPT_NOW' },
+    'w':          { role: 'PREP',      roleLabel: '전치사',   gloss: 'in/at',        concept: 'CONCEPT_AT' },
+    'tej':        { role: 'DET',       roleLabel: '지시사',   gloss: 'this',         concept: 'CONCEPT_THIS' },
+    'piekarni':   { role: 'JOSA_LOC',  roleLabel: '전치격',   gloss: 'at bakery',    concept: 'CONCEPT_BAKERY' },
+    'wszytko':    { role: 'SUBJ',      roleLabel: '대명사',   gloss: 'everything',   concept: 'CONCEPT_ALL' },
+    'jest':       { role: 'VERB',      roleLabel: '동사',     gloss: 'is',           concept: 'CONCEPT_BE' },
+    'fest':       { role: 'ADV',       roleLabel: '부사',     gloss: 'really/very',  concept: 'CONCEPT_VERY' },
+    'smaczne':    { role: 'PREP',      roleLabel: '형용사',   gloss: 'delicious',    concept: 'CONCEPT_GOOD' },
+    'cieplutki':  { role: 'PREP',      roleLabel: '형용사',   gloss: 'warm/cozy',    concept: 'CONCEPT_WARM' },
+    'chlyb':      { role: 'NOUN2',     roleLabel: '명사',     gloss: 'bread',        concept: 'CONCEPT_BREAD' },
+    'i':          { role: 'JOSA_CONN', roleLabel: '접속사',   gloss: 'and',          concept: 'CONCEPT_AND' },
+    'świeżutkie': { role: 'PREP',      roleLabel: '형용사',   gloss: 'fresh',        concept: 'CONCEPT_FRESH' },
+    'pączki':     { role: 'NOUN2',     roleLabel: '명사',     gloss: 'donuts',       concept: 'CONCEPT_DONUT' },
+  },
+
+  // ── B09 독일 북독일 저지 방언 (Plattdeutsch) ────────────────────────────────
+  B09: {
+    'moin':       { role: 'FILLER',    roleLabel: '인사·감탄',gloss: 'hello/hi',     concept: 'CONCEPT_FILLER' },
+    'jüst':       { role: 'ADV',       roleLabel: '부사',     gloss: 'right',        concept: 'CONCEPT_NOW' },
+    'nu':         { role: 'ADV',       roleLabel: '부사',     gloss: 'now',          concept: 'CONCEPT_NOW' },
+    'smeckt':     { role: 'VERB',      roleLabel: '동사',     gloss: 'taste',        concept: 'CONCEPT_TASTE' },
+    'dat':        { role: 'DET',       roleLabel: '관사',     gloss: 'the',          concept: 'CONCEPT_DET' },
+    'warme':      { role: 'PREP',      roleLabel: '형용사',   gloss: 'warm',         concept: 'CONCEPT_WARM' },
+    'broot':      { role: 'NOUN2',     roleLabel: '명사',     gloss: 'bread',        concept: 'CONCEPT_BREAD' },
+    'un':         { role: 'JOSA_CONN', roleLabel: '접속사',   gloss: 'and',          concept: 'CONCEPT_AND' },
+    'de':         { role: 'DET',       roleLabel: '관사',     gloss: 'the',          concept: 'CONCEPT_DET' },
+    'frischen':   { role: 'PREP',      roleLabel: '형용사',   gloss: 'fresh',        concept: 'CONCEPT_FRESH' },
+    'berliner':   { role: 'NOUN2',     roleLabel: '명사',     gloss: 'donuts',       concept: 'CONCEPT_DONUT' },
+    'in':         { role: 'PREP',      roleLabel: '전치사',   gloss: 'in/at',        concept: 'CONCEPT_AT' },
+    'disse':      { role: 'DET',       roleLabel: '지시사',   gloss: 'this',         concept: 'CONCEPT_THIS' },
+    'bäckeree':   { role: 'JOSA_LOC',  roleLabel: '명사',     gloss: 'bakery',       concept: 'CONCEPT_BAKERY' },
+    'bannig':     { role: 'ADV',       roleLabel: '부사',     gloss: 'really/very',  concept: 'CONCEPT_VERY' },
+    'good':       { role: 'PREP',      roleLabel: '형용사',   gloss: 'good',         concept: 'CONCEPT_GOOD' },
+  },
+
+  // ── B11 아랍 모로코 방언 (Darija) ───────────────────────────────────────────
+  B11: {
+    'دابا':       { role: 'ADV',       roleLabel: '부사',     gloss: 'right now',    concept: 'CONCEPT_NOW' },
+    'الخبز':      { role: 'NOUN2',     roleLabel: '명사',     gloss: 'the bread',    concept: 'CONCEPT_BREAD' },
+    'السخون':     { role: 'PREP',      roleLabel: '형용사',   gloss: 'warm/hot',     concept: 'CONCEPT_WARM' },
+    'والسفنج':    { role: 'NOUN2',     roleLabel: '접속+명사',gloss: 'and donuts',   concept: 'CONCEPT_DONUT' },
+    'الجديد':     { role: 'PREP',      roleLabel: '형용사',   gloss: 'fresh',        concept: 'CONCEPT_FRESH' },
+    'ف':          { role: 'PREP',      roleLabel: '전치사',   gloss: 'in/at',        concept: 'CONCEPT_AT' },
+    'هاد':        { role: 'DET',       roleLabel: '지시사',   gloss: 'this',         concept: 'CONCEPT_THIS' },
+    'المخبزة':    { role: 'JOSA_LOC',  roleLabel: '명사',     gloss: 'bakery',       concept: 'CONCEPT_BAKERY' },
+    'بنين':       { role: 'PREP',      roleLabel: '형용사',   gloss: 'delicious',    concept: 'CONCEPT_GOOD' },
+    'بزاف':       { role: 'ADV',       roleLabel: '부사',     gloss: 'really/very',  concept: 'CONCEPT_VERY' },
+  },
+
+  // ── B12 아랍 알제리 방언 (Sharp Darja) ──────────────────────────────────────
+  B12: {
+    'دوك':        { role: 'ADV',       roleLabel: '부사',     gloss: 'right now',    concept: 'CONCEPT_NOW' },
+    'الخبز':      { role: 'NOUN2',     roleLabel: '명사',     gloss: 'the bread',    concept: 'CONCEPT_BREAD' },
+    'السخون':     { role: 'PREP',      roleLabel: '형용사',   gloss: 'warm/hot',     concept: 'CONCEPT_WARM' },
+    'والسفنج':    { role: 'NOUN2',     roleLabel: '접속+명사',gloss: 'and donuts',   concept: 'CONCEPT_DONUT' },
+    'الجديد':     { role: 'PREP',      roleLabel: '형용사',   gloss: 'fresh',        concept: 'CONCEPT_FRESH' },
+    'في':         { role: 'PREP',      roleLabel: '전치사',   gloss: 'in/at',        concept: 'CONCEPT_AT' },
+    'هاذ':        { role: 'DET',       roleLabel: '지시사',   gloss: 'this',         concept: 'CONCEPT_THIS' },
+    'الكوشة':     { role: 'JOSA_LOC',  roleLabel: '명사',     gloss: 'bakery',       concept: 'CONCEPT_BAKERY' },
+    'بنين':       { role: 'PREP',      roleLabel: '형용사',   gloss: 'delicious',    concept: 'CONCEPT_GOOD' },
+    'بزاف':       { role: 'ADV',       roleLabel: '부사',     gloss: 'really/very',  concept: 'CONCEPT_VERY' },
+  },
+
+  // ── B14 캐나다식 영어 (추임새 eh 보정) ──────────────────────────────────────
+  B14: {
+    'eh':         { role: 'FILLER',    roleLabel: '추임새',   gloss: 'right?/eh',    concept: 'CONCEPT_FILLER' },
+  },
+
+  // ── B17 벵골어 (বাংলা) ───────────────────────────────────────────────────────
+  B17: {
+    'এই':         { role: 'DET',       roleLabel: '지시사',   gloss: 'this',         concept: 'CONCEPT_THIS' },
+    'মুহূর্তে':    { role: 'ADV',       roleLabel: '부사',     gloss: 'right now',    concept: 'CONCEPT_NOW' },
+    'বেকারির':    { role: 'JOSA_LOC',  roleLabel: '속격명사', gloss: 'of bakery',    concept: 'CONCEPT_BAKERY' },
+    'গরম':        { role: 'PREP',      roleLabel: '형용사',   gloss: 'warm',         concept: 'CONCEPT_WARM' },
+    'রুটি':       { role: 'NOUN2',     roleLabel: '명사',     gloss: 'bread',        concept: 'CONCEPT_BREAD' },
+    'আর':         { role: 'JOSA_CONN', roleLabel: '접속사',   gloss: 'and',          concept: 'CONCEPT_AND' },
+    'তাজা':       { role: 'PREP',      roleLabel: '형용사',   gloss: 'fresh',        concept: 'CONCEPT_FRESH' },
+    'ডোনাট':      { role: 'NOUN2',     roleLabel: '명사',     gloss: 'donuts',       concept: 'CONCEPT_DONUT' },
+    'সত্যিই':     { role: 'ADV',       roleLabel: '부사',     gloss: 'really',       concept: 'CONCEPT_VERY' },
+    'খুব':        { role: 'ADV',       roleLabel: '부사',     gloss: 'very',         concept: 'CONCEPT_VERY' },
+    'সুস্বাদু':   { role: 'PREP',      roleLabel: '형용사',   gloss: 'delicious',    concept: 'CONCEPT_GOOD' },
+  },
+
+  // ── B21 콜롬비아 스페인어 (강화) ────────────────────────────────────────────
+  B21: {
+    'ahorita':         { role: 'ADV',       roleLabel: '부사',     gloss: 'right now',    concept: 'CONCEPT_NOW' },
+    'mismo':           { role: 'ADV',       roleLabel: '부사',     gloss: 'right now',    concept: 'CONCEPT_NOW' },
+    'vea':             { role: 'FILLER',    roleLabel: '추임새',   gloss: 'look/listen',  concept: 'CONCEPT_FILLER' },
+    'el':              { role: 'DET',       roleLabel: '관사',     gloss: 'the',          concept: 'CONCEPT_DET' },
+    'pan':             { role: 'NOUN2',     roleLabel: '명사',     gloss: 'bread',        concept: 'CONCEPT_BREAD' },
+    'calentico':       { role: 'PREP',      roleLabel: '형용사',   gloss: 'warm/cozy',    concept: 'CONCEPT_WARM' },
+    'y':               { role: 'JOSA_CONN', roleLabel: '접속사',   gloss: 'and',          concept: 'CONCEPT_AND' },
+    'los':             { role: 'DET',       roleLabel: '관사',     gloss: 'the(pl)',      concept: 'CONCEPT_DET' },
+    'buñuelos':        { role: 'NOUN2',     roleLabel: '명사',     gloss: 'donuts/fritters', concept: 'CONCEPT_DONUT' },
+    'recién':          { role: 'ADV',       roleLabel: '부사',     gloss: 'freshly',      concept: 'CONCEPT_FRESH' },
+    'hechos':          { role: 'EOMI_MOD',  roleLabel: '과거분사', gloss: 'made/baked',   concept: 'CONCEPT_FRESH' },
+    'de':              { role: 'PREP',      roleLabel: '전치사',   gloss: 'of/from',      concept: 'CONCEPT_AT' },
+    'esta':            { role: 'DET',       roleLabel: '지시사',   gloss: 'this',         concept: 'CONCEPT_THIS' },
+    'panadería':       { role: 'JOSA_LOC',  roleLabel: '명사',     gloss: 'bakery',       concept: 'CONCEPT_BAKERY' },
+    'están':           { role: 'VERB',      roleLabel: '동사',     gloss: 'are/taste',    concept: 'CONCEPT_TASTE' },
+    'deliciosísimos':  { role: 'PREP',      roleLabel: '최상급',   gloss: 'super delicious', concept: 'CONCEPT_GOOD' },
+  },
+
+  // ── B22 아르헨티나 스페인어 (강화) ──────────────────────────────────────────
+  B22: {
+    'che':             { role: 'FILLER',    roleLabel: '감탄사',   gloss: 'hey/man',      concept: 'CONCEPT_FILLER' },
+    'ahora':           { role: 'ADV',       roleLabel: '부사',     gloss: 'now',          concept: 'CONCEPT_NOW' },
+    'mismo':           { role: 'ADV',       roleLabel: '부사',     gloss: 'right now',    concept: 'CONCEPT_NOW' },
+    'el':              { role: 'DET',       roleLabel: '관사',     gloss: 'the',          concept: 'CONCEPT_DET' },
+    'pan':             { role: 'NOUN2',     roleLabel: '명사',     gloss: 'bread',        concept: 'CONCEPT_BREAD' },
+    'calentito':       { role: 'PREP',      roleLabel: '형용사',   gloss: 'warm',         concept: 'CONCEPT_WARM' },
+    'y':               { role: 'JOSA_CONN', roleLabel: '접속사',   gloss: 'and',          concept: 'CONCEPT_AND' },
+    'las':             { role: 'DET',       roleLabel: '관사',     gloss: 'the(pl)',      concept: 'CONCEPT_DET' },
+    'facturas':        { role: 'NOUN2',     roleLabel: '명사',     gloss: 'pastries/donuts', concept: 'CONCEPT_DONUT' },
+    'recién':          { role: 'ADV',       roleLabel: '부사',     gloss: 'freshly',      concept: 'CONCEPT_FRESH' },
+    'salidas':         { role: 'EOMI_MOD',  roleLabel: '과거분사', gloss: 'freshly baked',concept: 'CONCEPT_FRESH' },
+    'de':              { role: 'PREP',      roleLabel: '전치사',   gloss: 'of/from',      concept: 'CONCEPT_AT' },
+    'esta':            { role: 'DET',       roleLabel: '지시사',   gloss: 'this',         concept: 'CONCEPT_THIS' },
+    'panadería':       { role: 'JOSA_LOC',  roleLabel: '명사',     gloss: 'bakery',       concept: 'CONCEPT_BAKERY' },
+    'están':           { role: 'VERB',      roleLabel: '동사',     gloss: 'are/taste',    concept: 'CONCEPT_TASTE' },
+    're':              { role: 'ADV',       roleLabel: '강조부사', gloss: 'really/super', concept: 'CONCEPT_VERY' },
+    'ricas':           { role: 'PREP',      roleLabel: '형용사',   gloss: 'delicious',    concept: 'CONCEPT_GOOD' },
+    'bárbaras':        { role: 'PREP',      roleLabel: '형용사',   gloss: 'awesome/great',concept: 'CONCEPT_GOOD' },
+  },
+
+  // ── B24 우즈벡어 (Oʻzbek tili) ──────────────────────────────────────────────
+  B24: {
+    'hozir':           { role: 'ADV',       roleLabel: '부사',     gloss: 'now',          concept: 'CONCEPT_NOW' },
+    'aynan':           { role: 'ADV',       roleLabel: '부사',     gloss: 'right/exactly',concept: 'CONCEPT_NOW' },
+    'shu':             { role: 'DET',       roleLabel: '지시사',   gloss: 'this',         concept: 'CONCEPT_THIS' },
+    'novvoyxonadagi':  { role: 'JOSA_LOC',  roleLabel: '처격명사', gloss: 'at bakery',    concept: 'CONCEPT_BAKERY' },
+    'issiq':           { role: 'PREP',      roleLabel: '형용사',   gloss: 'warm/hot',     concept: 'CONCEPT_WARM' },
+    'non':             { role: 'NOUN2',     roleLabel: '명사',     gloss: 'bread',        concept: 'CONCEPT_BREAD' },
+    'va':              { role: 'JOSA_CONN', roleLabel: '접속사',   gloss: 'and',          concept: 'CONCEPT_AND' },
+    'yangi':           { role: 'PREP',      roleLabel: '형용사',   gloss: 'fresh/new',    concept: 'CONCEPT_FRESH' },
+    'pishgan':         { role: 'EOMI_MOD',  roleLabel: '관형사',   gloss: 'baked',        concept: 'CONCEPT_FRESH' },
+    'ponchiklar':      { role: 'NOUN2',     roleLabel: '명사',     gloss: 'donuts',       concept: 'CONCEPT_DONUT' },
+    'juda':            { role: 'ADV',       roleLabel: '부사',     gloss: 'really/very',  concept: 'CONCEPT_VERY' },
+    'mazali':          { role: 'PREP',      roleLabel: '형용사',   gloss: 'delicious',    concept: 'CONCEPT_GOOD' },
+  },
+};
+
+================================================================================
+[2. 신설 7번째 메인 탭: `어휘 (vocab_etymology)` 25블록 언어군·어원 DB]
+파일: src/data/vocabEtymologyDb.ts
+================================================================================
+// 하단 7개 메인 탭 순서:
+// 1) 엔진 (#FFE4C4) · 2) 음성 (#C1F0F6) · 3) 문법 (#F9D5E5) · 4) 어휘 (#FFF3B0, 신설!)
+// 5) 대조 (#D5E8D4) · 6) 복습 (#E3D5F9) · 7) 내보내기 (#D6E6F2)
+
+export interface EtymologyVocabItem {
+  word: string;         // 원문 어휘 (터치 시 해당 블록 Edge TTS + P2G 즉시 발음)
+  meaningKo: string;    // 한국어 뜻
+  meaningEn: string;    // 영어 피벗
+  originTag: string;    // 어원 출처 배지 (예: "고유 우랄어", "게르만 차용", "페르시아 차용")
+  originHex: string;    // 배지 파스텔 색 (다크잉크 #1A1D24 고정)
+  etymologyNote: string;// 어느 언어군/어근에서 왔는지 간결한 해설
+}
+
+export interface BlockEtymologyProfile {
+  blockId: string;
+  familyTree: string;   // 언어군 계보 트리
+  substrates: string;   // 주요 영향·차용 언어군 요약
+  items: EtymologyVocabItem[];
+}
+
+export const BLOCK_ETYMOLOGY_DB: Record<string, BlockEtymologyProfile> = {
+  B01: {
+    blockId: 'B01',
+    familyTree: '우랄어족 > 핀-페름어파 > 발트핀어군 > 표준 핀란드어',
+    substrates: '원시 우랄 고유어 + 고대 게르만·발트·스웨덴 차용어',
+    items: [
+      { word: 'leipä', meaningKo: '빵', meaningEn: 'bread', originTag: '고대 게르만 차용', originHex: '#D4F0C7', etymologyNote: '원시 게르만어 *hlaibaz(영어 loaf, 독일어 Laib와 동원)에서 차용' },
+      { word: 'lämmin', meaningKo: '따뜻한', meaningEn: 'warm', originTag: '고유 발트핀어', originHex: '#A8E6CF', etymologyNote: '원시 발트핀어 *lämpimä에서 유래한 순수 우랄계 어휘' },
+      { word: 'munkki', meaningKo: '도넛', meaningEn: 'donut', originTag: '스웨덴·라틴 차용', originHex: '#FFDFBA', etymologyNote: '스웨덴어 munk(수도사, 라틴어 monachus)에서 모양을 따온 차용어' },
+      { word: 'totuus', meaningKo: '진리', meaningEn: 'truth', originTag: '고유 우랄어', originHex: '#A8E6CF', etymologyNote: 'tosi(참된) + 추상명사 접미사 -uus로 파생된 고유어' },
+      { word: 'mieli', meaningKo: '마음', meaningEn: 'mind', originTag: '고유 우랄어', originHex: '#A8E6CF', etymologyNote: '원시 우랄어 *meele에서 온 핵심 감정·인지 어근' },
+    ],
+  },
+  B02: {
+    blockId: 'B02',
+    familyTree: '우랄어족 > 발트핀어군 > 북부 핀란드어 > 페래포흐욜라 방언',
+    substrates: '발트핀 고유어 + 북부 스웨덴어·사미어 음운/어휘 영향',
+    items: [
+      { word: 'saunhan', meaningKo: '사우나로', meaningEn: 'to sauna', originTag: '고유 발트핀(h보존)', originHex: '#B5EAD7', etymologyNote: '표준 saunaan과 달리 원시 발트핀어 어중 *h를 음위전환해 보존' },
+      { word: 'toella', meaningKo: '정말로', meaningEn: 'really', originTag: '발트핀(d탈락)', originHex: '#B5EAD7', etymologyNote: '표준 todella에서 북부 방언 특유의 약화 자음 d 탈락 형태' },
+      { word: 'tuareet', meaningKo: '신선한', meaningEn: 'fresh', originTag: '고유 발트핀(이중모음)', originHex: '#B5EAD7', etymologyNote: '표준 tuoreet의 uo 이중모음이 북부 라플란드식으로 ua로 열림' },
+      { word: 'meän', meaningKo: '우리의', meaningEn: 'our', originTag: '토르니오·메앤키엘리', originHex: '#C7F2E3', etymologyNote: '표준 meidän에서 d가 탈락한 북부·토르니오 계곡 상징 대명사' },
+    ],
+  },
+  B03: {
+    blockId: 'B03',
+    familyTree: '인도유럽어족 > 슬라브어파 > 서슬라브어군 > 레흐어군 > 표준 폴란드어',
+    substrates: '원시 슬라브 고유어 + 중세 독일어·라틴어·이탈리아어 차용',
+    items: [
+      { word: 'chleb', meaningKo: '빵', meaningEn: 'bread', originTag: '원시슬라브(고대게르만)', originHex: '#FFD1DC', etymologyNote: '원시 슬라브어 *xlěbъ(고트어 hlaifs 경유 게르만 차용어)' },
+      { word: 'piekarnia', meaningKo: '빵집', meaningEn: 'bakery', originTag: '고유 슬라브어', originHex: '#FFD1DC', etymologyNote: '원시 슬라브어 *pekti(굽다)에서 파생된 장소 명사' },
+      { word: 'pączki', meaningKo: '도넛', meaningEn: 'donuts', originTag: '고유 슬라브어', originHex: '#FFD1DC', etymologyNote: '원시 슬라브어 *pǫkъ(꽃봉오리·부풀어 오른 것)에서 유래' },
+      { word: 'prawda', meaningKo: '진리', meaningEn: 'truth', originTag: '고유 슬라브어', originHex: '#FFD1DC', etymologyNote: '원시 슬라브어 *pravъ(곧은·옳은)에서 파생' },
+    ],
+  },
+  B04: {
+    blockId: 'B04',
+    familyTree: '인도유럽어족 > 서슬라브어군 > 폴란드어 > 비엘코폴스카(포즈난) 방언',
+    substrates: '서슬라브 고유어 + 프로이센·독일어 차용어 다수',
+    items: [
+      { word: 'Tej', meaningKo: '이봐/저기', meaningEn: 'hey', originTag: '포즈난 고유 구어', originHex: '#FFD8BE', etymologyNote: '폴란드어 ty(너)의 포즈난 특유 호격·감탄사 변형' },
+      { word: 'fest', meaningKo: '매우/단단히', meaningEn: 'very', originTag: '독일어 차용', originHex: '#D4F0C7', etymologyNote: '독일어 fest(단단한·강한)가 비엘코폴스카 강조 부사로 정착' },
+      { word: 'pyry', meaningKo: '감자', meaningEn: 'potatoes', originTag: '포즈난(페루 유래)', originHex: '#FFD8BE', etymologyNote: '남미 페루(Peru) 지명에서 변형된 포즈난 상징 방언 어휘' },
+      { word: 'ino', meaningKo: '오직/단지', meaningEn: 'only', originTag: '고폴란드 고유어', originHex: '#FFD8BE', etymologyNote: '고대 폴란드어 jeno(표준 tylko)의 서부 방언 보존형' },
+    ],
+  },
+  B05: {
+    blockId: 'B05',
+    familyTree: '인도유럽어족 > 서슬라브어군 > 폴란드어 > 포드할레 구랄(타트라) 방언',
+    substrates: '고폴란드어 + 슬로바키아어(첫음절 강세) + 왈라키아·루마니아 목축 어휘',
+    items: [
+      { word: 'syćko', meaningKo: '모든 것', meaningEn: 'everything', originTag: '구랄 마주르화 고유어', originHex: '#FFC3A0', etymologyNote: '표준 wszystko가 마주르화(sz→s)와 자음 탈락을 거친 타트라형' },
+      { word: 'barz', meaningKo: '매우', meaningEn: 'very', originTag: '고슬라브·구랄형', originHex: '#FFC3A0', etymologyNote: '표준 bardzo의 어말 축약형(첫음절 강세와 결합)' },
+      { word: 'baca', meaningKo: '우두머리 목동', meaningEn: 'head shepherd', originTag: '왈라키아·헝가리계', originHex: '#FDE4CF', etymologyNote: '카르파티아 목축민(왈라키아·헝가리 bács)에서 유입된 산악 어휘' },
+      { word: 'teroz', meaningKo: '지금', meaningEn: 'now', originTag: '구랄 폐모음화(a→o)', originHex: '#FFC3A0', etymologyNote: '표준 teraz의 역사적 장모음 á가 o로 변한 포드할레 특징' },
+    ],
+  },
+  B06: {
+    blockId: 'B06',
+    familyTree: '인도유럽어족 > 슬라브어파 > 동슬라브어군 > 표준 러시아어 (모스크바)',
+    substrates: '원시 동슬라브어 + 교회슬라브어 + 프랑스·독일·튀르크 차용어',
+    items: [
+      { word: 'батон', meaningKo: '식빵/바게트', meaningEn: 'loaf/bread', originTag: '프랑스어 차용', originHex: '#C7CEEA', etymologyNote: '프랑스어 bâton(막대기)에서 유래한 모스크바 표준 빵 명칭' },
+      { word: 'пончики', meaningKo: '도넛', meaningEn: 'donuts', originTag: '폴란드어 차용', originHex: '#FFD1DC', etymologyNote: '폴란드어 pączek에서 차용된 모스크바 표준 도넛 명칭' },
+      { word: 'бордюр', meaningKo: '연석', meaningEn: 'curb', originTag: '프랑스어 차용', originHex: '#C7CEEA', etymologyNote: '프랑스어 bordure(가장자리)에서 온 모스크바식 도로 경계석' },
+      { word: 'подъезд', meaningKo: '현관/입구', meaningEn: 'entrance', originTag: '고유 동슬라브어', originHex: '#D0C4FF', etymologyNote: '접두사 под-(아래) + езд(타고 감)에서 온 마차 진입구 어원' },
+    ],
+  },
+  B07: {
+    blockId: 'B07',
+    familyTree: '인도유럽어족 > 동슬라브어군 > 러시아어 > 상트페테르부르크 규범 (정통 에까니예)',
+    substrates: '동슬라브어 + 18~19세기 유럽(프랑스·독일·네덜란드) 제국 수도 어휘',
+    items: [
+      { word: 'булка', meaningKo: '흰 빵', meaningEn: 'white bread', originTag: '폴란드·라틴계', originHex: '#A2D2FF', etymologyNote: '폴란드어 bułka(라틴 bulla 둥근 것)에서 유래, 모스크바 батон과 대립' },
+      { word: 'пышки', meaningKo: '도넛', meaningEn: 'donuts', originTag: '고유 동슬라브어', originHex: '#A2D2FF', etymologyNote: 'пышный(폭신한)에서 파생된 페테르부르크 상징 명물 어휘' },
+      { word: 'поребрик', meaningKo: '연석', meaningEn: 'curb', originTag: '고유 슬라브어', originHex: '#A2D2FF', etymologyNote: 'ребро(모서리·갈비뼈)에서 파생된 페테르부르크 고유 건축 어휘' },
+      { word: 'парадная', meaningKo: '현관', meaningEn: 'entrance', originTag: '프랑스어 차용', originHex: '#C7CEEA', etymologyNote: '프랑스어 parade(정식·의전용)에서 온 제국 수도식 정문 명칭' },
+    ],
+  },
+  B08: {
+    blockId: 'B08',
+    familyTree: '인도유럽어족 > 게르만어파 > 서게르만어군 > 고지독일어 (Hochdeutsch)',
+    substrates: '원시 게르만 고유어 + 라틴어·프랑스어 차용어',
+    items: [
+      { word: 'Brot', meaningKo: '빵', meaningEn: 'bread', originTag: '고유 서게르만어', originHex: '#D4F0C7', etymologyNote: '원시 게르만어 *braudą(발효된 것, 영어 bread와 동원)' },
+      { word: 'Berliner', meaningKo: '도넛', meaningEn: 'jelly donut', originTag: '고지독일 지명파생', originHex: '#D4F0C7', etymologyNote: 'Berliner Pfannkuchen(베를린식 팬케이크)의 표준 축약형' },
+      { word: 'Bäckerei', meaningKo: '빵집', meaningEn: 'bakery', originTag: '게르만+로망스접미', originHex: '#D4F0C7', etymologyNote: '게르만 어근 backen(굽다) + 프랑스어 유래 접미사 -ei 결합' },
+      { word: 'Wahrheit', meaningKo: '진리', meaningEn: 'truth', originTag: '고유 서게르만어', originHex: '#D4F0C7', etymologyNote: 'wahr(참된, 라틴 verus와 인도유럽 동원) + 추상접미사 -heit' },
+    ],
+  },
+  B09: {
+    blockId: 'B09',
+    familyTree: '인도유럽어족 > 서게르만어군 > 저지독일어 (Plattdeutsch · 제2차 자음추이 미경험)',
+    substrates: '고대 색슨어(영어·네덜란드어와 매우 가까운 북해 게르만어층)',
+    items: [
+      { word: 'Moin', meaningKo: '안녕(종일인사)', meaningEn: 'hello', originTag: '저지독일·프리슬란트', originHex: '#C9E4CA', etymologyNote: 'mooi(좋은)에서 유래, 아침·낮·밤 언제나 쓰는 북독일 상징 인사' },
+      { word: 'wat / dat', meaningKo: '무엇 / 그것', meaningEn: 'what / that', originTag: '고대 색슨 고유어', originHex: '#C9E4CA', etymologyNote: '고지독일어(was/das)와 달리 자음추이를 거치지 않아 영어 what/that과 직결' },
+      { word: 'bannig', meaningKo: '매우/엄청', meaningEn: 'very', originTag: '저지독일 고유어', originHex: '#C9E4CA', etymologyNote: '북독일 특유의 강조 부사(표준 sehr 대신 사용)' },
+      { word: 'Broot', meaningKo: '빵', meaningEn: 'bread', originTag: '고유 저지독일어', originHex: '#C9E4CA', etymologyNote: '장모음 oo 표기로 북독일 특유의 닫힌 장음 /oː/ 보존' },
+    ],
+  },
+  B10: {
+    blockId: 'B10',
+    familyTree: '아프로아시아어족 > 셈어파 > 중앙셈어군 > 표준 아랍어 (MSA · فصحى)',
+    substrates: '고전 꾸란 아랍어 3자음 어근 체계(Triliteral Root)',
+    items: [
+      { word: 'خُبْز', meaningKo: '빵', meaningEn: 'bread', originTag: '고유 셈어근 خ-ب-ز', originHex: '#FFE5B4', etymologyNote: '3자음 어근 خ-ب-ز(굽다)에서 파생된 아랍어 핵심 명사' },
+      { word: 'مَخْبَز', meaningKo: '빵집', meaningEn: 'bakery', originTag: '고유 셈어(장소형)', originHex: '#FFE5B4', etymologyNote: '장소 패턴 مَفْعَل(maf‘al) + 어근 خ-ب-ز(굽다) = 굽는 곳' },
+      { word: 'طازَج', meaningKo: '신선한', meaningEn: 'fresh', originTag: '페르시아어 차용', originHex: '#FDE4CF', etymologyNote: '페르시아어 تازه(tāza, 신선한)가 표준 아랍어로 정착한 고전 차용어' },
+      { word: 'حَقيقَة', meaningKo: '진리', meaningEn: 'truth', originTag: '고유 셈어근 ح-ق-ق', originHex: '#FFE5B4', etymologyNote: '어근 ح-ق-ق(참되다·확실하다)에서 파생' },
+    ],
+  },
+  B11: {
+    blockId: 'B11',
+    familyTree: '아프로아시아어족 > 셈어파 > 마그레브 아랍어 > 모로코 다리자 (Darija)',
+    substrates: '아랍어 어근 + 아마지그(베르베르) 기층 + 프랑스·스페인어 차용',
+    items: [
+      { word: 'دابا', meaningKo: '지금', meaningEn: 'right now', originTag: '모로코 고유 구어', originHex: '#E0BBE4', etymologyNote: '고전 아랍어 هذا الوقت(이 시간)가 모로코식으로 극단 축약된 표현' },
+      { word: 'بزاف', meaningKo: '매우/많이', meaningEn: 'very/a lot', originTag: '마그레브 고유 구어', originHex: '#E0BBE4', etymologyNote: 'بالجزاف(한꺼번에·넘치게)에서 유래한 모로코·알제리 핵심 부사' },
+      { word: 'سفنج', meaningKo: '도넛(스펜지)', meaningEn: 'donuts', originTag: '그리스·라틴계', originHex: '#F4C2C2', etymologyNote: '그리스어 σπόγγος(스펀지)에서 온 북아프리카 전통 튀김 도넛' },
+      { word: 'بنين', meaningKo: '맛있는', meaningEn: 'delicious', originTag: '마그레브 아랍어', originHex: '#E0BBE4', etymologyNote: 'بَنَّة(풍미·향기)에서 파생된 마그레브 대표 미각 형용사' },
+    ],
+  },
+  B12: {
+    blockId: 'B12',
+    familyTree: '아프로아시아어족 > 셈어파 > 마그레브 아랍어 > 알제리 다르자 (Darja)',
+    substrates: '아랍어 + 아마지그(카빌) 기층 + 프랑스·오스만 튀르크어 차용',
+    items: [
+      { word: 'دوك', meaningKo: '지금', meaningEn: 'right now', originTag: '알제리 고유 구어', originHex: '#B8F2E6', etymologyNote: 'ذا الوقت(이 시간)가 알제리식으로 날카롭게 축약된 부사(모로코 دابا와 대조)' },
+      { word: 'الكوشة', meaningKo: '빵집/화덕', meaningEn: 'bakery', originTag: '스페인·라틴 차용', originHex: '#FFDFBA', etymologyNote: '라틴어 coquere/안달루시아 스페인어에서 유래한 알제리·튀니지식 빵집' },
+      { word: 'واش', meaningKo: '무엇/어때', meaningEn: 'what/how', originTag: '알제리 고유 의문사', originHex: '#B8F2E6', etymologyNote: 'أي شيء(무슨 것)의 알제리 대표 축약형' },
+      { word: 'بزاف', meaningKo: '매우', meaningEn: 'very', originTag: '마그레브 고유어', originHex: '#B8F2E6', etymologyNote: '북아프리카 전역에서 쓰는 강조 부사' },
+    ],
+  },
+  B13: {
+    blockId: 'B13',
+    familyTree: '인도유럽어족 > 서게르만어군 > 북미 영어 > 미국 뉴욕 방언 (NYC)',
+    substrates: '영국 남부(비Rhotic) + 네덜란드(뉴암스테르담)·이탈리아·이디시어 기층',
+    items: [
+      { word: 'coffee (cawfee)', meaningKo: '커피', meaningEn: 'coffee', originTag: '아랍→튀르크→이탈리아', originHex: '#B8E0F6', etymologyNote: '아랍 qahwa 유래, 뉴욕식 aw-raising(/ɔə/)의 대표 상징어' },
+      { word: 'bakery', meaningKo: '빵집', meaningEn: 'bakery', originTag: '고유 게르만어', originHex: '#B8E0F6', etymologyNote: '고대영어 bacan(굽다) + -ery, 뉴욕 방언에서 모음 길어짐' },
+      { word: 'donut', meaningKo: '도넛', meaningEn: 'donut', originTag: '네덜란드·미국 영어', originHex: '#B8E0F6', etymologyNote: '뉴욕(뉴암스테르담) 네덜란드 이민자의 olykoek 전통과 결합해 정착' },
+      { word: 'stoop', meaningKo: '현관 계단', meaningEn: 'front steps', originTag: '네덜란드어 차용', originHex: '#D4F0C7', etymologyNote: '네덜란드어 stoep에서 유래한 뉴욕 브루클린·맨해튼 상징 어휘' },
+    ],
+  },
+  B14: {
+    blockId: 'B14',
+    familyTree: '인도유럽어족 > 서게르만어군 > 북미 영어 > 캐나다 영어 (Canadian Raising)',
+    substrates: '영국 철자(doughnuts/colour) + 미국 어휘 + 프랑스(퀘벡)·원주민어 차용',
+    items: [
+      { word: 'eh', meaningKo: '그렇지?/응?', meaningEn: 'right?', originTag: '캐나다 고유 담화표지', originHex: '#D6ECFF', etymologyNote: '스코틀랜드·영국 북부 구어에서 발전한 캐나다 상징 문말 추임새' },
+      { word: 'doughnuts', meaningKo: '도넛', meaningEn: 'doughnuts', originTag: '영국식 철자 보존', originHex: '#D6ECFF', etymologyNote: '미국식 donut 대신 영국식 전통 철자 doughnuts 유지' },
+      { word: 'toque', meaningKo: '겨울 비니', meaningEn: 'winter hat', originTag: '캐나다 프랑스어', originHex: '#C7CEEA', etymologyNote: '퀘벡 프랑스어 tuque에서 유래한 캐나다 대표 어휘' },
+      { word: 'double-double', meaningKo: '크림2·설탕2 커피', meaningEn: 'coffee w/ 2c 2s', originTag: '캐나다 고유 구어', originHex: '#D6ECFF', etymologyNote: '캐나다 도넛·커피 문화에서 탄생해 사전에 등재된 신조어' },
+    ],
+  },
+  B15: {
+    blockId: 'B15',
+    familyTree: '인도유럽어족 > 서게르만어군 > 영국 영어 (Received Pronunciation)',
+    substrates: '앵글로색슨(고대영어) + 노르만 프랑스어 + 라틴어·고대노르드어',
+    items: [
+      { word: 'lovely', meaningKo: '아주 좋은/맛있는', meaningEn: 'lovely', originTag: '고유 고대영어', originHex: '#E5D9F2', etymologyNote: '고대영어 luflīc에서 유래, 영국 구어에서 맛·분위기 칭찬에 빈용' },
+      { word: 'kerb', meaningKo: '연석', meaningEn: 'curb', originTag: '노르만 프랑스어', originHex: '#C7CEEA', etymologyNote: '고대프랑스어 courbe(굽은 것) 유래, 영국은 도로 연석에 kerb 철자 구분' },
+      { word: 'bread', meaningKo: '빵', meaningEn: 'bread', originTag: '고유 고대영어', originHex: '#E5D9F2', etymologyNote: '고대영어 brēad(조각·빵)에서 직계 계승' },
+      { word: 'fresh', meaningKo: '신선한', meaningEn: 'fresh', originTag: '게르만+프랑스 합류', originHex: '#E5D9F2', etymologyNote: '고대영어 fersc와 고대프랑스어 freis가 결합해 형성' },
+    ],
+  },
+  B16: {
+    blockId: 'B16',
+    familyTree: '인도유럽어족 > 인도이란어파 > 인도아리아어군 > 고전 산스크리트어 (संस्कृतम्)',
+    substrates: '원시 인도유럽어(PIE) 직계 고전어 (파니니 문법 규범)',
+    items: [
+      { word: 'अधुना', meaningKo: '지금', meaningEn: 'now', originTag: '고유 베다·산스크리트', originHex: '#FFDCA8', etymologyNote: '지시 어근 a- + 시간 접미사 -dhunā 결합' },
+      { word: 'उष्णा', meaningKo: '따뜻한(여)', meaningEn: 'warm', originTag: '원시 인도유럽어', originHex: '#FFDCA8', etymologyNote: 'PIE *h₁eus-(태우다, 라틴 uro와 동원)에서 파생' },
+      { word: 'स्वादु', meaningKo: '맛있는/달콤한', meaningEn: 'sweet/tasty', originTag: '원시 인도유럽어', originHex: '#FFDCA8', etymologyNote: 'PIE *sweh₂dus(영어 sweet, 라틴 suavis와 직계 동원어!)' },
+      { word: 'सत्यम्', meaningKo: '진리', meaningEn: 'truth', originTag: '고유 산스크리트어', originHex: '#FFDCA8', etymologyNote: '어근 as-(존재하다)의 현재분사 sat(실재하는 것)에서 파생' },
+    ],
+  },
+  B17: {
+    blockId: 'B17',
+    familyTree: '인도유럽어족 > 인도아리아어군 > 동부 마가디 프라크리트 > 벵골어 (বাংলা)',
+    substrates: '산스크리트어(Tatsama/Tadbhava) + 페르시아·아랍어 + 영어 차용',
+    items: [
+      { word: 'গরম', meaningKo: '따뜻한/뜨거운', meaningEn: 'warm/hot', originTag: '페르시아어 차용', originHex: '#FDE4CF', etymologyNote: '페르시아어 گرم(garm, 영어 warm과 인도유럽 동원)에서 유입' },
+      { word: 'তাজা', meaningKo: '신선한', meaningEn: 'fresh', originTag: '페르시아어 차용', originHex: '#FDE4CF', etymologyNote: '페르시아어 تازه(tāza)에서 차용(아랍어 طازج와 동일 어원!)' },
+      { word: 'রুটি', meaningKo: '빵(로티)', meaningEn: 'bread', originTag: '산스크리트 계승', originHex: '#FFDCA8', etymologyNote: '산스크리트어 रोटी/रोटिका(roṭikā)에서 직계 변화(Tadbhava)' },
+      { word: 'সুস্বাদু', meaningKo: '매우 맛있는', meaningEn: 'delicious', originTag: '산스크리트 직차용', originHex: '#FFDCA8', etymologyNote: '산스크리트 su-(좋은) + svādu(맛있는)가 원형 그대로 계승(Tatsama)' },
+    ],
+  },
+  B18: {
+    blockId: 'B18',
+    familyTree: '인도유럽어족 > 이탈리아어파 > 라틴-팔리스크어군 > 고전 라틴어 (Latina)',
+    substrates: '원시 이탈리아어 + 고대 그리스어·에트루리아어 차용',
+    items: [
+      { word: 'panis', meaningKo: '빵', meaningEn: 'bread', originTag: '고유 라틴어', originHex: '#F4C2C2', etymologyNote: '프랑스 pain, 스페인 pan, 포르투갈 pão의 공통 조상 어휘' },
+      { word: 'calidus', meaningKo: '따뜻한', meaningEn: 'warm', originTag: '고유 라틴어', originHex: '#F4C2C2', etymologyNote: '프랑스 chaud, 스페인 caliente, 영어 cauldron의 어원' },
+      { word: 'pistorium', meaningKo: '빵집', meaningEn: 'bakery', originTag: '고유 라틴어', originHex: '#F4C2C2', etymologyNote: 'pinsere(곡식을 빻다) + 장소 접미사 -orium에서 파생' },
+      { word: 'veritas', meaningKo: '진리', meaningEn: 'truth', originTag: '고유 라틴어', originHex: '#F4C2C2', etymologyNote: 'verus(참된) + 추상접미사 -itas(프랑스 vérité, 스페인 verdad 조상)' },
+    ],
+  },
+  B19: {
+    blockId: 'B19',
+    familyTree: '인도유럽어족 > 로망스어파 > 갈로-로망스어군 > 표준 프랑스어 (Français)',
+    substrates: '속라틴어 + 갈리아(켈트) 기층 + 프랑크(게르만) 상층',
+    items: [
+      { word: 'pain', meaningKo: '빵', meaningEn: 'bread', originTag: '라틴어 직계', originHex: '#F4C2C2', etymologyNote: '라틴어 pānis가 비모음화(/pɛ̃/)를 거쳐 변화' },
+      { word: 'chaud', meaningKo: '따뜻한', meaningEn: 'warm', originTag: '라틴어 직계', originHex: '#F4C2C2', etymologyNote: '라틴어 calidus → caldus → 갈로-로망스 구개음화로 chaud 완성' },
+      { word: 'frais', meaningKo: '신선한', meaningEn: 'fresh', originTag: '프랑크(게르만) 상층', originHex: '#D4F0C7', etymologyNote: '프랑크어 *frisk(독일어 frisch와 동원)에서 유입된 게르만계 어휘' },
+      { word: 'boulangerie', meaningKo: '빵집', meaningEn: 'bakery', originTag: '고대프랑스(게르만)', originHex: '#C7CEEA', etymologyNote: '둥근 빵(boule)을 굽는 사람(boulanger)에서 파생' },
+    ],
+  },
+  B20: {
+    blockId: 'B20',
+    familyTree: '인도유럽어족 > 로망스어파 > 이베로-로망스어군 > 카스티야 스페인어',
+    substrates: '속라틴어 + 안달루시아 아랍어 차용 + 바스크 기층',
+    items: [
+      { word: 'ahora', meaningKo: '지금', meaningEn: 'now', originTag: '라틴어 직계', originHex: '#F4C2C2', etymologyNote: '라틴어 hac hora(이 시간에)가 융합되어 형성' },
+      { word: 'caliente', meaningKo: '따뜻한', meaningEn: 'warm', originTag: '라틴어 직계', originHex: '#F4C2C2', etymologyNote: '라틴어 calens/calentem(뜨거운)에서 이중모음화(e→ie)로 변화' },
+      { word: 'rosquillas', meaningKo: '도넛', meaningEn: 'donuts', originTag: '이베로 고유어', originHex: '#FFDFBA', etymologyNote: 'rosca(고리 모양 빵) + 지소사 -illa 결합' },
+      { word: 'panadería', meaningKo: '빵집', meaningEn: 'bakery', originTag: '라틴어 파생', originHex: '#F4C2C2', etymologyNote: '라틴 panis → panadero(제빵사) + 장소 접미사 -ía' },
+    ],
+  },
+  B21: {
+    blockId: 'B21',
+    familyTree: '인도유럽어족 > 이베로-로망스어군 > 아메리카 스페인어 > 콜롬비아 스페인어',
+    substrates: '카스티야 스페인어 + 안데스(무이스카·케추아) 기층 + 카리브 어휘',
+    items: [
+      { word: 'ahorita', meaningKo: '바로 지금', meaningEn: 'right now', originTag: '콜롬비아 지소사 강화', originHex: '#FDE4CF', etymologyNote: 'ahora + 친근함·즉시성을 더하는 지소사 -ita(콜롬비아 대표 구어)' },
+      { word: 'buñuelos', meaningKo: '튀김 도넛볼', meaningEn: 'fritters/donuts', originTag: '고대프랑스→스페인', originHex: '#FDE4CF', etymologyNote: '콜롬비아 빵집의 상징인 치즈 튀김 도넛(프랑스 beignet와 동원)' },
+      { word: 'calentico', meaningKo: '따끈따끈한', meaningEn: 'nice & warm', originTag: '콜롬비아 -ico 지소사', originHex: '#FDE4CF', etymologyNote: 't로 끝나는 어간에 -ito 대신 -ico를 붙이는 콜롬비아 특유 조어법' },
+      { word: 'bacano', meaningKo: '멋진/최고의', meaningEn: 'awesome', originTag: '콜롬비아 고유 슬랭', originHex: '#FDE4CF', etymologyNote: '콜롬비아 전역에서 칭찬·감탄에 쓰이는 핵심 현지 형용사' },
+    ],
+  },
+  B22: {
+    blockId: 'B22',
+    familyTree: '인도유럽어족 > 이베로-로망스어군 > 리오플라텐세 스페인어 (아르헨티나)',
+    substrates: '스페인어 + 이탈리아어(19~20세기 대규모 이민) + 과라니·케추아·룬파르도',
+    items: [
+      { word: 'che', meaningKo: '이봐/야', meaningEn: 'hey', originTag: '아르헨티나 상징어', originHex: '#BEE9E8', etymologyNote: '과라니어/발렌시아어 기원설이 공존하는 아르헨티나 대표 호칭' },
+      { word: 'facturas', meaningKo: '빵집 페이스트리/도넛', meaningEn: 'pastries/donuts', originTag: '라틴(노조 역사어)', originHex: '#BEE9E8', etymologyNote: '19세기 부에노스아이레스 제빵사 노조가 노동 가치를 강조해 붙인 명칭' },
+      { word: 'vos / sos', meaningKo: '너 / ~이다', meaningEn: 'you / are', originTag: '고스페인 Voseo 보존', originHex: '#BEE9E8', etymologyNote: '라틴어 vos에서 온 고대 스페인어 2인칭 형태가 리오플라텐세 표준으로 정착' },
+      { word: 'bárbaro', meaningKo: '끝내주는/최고의', meaningEn: 'awesome', originTag: '아르헨티나 구어', originHex: '#BEE9E8', etymologyNote: '그리스·라틴 barbarus에서 유래했으나 아르헨티나에선 극찬 형용사로 사용' },
+    ],
+  },
+  B23: {
+    blockId: 'B23',
+    familyTree: '인도유럽어족 > 이베로-로망스어군 > 브라질 포르투갈어 (PT-BR)',
+    substrates: '갈리시아-포르투갈어(속라틴어) + 투피(원주민어) + 서아프리카(요루바·킴분두)',
+    items: [
+      { word: 'pão', meaningKo: '빵', meaningEn: 'bread', originTag: '라틴어 직계', originHex: '#CAFFBF', etymologyNote: '라틴어 pānem에서 어말 -n이 탈락하고 강렬한 이중 비모음 -ão 형성' },
+      { word: 'sonhos', meaningKo: '크림 도넛(꿈)', meaningEn: 'cream donuts', originTag: '라틴어(브라질 빵집)', originHex: '#CAFFBF', etymologyNote: '라틴어 somnium(꿈)에서 유래한 브라질 대표 크림 도넛 명칭' },
+      { word: 'quentinho', meaningKo: '따끈따끈한', meaningEn: 'nice & warm', originTag: '브라질 -inho 지소사', originHex: '#CAFFBF', etymologyNote: 'quente(라틴 calens) + 친밀감 지소사 -inho 결합' },
+      { word: 'padaria', meaningKo: '빵집', meaningEn: 'bakery', originTag: '라틴어 파생', originHex: '#F4C2C2', etymologyNote: 'pão → padeiro(제빵사) + 장소 접미사 -aria' },
+    ],
+  },
+  B24: {
+    blockId: 'B24',
+    familyTree: '튀르크어족 > 카를루크어파 > 우즈벡어 (Oʻzbek tili)',
+    substrates: '원시 튀르크어 + 페르시아(타지크)어 강한 층위 + 아랍어·러시아어 차용',
+    items: [
+      { word: 'non', meaningKo: '빵', meaningEn: 'bread', originTag: '페르시아어 차용', originHex: '#FDE4CF', etymologyNote: '페르시아어 نان(nān)에서 유래한 중앙아시아 전역의 빵 명칭' },
+      { word: 'novvoyxona', meaningKo: '빵집', meaningEn: 'bakery', originTag: '페르시아어 복합', originHex: '#FDE4CF', etymologyNote: '페르시아어 nānvāy(제빵사) + xāna(집/방) 결합어' },
+      { word: 'hozir', meaningKo: '지금', meaningEn: 'now', originTag: '아랍어 차용', originHex: '#FFE5B4', etymologyNote: '아랍어 حاضِر(ḥāḍir, 현재의·참석한)에서 페르시아 경유 차용' },
+      { word: 'issiq', meaningKo: '따뜻한/뜨거운', meaningEn: 'warm/hot', originTag: '고유 튀르크어', originHex: '#D8F3DC', etymologyNote: '원시 튀르크어 *ïssïg에서 직계 계승된 고유 형용사' },
+      { word: 'ponchiklar', meaningKo: '도넛들', meaningEn: 'donuts', originTag: '러시아어+튀르크복수', originHex: '#D0C4FF', etymologyNote: '러시아어 пончик + 우즈벡 고유 복수 접미사 -lar 결합' },
+    ],
+  },
+  B25: {
+    blockId: 'B25',
+    familyTree: '튀르크어족 > 킵차크어파 > 카자흐어 (Қазақ тілі)',
+    substrates: '원시 튀르크어(강한 모음조화) + 몽골어·페르시아어·아랍어·러시아어 차용',
+    items: [
+      { word: 'нан', meaningKo: '빵', meaningEn: 'bread', originTag: '페르시아어 차용', originHex: '#FDE4CF', etymologyNote: '페르시아어 نان(nān)에서 유입되어 중앙아시아 공통 어휘로 정착' },
+      { word: 'бауырсақтар', meaningKo: '카자흐 튀김 도넛', meaningEn: 'fried donuts', originTag: '고유 튀르크어', originHex: '#B5E2FA', etymologyNote: '튀르크 어근 бауыр(결속·친족)에서 유래한 유목 전통 튀김 빵 + 복수 -тар' },
+      { word: 'жылы', meaningKo: '따뜻한', meaningEn: 'warm', originTag: '고유 튀르크어', originHex: '#B5E2FA', etymologyNote: '원시 튀르크어 *yïlïg에서 킵차크 특유의 y→ж 음운 변화를 거친 고유어' },
+      { word: 'қазір', meaningKo: '지금', meaningEn: 'now', originTag: '아랍어 차용', originHex: '#FFE5B4', etymologyNote: '아랍어 حاضِر(ḥāḍir)가 카자흐 모음조화에 맞춰 정착(우즈벡 hozir와 동원)' },
+      { word: 'дәмді', meaningKo: '맛있는', meaningEn: 'delicious', originTag: '고유 튀르크어', originHex: '#B5E2FA', etymologyNote: 'дәм(맛) + 형용사 파생 접미사 -ді 결합' },
+    ],
+  },
+};
+
+================================================================================
+[3. 신설 `어휘 (vocab_etymology)` 탭 UI 구조 명세]
+파일: src/screens/VocabEtymologyScreen.tsx
+================================================================================
+1) 하단 7개 메인 탭 배치 (`MdsAppTab`):
+   - `language_engine` (엔진 · `#FFE4C4`)
+   - `live_voice` (음성 · `#C1F0F6`)
+   - `grammar_viz` (문법 · `#F9D5E5`)
+   - **`vocab_etymology` (어휘 · `#FFF3B0`)**  ← 신설!
+   - `grammar_compare` (대조 · `#D5E8D4`)
+   - `review_history` (복습 · `#E3D5F9`)
+   - `edge_export` (내보내기 · `#D6E6F2`)
+   * 모바일(폭 < 680px)에서 7개 탭이 깨지지 않도록 `text-[10px]`, `px-1` 컴팩트 아이콘+라벨 하단 바 적용.
+
+2) `VocabEtymologyScreen` 화면 구성:
+   - 상단 1: **어족 필터 칩** (`전체 25` | `우랄` | `슬라브` | `게르만` | `셈·아랍` | `인도아리아` | `로망스` | `튀르크`)
+   - 상단 2: **가로 스크롤 블록 선택 바 (B01~B25)** — 각 블록 고유 파스텔 적용.
+   - 중단: **언어군 계보(Lineage) 헤더 카드**
+     * 선택된 블록의 `familyTree` (예: `튀르크어족 > 킵차크어파 > 카자흐어`)
+     * `substrates` (주요 기층·차용어 영향 요약)
+   - 하단: **어휘·어원 카드 리스트**
+     * 각 어휘 카드: 원문 크게 표기 + 한국어/영어 뜻 + **어원 출처 파스텔 배지**(`originTag`, 강제 다크 잉크 `#1A1D24`) + 어원 해설 1줄 + **`▶ 발음` 버튼**(해당 블록의 Edge TTS 화자 + P2G 자동 적용 재생) + `★ 즐겨찾기` 버튼.
+================================================================================

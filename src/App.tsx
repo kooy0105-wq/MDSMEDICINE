@@ -56,6 +56,7 @@ import { GrammarVizTab } from './tabs/GrammarVizTab';
 import { GrammarCompareTab } from './tabs/GrammarCompareTab';
 import { ReviewHistoryTab } from './tabs/ReviewHistoryTab';
 import { EdgeExportTab } from './tabs/EdgeExportTab';
+import { VocabEtymologyScreen } from './screens/VocabEtymologyScreen';
 
 const HISTORY_KEY = 'mdsmedicine_review_history_v101';
 const FAVORITES_KEY = 'mdsmedicine_favorite_words_v101';
@@ -967,7 +968,7 @@ export default function App() {
 
       <div className="mds-workspace-frame">
         {/* Adaptive Left NavigationRail (>= 680px) */}
-        <nav className="mds-nav-rail" aria-label="6개 메인 탭 네비게이션 레일">
+        <nav className="mds-nav-rail" aria-label="7개 메인 탭 네비게이션 레일">
           {MDS_TABS.map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -1082,6 +1083,21 @@ export default function App() {
             />
           )}
 
+          {activeTab === 'vocab_etymology' && (
+            <VocabEtymologyScreen
+              selectedBlockId={selectedBlockId}
+              genders={genders}
+              favoriteWords={favoriteWords}
+              spbEraMode={spbEraMode}
+              spbClassicShchEnabled={spbClassicShchEnabled}
+              spbEkanyeEnabled={spbEkanyeEnabled}
+              latinMode={latinMode}
+              onSelectBlock={setSelectedBlockId}
+              onPlayVocabWord={handlePlayAuxiliaryText}
+              onAddFavoriteWord={handleAddFavoriteWord}
+            />
+          )}
+
           {activeTab === 'grammar_compare' && (
             <GrammarCompareTab
               packets={packets}
@@ -1187,7 +1203,7 @@ export default function App() {
       </div>
 
       {/* Adaptive Bottom NavigationBar (< 680px) */}
-      <nav className="mds-nav-bar" aria-label="하단 6개 메인 탭 내비게이션">
+      <nav className="mds-nav-bar" aria-label="하단 7개 메인 탭 내비게이션">
         {MDS_TABS.map((tab) => {
           const active = activeTab === tab.id;
           return (

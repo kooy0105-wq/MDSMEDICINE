@@ -5,6 +5,10 @@ import {
 } from './mdsSpecs';
 import { isolateRtlCapsule, sanitizeSlovakFromDisplay } from './p2gEngines';
 import { sanitizeKannadaFromSanskritDisplay } from './sanskritKannadaP2gEngine';
+import {
+  STRICT_FORBIDDEN_ROW2_REGEX,
+  lookupV102BlockLexicon,
+} from '../engines/v102GrammarLexiconPatch';
 
 export interface PosSpec {
   code: string;
@@ -28,6 +32,7 @@ export const POS_CATEGORIES: Record<string, PosSpec> = {
   AUX: { code: 'AUX', labelKo: '조동사', pastelHex: '#CAF0F8' },
   JOSA: { code: 'JOSA', labelKo: '부사격', pastelHex: '#F3D5F9' },
   EOMI: { code: 'EOMI', labelKo: '연결어미', pastelHex: '#D8F3DC' },
+  FILLER: { code: 'FILLER', labelKo: '감탄사', pastelHex: '#FFF3B0' },
 };
 
 export interface GrammarTokenCapsule {
@@ -72,9 +77,8 @@ export interface GrammarCompareCard {
   contrastBlockB: string;
 }
 
-// ── GrammarVizZeroLeakGuard: blocks literal placeholders, ISO codes, dashes, and raw surface echoes ──
-export const FORBIDDEN_ROW2_PLACEHOLDERS =
-  /^(concept|핵심어|의미\(핵심\)|동작\/상태|실词\(핵심\)|实词\(핵심\)|unknown|none|n\/a|-|—|\s*|ar|pl|sk|fi|ru|de|en|ko|zh|us|gb|ca|ma|dz|co|bn|uz|msa|sa|kn|la|it|fr|es|pt|kk)$/i;
+// ── GrammarVizZeroLeakGuard: blocks literal placeholders, English POS literals (noun/preposition/etc.), ISO codes, and raw echoes ──
+export const FORBIDDEN_ROW2_PLACEHOLDERS = STRICT_FORBIDDEN_ROW2_REGEX;
 
 export function isLeakedRow2Gloss(gloss: string, surface: string): boolean {
   const g = (gloss || '').trim();
@@ -791,16 +795,17 @@ function safeFallbackGloss(pos: PosSpec, tierId: 'TOP_EN' | 'MID_KO' | 'BOT_TARG
     }
   }
   switch (pos.code) {
-    case 'VERB': return 'verb';
-    case 'AUX': return 'auxiliary';
-    case 'PREP': return 'preposition';
-    case 'DET': return 'article';
-    case 'CONJ': return 'conjunction';
-    case 'ADJ': return 'adjective';
-    case 'ADV': return 'adverb';
-    case 'PRON': return 'pronoun';
-    case 'NEG': return 'negation';
-    default: return 'noun';
+    case 'VERB': return 'action';
+    case 'AUX': return 'helper';
+    case 'PREP': return 'relation';
+    case 'DET': return 'marker';
+    case 'CONJ': return 'connector';
+    case 'ADJ': return 'modifier';
+    case 'ADV': return 'degree/time';
+    case 'PRON': return 'referent';
+    case 'NEG': return 'negator';
+    case 'FILLER': return 'exclamation';
+    default: return 'expression';
   }
 }
 
@@ -860,9 +865,22 @@ function tokenizeTier(
   return words.map((rawWord, idx) => {
     const cleanLower = normalizeToken(rawWord);
 
+    // Priority 0: V1.02 10-block precision lexicon patch (B02, B04, B09, B11, B12, B14, B17, B21, B22, B24)
+    const v102Hit =
+      tierId === 'BOT_TARGET'
+        ? lookupV102BlockLexicon(blockId, cleanLower, idx)
+        : undefined;
+
     // Priority 1: Exact tier-specific lexicon (EN_TO_KO / KO_TO_ZH / KK_TO_EN)
     let tierHit: TierLexEntry | undefined;
-    if (tierId === 'TOP_EN') {
+    if (v102Hit) {
+      tierHit = {
+        pos: POS_CATEGORIES[v102Hit.posCode] ?? POS_CATEGORIES.OBJ,
+        roleLabel: v102Hit.roleLabel,
+        gloss: v102Hit.gloss,
+        conceptKey: v102Hit.concept,
+      };
+    } else if (tierId === 'TOP_EN') {
       tierHit = EN_TO_KO_LEXICON[cleanLower];
     } else if (tierId === 'MID_KO') {
       tierHit = KO_TO_ZH_LEXICON[cleanLower];
@@ -877,7 +895,8 @@ function tokenizeTier(
 
     // Priority 2: Cross-block semantic lexicon & full-word case inflection hints
     const crossLex = tierHit ? null : matchCrossBlockConcept(cleanLower);
-    const inflected = tierId === 'BOT_TARGET' ? analyzeInflectedFullWord(blockId, rawWord) : null;
+    const inflected =
+      tierId === 'BOT_TARGET' && !v102Hit ? analyzeInflectedFullWord(blockId, rawWord) : null;
 
     const pos = tierHit?.pos ?? crossLex?.pos ?? inferPos(cleanLower, tierId);
     // NEVER assign arbitrary positional CONCEPT_IDX_* keys!
@@ -888,7 +907,9 @@ function tokenizeTier(
       : (tierHit?.roleLabel ?? pos.labelKo);
 
     let rawRow2 = '';
-    if (tierId === 'TOP_EN') {
+    if (v102Hit) {
+      rawRow2 = v102Hit.gloss;
+    } else if (tierId === 'TOP_EN') {
       rawRow2 = tierHit?.gloss ?? crossLex?.koGloss ?? '';
     } else if (tierId === 'MID_KO') {
       rawRow2 = tierHit?.gloss ?? crossLex?.zhGloss ?? inferKoreanChinese(cleanLower);

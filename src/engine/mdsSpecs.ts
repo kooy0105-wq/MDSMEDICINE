@@ -13,6 +13,7 @@ export type MdsTabId =
   | 'language_engine'
   | 'live_voice'
   | 'grammar_viz'
+  | 'vocab_etymology'
   | 'grammar_compare'
   | 'review_history'
   | 'edge_export';
@@ -39,6 +40,7 @@ export const MDS_TABS: MdsTabSpec[] = [
   { id: 'language_engine', labelKo: '언어·사투리 엔진', shortLabelKo: '엔진', icon: '🎛️', activePastelHex: '#FFE4C4' },
   { id: 'live_voice', labelKo: '실시간 음성', shortLabelKo: '음성', icon: '🎙️', activePastelHex: '#C1F0F6' },
   { id: 'grammar_viz', labelKo: '문법 시각화', shortLabelKo: '문법', icon: '🧩', activePastelHex: '#F9D5E5' },
+  { id: 'vocab_etymology', labelKo: '어휘·어원', shortLabelKo: '어휘', icon: '📖', activePastelHex: '#FFF3B0' },
   { id: 'grammar_compare', labelKo: '문법·대조', shortLabelKo: '대조', icon: '⚖️', activePastelHex: '#D5E8D4' },
   { id: 'review_history', labelKo: '복습 기록', shortLabelKo: '복습', icon: '🗂️', activePastelHex: '#E3D5F9' },
   { id: 'edge_export', labelKo: 'Edge·내보내기', shortLabelKo: '내보내기', icon: '📤', activePastelHex: '#D6E6F2' },

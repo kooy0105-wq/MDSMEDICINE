@@ -1,0 +1,318 @@
+import type { LanguageBlockSpec } from '../engine/mdsSpecs';
+
+export type VocabFamilyFilter = 'all' | LanguageBlockSpec['regionFamily'];
+
+export interface VocabFamilyFilterOption {
+  id: VocabFamilyFilter;
+  labelKo: string;
+  pastelHex: string;
+}
+
+export const VOCAB_FAMILY_FILTERS: VocabFamilyFilterOption[] = [
+  { id: 'all',      labelKo: '전체',       pastelHex: '#FFF3B0' },
+  { id: 'uralic',   labelKo: '우랄',       pastelHex: '#A8E6CF' },
+  { id: 'slavic',   labelKo: '슬라브',     pastelHex: '#FFD1DC' },
+  { id: 'germanic', labelKo: '게르만',     pastelHex: '#D4F0C7' },
+  { id: 'semitic',  labelKo: '셈·아랍',    pastelHex: '#FFE5B4' },
+  { id: 'indic',    labelKo: '인도아리아', pastelHex: '#FFDCA8' },
+  { id: 'romance',  labelKo: '로망스',     pastelHex: '#F4C2C2' },
+  { id: 'turkic',   labelKo: '튀르크',     pastelHex: '#B5E2FA' },
+];
+
+export interface EtymologyVocabItem {
+  word: string;          // Original word (spoken via block Edge TTS + P2G on tap)
+  ttsWord?: string;      // Optional clean TTS override if display includes note/slash
+  meaningKo: string;     // Korean meaning
+  meaningEn: string;     // English pivot
+  originTag: string;     // Pastel etymology badge (forced dark ink #1A1D24)
+  originHex: string;     // Pastel hex
+  etymologyNote: string; // Concise 1-line origin/lineage explanation
+}
+
+export interface BlockEtymologyProfile {
+  blockId: string;
+  familyTree: string;
+  substrates: string;
+  items: EtymologyVocabItem[];
+}
+
+export const BLOCK_ETYMOLOGY_DB: Record<string, BlockEtymologyProfile> = {
+  B01: {
+    blockId: 'B01',
+    familyTree: '우랄어족 > 핀-페름어파 > 발트핀어군 > 표준 핀란드어',
+    substrates: '원시 우랄 고유어 + 고대 게르만·발트·스웨덴 차용어',
+    items: [
+      { word: 'leipä', meaningKo: '빵', meaningEn: 'bread', originTag: '고대 게르만 차용', originHex: '#D4F0C7', etymologyNote: '원시 게르만어 *hlaibaz(영어 loaf, 독일어 Laib와 동원)에서 차용' },
+      { word: 'lämmin', meaningKo: '따뜻한', meaningEn: 'warm', originTag: '고유 발트핀어', originHex: '#A8E6CF', etymologyNote: '원시 발트핀어 *lämpimä에서 유래한 순수 우랄계 어휘' },
+      { word: 'munkki', meaningKo: '도넛', meaningEn: 'donut', originTag: '스웨덴·라틴 차용', originHex: '#FFDFBA', etymologyNote: '스웨덴어 munk(수도사, 라틴어 monachus)에서 모양을 따온 차용어' },
+      { word: 'totuus', meaningKo: '진리', meaningEn: 'truth', originTag: '고유 우랄어', originHex: '#A8E6CF', etymologyNote: 'tosi(참된) + 추상명사 접미사 -uus로 파생된 고유어' },
+      { word: 'mieli', meaningKo: '마음', meaningEn: 'mind', originTag: '고유 우랄어', originHex: '#A8E6CF', etymologyNote: '원시 우랄어 *meele에서 온 핵심 감정·인지 어근' },
+    ],
+  },
+  B02: {
+    blockId: 'B02',
+    familyTree: '우랄어족 > 발트핀어군 > 북부 핀란드어 > 페래포흐욜라 방언',
+    substrates: '발트핀 고유어 + 북부 스웨덴어·사미어 음운/어휘 영향',
+    items: [
+      { word: 'saunhan', meaningKo: '사우나로', meaningEn: 'to sauna', originTag: '고유 발트핀(h보존)', originHex: '#B5EAD7', etymologyNote: '표준 saunaan과 달리 원시 발트핀어 어중 *h를 음위전환해 보존' },
+      { word: 'toella', meaningKo: '정말로', meaningEn: 'really', originTag: '발트핀(d탈락)', originHex: '#B5EAD7', etymologyNote: '표준 todella에서 북부 방언 특유의 약화 자음 d 탈락 형태' },
+      { word: 'tuareet', meaningKo: '신선한', meaningEn: 'fresh', originTag: '고유 발트핀(이중모음)', originHex: '#B5EAD7', etymologyNote: '표준 tuoreet의 uo 이중모음이 북부 라플란드식으로 ua로 열림' },
+      { word: 'meän', meaningKo: '우리의', meaningEn: 'our', originTag: '토르니오·메앤키엘리', originHex: '#C7F2E3', etymologyNote: '표준 meidän에서 d가 탈락한 북부·토르니오 계곡 상징 대명사' },
+    ],
+  },
+  B03: {
+    blockId: 'B03',
+    familyTree: '인도유럽어족 > 슬라브어파 > 서슬라브어군 > 레흐어군 > 표준 폴란드어',
+    substrates: '원시 슬라브 고유어 + 중세 독일어·라틴어·이탈리아어 차용',
+    items: [
+      { word: 'chleb', meaningKo: '빵', meaningEn: 'bread', originTag: '원시슬라브(고대게르만)', originHex: '#FFD1DC', etymologyNote: '원시 슬라브어 *xlěbъ(고트어 hlaifs 경유 게르만 차용어)' },
+      { word: 'piekarnia', meaningKo: '빵집', meaningEn: 'bakery', originTag: '고유 슬라브어', originHex: '#FFD1DC', etymologyNote: '원시 슬라브어 *pekti(굽다)에서 파생된 장소 명사' },
+      { word: 'pączki', meaningKo: '도넛', meaningEn: 'donuts', originTag: '고유 슬라브어', originHex: '#FFD1DC', etymologyNote: '원시 슬라브어 *pǫkъ(꽃봉오리·부풀어 오른 것)에서 유래' },
+      { word: 'prawda', meaningKo: '진리', meaningEn: 'truth', originTag: '고유 슬라브어', originHex: '#FFD1DC', etymologyNote: '원시 슬라브어 *pravъ(곧은·옳은)에서 파생' },
+    ],
+  },
+  B04: {
+    blockId: 'B04',
+    familyTree: '인도유럽어족 > 서슬라브어군 > 폴란드어 > 비엘코폴스카(포즈난) 방언',
+    substrates: '서슬라브 고유어 + 프로이센·독일어 차용어 다수',
+    items: [
+      { word: 'Tej', meaningKo: '이봐/저기', meaningEn: 'hey', originTag: '포즈난 고유 구어', originHex: '#FFD8BE', etymologyNote: '폴란드어 ty(너)의 포즈난 특유 호격·감탄사 변형' },
+      { word: 'fest', meaningKo: '매우/단단히', meaningEn: 'very', originTag: '독일어 차용', originHex: '#D4F0C7', etymologyNote: '독일어 fest(단단한·강한)가 비엘코폴스카 강조 부사로 정착' },
+      { word: 'pyry', meaningKo: '감자', meaningEn: 'potatoes', originTag: '포즈난(페루 유래)', originHex: '#FFD8BE', etymologyNote: '남미 페루(Peru) 지명에서 변형된 포즈난 상징 방언 어휘' },
+      { word: 'ino', meaningKo: '오직/단지', meaningEn: 'only', originTag: '고폴란드 고유어', originHex: '#FFD8BE', etymologyNote: '고대 폴란드어 jeno(표준 tylko)의 서부 방언 보존형' },
+    ],
+  },
+  B05: {
+    blockId: 'B05',
+    familyTree: '인도유럽어족 > 서슬라브어군 > 폴란드어 > 포드할레 구랄(타트라) 방언',
+    substrates: '고폴란드어 + 슬로바키아어(첫음절 강세) + 왈라키아·루마니아 목축 어휘',
+    items: [
+      { word: 'syćko', meaningKo: '모든 것', meaningEn: 'everything', originTag: '구랄 마주르화 고유어', originHex: '#FFC3A0', etymologyNote: '표준 wszystko가 마주르화(sz→s)와 자음 탈락을 거친 타트라형' },
+      { word: 'barz', meaningKo: '매우', meaningEn: 'very', originTag: '고슬라브·구랄형', originHex: '#FFC3A0', etymologyNote: '표준 bardzo의 어말 축약형(첫음절 강세와 결합)' },
+      { word: 'baca', meaningKo: '우두머리 목동', meaningEn: 'head shepherd', originTag: '왈라키아·헝가리계', originHex: '#FDE4CF', etymologyNote: '카르파티아 목축민(왈라키아·헝가리 bács)에서 유입된 산악 어휘' },
+      { word: 'teroz', meaningKo: '지금', meaningEn: 'now', originTag: '구랄 폐모음화(a→o)', originHex: '#FFC3A0', etymologyNote: '표준 teraz의 역사적 장모음 á가 o로 변한 포드할레 특징' },
+    ],
+  },
+  B06: {
+    blockId: 'B06',
+    familyTree: '인도유럽어족 > 슬라브어파 > 동슬라브어군 > 표준 러시아어 (모스크바)',
+    substrates: '원시 동슬라브어 + 교회슬라브어 + 프랑스·독일·튀르크 차용어',
+    items: [
+      { word: 'батон', meaningKo: '식빵/바게트', meaningEn: 'loaf/bread', originTag: '프랑스어 차용', originHex: '#C7CEEA', etymologyNote: '프랑스어 bâton(막대기)에서 유래한 모스크바 표준 빵 명칭' },
+      { word: 'пончики', meaningKo: '도넛', meaningEn: 'donuts', originTag: '폴란드어 차용', originHex: '#FFD1DC', etymologyNote: '폴란드어 pączek에서 차용된 모스크바 표준 도넛 명칭' },
+      { word: 'бордюр', meaningKo: '연석', meaningEn: 'curb', originTag: '프랑스어 차용', originHex: '#C7CEEA', etymologyNote: '프랑스어 bordure(가장자리)에서 온 모스크바식 도로 경계석' },
+      { word: 'подъезд', meaningKo: '현관/입구', meaningEn: 'entrance', originTag: '고유 동슬라브어', originHex: '#D0C4FF', etymologyNote: '접두사 под-(아래) + езд(타고 감)에서 온 마차 진입구 어원' },
+    ],
+  },
+  B07: {
+    blockId: 'B07',
+    familyTree: '인도유럽어족 > 동슬라브어군 > 러시아어 > 상트페테르부르크 규범 (정통 에까니예)',
+    substrates: '동슬라브어 + 18~19세기 유럽(프랑스·독일·네덜란드) 제국 수도 어휘',
+    items: [
+      { word: 'булка', meaningKo: '흰 빵', meaningEn: 'white bread', originTag: '폴란드·라틴계', originHex: '#A2D2FF', etymologyNote: '폴란드어 bułka(라틴 bulla 둥근 것)에서 유래, 모스크바 батон과 대립' },
+      { word: 'пышки', meaningKo: '도넛', meaningEn: 'donuts', originTag: '고유 동슬라브어', originHex: '#A2D2FF', etymologyNote: 'пышный(폭신한)에서 파생된 페테르부르크 상징 명물 어휘' },
+      { word: 'поребрик', meaningKo: '연석', meaningEn: 'curb', originTag: '고유 슬라브어', originHex: '#A2D2FF', etymologyNote: 'ребро(모서리·갈비뼈)에서 파생된 페테르부르크 고유 건축 어휘' },
+      { word: 'парадная', meaningKo: '현관', meaningEn: 'entrance', originTag: '프랑스어 차용', originHex: '#C7CEEA', etymologyNote: '프랑스어 parade(정식·의전용)에서 온 제국 수도식 정문 명칭' },
+    ],
+  },
+  B08: {
+    blockId: 'B08',
+    familyTree: '인도유럽어족 > 게르만어파 > 서게르만어군 > 고지독일어 (Hochdeutsch)',
+    substrates: '원시 게르만 고유어 + 라틴어·프랑스어 차용어',
+    items: [
+      { word: 'Brot', meaningKo: '빵', meaningEn: 'bread', originTag: '고유 서게르만어', originHex: '#D4F0C7', etymologyNote: '원시 게르만어 *braudą(발효된 것, 영어 bread와 동원)' },
+      { word: 'Berliner', meaningKo: '도넛', meaningEn: 'jelly donut', originTag: '고지독일 지명파생', originHex: '#D4F0C7', etymologyNote: 'Berliner Pfannkuchen(베를린식 팬케이크)의 표준 축약형' },
+      { word: 'Bäckerei', meaningKo: '빵집', meaningEn: 'bakery', originTag: '게르만+로망스접미', originHex: '#D4F0C7', etymologyNote: '게르만 어근 backen(굽다) + 프랑스어 유래 접미사 -ei 결합' },
+      { word: 'Wahrheit', meaningKo: '진리', meaningEn: 'truth', originTag: '고유 서게르만어', originHex: '#D4F0C7', etymologyNote: 'wahr(참된, 라틴 verus와 인도유럽 동원) + 추상접미사 -heit' },
+    ],
+  },
+  B09: {
+    blockId: 'B09',
+    familyTree: '인도유럽어족 > 서게르만어군 > 저지독일어 (Plattdeutsch · 제2차 자음추이 미경험)',
+    substrates: '고대 색슨어(영어·네덜란드어와 매우 가까운 북해 게르만어층)',
+    items: [
+      { word: 'Moin', meaningKo: '안녕(종일인사)', meaningEn: 'hello', originTag: '저지독일·프리슬란트', originHex: '#C9E4CA', etymologyNote: 'mooi(좋은)에서 유래, 아침·낮·밤 언제나 쓰는 북독일 상징 인사' },
+      { word: 'wat / dat', ttsWord: 'wat, dat', meaningKo: '무엇 / 그것', meaningEn: 'what / that', originTag: '고대 색슨 고유어', originHex: '#C9E4CA', etymologyNote: '고지독일어(was/das)와 달리 자음추이를 거치지 않아 영어 what/that과 직결' },
+      { word: 'bannig', meaningKo: '매우/엄청', meaningEn: 'very', originTag: '저지독일 고유어', originHex: '#C9E4CA', etymologyNote: '북독일 특유의 강조 부사(표준 sehr 대신 사용)' },
+      { word: 'Broot', meaningKo: '빵', meaningEn: 'bread', originTag: '고유 저지독일어', originHex: '#C9E4CA', etymologyNote: '장모음 oo 표기로 북독일 특유의 닫힌 장음 /oː/ 보존' },
+    ],
+  },
+  B10: {
+    blockId: 'B10',
+    familyTree: '아프로아시아어족 > 셈어파 > 중앙셈어군 > 표준 아랍어 (MSA · فصحى)',
+    substrates: '고전 꾸란 아랍어 3자음 어근 체계(Triliteral Root)',
+    items: [
+      { word: 'خُبْز', meaningKo: '빵', meaningEn: 'bread', originTag: '고유 셈어근 خ-ب-ز', originHex: '#FFE5B4', etymologyNote: '3자음 어근 خ-ب-ز(굽다)에서 파생된 아랍어 핵심 명사' },
+      { word: 'مَخْبَز', meaningKo: '빵집', meaningEn: 'bakery', originTag: '고유 셈어(장소형)', originHex: '#FFE5B4', etymologyNote: '장소 패턴 مَفْعَل(maf‘al) + 어근 خ-ب-ز(굽다) = 굽는 곳' },
+      { word: 'طازَج', meaningKo: '신선한', meaningEn: 'fresh', originTag: '페르시아어 차용', originHex: '#FDE4CF', etymologyNote: '페르시아어 تازه(tāza, 신선한)가 표준 아랍어로 정착한 고전 차용어' },
+      { word: 'حَقيقَة', meaningKo: '진리', meaningEn: 'truth', originTag: '고유 셈어근 ح-ق-ق', originHex: '#FFE5B4', etymologyNote: '어근 ح-ق-ق(참되다·확실하다)에서 파생' },
+    ],
+  },
+  B11: {
+    blockId: 'B11',
+    familyTree: '아프로아시아어족 > 셈어파 > 마그레브 아랍어 > 모로코 다리자 (Darija)',
+    substrates: '아랍어 어근 + 아마지그(베르베르) 기층 + 프랑스·스페인어 차용',
+    items: [
+      { word: 'دابا', meaningKo: '지금', meaningEn: 'right now', originTag: '모로코 고유 구어', originHex: '#E0BBE4', etymologyNote: '고전 아랍어 هذا الوقت(이 시간)가 모로코식으로 극단 축약된 표현' },
+      { word: 'بزاف', meaningKo: '매우/많이', meaningEn: 'very/a lot', originTag: '마그레브 고유 구어', originHex: '#E0BBE4', etymologyNote: 'بالجزاف(한꺼번에·넘치게)에서 유래한 모로코·알제리 핵심 부사' },
+      { word: 'سفنج', meaningKo: '도넛(스펜지)', meaningEn: 'donuts', originTag: '그리스·라틴계', originHex: '#F4C2C2', etymologyNote: '그리스어 σπόγγος(스펀지)에서 온 북아프리카 전통 튀김 도넛' },
+      { word: 'بنين', meaningKo: '맛있는', meaningEn: 'delicious', originTag: '마그레브 아랍어', originHex: '#E0BBE4', etymologyNote: 'بَنَّة(풍미·향기)에서 파생된 마그레브 대표 미각 형용사' },
+    ],
+  },
+  B12: {
+    blockId: 'B12',
+    familyTree: '아프로아시아어족 > 셈어파 > 마그레브 아랍어 > 알제리 다르자 (Darja)',
+    substrates: '아랍어 + 아마지그(카빌) 기층 + 프랑스·오스만 튀르크어 차용',
+    items: [
+      { word: 'دوك', meaningKo: '지금', meaningEn: 'right now', originTag: '알제리 고유 구어', originHex: '#B8F2E6', etymologyNote: 'ذا الوقت(이 시간)가 알제리식으로 날카롭게 축약된 부사(모로코 دابا와 대조)' },
+      { word: 'الكوشة', meaningKo: '빵집/화덕', meaningEn: 'bakery', originTag: '스페인·라틴 차용', originHex: '#FFDFBA', etymologyNote: '라틴어 coquere/안달루시아 스페인어에서 유래한 알제리·튀니지식 빵집' },
+      { word: 'واش', meaningKo: '무엇/어때', meaningEn: 'what/how', originTag: '알제리 고유 의문사', originHex: '#B8F2E6', etymologyNote: 'أي شيء(무슨 것)의 알제리 대표 축약형' },
+      { word: 'بزاف', meaningKo: '매우', meaningEn: 'very', originTag: '마그레브 고유어', originHex: '#B8F2E6', etymologyNote: '북아프리카 전역에서 쓰는 강조 부사' },
+    ],
+  },
+  B13: {
+    blockId: 'B13',
+    familyTree: '인도유럽어족 > 서게르만어군 > 북미 영어 > 미국 뉴욕 방언 (NYC)',
+    substrates: '영국 남부(비Rhotic) + 네덜란드(뉴암스테르담)·이탈리아·이디시어 기층',
+    items: [
+      { word: 'coffee (cawfee)', ttsWord: 'coffee', meaningKo: '커피', meaningEn: 'coffee', originTag: '아랍→튀르크→이탈리아', originHex: '#B8E0F6', etymologyNote: '아랍 qahwa 유래, 뉴욕식 aw-raising(/ɔə/)의 대표 상징어' },
+      { word: 'bakery', meaningKo: '빵집', meaningEn: 'bakery', originTag: '고유 게르만어', originHex: '#B8E0F6', etymologyNote: '고대영어 bacan(굽다) + -ery, 뉴욕 방언에서 모음 길어짐' },
+      { word: 'donut', meaningKo: '도넛', meaningEn: 'donut', originTag: '네덜란드·미국 영어', originHex: '#B8E0F6', etymologyNote: '뉴욕(뉴암스테르담) 네덜란드 이민자의 olykoek 전통과 결합해 정착' },
+      { word: 'stoop', meaningKo: '현관 계단', meaningEn: 'front steps', originTag: '네덜란드어 차용', originHex: '#D4F0C7', etymologyNote: '네덜란드어 stoep에서 유래한 뉴욕 브루클린·맨해튼 상징 어휘' },
+    ],
+  },
+  B14: {
+    blockId: 'B14',
+    familyTree: '인도유럽어족 > 서게르만어군 > 북미 영어 > 캐나다 영어 (Canadian Raising)',
+    substrates: '영국 철자(doughnuts/colour) + 미국 어휘 + 프랑스(퀘벡)·원주민어 차용',
+    items: [
+      { word: 'eh', meaningKo: '그렇지?/응?', meaningEn: 'right?', originTag: '캐나다 고유 담화표지', originHex: '#D6ECFF', etymologyNote: '스코틀랜드·영국 북부 구어에서 발전한 캐나다 상징 문말 추임새' },
+      { word: 'doughnuts', meaningKo: '도넛', meaningEn: 'doughnuts', originTag: '영국식 철자 보존', originHex: '#D6ECFF', etymologyNote: '미국식 donut 대신 영국식 전통 철자 doughnuts 유지' },
+      { word: 'toque', meaningKo: '겨울 비니', meaningEn: 'winter hat', originTag: '캐나다 프랑스어', originHex: '#C7CEEA', etymologyNote: '퀘벡 프랑스어 tuque에서 유래한 캐나다 대표 어휘' },
+      { word: 'double-double', meaningKo: '크림2·설탕2 커피', meaningEn: 'coffee w/ 2c 2s', originTag: '캐나다 고유 구어', originHex: '#D6ECFF', etymologyNote: '캐나다 도넛·커피 문화에서 탄생해 사전에 등재된 신조어' },
+    ],
+  },
+  B15: {
+    blockId: 'B15',
+    familyTree: '인도유럽어족 > 서게르만어군 > 영국 영어 (Received Pronunciation)',
+    substrates: '앵글로색슨(고대영어) + 노르만 프랑스어 + 라틴어·고대노르드어',
+    items: [
+      { word: 'lovely', meaningKo: '아주 좋은/맛있는', meaningEn: 'lovely', originTag: '고유 고대영어', originHex: '#E5D9F2', etymologyNote: '고대영어 luflīc에서 유래, 영국 구어에서 맛·분위기 칭찬에 빈용' },
+      { word: 'kerb', meaningKo: '연석', meaningEn: 'curb', originTag: '노르만 프랑스어', originHex: '#C7CEEA', etymologyNote: '고대프랑스어 courbe(굽은 것) 유래, 영국은 도로 연석에 kerb 철자 구분' },
+      { word: 'bread', meaningKo: '빵', meaningEn: 'bread', originTag: '고유 고대영어', originHex: '#E5D9F2', etymologyNote: '고대영어 brēad(조각·빵)에서 직계 계승' },
+      { word: 'fresh', meaningKo: '신선한', meaningEn: 'fresh', originTag: '게르만+프랑스 합류', originHex: '#E5D9F2', etymologyNote: '고대영어 fersc와 고대프랑스어 freis가 결합해 형성' },
+    ],
+  },
+  B16: {
+    blockId: 'B16',
+    familyTree: '인도유럽어족 > 인도이란어파 > 인도아리아어군 > 고전 산스크리트어 (संस्कृतम्)',
+    substrates: '원시 인도유럽어(PIE) 직계 고전어 (파니니 문법 규범)',
+    items: [
+      { word: 'अधुना', meaningKo: '지금', meaningEn: 'now', originTag: '고유 베다·산스크리트', originHex: '#FFDCA8', etymologyNote: '지시 어근 a- + 시간 접미사 -dhunā 결합' },
+      { word: 'उष्णा', meaningKo: '따뜻한(여)', meaningEn: 'warm', originTag: '원시 인도유럽어', originHex: '#FFDCA8', etymologyNote: 'PIE *h₁eus-(태우다, 라틴 uro와 동원)에서 파생' },
+      { word: 'स्वादु', meaningKo: '맛있는/달콤한', meaningEn: 'sweet/tasty', originTag: '원시 인도유럽어', originHex: '#FFDCA8', etymologyNote: 'PIE *sweh₂dus(영어 sweet, 라틴 suavis와 직계 동원어!)' },
+      { word: 'सत्यम्', meaningKo: '진리', meaningEn: 'truth', originTag: '고유 산스크리트어', originHex: '#FFDCA8', etymologyNote: '어근 as-(존재하다)의 현재분사 sat(실재하는 것)에서 파생' },
+    ],
+  },
+  B17: {
+    blockId: 'B17',
+    familyTree: '인도유럽어족 > 인도아리아어군 > 동부 마가디 프라크리트 > 벵골어 (বাংলা)',
+    substrates: '산스크리트어(Tatsama/Tadbhava) + 페르시아·아랍어 + 영어 차용',
+    items: [
+      { word: 'গরম', meaningKo: '따뜻한/뜨거운', meaningEn: 'warm/hot', originTag: '페르시아어 차용', originHex: '#FDE4CF', etymologyNote: '페르시아어 گرم(garm, 영어 warm과 인도유럽 동원)에서 유입' },
+      { word: 'তাজা', meaningKo: '신선한', meaningEn: 'fresh', originTag: '페르시아어 차용', originHex: '#FDE4CF', etymologyNote: '페르시아어 تازه(tāza)에서 차용(아랍어 طازج와 동일 어원!)' },
+      { word: 'রুটি', meaningKo: '빵(로티)', meaningEn: 'bread', originTag: '산스크리트 계승', originHex: '#FFDCA8', etymologyNote: '산스크리트어 रोटी/रोटिका(roṭikā)에서 직계 변화(Tadbhava)' },
+      { word: 'সুস্বাদু', meaningKo: '매우 맛있는', meaningEn: 'delicious', originTag: '산스크리트 직차용', originHex: '#FFDCA8', etymologyNote: '산스크리트 su-(좋은) + svādu(맛있는)가 원형 그대로 계승(Tatsama)' },
+    ],
+  },
+  B18: {
+    blockId: 'B18',
+    familyTree: '인도유럽어족 > 이탈리아어파 > 라틴-팔리스크어군 > 고전 라틴어 (Latina)',
+    substrates: '원시 이탈리아어 + 고대 그리스어·에트루리아어 차용',
+    items: [
+      { word: 'panis', meaningKo: '빵', meaningEn: 'bread', originTag: '고유 라틴어', originHex: '#F4C2C2', etymologyNote: '프랑스 pain, 스페인 pan, 포르투갈 pão의 공통 조상 어휘' },
+      { word: 'calidus', meaningKo: '따뜻한', meaningEn: 'warm', originTag: '고유 라틴어', originHex: '#F4C2C2', etymologyNote: '프랑스 chaud, 스페인 caliente, 영어 cauldron의 어원' },
+      { word: 'pistorium', meaningKo: '빵집', meaningEn: 'bakery', originTag: '고유 라틴어', originHex: '#F4C2C2', etymologyNote: 'pinsere(곡식을 빻다) + 장소 접미사 -orium에서 파생' },
+      { word: 'veritas', meaningKo: '진리', meaningEn: 'truth', originTag: '고유 라틴어', originHex: '#F4C2C2', etymologyNote: 'verus(참된) + 추상접미사 -itas(프랑스 vérité, 스페인 verdad 조상)' },
+    ],
+  },
+  B19: {
+    blockId: 'B19',
+    familyTree: '인도유럽어족 > 로망스어파 > 갈로-로망스어군 > 표준 프랑스어 (Français)',
+    substrates: '속라틴어 + 갈리아(켈트) 기층 + 프랑크(게르만) 상층',
+    items: [
+      { word: 'pain', meaningKo: '빵', meaningEn: 'bread', originTag: '라틴어 직계', originHex: '#F4C2C2', etymologyNote: '라틴어 pānis가 비모음화(/pɛ̃/)를 거쳐 변화' },
+      { word: 'chaud', meaningKo: '따뜻한', meaningEn: 'warm', originTag: '라틴어 직계', originHex: '#F4C2C2', etymologyNote: '라틴어 calidus → caldus → 갈로-로망스 구개음화로 chaud 완성' },
+      { word: 'frais', meaningKo: '신선한', meaningEn: 'fresh', originTag: '프랑크(게르만) 상층', originHex: '#D4F0C7', etymologyNote: '프랑크어 *frisk(독일어 frisch와 동원)에서 유입된 게르만계 어휘' },
+      { word: 'boulangerie', meaningKo: '빵집', meaningEn: 'bakery', originTag: '고대프랑스(게르만)', originHex: '#C7CEEA', etymologyNote: '둥근 빵(boule)을 굽는 사람(boulanger)에서 파생' },
+    ],
+  },
+  B20: {
+    blockId: 'B20',
+    familyTree: '인도유럽어족 > 로망스어파 > 이베로-로망스어군 > 카스티야 스페인어',
+    substrates: '속라틴어 + 안달루시아 아랍어 차용 + 바스크 기층',
+    items: [
+      { word: 'ahora', meaningKo: '지금', meaningEn: 'now', originTag: '라틴어 직계', originHex: '#F4C2C2', etymologyNote: '라틴어 hac hora(이 시간에)가 융합되어 형성' },
+      { word: 'caliente', meaningKo: '따뜻한', meaningEn: 'warm', originTag: '라틴어 직계', originHex: '#F4C2C2', etymologyNote: '라틴어 calens/calentem(뜨거운)에서 이중모음화(e→ie)로 변화' },
+      { word: 'rosquillas', meaningKo: '도넛', meaningEn: 'donuts', originTag: '이베로 고유어', originHex: '#FFDFBA', etymologyNote: 'rosca(고리 모양 빵) + 지소사 -illa 결합' },
+      { word: 'panadería', meaningKo: '빵집', meaningEn: 'bakery', originTag: '라틴어 파생', originHex: '#F4C2C2', etymologyNote: '라틴 panis → panadero(제빵사) + 장소 접미사 -ía' },
+    ],
+  },
+  B21: {
+    blockId: 'B21',
+    familyTree: '인도유럽어족 > 이베로-로망스어군 > 아메리카 스페인어 > 콜롬비아 스페인어',
+    substrates: '카스티야 스페인어 + 안데스(무이스카·케추아) 기층 + 카리브 어휘',
+    items: [
+      { word: 'ahorita', meaningKo: '바로 지금', meaningEn: 'right now', originTag: '콜롬비아 지소사 강화', originHex: '#FDE4CF', etymologyNote: 'ahora + 친근함·즉시성을 더하는 지소사 -ita(콜롬비아 대표 구어)' },
+      { word: 'buñuelos', meaningKo: '튀김 도넛볼', meaningEn: 'fritters/donuts', originTag: '고대프랑스→스페인', originHex: '#FDE4CF', etymologyNote: '콜롬비아 빵집의 상징인 치즈 튀김 도넛(프랑스 beignet와 동원)' },
+      { word: 'calentico', meaningKo: '따끈따끈한', meaningEn: 'nice & warm', originTag: '콜롬비아 -ico 지소사', originHex: '#FDE4CF', etymologyNote: 't로 끝나는 어간에 -ito 대신 -ico를 붙이는 콜롬비아 특유 조어법' },
+      { word: 'bacano', meaningKo: '멋진/최고의', meaningEn: 'awesome', originTag: '콜롬비아 고유 슬랭', originHex: '#FDE4CF', etymologyNote: '콜롬비아 전역에서 칭찬·감탄에 쓰이는 핵심 현지 형용사' },
+    ],
+  },
+  B22: {
+    blockId: 'B22',
+    familyTree: '인도유럽어족 > 이베로-로망스어군 > 리오플라텐세 스페인어 (아르헨티나)',
+    substrates: '스페인어 + 이탈리아어(19~20세기 대규모 이민) + 과라니·케추아·룬파르도',
+    items: [
+      { word: 'che', meaningKo: '이봐/야', meaningEn: 'hey', originTag: '아르헨티나 상징어', originHex: '#BEE9E8', etymologyNote: '과라니어/발렌시아어 기원설이 공존하는 아르헨티나 대표 호칭' },
+      { word: 'facturas', meaningKo: '빵집 페이스트리/도넛', meaningEn: 'pastries/donuts', originTag: '라틴(노조 역사어)', originHex: '#BEE9E8', etymologyNote: '19세기 부에노스아이레스 제빵사 노조가 노동 가치를 강조해 붙인 명칭' },
+      { word: 'vos / sos', ttsWord: 'vos, sos', meaningKo: '너 / ~이다', meaningEn: 'you / are', originTag: '고스페인 Voseo 보존', originHex: '#BEE9E8', etymologyNote: '라틴어 vos에서 온 고대 스페인어 2인칭 형태가 리오플라텐세 표준으로 정착' },
+      { word: 'bárbaro', meaningKo: '끝내주는/최고의', meaningEn: 'awesome', originTag: '아르헨티나 구어', originHex: '#BEE9E8', etymologyNote: '그리스·라틴 barbarus에서 유래했으나 아르헨티나에선 극찬 형용사로 사용' },
+    ],
+  },
+  B23: {
+    blockId: 'B23',
+    familyTree: '인도유럽어족 > 이베로-로망스어군 > 브라질 포르투갈어 (PT-BR)',
+    substrates: '갈리시아-포르투갈어(속라틴어) + 투피(원주민어) + 서아프리카(요루바·킴분두)',
+    items: [
+      { word: 'pão', meaningKo: '빵', meaningEn: 'bread', originTag: '라틴어 직계', originHex: '#CAFFBF', etymologyNote: '라틴어 pānem에서 어말 -n이 탈락하고 강렬한 이중 비모음 -ão 형성' },
+      { word: 'sonhos', meaningKo: '크림 도넛(꿈)', meaningEn: 'cream donuts', originTag: '라틴어(브라질 빵집)', originHex: '#CAFFBF', etymologyNote: '라틴어 somnium(꿈)에서 유래한 브라질 대표 크림 도넛 명칭' },
+      { word: 'quentinho', meaningKo: '따끈따끈한', meaningEn: 'nice & warm', originTag: '브라질 -inho 지소사', originHex: '#CAFFBF', etymologyNote: 'quente(라틴 calens) + 친밀감 지소사 -inho 결합' },
+      { word: 'padaria', meaningKo: '빵집', meaningEn: 'bakery', originTag: '라틴어 파생', originHex: '#F4C2C2', etymologyNote: 'pão → padeiro(제빵사) + 장소 접미사 -aria' },
+    ],
+  },
+  B24: {
+    blockId: 'B24',
+    familyTree: '튀르크어족 > 카를루크어파 > 우즈벡어 (Oʻzbek tili)',
+    substrates: '원시 튀르크어 + 페르시아(타지크)어 강한 층위 + 아랍어·러시아어 차용',
+    items: [
+      { word: 'non', meaningKo: '빵', meaningEn: 'bread', originTag: '페르시아어 차용', originHex: '#FDE4CF', etymologyNote: '페르시아어 نان(nān)에서 유래한 중앙아시아 전역의 빵 명칭' },
+      { word: 'novvoyxona', meaningKo: '빵집', meaningEn: 'bakery', originTag: '페르시아어 복합', originHex: '#FDE4CF', etymologyNote: '페르시아어 nānvāy(제빵사) + xāna(집/방) 결합어' },
+      { word: 'hozir', meaningKo: '지금', meaningEn: 'now', originTag: '아랍어 차용', originHex: '#FFE5B4', etymologyNote: '아랍어 حاضِر(ḥāḍir, 현재의·참석한)에서 페르시아 경유 차용' },
+      { word: 'issiq', meaningKo: '따뜻한/뜨거운', meaningEn: 'warm/hot', originTag: '고유 튀르크어', originHex: '#D8F3DC', etymologyNote: '원시 튀르크어 *ïssïg에서 직계 계승된 고유 형용사' },
+      { word: 'ponchiklar', meaningKo: '도넛들', meaningEn: 'donuts', originTag: '러시아어+튀르크복수', originHex: '#D0C4FF', etymologyNote: '러시아어 пончик + 우즈벡 고유 복수 접미사 -lar 결합' },
+    ],
+  },
+  B25: {
+    blockId: 'B25',
+    familyTree: '튀르크어족 > 킵차크어파 > 카자흐어 (Қазақ тілі)',
+    substrates: '원시 튀르크어(강한 모음조화) + 몽골어·페르시아어·아랍어·러시아어 차용',
+    items: [
+      { word: 'нан', meaningKo: '빵', meaningEn: 'bread', originTag: '페르시아어 차용', originHex: '#FDE4CF', etymologyNote: '페르시아어 نان(nān)에서 유입되어 중앙아시아 공통 어휘로 정착' },
+      { word: 'бауырсақтар', meaningKo: '카자흐 튀김 도넛', meaningEn: 'fried donuts', originTag: '고유 튀르크어', originHex: '#B5E2FA', etymologyNote: '튀르크 어근 бауыр(결속·친족)에서 유래한 유목 전통 튀김 빵 + 복수 -тар' },
+      { word: 'жылы', meaningKo: '따뜻한', meaningEn: 'warm', originTag: '고유 튀르크어', originHex: '#B5E2FA', etymologyNote: '원시 튀르크어 *yïlïg에서 킵차크 특유의 y→ж 음운 변화를 거친 고유어' },
+      { word: 'қазір', meaningKo: '지금', meaningEn: 'now', originTag: '아랍어 차용', originHex: '#FFE5B4', etymologyNote: '아랍어 حاضِر(ḥāḍir)가 카자흐 모음조화에 맞춰 정착(우즈벡 hozir와 동원)' },
+      { word: 'дәмді', meaningKo: '맛있는', meaningEn: 'delicious', originTag: '고유 튀르크어', originHex: '#B5E2FA', etymologyNote: 'дәм(맛) + 형용사 파생 접미사 -ді 결합' },
+    ],
+  },
+};
