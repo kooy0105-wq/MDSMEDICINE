@@ -124,7 +124,7 @@ export function LanguageEngineTab({
     if (blockId === 'B12') return 'ar-DZ 알제리 다르자 날카로운 스타카토 + 고역 EQ(2.8kHz +2.5dB) 입력:';
     if (blockId === 'B13') return 'en-US 뉴욕 Non-rhotic & aw-raising(wawm/cawfee/baykuhree) P2G 입력:';
     if (blockId === 'B14') return 'en-CA 캐나다 현지화 (Canadian Raising · eh) 입력:';
-    if (blockId === 'B15') return 'en-GB-ThomasNeural 영국 포쉬 (Upper RP · Posh · 0.95x) 입력:';
+    if (blockId === 'B15') return 'en-GB-ThomasNeural 영국 왕실 포쉬 (Royal Upper RP · 0.94x) 입력:';
     if (blockId === 'B16') return 'kn-IN 칸나다(+0x0380) 1:1 P2G 입력 (슈와 탈락 0%):';
     if (blockId === 'B18') {
       return latinMode === 'classical'

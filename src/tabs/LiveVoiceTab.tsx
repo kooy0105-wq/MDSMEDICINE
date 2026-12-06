@@ -117,9 +117,7 @@ export function LiveVoiceTab({
     hadMicErrorRef.current = false;
 
     if (!speechCtor) {
-      focusKeyboardInput(
-        '현재 WebView/브라우저에서 Web Speech API를 지원하지 않습니다. 스마트폰 키보드 마이크(🎙️)나 직접 입력으로 즉시 번역·재생하세요!',
-      );
+      focusKeyboardInput('키보드 마이크(🎙️)를 눌러 말씀하시면 바로 번역됩니다.');
       return;
     }
 
@@ -130,11 +128,8 @@ export function LiveVoiceTab({
         for (const track of stream.getTracks()) {
           track.stop();
         }
-      } catch (err) {
-        const errName = err instanceof Error ? err.name : 'NotAllowedError';
-        focusKeyboardInput(
-          `마이크 권한이 제한되었습니다(${errName}). 아래 입력창이 자동으로 열렸으니 스마트폰 키보드 마이크(🎙️) 또는 직접 입력으로 즉시 번역·재생하세요!`,
-        );
+      } catch {
+        focusKeyboardInput('키보드 마이크(🎙️)를 눌러 말씀하시면 바로 번역됩니다.');
         return;
       }
     }
@@ -163,13 +158,9 @@ export function LiveVoiceTab({
       setIsListening(false);
       const code = event.error || 'unknown';
       if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture') {
-        focusKeyboardInput(
-          `앱 WebView 마이크가 차단되었습니다(${code}). 아래 입력창에서 스마트폰 키보드 마이크(🎙️)나 직접 입력 후 [즉시 번역·재생]을 눌러 주세요!`,
-        );
+        focusKeyboardInput('키보드 마이크(🎙️)를 눌러 말씀하시면 바로 번역됩니다.');
       } else {
-        setMicMessage(
-          `음성 인식 알림(${code}): 다시 말하거나 아래 입력창에 직접 입력 후 즉시 번역·재생하세요.`,
-        );
+        setMicMessage('키보드 마이크(🎙️)를 눌러 말씀하시거나 직접 입력 후 즉시 번역·재생하세요.');
       }
     };
 
@@ -195,9 +186,7 @@ export function LiveVoiceTab({
         `🎙️ 듣는 중 (${speechLang === 'ko-KR' ? '한국어' : 'English'})... 말씀이 끝나면 자동 번역됩니다.`,
       );
     } catch {
-      focusKeyboardInput(
-        '마이크 시작에 실패했습니다. 아래 입력창에서 스마트폰 키보드 마이크(🎙️) 또는 직접 입력으로 즉시 번역·재생하세요!',
-      );
+      focusKeyboardInput('키보드 마이크(🎙️)를 눌러 말씀하시면 바로 번역됩니다.');
     }
   };
 

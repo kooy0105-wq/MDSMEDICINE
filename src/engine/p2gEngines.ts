@@ -32,6 +32,7 @@ import {
   buildBritishPoshPacket,
   buildCanadianLocalizedPacket,
 } from '../engines/v102EnglishDialectEngines';
+import { transformToRoyalPoshEnglish } from '../engines/royalPoshTransformer';
 import { buildUzbekCyrillicPacket } from '../engines/uzbekCyrillicP2gEngine';
 
 const FORBIDDEN_SLOVAK_DISPLAY_RE = /[ľĽôÔäÄŕŔťŤďĎžŽšŠňŇ]/;
@@ -559,9 +560,10 @@ export function buildAllPackets(
       displayText = ca.displayText;
       edgeTtsInputText = ca.edgeTtsInputText;
     } else if (spec.id === 'B15') {
-      const ukPosh = buildBritishPoshPacket(raw, false);
-      displayText = ukPosh.displayText;
-      edgeTtsInputText = ukPosh.edgeTtsInputText;
+      const royalPosh = transformToRoyalPoshEnglish(bundle.englishUsText || raw);
+      displayText = royalPosh.displayText;
+      edgeTtsInputText = royalPosh.edgeTtsInputText;
+      if (!ipaText) ipaText = royalPosh.ipaText;
     } else if (spec.id === 'B16') {
       const sa = buildSanskritPacket(raw);
       displayText = sa.displayText;
@@ -587,10 +589,12 @@ export function buildAllPackets(
     const voice = assertMonolingualEdgeVoice(
       slot === 'primary' ? spec.primaryVoice : spec.secondaryVoice,
     );
+    // B15 Royal Posh: en-GB-ThomasNeural (0.94x primary) / en-GB-SoniaNeural (0.95x secondary)
+    const slotBaseRate = spec.id === 'B15' && slot === 'secondary' ? 0.95 : spec.defaultRate;
     // Strict <= 1.00x upper clamp to eliminate Android WebView >1.0x mute bug across all 25 blocks
     const playbackRate = Math.min(
       1.0,
-      Math.max(0.75, Number((spec.defaultRate * (1 + rateOffsetPercent / 100)).toFixed(2))),
+      Math.max(0.75, Number((slotBaseRate * (1 + rateOffsetPercent / 100)).toFixed(2))),
     );
 
     result[spec.id] = {

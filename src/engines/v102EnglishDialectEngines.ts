@@ -41,42 +41,50 @@ export function buildCanadianLocalizedPacket(
   };
 }
 
+import { transformToRoyalPoshEnglish } from './royalPoshTransformer';
+
 /**
- * 1-B. B15 영국식 영어 — 포쉬(Posh / Upper RP) 대폭 강화
- * 화자: en-GB-ThomasNeural (1순위) / en-GB-SoniaNeural (2순위), 0.95x
- * 핵심: 미국식과 완전히 분리된 상류층 Upper RP 어휘·호흡
+ * 1-B. B15 영국식 영어 — 왕실 포쉬(Royal Posh / Upper RP) 범용 엔진
+ * 화자: en-GB-ThomasNeural (1순위, 0.94x) / en-GB-SoniaNeural (2순위, 0.95x)
  */
 export function buildBritishPoshPacket(
   baseEnglish: string,
   isSnippet = false,
 ): EnglishDialectPacket {
-  let displayText = baseEnglish
-    .trim()
-    .replace(/\bdonuts\b/gi, 'doughnuts')
-    .replace(/\bdonut\b/gi, 'doughnut')
-    .replace(/\bcurb\b/gi, 'kerb')
-    .replace(/\bcolor\b/gi, 'colour')
-    .replace(/\bflavor\b/gi, 'flavour')
-    .replace(/\bpharmacy\b/gi, 'chemist')
-    .replace(/\belevator\b/gi, 'lift')
-    .replace(/\bapartment\b/gi, 'flat');
-
-  if (!isSnippet) {
-    displayText = displayText
-      .replace(/\bRight now,?\b/gi, 'At this very moment,')
-      .replace(/\bfresh doughnuts\b/gi, 'freshly baked doughnuts')
-      .replace(/\bthis bakery\b/gi, 'this splendid bakery')
-      .replace(/\breally good\b/gi, 'frightfully good, rather marvellous indeed')
-      .replace(/\breally lovely\b/gi, 'frightfully good, rather marvellous indeed')
-      .replace(/\bawesome\b/gi, 'splendid');
-
-    if (!/\bfrightfully\b/i.test(displayText) && !/\bAt this very moment\b/i.test(displayText)) {
-      displayText = displayText.replace(/\bvery\b/gi, 'frightfully');
-    }
+  const trimmed = (baseEnglish || '').trim();
+  if (isSnippet) {
+    const snippetOut = trimmed
+      .replace(/\bdonuts\b/gi, 'doughnuts')
+      .replace(/\bdonut\b/gi, 'doughnut')
+      .replace(/\bcurb\b/gi, 'kerb')
+      .replace(/\bcolor\b/gi, 'colour')
+      .replace(/\bflavor\b/gi, 'flavour')
+      .replace(/\bpharmacy\b/gi, 'chemist')
+      .replace(/\belevator\b/gi, 'lift')
+      .replace(/\bapartment\b/gi, 'flat');
+    return {
+      displayText: snippetOut,
+      edgeTtsInputText: snippetOut,
+    };
   }
 
+  // Prevent double-wrapping if input is already Royal Posh elevated
+  if (
+    /\b(At this very moment|Upon this most tranquil|A rather brisk rain|One must observe that|Upon the morrow's morning)\b/i.test(
+      trimmed,
+    )
+  ) {
+    return {
+      displayText: trimmed,
+      edgeTtsInputText: trimmed,
+      ipaText: `[Upper RP · Royal Posh · ThomasNeural 0.94x] ${trimmed}`,
+    };
+  }
+
+  const royal = transformToRoyalPoshEnglish(trimmed);
   return {
-    displayText,
-    edgeTtsInputText: displayText,
+    displayText: royal.displayText,
+    edgeTtsInputText: royal.edgeTtsInputText,
+    ipaText: royal.ipaText,
   };
 }

@@ -1,4 +1,5 @@
 import { CATCHPHRASE_BANK, type MultilingualSentenceBundle } from './mdsSpecs';
+import { transformToRoyalPoshEnglish } from '../engines/royalPoshTransformer';
 
 async function translateSingleTarget(text: string, targetLang: string): Promise<string> {
   const endpoint =
@@ -70,7 +71,8 @@ export async function translateFreeInputToTwentyFiveBlocks(
     translateSingleTarget(query, 'kk').catch(() => query),
   ]);
 
-  const uk = adaptUsToUkEnglish(en);
+  const royalPosh = transformToRoyalPoshEnglish(en);
+  const uk = royalPosh.displayText || adaptUsToUkEnglish(en);
   const ca = adaptUsToCanadianEnglish(en);
 
   return {
@@ -109,7 +111,9 @@ export async function translateFreeInputToTwentyFiveBlocks(
       B24: uz,
       B25: kk,
     },
-    ipaOverrides: {},
+    ipaOverrides: {
+      B15: royalPosh.ipaText,
+    },
   };
 }
 

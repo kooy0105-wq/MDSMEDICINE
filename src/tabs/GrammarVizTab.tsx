@@ -8,6 +8,7 @@ import {
   type RenderedBlockPacket,
 } from '../engine/mdsSpecs';
 import {
+  POS_CATEGORIES,
   buildThreeTierGrammarViz,
   findCrossTabMatches,
   type GrammarCardTier,
@@ -21,10 +22,7 @@ import {
   findChunkCrossTabMatches,
   type SemanticChunk,
 } from '../engines/polyglotChunker';
-import {
-  POSH_CHEATSHEET_PAIRS,
-  buildB15PoshChunkCapsules,
-} from '../engines/poshLearningChunker';
+import { transformToRoyalPoshEnglish } from '../engines/royalPoshTransformer';
 import type {
   BlindRecallMode,
   EchoSilenceMs,
@@ -105,28 +103,47 @@ export function GrammarVizTab({
   const targetSpec = getBlockSpec(selectedBlockId);
   const targetPacket = packets[selectedBlockId];
 
+  const royalPoshInfo = useMemo(() => {
+    if (selectedBlockId !== 'B15') return null;
+    return transformToRoyalPoshEnglish(currentBundle.englishUsText);
+  }, [selectedBlockId, currentBundle.englishUsText]);
+
   const viz = useMemo(() => {
     if (!targetPacket) return null;
     const base = buildThreeTierGrammarViz(selectedBlockId, currentBundle, targetPacket);
-    if (selectedBlockId === 'B15' && poshChunkMode) {
-      const chunked = buildB15PoshChunkCapsules(
-        targetPacket.displayText,
-        base.bottomTargetTier.tokens,
-      );
-      if (chunked) {
-        return {
-          ...base,
-          bottomTargetTier: {
-            ...base.bottomTargetTier,
-            subtitle:
-              '🎩 포쉬 구문 묶기 모드 — 미국식↔영국 포쉬 대응 구절을 의미 덩어리(10구문)로 학습 · 탭 시 단독 발음',
-            tokens: chunked,
-          },
-        };
-      }
+    if (selectedBlockId === 'B15' && poshChunkMode && royalPoshInfo && royalPoshInfo.chunks.length > 0) {
+      const dynamicChunks: GrammarTokenCapsule[] = royalPoshInfo.chunks.map((chunk) => ({
+        id: chunk.id,
+        tierId: 'BOT_TARGET',
+        pos: POS_CATEGORIES[chunk.row1RoleId] ?? POS_CATEGORIES.OBJ,
+        row1Label: chunk.row1Label,
+        row2Gloss: chunk.row2Gloss,
+        row3Surface: chunk.row3Surface,
+        conceptKey: chunk.conceptKeys[0] ?? `CONCEPT_IDX_${chunk.id}`,
+        extraConceptKeys: chunk.conceptKeys.length > 1 ? chunk.conceptKeys.slice(1) : undefined,
+        poshTag: chunk.poshTag,
+        isRtl: false,
+      }));
+      return {
+        ...base,
+        bottomTargetTier: {
+          ...base.bottomTargetTier,
+          subtitle: `👑 왕실 포쉬 구문 묶기 모드 — 현재 문장을 ${dynamicChunks.length}개 의미 구절로 자동 묶음 · 탭 시 단독 발음`,
+          tokens: dynamicChunks,
+        },
+      };
+    }
+    if (selectedBlockId === 'B15' && !poshChunkMode) {
+      return {
+        ...base,
+        bottomTargetTier: {
+          ...base.bottomTargetTier,
+          subtitle: `🔤 단어 분해 모드 — 왕실 포쉬 문장의 ${base.bottomTargetTier.tokens.length}개 개별 단어를 1:1 품사·뜻 해부`,
+        },
+      };
     }
     return base;
-  }, [selectedBlockId, currentBundle, targetPacket, poshChunkMode]);
+  }, [selectedBlockId, currentBundle, targetPacket, poshChunkMode, royalPoshInfo]);
 
   const targetChunks = useMemo(() => {
     if (!viz) return [];
@@ -557,22 +574,29 @@ export function GrammarVizTab({
             <code>{targetPacket.edgeTtsInputText}</code>
           </div>
         ) : undefined,
-        selectedBlockId === 'B15' ? (
-          <div className="mds-posh-cheatsheet-bar" aria-label="미국식 대 영국 포쉬 1:1 대조 치트시트">
+        selectedBlockId === 'B15' && royalPoshInfo && royalPoshInfo.appliedPairs.length > 0 ? (
+          <div className="mds-posh-cheatsheet-bar" aria-label="미국식 대 영국 왕실 포쉬 1:1 대조 치트시트">
             <div className="mds-posh-cheatsheet-head">
-              <span>🇺🇸 미국식 ↔ 🎩 영국 포쉬 1:1 치트시트 바</span>
+              <span>
+                🇺🇸 미국식 ↔ 👑 영국 왕실 포쉬 1:1 치트시트 바 ({royalPoshInfo.appliedPairs.length}건 실시간 반영)
+              </span>
               <span className="mds-muted-tag">
-                칩 터치 시 [🇺🇸 미국식 → 0.45s → 🎩 영국 포쉬(ThomasNeural 0.95x)] 연속 비교 발음
+                칩 터치 시 [🇺🇸 미국식 → 0.45s → 👑 영국 왕실 포쉬(ThomasNeural 0.94x)] 연속 비교 발음
               </span>
             </div>
             <div className="mds-posh-chip-row">
-              {POSH_CHEATSHEET_PAIRS.map((pair) => (
+              {royalPoshInfo.appliedPairs.map((pair) => (
                 <button
                   key={pair.id}
                   type="button"
                   className="mds-posh-chip"
-                  onClick={() => onPlayPoshComparisonPair(pair.usPhrase, pair.poshPhrase)}
-                  aria-label={`${pair.usPhrase} 대 영국 포쉬 ${pair.poshPhrase} 연속 비교 듣기`}
+                  title={pair.koHint}
+                  onClick={() => {
+                    const usSpeech = pair.isFrame ? currentBundle.englishUsText : pair.usPhrase;
+                    const ukSpeech = pair.isFrame ? royalPoshInfo.displayText : pair.poshPhrase;
+                    onPlayPoshComparisonPair(usSpeech, ukSpeech);
+                  }}
+                  aria-label={`${pair.usPhrase} 대 영국 왕실 포쉬 ${pair.poshPhrase} 연속 비교 듣기`}
                 >
                   <span>🔊 {pair.usPhrase}</span>
                   <span className="mds-posh-chip-arrow">→</span>

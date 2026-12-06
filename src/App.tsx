@@ -575,19 +575,20 @@ export default function App() {
       const ukSpec = getBlockSpec('B15');
       const usVoice =
         (genders.B13 ?? 'primary') === 'primary' ? usSpec.primaryVoice : usSpec.secondaryVoice;
-      const ukVoice =
-        (genders.B15 ?? 'primary') === 'primary' ? ukSpec.primaryVoice : ukSpec.secondaryVoice;
+      const ukSlot = genders.B15 ?? 'primary';
+      const ukVoice = ukSlot === 'primary' ? ukSpec.primaryVoice : ukSpec.secondaryVoice;
+      const ukBaseRate = ukSlot === 'secondary' ? 0.95 : ukSpec.defaultRate;
       const usRate = Math.min(
         1.0,
         Math.max(0.75, Number((usSpec.defaultRate * (1 + rateOffsetPercent / 100)).toFixed(2))),
       );
       const ukRate = Math.min(
         1.0,
-        Math.max(0.75, Number((ukSpec.defaultRate * (1 + rateOffsetPercent / 100)).toFixed(2))),
+        Math.max(0.75, Number((ukBaseRate * (1 + rateOffsetPercent / 100)).toFixed(2))),
       );
 
       setPlayingBlockId('B15');
-      setActivePlayingLabel(`🇺🇸 ${usPhrase} → 🎩 ${poshPhrase}`);
+      setActivePlayingLabel(`🇺🇸 ${usPhrase} → 👑 ${poshPhrase}`);
 
       const speakStep = async (
         stepLabel: string,
