@@ -262,6 +262,14 @@ const MAGHREBI_WORD_OVERRIDES: Record<string, string> = {
   'جيد': 'مَزْيَانْ',
   'كثيرا': 'بَزَّافْ',
   'جدا': 'بَزَّافْ',
+  'الذ': 'أَبَنّْ',
+  'ألذ': 'أَبَنّْ',
+  'أبن': 'أَبَنّْ',
+  'ابن': 'أَبَنّْ',
+  'ماكلة': 'مَاكْلَة',
+  'الماكلة': 'الْمَاكْلَة',
+  'ماكلا': 'مَاكْلَا',
+  'الماكلا': 'الْمَاكْلَا',
 };
 
 export function stripArabicDiacritics(text: string): string {
@@ -359,7 +367,8 @@ function vocalizeUnknownArabicWord(rawWord: string, variant: ArabicDialectVarian
 }
 
 /**
- * 아랍어 문장의 단모음 비율이 낮으면 사전 + 태양/달문자 정관사 규칙 + 기본 모음 패턴으로 자동 보강합니다.
+ * 아랍어 문장의 각 단어별 단모음(Tashkeel)을 검사하여 이미 풀 단모음이 있는 단어(프리셋 등)는 100% 보존하고,
+ * 단모음이 누락된 자유번역 단어는 끝까지 빠짐없이 단모음을 부여합니다.
  */
 export function enrichArabicTashkeel(
   arabicText: string,
@@ -370,12 +379,11 @@ export function enrichArabicTashkeel(
   // 아랍어 문자가 없으면(예: 오류 문자열) 그대로 반환
   if (!/[\u0600-\u06FF]/.test(trimmed)) return trimmed;
 
-  // 이미 정교한 풀 단모음이 적용된 문장(프리셋 1·2·3 등)은 손대지 않고 100% 보존
-  if (computeTashkeelDensity(trimmed) >= 0.4) {
-    return trimmed;
-  }
-
   return trimmed.replace(/[\u0621-\u065F\u0670]+/g, (token) => {
+    // 개별 단어에 이미 충분한 단모음이 있으면 원형 보존
+    if (computeTashkeelDensity(token) >= 0.35) {
+      return token;
+    }
     const bare = stripArabicDiacritics(token);
     if (variant !== 'msa' && MAGHREBI_WORD_OVERRIDES[bare]) {
       return MAGHREBI_WORD_OVERRIDES[bare];
@@ -401,23 +409,34 @@ function arRx(pattern: string): RegExp {
   return new RegExp(`(?<!\\p{L})(?:${pattern})(?!\\p{L})`, 'gu');
 }
 
+const MOROCCAN_MARKER_RE = /(دابا|بزاف|زوين|مزيان|بنين|أبن|ابن|ماكلة|الماكلة|راه|راهي|هاد|هادي|ولاكن|بحال|كيفاش|شنو|فين|كاتطيح|كاتفيق|ديالي|قدام)/;
+const ALGERIAN_MARKER_RE = /(دوك|دوكا|بزاف|مليح|شباب|بنين|أبن|ابن|ماكلا|الماكلا|راه|راهي|هاذ|هاذي|بصح|كيما|واش|وين|تاعي|مازال|قدام)/;
+
 /**
- * 자유번역으로 생성된 MSA 아랍어를 B11 모로코 다리자 어휘 + 풀 단모음으로 현지화
+ * 자유번역으로 생성된 MSA 아랍어를 B11 모로코 다리자 어휘 + 전체 단어 풀 단모음으로 현지화
+ * (هو→راه, جدا→بزاف, الآن→دابا, ألذ→أبن, طعام→ماكلة 등)
  */
 export function adaptArabicToMoroccanDarija(msaArabic: string): string {
   let out = msaArabic.trim();
   if (!out || !/[\u0600-\u06FF]/.test(out)) return out;
-  // 이미 모로코 고유 어휘 + 풀 단모음이 충분하면 유지
-  if (computeTashkeelDensity(out) >= 0.4) return out;
+  const bareCheck = stripArabicDiacritics(out);
+  // 이미 모로코 고유 어휘 + 풀 단모음이 적용된 프리셋은 100% 보존
+  if (computeTashkeelDensity(out) >= 0.4 && MOROCCAN_MARKER_RE.test(bareCheck)) {
+    return enrichArabicTashkeel(out, 'moroccan');
+  }
 
-  out = stripArabicDiacritics(out)
+  out = bareCheck
     .replace(arRx('كيف حالك'), 'كَيْفَاشْ رَاكْ')
     .replace(arRx('انا بخير|أنا بخير'), 'رَانِي لَابَاسْ بْخِيرْ')
     .replace(arRx('الآن|الان'), 'دَابَا')
-    .replace(arRx('جدا|جداً|كثيرا|كثيراً'), 'بَزَّافْ')
+    .replace(arRx('جدا|جداً|كثيرا|كثيراً|كثير'), 'بَزَّافْ')
     .replace(arRx('دائما|دائماً'), 'دِيمَا')
     .replace(arRx('ولكن|لكن'), 'وَلَاكِنْ')
     .replace(arRx('مثل'), 'بْحَالْ')
+    .replace(arRx('هو'), 'رَاهْ')
+    .replace(arRx('هي'), 'رَاهِي')
+    .replace(arRx('هم'), 'رَاهُمْ')
+    .replace(arRx('نحن'), 'حْنَا')
     .replace(arRx('هذا'), 'هَادْ')
     .replace(arRx('هذه'), 'هَادِي')
     .replace(arRx('لماذا'), 'عْلَاشْ')
@@ -425,38 +444,62 @@ export function adaptArabicToMoroccanDarija(msaArabic: string): string {
     .replace(arRx('أين|اين'), 'فِينْ')
     .replace(arRx('أمام|امام'), 'قْدَّامْ')
     .replace(arRx('في'), 'فْ')
+    .replace(arRx('ألذ|الذ|أشهى|اشهى|أطيب|اطيب'), 'أَبَنّْ')
+    .replace(arRx('لذيذ|شهي'), 'بْنِينْ')
+    .replace(arRx('لذيذة|شهية'), 'بْنِينَة')
+    .replace(arRx('الطعام'), 'الْمَاكْلَة')
+    .replace(arRx('طعام'), 'مَاكْلَة')
+    .replace(arRx('يستمتع'), 'كَيْسْتَمْتَعْ')
+    .replace(arRx('يحب'), 'كَيْبْغِي')
+    .replace(arRx('يأكل|ياكل'), 'كَايَاكُلْ')
     .replace(arRx('جيد'), 'مَزْيَانْ')
-    .replace(arRx('لذيذ'), 'بْنِينْ')
+    .replace(arRx('جميل'), 'زْوِينْ')
     .replace(arRx('ساخن|دافئ'), 'السّْخُونْ');
 
   return enrichArabicTashkeel(out, 'moroccan');
 }
 
 /**
- * 자유번역으로 생성된 MSA 아랍어를 B12 알제리 다르자 어휘 + 풀 단모음으로 현지화
+ * 자유번역으로 생성된 MSA 아랍어를 B12 알제리 다르자 어휘 + 전체 단어 풀 단모음으로 현지화
+ * (هو→راه, جدا→بزاف, الآن→دوك, ألذ→أبن, طعام→ماكلا 등)
  */
 export function adaptArabicToAlgerianDarja(msaArabic: string): string {
   let out = msaArabic.trim();
   if (!out || !/[\u0600-\u06FF]/.test(out)) return out;
-  if (computeTashkeelDensity(out) >= 0.4) return out;
+  const bareCheck = stripArabicDiacritics(out);
+  if (computeTashkeelDensity(out) >= 0.4 && ALGERIAN_MARKER_RE.test(bareCheck)) {
+    return enrichArabicTashkeel(out, 'algerian');
+  }
 
-  out = stripArabicDiacritics(out)
+  out = bareCheck
     .replace(arRx('كيف حالك'), 'وَاشْ رَاكْ')
     .replace(arRx('انا بخير|أنا بخير'), 'رَانِي لَابَاسْ بْخِيرْ')
     .replace(arRx('لا يزال|ما زال'), 'مَازَالْ')
     .replace(arRx('الآن|الان'), 'دُوكْ')
-    .replace(arRx('جدا|جداً|كثيرا|كثيراً'), 'بَزَّافْ')
+    .replace(arRx('جدا|جداً|كثيرا|كثيراً|كثير'), 'بَزَّافْ')
     .replace(arRx('دائما|دائماً'), 'دَايْمًا')
     .replace(arRx('ولكن|لكن'), 'بَصَّحْ')
     .replace(arRx('مثل'), 'كِيمَا')
+    .replace(arRx('هو'), 'رَاهْ')
+    .replace(arRx('هي'), 'رَاهِي')
+    .replace(arRx('هم'), 'رَاهُمْ')
+    .replace(arRx('نحن'), 'حْنَا')
     .replace(arRx('هذا'), 'هَاذْ')
     .replace(arRx('هذه'), 'هَاذِي')
     .replace(arRx('لماذا'), 'عْلَاشْ')
     .replace(arRx('ماذا'), 'وَاشْ')
     .replace(arRx('أين|اين'), 'وِينْ')
     .replace(arRx('أمام|امام'), 'قْدَّامْ')
+    .replace(arRx('ألذ|الذ|أشهى|اشهى|أطيب|اطيب'), 'أَبَنّْ')
+    .replace(arRx('لذيذ|شهي'), 'بْنِينْ')
+    .replace(arRx('لذيذة|شهية'), 'بْنِينَة')
+    .replace(arRx('الطعام'), 'الْمَاكْلَا')
+    .replace(arRx('طعام'), 'مَاكْلَا')
+    .replace(arRx('يستمتع'), 'يْسْتَمْتَعْ')
+    .replace(arRx('يحب'), 'يْحَبّْ')
+    .replace(arRx('يأكل|ياكل'), 'يَاكُلْ')
     .replace(arRx('جيد'), 'مْلِيحْ')
-    .replace(arRx('لذيذ'), 'بْنِينْ')
+    .replace(arRx('جميل'), 'شْبَابْ')
     .replace(arRx('ساخن|دافئ'), 'السّْخُونْ');
 
   return enrichArabicTashkeel(out, 'algerian');

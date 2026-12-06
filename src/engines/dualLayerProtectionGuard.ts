@@ -6,6 +6,10 @@
 
 import { enrichArabicTashkeel } from './arabicTashkeelEnricher';
 import {
+  getCachedBatchTokenGloss,
+  isSelfEchoRow2,
+} from './batchTokenGlossApi';
+import {
   cleanWordForGlossLookup,
   getCachedSingleWordGloss,
   getSourceLangCodeForBlock,
@@ -74,8 +78,26 @@ export function inferDetailedRoleLabel(
     return { roleId: hit.roleId, roleLabel: hit.roleLabel };
   }
 
-  // 2) 한국어 조사·어미 정밀 판별
+  // 2) 한국어 부사 · 관형형(형용사/동사) · 조사 · 어미 정밀 판별
   if (langHint === 'ko') {
+    if (
+      /^(가장|제일|매우|정말|진짜|자주|항상|언제나|아주|너무|더|덜|꼭|늘|종종|가끔|훨씬|무척|참|꽤)$/.test(
+        clean,
+      )
+    ) {
+      return { roleId: 'ADV', roleLabel: '부사' };
+    }
+    if (
+      /^(맛있는|맛없는|좋은|나쁜|큰|작은|따뜻한|차가운|뜨거운|신선한|즐거운|아름다운|새로운|오래된|유명한|특별한|소중한|행복한|건강한|멋진|예쁜|귀여운|빠른|느린|높은|낮은|많은|적은|깊은|넓은|맑은|어두운|밝은|먹는|마시는|가는|오는|하는|보는|듣는|읽는|쓰는|사는|있는|없는|되는|주는|받는|만드는|찾는|잡는|좋아하는|사랑하는|즐기는)$/.test(
+        clean,
+      ) ||
+      (/(?:있는|없는|하는|되는|스러운|다운|로운|적인|시는|치는|지는|기는|리는|미는|비는|피는|히는|티는|키는|우는|이는|으는)$/.test(
+        clean,
+      ) &&
+        clean.length >= 2)
+    ) {
+      return { roleId: 'ADJ', roleLabel: '관형형(형용사/동사)' };
+    }
     if (/(은|는|이|가|께서)$/.test(clean) && clean.length >= 2) {
       return { roleId: 'SUBJ', roleLabel: '주어(명사+조사)' };
     }
@@ -99,6 +121,9 @@ export function inferDetailedRoleLabel(
     }
     if (/(히|게|리|겨)$/.test(clean) && clean.length >= 2) {
       return { roleId: 'ADV', roleLabel: '양태부사' };
+    }
+    if (/(운|던|할|될|인|한|된|진|쁜)$/.test(clean) && clean.length >= 2) {
+      return { roleId: 'ADJ', roleLabel: '관형형(형용사/동사)' };
     }
     if (/^\d/.test(clean)) {
       return { roleId: 'NUM', roleLabel: '수사' };
@@ -253,7 +278,9 @@ export function applyDualLayerCapsuleGuard<T extends ProtectedCapsule>(
       conceptKey = instantHit.conceptKey;
     }
 
-    // 2) Row 2 금지 리터럴 차단 + 인접 캡슐 동일 뜻풀이 복사 차단
+    // 2) Row 2 금지 리터럴 + Self-Echo(자가복사) + 인접 캡슐 동일 뜻풀이 복사 차단
+    const tierIdForGuard: 'TOP_EN' | 'MID_KO' | 'BOT_TARGET' =
+      langHint === 'ko' ? 'MID_KO' : langHint === 'en' ? 'TOP_EN' : 'BOT_TARGET';
     const prevCap = idx > 0 ? result[idx - 1] : null;
     const prevCleanKey = prevCap
       ? cleanWordForGlossLookup(prevCap.row3Surface).toLowerCase()
@@ -263,20 +290,24 @@ export function applyDualLayerCapsuleGuard<T extends ProtectedCapsule>(
       gloss.length > 0 &&
       gloss === prevCap!.row2Gloss.trim() &&
       cleanKey !== prevCleanKey;
+    const isSelfEcho = isSelfEchoRow2(tierIdForGuard, blockId ?? '', gloss, surface);
 
-    if (STRICT_FORBIDDEN_ROW2_REGEX.test(gloss) || isDuplicateNeighbor) {
-      const cached = getCachedSingleWordGloss(surface, sourceLang, targetLang);
+    if (STRICT_FORBIDDEN_ROW2_REGEX.test(gloss) || isDuplicateNeighbor || isSelfEcho) {
+      const batchCached = getCachedBatchTokenGloss(surface, sourceLang, targetLang);
+      const cached = batchCached ?? getCachedSingleWordGloss(surface, sourceLang, targetLang);
       if (instantHit) {
-        gloss =
+        const instVal =
           targetLang === 'ko'
             ? instantHit.ko
             : targetLang === 'zh-CN'
               ? instantHit.zh
               : instantHit.en;
-      } else if (cached && cached !== prevCap?.row2Gloss.trim()) {
+        if (instVal && (!isDuplicateNeighbor || instVal !== prevCap?.row2Gloss.trim())) {
+          gloss = instVal;
+        }
+      } else if (cached && (!isDuplicateNeighbor || cached !== prevCap?.row2Gloss.trim())) {
         gloss = cached;
-      } else {
-        // 순번 오매칭 복제 대신 해당 단어 고유의 정규화 원형을 안전하게 표시
+      } else if (STRICT_FORBIDDEN_ROW2_REGEX.test(gloss) || isDuplicateNeighbor) {
         gloss = cleanWordForGlossLookup(surface) || surface;
       }
     }

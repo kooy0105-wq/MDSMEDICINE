@@ -34,7 +34,11 @@ import {
 } from '../engines/v102EnglishDialectEngines';
 import { transformToRoyalPoshEnglish } from '../engines/royalPoshTransformer';
 import { buildUzbekCyrillicPacket } from '../engines/uzbekCyrillicP2gEngine';
-import { enrichArabicTashkeel } from '../engines/arabicTashkeelEnricher';
+import {
+  adaptArabicToAlgerianDarja,
+  adaptArabicToMoroccanDarija,
+  enrichArabicTashkeel,
+} from '../engines/arabicTashkeelEnricher';
 import {
   guardBlockScriptIntegrity,
   sanitizeClassicalFreeTranslation,
@@ -554,10 +558,10 @@ export function buildAllPackets(
       displayText = ar.displayText;
       edgeTtsInputText = ar.edgeTtsInputText;
     } else if (spec.id === 'B11') {
-      displayText = enrichArabicTashkeel(raw, 'moroccan');
+      displayText = adaptArabicToMoroccanDarija(raw);
       edgeTtsInputText = displayText;
     } else if (spec.id === 'B12') {
-      const enrichedDz = enrichArabicTashkeel(raw, 'algerian');
+      const enrichedDz = adaptArabicToAlgerianDarja(raw);
       const dz = buildAlgerianSharpPacket(enrichedDz);
       displayText = dz.displayText;
       edgeTtsInputText = dz.edgeTtsInputText;

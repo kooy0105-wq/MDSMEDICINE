@@ -75,7 +75,7 @@ const KO_FUNCTION_WORD_DICT: Record<
   // 보조동사 · 의존명사 · 종결어
   '해야':       { role: 'AUX',    label: '보조동사',       zh: '才能',       concept: 'CONCEPT_CAN_DO' },
   '할':         { role: 'VERB',   label: '관형동사',       zh: '能/做',      concept: 'CONCEPT_CAN_DO' },
-  '하는':       { role: 'VERB',   label: '관형동사',       zh: '做',         concept: 'CONCEPT_CAN_DO' },
+  '하는':       { role: 'ADJ',    label: '관형형(형용사/동사)', zh: '做', concept: 'CONCEPT_CAN_DO' },
   '수':         { role: 'OBJ',    label: '의존명사',       zh: '办法/能力',  concept: 'CONCEPT_CAN_DO' },
   '수가':       { role: 'OBJ',    label: '의존명사+조사',  zh: '办法/能力',  concept: 'CONCEPT_CAN_DO' },
   '있을까요':   { role: 'EOMI',   label: '의문종결',       zh: '吗？',       concept: 'CONCEPT_CAN_DO' },
@@ -104,13 +104,18 @@ const KO_FUNCTION_WORD_DICT: Record<
   '오늘':       { role: 'ADV',    label: '시간부사',       zh: '今天',       concept: 'CONCEPT_TODAY' },
   '내일':       { role: 'ADV',    label: '시간부사',       zh: '明天',       concept: 'CONCEPT_TOMORROW' },
   '어제':       { role: 'ADV',    label: '시간부사',       zh: '昨天',       concept: 'CONCEPT_YESTERDAY' },
-  '항상':       { role: 'ADV',    label: '빈도부사',       zh: '总是',       concept: 'CONCEPT_ALWAYS' },
-  '언제나':     { role: 'ADV',    label: '빈도부사',       zh: '总是',       concept: 'CONCEPT_ALWAYS' },
-  '정말':       { role: 'ADV',    label: '정도부사',       zh: '真的',       concept: 'CONCEPT_VERY' },
-  '진짜':       { role: 'ADV',    label: '정도부사',       zh: '真的',       concept: 'CONCEPT_VERY' },
-  '매우':       { role: 'ADV',    label: '정도부사',       zh: '非常',       concept: 'CONCEPT_VERY' },
-  '아주':       { role: 'ADV',    label: '정도부사',       zh: '很',         concept: 'CONCEPT_VERY' },
-  '너무':       { role: 'ADV',    label: '정도부사',       zh: '太',         concept: 'CONCEPT_VERY' },
+  '항상':       { role: 'ADV',    label: '부사',           zh: '总是',       concept: 'CONCEPT_ALWAYS' },
+  '언제나':     { role: 'ADV',    label: '부사',           zh: '总是',       concept: 'CONCEPT_ALWAYS' },
+  '자주':       { role: 'ADV',    label: '부사',           zh: '经常',       concept: 'CONCEPT_ALWAYS' },
+  '가장':       { role: 'ADV',    label: '부사',           zh: '最',         concept: 'CONCEPT_MOST' },
+  '제일':       { role: 'ADV',    label: '부사',           zh: '最',         concept: 'CONCEPT_MOST' },
+  '정말':       { role: 'ADV',    label: '부사',           zh: '真的',       concept: 'CONCEPT_VERY' },
+  '진짜':       { role: 'ADV',    label: '부사',           zh: '真的',       concept: 'CONCEPT_VERY' },
+  '매우':       { role: 'ADV',    label: '부사',           zh: '非常',       concept: 'CONCEPT_VERY' },
+  '아주':       { role: 'ADV',    label: '부사',           zh: '很',         concept: 'CONCEPT_VERY' },
+  '너무':       { role: 'ADV',    label: '부사',           zh: '太',         concept: 'CONCEPT_VERY' },
+  '훨씬':       { role: 'ADV',    label: '부사',           zh: '更加',       concept: 'CONCEPT_VERY' },
+  '무척':       { role: 'ADV',    label: '부사',           zh: '非常',       concept: 'CONCEPT_VERY' },
   '잘':         { role: 'ADV',    label: '양태부사',       zh: '好',         concept: 'CONCEPT_GOOD' },
   '빨리':       { role: 'ADV',    label: '양태부사',       zh: '快',         concept: 'CONCEPT_FAST' },
   '같이':       { role: 'ADV',    label: '부사',           zh: '一起',       concept: 'CONCEPT_WITH' },
@@ -171,9 +176,20 @@ export function classifyKoreanTokenHeuristic(
     label = dictHit.label;
     concept = dictHit.concept;
   } else if (instantHit) {
-    role = (instantHit.role === 'IOBJ' ? 'OBJ' : instantHit.role) as DynamicPosCode;
-    label = instantHit.labelKo;
-    concept = instantHit.concept ?? '';
+    role = instantHit.roleId as DynamicPosCode;
+    label = instantHit.roleLabel;
+    concept = instantHit.conceptKey ?? '';
+  } else if (
+    /^(맛있는|맛없는|좋은|나쁜|큰|작은|따뜻한|차가운|뜨거운|신선한|즐거운|아름다운|새로운|오래된|유명한|특별한|소중한|행복한|건강한|멋진|예쁜|귀여운|빠른|느린|높은|낮은|많은|적은|깊은|넓은|맑은|어두운|밝은|먹는|마시는|가는|오는|하는|보는|듣는|읽는|쓰는|사는|있는|없는|되는|주는|받는|만드는|찾는|잡는|좋아하는|사랑하는|즐기는)$/.test(
+      clean,
+    ) ||
+    (/(?:있는|없는|하는|되는|스러운|다운|로운|적인|시는|치는|지는|기는|리는|미는|비는|피는|히는|티는|키는|우는|이는|으는)$/.test(
+      clean,
+    ) &&
+      clean.length >= 2)
+  ) {
+    role = 'ADJ';
+    label = '관형형(형용사/동사)';
   } else if (/(을|를)$/.test(clean) && clean.length >= 2) {
     role = 'OBJ';
     label = '목적어(명사+조사)';
@@ -198,9 +214,9 @@ export function classifyKoreanTokenHeuristic(
   } else if (/(고|며|면서|지만|어서|아서|해야|려고|면|도록)$/.test(clean) && clean.length >= 2) {
     role = 'EOMI';
     label = '연결·보조용언';
-  } else if (/(운|은|는|을|던|할|될|인)$/.test(clean) && clean.length >= 2) {
+  } else if (/(운|던|할|될|인|한|된|진|쁜)$/.test(clean) && clean.length >= 2) {
     role = 'ADJ';
-    label = '관형사형 용언';
+    label = '관형형(형용사/동사)';
   } else if (/(히|게|리)$/.test(clean) && clean.length >= 2) {
     role = 'ADV';
     label = '부사';
@@ -209,8 +225,8 @@ export function classifyKoreanTokenHeuristic(
     label = '수사';
   } else {
     const inferred = inferDetailedRoleLabel(rawToken, 'ko', index, totalTokens);
-    role = (inferred.role === 'IOBJ' ? 'OBJ' : inferred.role) as DynamicPosCode;
-    label = inferred.label;
+    role = inferred.roleId as DynamicPosCode;
+    label = inferred.roleLabel;
   }
 
   // 제1보호층: 순번 비례 분할 전면 폐기 — 오직 자기 단어의 사전·즉시사전·단어별 번역 캐시만 사용
@@ -384,9 +400,9 @@ export function classifyEnglishTokenHeuristic(
     label = dictHit.label;
     concept = dictHit.concept;
   } else if (instantHit) {
-    role = (instantHit.role === 'IOBJ' ? 'OBJ' : instantHit.role) as DynamicPosCode;
-    label = instantHit.labelKo;
-    concept = instantHit.concept ?? '';
+    role = instantHit.roleId as DynamicPosCode;
+    label = instantHit.roleLabel;
+    concept = instantHit.conceptKey ?? '';
   } else if (/^\d/.test(rawToken)) {
     role = 'NUM';
     label = '수사';
@@ -404,8 +420,8 @@ export function classifyEnglishTokenHeuristic(
     label = '추상명사';
   } else {
     const inferred = inferDetailedRoleLabel(rawToken, 'en', index, totalTokens);
-    role = (inferred.role === 'IOBJ' ? 'OBJ' : inferred.role) as DynamicPosCode;
-    label = inferred.label;
+    role = inferred.roleId as DynamicPosCode;
+    label = inferred.roleLabel;
   }
 
   // 제1보호층: 순번 오매칭 전면 폐기 — 오직 자기 단어의 사전·즉시사전·단어별 번역 캐시만 사용
@@ -624,19 +640,19 @@ export function classifyTargetBlockTokenDynamic(
 
   let role: DynamicPosCode;
   let label: string;
-  let concept = instantHit?.concept || dictHit?.concept || '';
+  let concept = instantHit?.conceptKey || dictHit?.concept || '';
 
   if (instantHit) {
-    role = (instantHit.role === 'IOBJ' ? 'OBJ' : instantHit.role) as DynamicPosCode;
-    label = instantHit.labelKo;
+    role = instantHit.roleId as DynamicPosCode;
+    label = instantHit.roleLabel;
   } else if (dictHit) {
     role = dictHit.role;
     label = dictHit.label;
   } else {
     // 제2보호층: '내용어' 절대 사용 금지 — 형태소·접미사·어순 기반 세부 품사 추론기
     const inferred = inferDetailedRoleLabel(rawToken, 'target', index, totalTokens, blockId);
-    role = (inferred.role === 'IOBJ' ? 'OBJ' : inferred.role) as DynamicPosCode;
-    label = inferred.label;
+    role = inferred.roleId as DynamicPosCode;
+    label = inferred.roleLabel;
   }
 
   // Row 2 영어 피벗: 자기 단어의 사전/캐시 뜻풀이만 사용 (옆 단어/순번 오매칭 0%)

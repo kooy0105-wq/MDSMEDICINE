@@ -924,13 +924,13 @@ function tokenizeTier(
 
     const dynamicPos = POS_CATEGORIES[dynamicAnalyzed.row1RoleId] ?? POS_CATEGORIES.OBJ;
     const instantPos = instantHit
-      ? (POS_CATEGORIES[instantHit.role] ?? POS_CATEGORIES.OBJ)
+      ? (POS_CATEGORIES[instantHit.roleId] ?? POS_CATEGORIES.OBJ)
       : null;
     const pos = tierHit?.pos ?? instantPos ?? crossLex?.pos ?? dynamicPos;
     // NEVER assign arbitrary positional CONCEPT_IDX_* keys!
     const conceptKey =
       tierHit?.conceptKey ||
-      instantHit?.concept ||
+      instantHit?.conceptKey ||
       crossLex?.conceptKey ||
       dynamicAnalyzed.conceptKey ||
       '';
@@ -938,7 +938,7 @@ function tokenizeTier(
     const row1Label = inflected
       ? inflected[0]
       : (tierHit?.roleLabel ??
-        instantHit?.labelKo ??
+        instantHit?.roleLabel ??
         (crossLex ? crossLex.pos.labelKo : dynamicAnalyzed.row1Label));
 
     let rawRow2 = '';

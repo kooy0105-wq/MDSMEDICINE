@@ -3,6 +3,8 @@
 // Secondary Voice: en-GB-SoniaNeural (0.95x, preservesPitch = true)
 // Applies to ALL presets AND every user free-input translation dynamically (longest-phrase-first).
 
+import { getCachedBatchTokenGloss } from './batchTokenGlossApi';
+
 export interface PoshComparisonPair {
   id: string;
   usPhrase: string;
@@ -801,8 +803,18 @@ export const ROYAL_GRAMMAR_RULES: RoyalGrammarRule[] = [
     conceptKeys: ['CONCEPT_VERY'],
   },
   {
+    id: 'the_most_delicious_gen',
+    rx: /\bthe\s+most\s+(delicious|tasty|yummy)\b/gi,
+    usLabel: 'the most delicious',
+    poshReplacement: 'the most delectable',
+    koHint: '가장 맛있는 → 가장 감미로운',
+    roleId: 'ADJ',
+    roleLabel: '👑 왕실 최상급구',
+    conceptKeys: ['CONCEPT_MOST', 'CONCEPT_GOOD'],
+  },
+  {
     id: 'delicious_gen',
-    rx: /\b(delicious|tasty|yummy)\b/gi,
+    rx: /\b(most\s+)?(delicious|tasty|yummy)\b/gi,
     usLabel: 'delicious',
     poshReplacement: 'most delectable',
     koHint: '맛있는 → 지극히 감미로운',
@@ -1296,8 +1308,9 @@ export function transformToRoyalPoshEnglish(
     }
   }
 
-  // Punctuation & leading capitalization cleanup
+  // Punctuation, duplicate modifier guard ("most most" / "very very" / "more more" / "quite quite"), & capitalization cleanup
   let finalText = expanded
+    .replace(/\b(most|very|more|quite)\s+\1\b/gi, '$1')
     .replace(/,\s*,/g, ',')
     .replace(/\s+,/g, ',')
     .replace(/\s+\./g, '.')
@@ -1348,12 +1361,20 @@ function resolveRealGlossForPlainSegment(
   const matchedEnGlosses: string[] = [];
   const matchedConcepts: string[] = [];
 
+  // 1) 배치 단어/구절 번역 캐시에 해당 짧은 구절의 한국어 뜻이 있으면 0ms 즉시 사용
+  const cachedChunkKo = getCachedBatchTokenGloss(bare, 'en', 'ko');
+
   if (enPivotTokens && enPivotTokens.length > 0) {
     for (const w of words) {
       const hit = enPivotTokens.find(
         (t) => t.row3Surface.toLowerCase().replace(/[^a-z']/g, '') === w,
       );
-      if (hit && hit.row2Gloss && hit.row2Gloss.trim() !== '' && hit.row2Gloss.toLowerCase() !== w) {
+      if (
+        hit &&
+        hit.row2Gloss &&
+        /[가-힣]/.test(hit.row2Gloss) &&
+        hit.row2Gloss.toLowerCase() !== w
+      ) {
         if (!matchedEnGlosses.includes(hit.row2Gloss)) {
           matchedEnGlosses.push(hit.row2Gloss);
         }
@@ -1375,18 +1396,17 @@ function resolveRealGlossForPlainSegment(
     }
   }
 
-  const clauseFallback =
-    koClauses.length > 0
-      ? koClauses[Math.min(segmentIdx, koClauses.length - 1)]
-      : '';
-
   const sparseQuickOnly =
-    fromQuickFallback && words.length >= 3 && matchedEnGlosses.length * 2 < words.length;
+    fromQuickFallback && words.length >= 2 && matchedEnGlosses.length < words.length;
 
+  // 절대 전체 한국어 문장(koClauses / sourceKoreanText)을 미치환 구절에 복붙하지 않음!
+  // 미번역 구절은 bare로 남겨 GrammarVizTab의 fetchBatchTokenGlosses([bare], 'en', 'ko')가 짧은 구절 뜻만 정확히 채움.
   const realKoGloss =
-    matchedEnGlosses.length > 0 && !sparseQuickOnly
-      ? matchedEnGlosses.join(' ')
-      : clauseFallback || (matchedEnGlosses.length > 0 ? matchedEnGlosses.join(' ') : bare);
+    cachedChunkKo && /[가-힣]/.test(cachedChunkKo)
+      ? cachedChunkKo
+      : matchedEnGlosses.length > 0 && !sparseQuickOnly
+        ? matchedEnGlosses.join(' ')
+        : bare;
 
   const isSubordinate =
     /^(so that|so|which|who|that|because|when|while|if|although|though|and|but|yet)\b/i.test(bare);

@@ -6,6 +6,7 @@ import {
   type PoshComparisonPair,
   type RoyalPoshTransformResult,
 } from './royalPoshTransformer';
+import { getCachedBatchTokenGloss } from './batchTokenGlossApi';
 
 export interface AlignedPoshPair {
   id: string;
@@ -590,11 +591,12 @@ export function buildBidirectionalPoshChunks(
       for (const sp of subParts) {
         const key = sp.toLowerCase().replace(/[.,!?]+$/g, '');
         const hit = plainMap[key];
+        const cachedKo = !hit ? getCachedBatchTokenGloss(sp, 'en', 'ko') : null;
         usChunks.push({
           id: `us_align_plain_${seq++}`,
           row1RoleId: hit?.roleId ?? 'OBJ',
           row1Label: hit?.roleLabel ?? '표준 어구',
-          row2Gloss: hit?.gloss ?? sp,
+          row2Gloss: hit?.gloss ?? cachedKo ?? sp,
           row3Surface: sp,
           conceptKeys: hit?.keys ?? [`US_PLAIN_${seq}`],
         });

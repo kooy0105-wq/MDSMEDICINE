@@ -24,12 +24,13 @@ import {
 } from '../engines/polyglotChunker';
 import { transformToRoyalPoshEnglish } from '../engines/royalPoshTransformer';
 import { buildBidirectionalPoshChunks } from '../engines/royalPoshAligner';
+import { getSourceLangCodeForBlock } from '../engines/batchTokenGlossEngine';
 import {
-  batchHydrateWordGlosses,
-  cleanWordForGlossLookup,
-  getSourceLangCodeForBlock,
-  type BatchGlossRequestItem,
-} from '../engines/batchTokenGlossEngine';
+  buildTokenGlossCacheKey,
+  cleanPunctuation,
+  fetchBatchTokenGlosses,
+  isSelfEchoRow2,
+} from '../engines/batchTokenGlossApi';
 import type {
   BlindRecallMode,
   EchoSilenceMs,
@@ -105,7 +106,7 @@ export function GrammarVizTab({
   const [blindMode, setBlindMode] = useState<BlindRecallMode>('off');
   const [revealedTokenIds, setRevealedTokenIds] = useState<Set<string>>(() => new Set());
   const [poshChunkMode, setPoshChunkMode] = useState<boolean>(true);
-  const [glossRevision, setGlossRevision] = useState<number>(0);
+  const [liveTokenGlossMap, setLiveTokenGlossMap] = useState<Record<string, string>>({});
   const lastCapsuleClickRef = useRef<{ id: string; ts: number }>({ id: '', ts: 0 });
 
   const targetSpec = getBlockSpec(selectedBlockId);
@@ -114,49 +115,7 @@ export function GrammarVizTab({
   const baseViz = useMemo(() => {
     if (!targetPacket) return null;
     return buildThreeTierGrammarViz(selectedBlockId, currentBundle, targetPacket);
-  }, [selectedBlockId, currentBundle, targetPacket, glossRevision]);
-
-  // 제1보호층: 사전에 없는 자유입력 미등록 단어를 단어별 병렬 번역(batchHydrateWordGlosses)으로 1회 보강
-  useEffect(() => {
-    if (!baseViz) return;
-    const pending: BatchGlossRequestItem[] = [];
-    const collect = (
-      tokens: GrammarTokenCapsule[],
-      sourceLang: string,
-      targetLang: 'ko' | 'zh-CN' | 'en',
-    ) => {
-      if (sourceLang === targetLang) return;
-      for (const tok of tokens) {
-        const cleanSurf = cleanWordForGlossLookup(tok.row3Surface);
-        const cleanGloss = cleanWordForGlossLookup(tok.row2Gloss);
-        if (cleanSurf.length >= 2 && cleanSurf === cleanGloss) {
-          pending.push({ rawWord: tok.row3Surface, sourceLang, targetLang });
-        }
-      }
-    };
-
-    const isEnTarget =
-      selectedBlockId === 'B13' || selectedBlockId === 'B14' || selectedBlockId === 'B15';
-    collect(baseViz.topEnglishTier.tokens, 'en', 'ko');
-    collect(baseViz.middleKoreanTier.tokens, 'ko', 'zh-CN');
-    collect(
-      baseViz.bottomTargetTier.tokens,
-      getSourceLangCodeForBlock(selectedBlockId),
-      isEnTarget ? 'ko' : 'en',
-    );
-
-    if (pending.length === 0) return;
-
-    let cancelled = false;
-    batchHydrateWordGlosses(pending, 6).then((updated) => {
-      if (!cancelled && updated > 0) {
-        setGlossRevision((r) => r + 1);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedBlockId, currentBundle.id, targetPacket?.displayText]);
+  }, [selectedBlockId, currentBundle, targetPacket, liveTokenGlossMap]);
 
   const royalPoshInfo = useMemo(() => {
     if (selectedBlockId !== 'B15') return null;
@@ -172,7 +131,7 @@ export function GrammarVizTab({
     return buildBidirectionalPoshChunks(currentBundle.englishUsText, royalPoshInfo);
   }, [selectedBlockId, currentBundle.englishUsText, royalPoshInfo]);
 
-  const viz = useMemo(() => {
+  const rawViz = useMemo(() => {
     if (!baseViz) return null;
     const base = baseViz;
     if (
@@ -233,6 +192,163 @@ export function GrammarVizTab({
     }
     return base;
   }, [selectedBlockId, baseViz, poshChunkMode, poshAlignment]);
+
+  // Self-Echo Zero-Leak Guard: liveTokenGlossMap에 적재된 줄바꿈(\n) 배치 번역 결과를 3단 카드 및 B15 미치환 구절에 즉시 바인딩
+  const viz = useMemo(() => {
+    if (!rawViz) return null;
+    const isEnTarget =
+      selectedBlockId === 'B13' || selectedBlockId === 'B14' || selectedBlockId === 'B15';
+    const targetSrcLang = getSourceLangCodeForBlock(selectedBlockId);
+    const targetDstLang = isEnTarget ? 'ko' : 'en';
+
+    const hydrateTierTokens = (
+      tokens: GrammarTokenCapsule[],
+      tierId: 'TOP_EN' | 'MID_KO' | 'BOT_TARGET',
+      blockIdForTier: string,
+      srcLang: string,
+      dstLang: string,
+    ): GrammarTokenCapsule[] =>
+      tokens.map((tok) => {
+        if (!isSelfEchoRow2(tierId, blockIdForTier, tok.row2Gloss, tok.row3Surface)) {
+          return tok;
+        }
+        const key = buildTokenGlossCacheKey(srcLang, dstLang, tok.row3Surface);
+        const liveVal = liveTokenGlossMap[key];
+        if (liveVal && !isSelfEchoRow2(tierId, blockIdForTier, liveVal, tok.row3Surface)) {
+          return { ...tok, row2Gloss: liveVal };
+        }
+        return tok;
+      });
+
+    return {
+      ...rawViz,
+      topEnglishTier: {
+        ...rawViz.topEnglishTier,
+        tokens: hydrateTierTokens(rawViz.topEnglishTier.tokens, 'TOP_EN', 'B13', 'en', 'ko'),
+      },
+      middleKoreanTier: {
+        ...rawViz.middleKoreanTier,
+        tokens: hydrateTierTokens(rawViz.middleKoreanTier.tokens, 'MID_KO', 'KO', 'ko', 'zh-CN'),
+      },
+      bottomTargetTier: {
+        ...rawViz.bottomTargetTier,
+        tokens: hydrateTierTokens(
+          rawViz.bottomTargetTier.tokens,
+          'BOT_TARGET',
+          selectedBlockId,
+          targetSrcLang,
+          targetDstLang,
+        ),
+      },
+    };
+  }, [rawViz, selectedBlockId, liveTokenGlossMap]);
+
+  // 줄바꿈(\n) 1회 배치 단어 번역(fetchBatchTokenGlosses)으로 3종 카드 + B15 미치환 구절 Self-Echo 영구 근절
+  useEffect(() => {
+    if (!rawViz) return;
+    const isEnTarget =
+      selectedBlockId === 'B13' || selectedBlockId === 'B14' || selectedBlockId === 'B15';
+    const targetSrcLang = getSourceLangCodeForBlock(selectedBlockId);
+    const targetDstLang = isEnTarget ? 'ko' : 'en';
+
+    const collectMissing = (
+      tokens: GrammarTokenCapsule[],
+      tierId: 'TOP_EN' | 'MID_KO' | 'BOT_TARGET',
+      blockIdForTier: string,
+      srcLang: string,
+      dstLang: string,
+    ): string[] => {
+      if (srcLang === dstLang) return [];
+      const seen = new Set<string>();
+      const out: string[] = [];
+      for (const tok of tokens) {
+        if (!isSelfEchoRow2(tierId, blockIdForTier, tok.row2Gloss, tok.row3Surface)) continue;
+        const clean = cleanPunctuation(tok.row3Surface);
+        if (!clean) continue;
+        const key = buildTokenGlossCacheKey(srcLang, dstLang, clean);
+        if (liveTokenGlossMap[key] || seen.has(clean.toLowerCase())) continue;
+        seen.add(clean.toLowerCase());
+        out.push(clean);
+      }
+      return out;
+    };
+
+    const koMissing = collectMissing(rawViz.middleKoreanTier.tokens, 'MID_KO', 'KO', 'ko', 'zh-CN');
+    const enTopMissing = collectMissing(rawViz.topEnglishTier.tokens, 'TOP_EN', 'B13', 'en', 'ko');
+    const targetMissing = collectMissing(
+      rawViz.bottomTargetTier.tokens,
+      'BOT_TARGET',
+      selectedBlockId,
+      targetSrcLang,
+      targetDstLang,
+    );
+
+    // 영미 블록(B13/B14/B15)은 상단+하단 미번역 영문 토큰/구절을 한 번에 배치 번역
+    const enAllMissing = isEnTarget
+      ? Array.from(new Set([...enTopMissing, ...targetMissing]))
+      : enTopMissing;
+    const nonEnTargetMissing = isEnTarget ? [] : targetMissing;
+
+    if (koMissing.length === 0 && enAllMissing.length === 0 && nonEnTargetMissing.length === 0) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const runBatch = async () => {
+      const updates: Record<string, string> = {};
+      const jobs: Array<Promise<void>> = [];
+
+      if (koMissing.length > 0) {
+        jobs.push(
+          fetchBatchTokenGlosses(koMissing, 'ko', 'zh-CN').then((glosses) => {
+            koMissing.forEach((tok, idx) => {
+              const g = (glosses[idx] || '').trim();
+              if (g && g.toLowerCase() !== tok.toLowerCase()) {
+                updates[buildTokenGlossCacheKey('ko', 'zh-CN', tok)] = g;
+              }
+            });
+          }),
+        );
+      }
+
+      if (enAllMissing.length > 0) {
+        jobs.push(
+          fetchBatchTokenGlosses(enAllMissing, 'en', 'ko').then((glosses) => {
+            enAllMissing.forEach((tok, idx) => {
+              const g = (glosses[idx] || '').trim();
+              if (g && g.toLowerCase() !== tok.toLowerCase()) {
+                updates[buildTokenGlossCacheKey('en', 'ko', tok)] = g;
+              }
+            });
+          }),
+        );
+      }
+
+      if (nonEnTargetMissing.length > 0) {
+        jobs.push(
+          fetchBatchTokenGlosses(nonEnTargetMissing, targetSrcLang, 'en').then((glosses) => {
+            nonEnTargetMissing.forEach((tok, idx) => {
+              const g = (glosses[idx] || '').trim();
+              if (g && g.toLowerCase() !== tok.toLowerCase()) {
+                updates[buildTokenGlossCacheKey(targetSrcLang, 'en', tok)] = g;
+              }
+            });
+          }),
+        );
+      }
+
+      await Promise.allSettled(jobs);
+      if (!cancelled && Object.keys(updates).length > 0) {
+        setLiveTokenGlossMap((prev) => ({ ...prev, ...updates }));
+      }
+    };
+
+    void runBatch();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedBlockId, currentBundle.id, targetPacket?.displayText, poshChunkMode]);
 
   const targetChunks = useMemo(() => {
     if (!viz) return [];
