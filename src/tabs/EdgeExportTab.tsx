@@ -8,6 +8,7 @@ import {
 import type { LatinPronunciationMode } from '../engine/latinItalianP2gEngine';
 import type { SpbEraMode } from '../engine/spbEkanyeP2gEngine';
 import { pingEdgeWorker, type WorkerPingResult } from '../engine/edgeAudioService';
+import type { EchoSilenceMs } from '../services/polyglotTrainingRunner';
 
 interface EdgeExportTabProps {
   workerUrl: string;
@@ -18,6 +19,7 @@ interface EdgeExportTabProps {
   spbEkanyeEnabled: boolean;
   latinMode: LatinPronunciationMode;
   interBlockSilenceMs: number;
+  echoSilenceMs: EchoSilenceMs;
   cacheCount: number;
   cacheTotalBytes: number;
   isExporting: boolean;
@@ -28,9 +30,14 @@ interface EdgeExportTabProps {
   onToggleSpbClassicShch: () => void;
   onToggleSpbEkanye: () => void;
   onToggleLatinMode: () => void;
+  onCycleEchoSilence: () => void;
   onPlayPacket: (blockId: string) => void;
   onClearCache: () => void;
-  onExportMasterAudio: (blockIds: string[], format: 'mp3' | 'wav') => Promise<void>;
+  onExportMasterAudio: (
+    blockIds: string[],
+    format: 'mp3' | 'wav',
+    cycle3StepFormat: boolean,
+  ) => Promise<void>;
 }
 
 export function EdgeExportTab({
@@ -42,6 +49,7 @@ export function EdgeExportTab({
   spbEkanyeEnabled,
   latinMode,
   interBlockSilenceMs,
+  echoSilenceMs,
   cacheCount,
   cacheTotalBytes,
   isExporting,
@@ -52,6 +60,7 @@ export function EdgeExportTab({
   onToggleSpbClassicShch,
   onToggleSpbEkanye,
   onToggleLatinMode,
+  onCycleEchoSilence,
   onPlayPacket,
   onClearCache,
   onExportMasterAudio,
@@ -63,6 +72,7 @@ export function EdgeExportTab({
     MDS_BLOCKS.map((b) => b.id),
   );
   const [exportFormat, setExportFormat] = useState<'mp3' | 'wav'>('mp3');
+  const [cycle3StepFormat, setCycle3StepFormat] = useState<boolean>(false);
 
   const handleRunPing = async () => {
     setIsPinging(true);
@@ -218,6 +228,37 @@ export function EdgeExportTab({
           </button>
         </div>
 
+        <div className="mds-polyglot-export-toggle">
+          <button
+            type="button"
+            className={`mds-polyglot-btn ${!cycle3StepFormat ? 'active' : ''}`}
+            style={{ backgroundColor: !cycle3StepFormat ? '#D6E6F2' : '#EEF2F7' }}
+            onClick={() => setCycle3StepFormat(false)}
+            aria-pressed={!cycle3StepFormat}
+          >
+            일반 순차 내보내기 (블록별 1회)
+          </button>
+          <button
+            type="button"
+            className={`mds-polyglot-btn ${cycle3StepFormat ? 'active' : ''}`}
+            style={{ backgroundColor: cycle3StepFormat ? '#DFD3FF' : '#EEF2F7' }}
+            onClick={() => setCycle3StepFormat((v) => !v)}
+            aria-pressed={cycle3StepFormat}
+          >
+            🧠 3단 체화 사이클 포맷 (한→타깃→에코 {(echoSilenceMs / 1000).toFixed(1)}s→타깃 반복)
+          </button>
+          {cycle3StepFormat && (
+            <button
+              type="button"
+              className="mds-polyglot-btn"
+              style={{ backgroundColor: '#D7E3FC' }}
+              onClick={onCycleEchoSilence}
+            >
+              에코 간격: {(echoSilenceMs / 1000).toFixed(1)}s
+            </button>
+          )}
+        </div>
+
         <div className="mds-export-check-grid">
           {MDS_BLOCKS.map((spec) => {
             const checked = selectedExportIds.includes(spec.id);
@@ -239,13 +280,15 @@ export function EdgeExportTab({
           <button
             type="button"
             className="mds-pastel-btn"
-            style={{ backgroundColor: '#C7F2E3' }}
+            style={{ backgroundColor: cycle3StepFormat ? '#DFD3FF' : '#C7F2E3' }}
             disabled={isExporting || selectedExportIds.length === 0}
-            onClick={() => void onExportMasterAudio(selectedExportIds, exportFormat)}
+            onClick={() => void onExportMasterAudio(selectedExportIds, exportFormat, cycle3StepFormat)}
           >
             {isExporting
               ? `⏳ ${exportProgressText || '합성·병합 중...'}`
-              : `📤 선택 ${selectedExportIds.length}블록 마스터 ${exportFormat.toUpperCase()} 다운로드`}
+              : cycle3StepFormat
+                ? `🧠 선택 ${selectedExportIds.length}블록 3단 체화 ${exportFormat.toUpperCase()} 다운로드`
+                : `📤 선택 ${selectedExportIds.length}블록 마스터 ${exportFormat.toUpperCase()} 다운로드`}
           </button>
           <button
             type="button"

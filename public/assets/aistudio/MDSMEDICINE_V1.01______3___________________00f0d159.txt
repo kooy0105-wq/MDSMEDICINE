@@ -1,0 +1,344 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.01 — 폴리글롯 3대 자동 체화 엔진 추가 수정본
+(1. 블라인드 인출 모드 · 2. 구절 자동 섀도잉 · 3. 3단 체화 오디오 사이클)
+================================================================================
+
+[0. 설계 원칙 및 기존 기능 100% 보존 규칙]
+1) 기존 V1.01 정상 기능 절대 불변:
+   - 4×4 16블록 데크(B1~B16), 하단 6개 메인 탭, 새 흡연 쥐룡 앱 아이콘 + 히어로 배너
+   - B3(구랄 `vejsťem`/`svjeze`), B4(모스크바 `булошной`/`дощь`), B5(SPb 정통 에까니예 `23세 ♀ 원음`), B7(`جِدَّنْ`), B10(`उष्णा रोटिका`), B11(`sùnt`) P2G 엔진
+   - Edge TTS 워커 규격: `https://cloudflare-edge-tts.kooy0105.workers.dev/tts`, `POST`, `mode: 'cors'`, `credentials: 'omit'`, `cache: 'no-store'`, `{ text: cleanText, voice }` ONLY
+   - 세대 잠금(`playbackGenerationId`) 오디오 취소 로직 및 `preservesPitch = true`, `playbackRate <= 1.00`
+   - `.github/workflows/build-apk.yml` 및 `capacitor.config.json` APK 빌드 설정
+
+2) 신규 추가되는 폴리글롯 3대 체화 기능:
+   - **기능 1: 블라인드 인출 모드 (`BlindRecallMode`)**
+     * 문법 시각화(`grammar_viz`) 탭 상단에 3단 토글 배치: `👁️ 전체 보기` | `🙈 타깃 원문 가림` | `🙈 뜻풀이 가림`
+     * `타깃 원문 가림` 활성화 시 하단 대상 블록 카드의 Row 3(원문)에 블러(`blur(6px)`) + `탭하여 인출` 오버레이 적용.
+     * 사용자가 한국어/간체중국어/영어 피벗만 보고 머릿속으로 발음을 먼저 떠올린 뒤 캡슐을 터치하면, 해당 캡슐의 블러가 해제되면서 즉시 Edge TTS로 정답 발음이 재생됨 (`전체 공개` / `다시 가리기` 퀵 버튼 제공).
+   - **기능 2: 구절(Chunk) 자동 섀도잉 모드 (`ChunkAutoShadowing`)**
+     * 1단어씩 끊어 누르는 대신 문장을 의미 단위 **2~3단어 구절(Chunk)**로 자동 분할.
+     * `▶ 구절 섀도잉` 버튼을 누르면:
+       `[구절 1 하이라이트(3탭 동시 점등) + Edge TTS 발음] → [에코 따라 말하기 무음 1.5s (카운트다운 게이지)] → [구절 2 자동 이동]` 순으로 핸즈프리 진행.
+     * 에코 무음 간격 선택 가능: `1.0s` / `1.5s (기본)` / `2.0s`.
+   - **기능 3: 3단 체화 오디오 사이클 (`Polyglot3StepCycle`)**
+     * `언어·사투리 엔진` 탭(단건/연속 재생) 및 `Edge·내보내기` 탭(마스터 MP3 추출)에 **`🧠 3단 체화 사이클`** 토글 추가.
+     * 사이클 순서 (1블록당):
+       1) **한국어 원문 1회** (`ko-KR-SunHiNeural`, `1.00x`) — 의미 장면 뇌에 즉시 각인
+       2) **0.5s 미세 휴지**
+       3) **타깃 언어 0.85x 느리게** (블록 1순위 화자, `preservesPitch = true`) — 자음·모음 음장 해부
+       4) **1.5s 따라 말하기 무음** (설정 에코 간격 연동) — 능동 발화 체화
+       5) **타깃 언어 원속도** (블록 기본 `playbackRate`, 예: `1.00x`/`0.98x`/`0.93x`) — 원어민 리듬 고정
+
+================================================================================
+[1. 2~3단어 의미 구절 자동 분할기] src/engines/polyglotChunker.ts
+================================================================================
+import { GrammarCapsuleToken } from './grammarVizZeroLeakAndMatcher';
+
+export interface SemanticChunk {
+  chunkIndex: number;
+  tokens: GrammarCapsuleToken[];
+  displayText: string;   // 화면 표시 및 시스템 폴백용
+  conceptKeys: string[]; // 3탭 동시 하이라이트용 개념 키 목록
+}
+
+const CLAUSE_BREAK_PUNCT = /[,.;:!?—–।॥]$/;
+
+export function buildSemanticChunks(
+  tokens: GrammarCapsuleToken[],
+  maxWordsPerChunk = 3
+): SemanticChunk[] {
+  if (!tokens.length) return [];
+
+  const chunks: SemanticChunk[] = [];
+  let buffer: GrammarCapsuleToken[] = [];
+
+  const flush = () => {
+    if (!buffer.length) return;
+    chunks.push({
+      chunkIndex: chunks.length,
+      tokens: [...buffer],
+      displayText: buffer.map((t) => t.row3Surface).join(' ').trim(),
+      conceptKeys: Array.from(
+        new Set(
+          buffer
+            .map((t) => t.conceptKey)
+            .filter((k) => Boolean(k) && !k.startsWith('CONCEPT_IDX_'))
+        )
+      ),
+    });
+    buffer = [];
+  };
+
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i];
+    const isConjunctionStart =
+      buffer.length >= 2 &&
+      (tok.row1RoleId === 'JOSA_CONN' || tok.row1RoleId === 'EOMI_CONJ');
+
+    if (isConjunctionStart) {
+      flush();
+    }
+
+    buffer.push(tok);
+
+    const endsWithPunct = CLAUSE_BREAK_PUNCT.test(tok.row3Surface.trim());
+    if (endsWithPunct || buffer.length >= maxWordsPerChunk) {
+      flush();
+    }
+  }
+
+  flush();
+  return chunks;
+}
+
+================================================================================
+[2. 구절 자동 섀도잉 & 3단 체화 오디오 사이클 러너]
+파일: src/services/polyglotTrainingRunner.ts
+================================================================================
+import { AUX_EDGE_VOICES, MdsLanguageBlockConfig } from '../config/mdsLanguageBlocks';
+import { SemanticChunk } from '../engines/polyglotChunker';
+import {
+  playEdgeTtsWithZeroMuteRecovery,
+  stopAllVoicePlayback,
+} from './edgeTtsClient';
+
+export interface ShadowingProgress {
+  active: boolean;
+  mode: 'chunk_shadowing' | 'cycle_3step' | 'idle';
+  currentChunkIndex: number;
+  totalChunks: number;
+  phase: 'speaking' | 'echo_wait' | 'ko_intro' | 'slow_target' | 'normal_target';
+  echoRemainingMs: number;
+}
+
+// 전역 학습 루프 세대 토큰 (정지 또는 다른 탭/단어 클릭 시 즉시 중단)
+let trainingSessionId = 0;
+
+export function stopPolyglotTraining(): void {
+  trainingSessionId += 1;
+  stopAllVoicePlayback();
+}
+
+async function waitEchoSilence(
+  durationMs: number,
+  mySession: number,
+  onTick: (remainingMs: number) => void
+): Promise<boolean> {
+  const stepMs = 100;
+  let remaining = durationMs;
+  while (remaining > 0) {
+    if (mySession !== trainingSessionId) return false;
+    onTick(remaining);
+    await new Promise((r) => setTimeout(r, Math.min(stepMs, remaining)));
+    remaining -= stepMs;
+  }
+  onTick(0);
+  return mySession === trainingSessionId;
+}
+
+// ── 기능 2: 구절(Chunk) 자동 섀도잉 실행기 ───────────────────────────────────
+export async function runChunkAutoShadowing(params: {
+  block: MdsLanguageBlockConfig;
+  voiceId: string;
+  chunks: SemanticChunk[];
+  echoSilenceMs: number; // 1000 | 1500 | 2000
+  convertChunkToP2g: (chunkDisplay: string) => string;
+  onHighlightChunk: (chunk: SemanticChunk | null) => void;
+  onProgress: (p: ShadowingProgress) => void;
+  onNotice?: (msg: string) => void;
+}): Promise<void> {
+  stopPolyglotTraining();
+  const mySession = trainingSessionId;
+  const { block, voiceId, chunks, echoSilenceMs, convertChunkToP2g } = params;
+
+  for (let i = 0; i < chunks.length; i++) {
+    if (mySession !== trainingSessionId) break;
+    const chunk = chunks[i];
+    const p2gText = convertChunkToP2g(chunk.displayText);
+
+    params.onHighlightChunk(chunk);
+    params.onProgress({
+      active: true,
+      mode: 'chunk_shadowing',
+      currentChunkIndex: i,
+      totalChunks: chunks.length,
+      phase: 'speaking',
+      echoRemainingMs: 0,
+    });
+
+    await playEdgeTtsWithZeroMuteRecovery(
+      {
+        blockId: block.id,
+        voice: voiceId,
+        ttsText: p2gText,
+        displayText: chunk.displayText,
+        fallbackLangTag: block.fallbackLangTag,
+        playbackRate: Math.min(1.0, block.playbackRate),
+      },
+      params.onNotice
+    );
+
+    if (mySession !== trainingSessionId) break;
+
+    const ok = await waitEchoSilence(echoSilenceMs, mySession, (rem) => {
+      params.onProgress({
+        active: true,
+        mode: 'chunk_shadowing',
+        currentChunkIndex: i,
+        totalChunks: chunks.length,
+        phase: 'echo_wait',
+        echoRemainingMs: rem,
+      });
+    });
+    if (!ok) break;
+  }
+
+  if (mySession === trainingSessionId) {
+    params.onHighlightChunk(null);
+    params.onProgress({
+      active: false,
+      mode: 'idle',
+      currentChunkIndex: -1,
+      totalChunks: chunks.length,
+      phase: 'speaking',
+      echoRemainingMs: 0,
+    });
+  }
+}
+
+// ── 기능 3: 3단 체화 오디오 사이클 실행기 (한국어 → 0.85x 느리게 → 무음 → 원속도) ─
+export async function runPolyglot3StepCycle(params: {
+  koreanText: string;
+  block: MdsLanguageBlockConfig;
+  voiceId: string;
+  displayText: string;
+  p2gText: string;
+  safeFallbackP2gText?: string;
+  echoSilenceMs: number; // 기본 1500ms
+  onProgress: (p: ShadowingProgress) => void;
+  onNotice?: (msg: string) => void;
+}): Promise<void> {
+  stopPolyglotTraining();
+  const mySession = trainingSessionId;
+  const { koreanText, block, voiceId, displayText, p2gText, safeFallbackP2gText, echoSilenceMs } = params;
+
+  // Step 1: 한국어 1회 (의미 장면 각인)
+  params.onProgress({
+    active: true,
+    mode: 'cycle_3step',
+    currentChunkIndex: 0,
+    totalChunks: 3,
+    phase: 'ko_intro',
+    echoRemainingMs: 0,
+  });
+  await playEdgeTtsWithZeroMuteRecovery(
+    {
+      blockId: 'KO',
+      voice: AUX_EDGE_VOICES.koPrimary,
+      ttsText: koreanText,
+      displayText: koreanText,
+      fallbackLangTag: 'ko-KR',
+      playbackRate: 1.0,
+    },
+    params.onNotice
+  );
+  if (mySession !== trainingSessionId) return;
+  if (!(await waitEchoSilence(450, mySession, () => {}))) return;
+
+  // Step 2: 타깃어 0.85x 느리게 (음장·자음 해부)
+  params.onProgress({
+    active: true,
+    mode: 'cycle_3step',
+    currentChunkIndex: 1,
+    totalChunks: 3,
+    phase: 'slow_target',
+    echoRemainingMs: 0,
+  });
+  await playEdgeTtsWithZeroMuteRecovery(
+    {
+      blockId: block.id,
+      voice: voiceId,
+      ttsText: p2gText,
+      safeFallbackP2gText,
+      displayText,
+      fallbackLangTag: block.fallbackLangTag,
+      playbackRate: 0.85,
+    },
+    params.onNotice
+  );
+  if (mySession !== trainingSessionId) return;
+
+  // Step 3: 따라 말하기 에코 무음 (기본 1.5s)
+  const ok = await waitEchoSilence(echoSilenceMs, mySession, (rem) => {
+    params.onProgress({
+      active: true,
+      mode: 'cycle_3step',
+      currentChunkIndex: 1,
+      totalChunks: 3,
+      phase: 'echo_wait',
+      echoRemainingMs: rem,
+    });
+  });
+  if (!ok) return;
+
+  // Step 4: 타깃어 원속도 (원어민 리듬 고정)
+  params.onProgress({
+    active: true,
+    mode: 'cycle_3step',
+    currentChunkIndex: 2,
+    totalChunks: 3,
+    phase: 'normal_target',
+    echoRemainingMs: 0,
+  });
+  await playEdgeTtsWithZeroMuteRecovery(
+    {
+      blockId: block.id,
+      voice: voiceId,
+      ttsText: p2gText,
+      safeFallbackP2gText,
+      displayText,
+      fallbackLangTag: block.fallbackLangTag,
+      playbackRate: Math.min(1.0, block.playbackRate),
+    },
+    params.onNotice
+  );
+
+  if (mySession === trainingSessionId) {
+    params.onProgress({
+      active: false,
+      mode: 'idle',
+      currentChunkIndex: -1,
+      totalChunks: 3,
+      phase: 'speaking',
+      echoRemainingMs: 0,
+    });
+  }
+}
+
+================================================================================
+[3. 문법 시각화 탭 상단 폴리글롯 체화 컨트롤 바 UI 명세]
+파일: src/components/PolyglotTrainingBar.tsx
+================================================================================
+- 배치 위치: `grammar_viz` 탭의 `하이라이트 해제` / 블록 선택 바 바로 아래.
+- 파스텔 다크 잉크 규칙(`#1A1D24`) 100% 준수:
+  1) **블라인드 인출 토글 3종:**
+     - `👁️ 전체 보기` (기본)
+     - `🙈 원문 블라인드` (`#FFE0EB` 활성) — 하단 대상 블록 카드 Row 3에 `blur-[6px]` 적용, 캡슐 터치 시 `revealedTokenIds`에 추가되어 즉시 선명하게 열림 + Edge TTS 발음 재생.
+     - `🙈 뜻 블라인드` (`#FFF3B0` 활성) — 3개 카드 Row 2 뜻풀이에 `blur-[5px]` 적용, 터치 시 공개.
+     - 블라인드 모드 활성 시 우측에 `모두 다시 가리기` 미니 버튼 표시.
+  2) **구절 자동 섀도잉 컨트롤:**
+     - `▶ 구절 섀도잉` (`#C7F2E3`) / 실행 중 `■ 섀도잉 정지` (`#FFCBC1`)
+     - 에코 무음 간격 순환 버튼: `에코 1.0s` ↔ `에코 1.5s` ↔ `에코 2.0s` (`#D7E3FC`)
+     - 실행 중 상태 표시 배지: `구절 2/4 · 따라 말하기 1.2s`
+  3) **3단 체화 사이클 버튼:**
+     - `🧠 3단 체화 (한→느림→원속)` (`#DFD3FF`) — 현재 선택된 블록을 `[한국어 → 0.85x → 에코 무음 → 원속도]` 순으로 즉시 재생.
+
+================================================================================
+[4. Edge·내보내기 탭 (Tab 6) 3단 체화 MP3 내보내기 옵션]
+================================================================================
+- `edge_export` 탭의 마스터 MP3 내보내기 카드에 토글 추가:
+  * `일반 순차 내보내기 (블록별 1회)` ↔ **`🧠 3단 체화 사이클 내보내기 (한국어 → 타깃 0.85x → 에코 무음 1.5s → 타깃 원속도)`**
+- 3단 체화 사이클 MP3 병합 시:
+  * 각 선택 블록마다 `ko-KR-SunHiNeural` MP3 + `0.45s 무음` + 타깃 블록 PCM(0.85x 리샘플/타임스트레치 또는 원속도 반복) + `1.5s 에코 무음` + 타깃 블록 원속도 MP3 순으로 결합해 단일 `.mp3` 파일로 다운로드.
+================================================================================

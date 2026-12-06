@@ -8,6 +8,10 @@ import {
 } from '../engine/mdsSpecs';
 import type { LatinPronunciationMode } from '../engine/latinItalianP2gEngine';
 import type { SpbEraMode } from '../engine/spbEkanyeP2gEngine';
+import type {
+  EchoSilenceMs,
+  ShadowingProgress,
+} from '../services/polyglotTrainingRunner';
 import { MasterLed16Deck } from '../components/MasterLed16Deck';
 
 interface LanguageEngineTabProps {
@@ -25,6 +29,8 @@ interface LanguageEngineTabProps {
   spbClassicShchEnabled: boolean;
   spbEkanyeEnabled: boolean;
   interBlockSilenceMs: number;
+  echoSilenceMs: EchoSilenceMs;
+  trainingProgress: ShadowingProgress;
   cachedBlockIds: Set<string>;
   onInputChange: (val: string) => void;
   onTranslateSubmit: () => void;
@@ -38,6 +44,7 @@ interface LanguageEngineTabProps {
   onToggleSpbEkanye: () => void;
   onSelectAndPlay: (blockId: string) => void;
   onPlayPacket: (blockId: string) => void;
+  onStart3StepCycle: (blockId: string) => void;
   onToggleGender: (blockId: string) => void;
   onPlayAllFiltered: () => void;
   onStopPlayback: () => void;
@@ -59,6 +66,8 @@ export function LanguageEngineTab({
   spbClassicShchEnabled,
   spbEkanyeEnabled,
   interBlockSilenceMs,
+  echoSilenceMs,
+  trainingProgress,
   cachedBlockIds,
   onInputChange,
   onTranslateSubmit,
@@ -72,6 +81,7 @@ export function LanguageEngineTab({
   onToggleSpbEkanye,
   onSelectAndPlay,
   onPlayPacket,
+  onStart3StepCycle,
   onToggleGender,
   onPlayAllFiltered,
   onStopPlayback,
@@ -237,6 +247,25 @@ export function LanguageEngineTab({
             <button
               type="button"
               className="mds-pastel-btn"
+              style={{
+                backgroundColor:
+                  trainingProgress.active && trainingProgress.mode === 'cycle_3step'
+                    ? '#FFCBC1'
+                    : '#DFD3FF',
+              }}
+              onClick={() =>
+                trainingProgress.active && trainingProgress.mode === 'cycle_3step'
+                  ? onStopPlayback()
+                  : onStart3StepCycle(selectedBlockId)
+              }
+            >
+              {trainingProgress.active && trainingProgress.mode === 'cycle_3step'
+                ? `■ 3단 체화 정지 (${selectedBlockId})`
+                : `🧠 3단 체화 (한→느림→원속) · ${selectedBlockId}`}
+            </button>
+            <button
+              type="button"
+              className="mds-pastel-btn"
               style={{ backgroundColor: '#C7F2E3' }}
               onClick={onPlayAllFiltered}
             >
@@ -247,12 +276,25 @@ export function LanguageEngineTab({
               className="mds-pastel-btn"
               style={{ backgroundColor: '#FFCBC1' }}
               onClick={onStopPlayback}
-              disabled={!playingBlockId}
+              disabled={!playingBlockId && !trainingProgress.active}
             >
               ⏹ 정지
             </button>
           </div>
         </div>
+        {trainingProgress.active && trainingProgress.mode === 'cycle_3step' && (
+          <div className="mds-shadowing-status-pill" role="status" aria-live="polite">
+            <span>
+              {trainingProgress.phase === 'ko_intro'
+                ? `🧠 ${trainingProgress.targetBlockId ?? selectedBlockId} 3단 체화 1/3 · 한국어 의미 각인`
+                : trainingProgress.phase === 'slow_target'
+                  ? `🧠 ${trainingProgress.targetBlockId ?? selectedBlockId} 3단 체화 2/3 · 0.85x 느림 해부`
+                  : trainingProgress.phase === 'echo_wait'
+                    ? `🧠 ${trainingProgress.targetBlockId ?? selectedBlockId} 따라 말하기 ${(trainingProgress.echoRemainingMs / 1000).toFixed(1)}s (에코 ${(echoSilenceMs / 1000).toFixed(1)}s)`
+                    : `🧠 ${trainingProgress.targetBlockId ?? selectedBlockId} 3단 체화 3/3 · 원속도 리듬 고정`}
+            </span>
+          </div>
+        )}
 
         <MasterLed16Deck
           blocks={MDS_BLOCKS}
@@ -351,6 +393,15 @@ export function LanguageEngineTab({
                     aria-label={`${spec.nameKo} 성별 전환`}
                   >
                     {genderLabel}
+                  </button>
+                  <button
+                    type="button"
+                    className="mds-mini-btn"
+                    style={{ backgroundColor: '#DFD3FF' }}
+                    onClick={() => onStart3StepCycle(spec.id)}
+                    aria-label={`${spec.nameKo} 3단 체화 사이클 재생`}
+                  >
+                    🧠 3단
                   </button>
                   <button
                     type="button"

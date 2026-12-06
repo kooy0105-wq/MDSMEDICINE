@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   APP_VERSION,
+  AUX_VOICES,
   CATCHPHRASE_BANK,
   MDS_BLOCKS,
   MDS_TABS,
@@ -25,7 +26,10 @@ import {
   refineArgentineRioplatense,
   toSpbEdgeTtsInput,
 } from './engine/p2gEngines';
-import type { SpbEraMode } from './engine/spbEkanyeP2gEngine';
+import {
+  toSpbEkanyeEdgeTtsVariants,
+  type SpbEraMode,
+} from './engine/spbEkanyeP2gEngine';
 import { devanagariToKannadaP2g } from './engine/sanskritKannadaP2gEngine';
 import {
   latinDisplayToItalianP2g,
@@ -33,19 +37,31 @@ import {
 } from './engine/latinItalianP2gEngine';
 import {
   beginTrackedFetchAbortController,
+  build3StepCycleMasterMp3Blob,
+  build3StepCycleMasterWavBlob,
   buildMergedMasterMp3Blob,
   buildMergedMasterWavBlob,
   cacheKeyForPacket,
   fetchEdgeTtsBytes,
+  getCurrentPlaybackGeneration,
   makeEdgeCacheKey,
   playAudioUrlWithGeneration,
   resolveWorkerUrl,
   saveWorkerUrl,
   speakBrowserFallback,
-  stopAllVoicePlayback,
   triggerBlobDownload,
   type CachedAudioEntry,
+  type PolyglotCycleAudioTrackPair,
 } from './engine/edgeAudioService';
+import type { SemanticChunk } from './engines/polyglotChunker';
+import {
+  IDLE_SHADOWING_PROGRESS,
+  runChunkAutoShadowing,
+  runPolyglot3StepCycle,
+  stopPolyglotTraining,
+  type EchoSilenceMs,
+  type ShadowingProgress,
+} from './services/polyglotTrainingRunner';
 import { translateFreeInputToSixteenBlocks } from './engine/translatorService';
 import { GlobalHeaderBar } from './components/GlobalHeaderBar';
 import { HeroBanner } from './components/HeroBanner';
@@ -132,6 +148,11 @@ export default function App() {
 
   const [playingBlockId, setPlayingBlockId] = useState<string | null>(null);
   const [activePlayingLabel, setActivePlayingLabel] = useState<string | null>(null);
+  const [echoSilenceMs, setEchoSilenceMs] = useState<EchoSilenceMs>(1500);
+  const [trainingProgress, setTrainingProgress] = useState<ShadowingProgress>(
+    IDLE_SHADOWING_PROGRESS,
+  );
+  const [activeShadowChunk, setActiveShadowChunk] = useState<SemanticChunk | null>(null);
   const [statusNotice, setStatusNotice] = useState<string>('16블록 4×4 Edge TTS 준비 완료');
   const [bottomToast, setBottomToast] = useState<string | null>(null);
   const [showSpeedGapModal, setShowSpeedGapModal] = useState<boolean>(false);
@@ -216,7 +237,7 @@ export default function App() {
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-      stopAllVoicePlayback();
+      stopPolyglotTraining();
       for (const entry of audioCacheRef.current.values()) {
         URL.revokeObjectURL(entry.objectUrl);
       }
@@ -271,11 +292,31 @@ export default function App() {
   }, [packets, cacheVersion]);
 
   const stopPlayback = useCallback(() => {
-    const nextGen = stopAllVoicePlayback();
-    playbackSeqRef.current = nextGen;
+    stopPolyglotTraining();
+    playbackSeqRef.current = getCurrentPlaybackGeneration();
     setPlayingBlockId(null);
     setActivePlayingLabel(null);
+    setActiveShadowChunk(null);
+    setTrainingProgress(IDLE_SHADOWING_PROGRESS);
   }, []);
+
+  const handleCycleEchoSilence = useCallback(() => {
+    setEchoSilenceMs((prev) => {
+      const next: EchoSilenceMs = prev === 1000 ? 1500 : prev === 1500 ? 2000 : 1000;
+      setStatusNotice(`따라 말하기 에코 무음: ${(next / 1000).toFixed(1)}s`);
+      return next;
+    });
+  }, []);
+
+  const handleChangeActiveTab = useCallback(
+    (nextTab: MdsTabId) => {
+      if (nextTab !== activeTab) {
+        stopPlayback();
+        setActiveTab(nextTab);
+      }
+    },
+    [activeTab, stopPlayback],
+  );
 
   const getOrFetchEdgeEntry = useCallback(
     async (text: string, voice: string, trackAbort = false): Promise<CachedAudioEntry> => {
@@ -754,13 +795,165 @@ export default function App() {
     setStatusNotice('로컬 MP3 오디오 캐시 비움');
   }, []);
 
+  const convertChunkForBlockP2g = useCallback(
+    (blockId: string, chunkDisplay: string): { primary: string; safeFallback?: string } => {
+      if (blockId === 'B3') {
+        return { primary: goralskiDisplayToSlovakP2g(chunkDisplay) };
+      }
+      if (blockId === 'B4') {
+        return { primary: buildMoscowStandardPacket(chunkDisplay).edgeTtsInputText };
+      }
+      if (blockId === 'B5') {
+        const variants = toSpbEkanyeEdgeTtsVariants(
+          chunkDisplay,
+          spbEraMode,
+          spbClassicShchEnabled,
+          spbEkanyeEnabled ? 'authentic' : 'mild',
+        );
+        return {
+          primary: variants.edgeTtsInputText,
+          safeFallback: variants.safeFallbackP2gText,
+        };
+      }
+      if (blockId === 'B6') {
+        return { primary: normalizeGermanHochdeutsch(chunkDisplay) };
+      }
+      if (blockId === 'B7') {
+        return { primary: buildArabicMsaPacket(chunkDisplay).edgeTtsInputText };
+      }
+      if (blockId === 'B10') {
+        return { primary: devanagariToKannadaP2g(chunkDisplay) };
+      }
+      if (blockId === 'B11') {
+        return { primary: latinDisplayToItalianP2g(chunkDisplay, latinMode) };
+      }
+      if (blockId === 'B14') {
+        return { primary: refineArgentineRioplatense(chunkDisplay).edgeTtsInputText };
+      }
+      return { primary: chunkDisplay };
+    },
+    [latinMode, spbClassicShchEnabled, spbEkanyeEnabled, spbEraMode],
+  );
+
+  const handleStartChunkShadowing = useCallback(
+    (blockId: string, chunks: SemanticChunk[]) => {
+      const pkt = packets[blockId];
+      if (!pkt || chunks.length === 0) return;
+      setSelectedBlockId(blockId);
+      setPlayingBlockId(blockId);
+      setActivePlayingLabel(`🎙️ ${blockId} 구절 섀도잉`);
+
+      void runChunkAutoShadowing({
+        block: pkt.spec,
+        voiceId: pkt.voice,
+        playbackRate: pkt.playbackRate,
+        edgeEnabled,
+        chunks,
+        echoSilenceMs,
+        convertChunkToP2g: (chunkDisplay) => convertChunkForBlockP2g(blockId, chunkDisplay),
+        getOrFetchEdgeEntry,
+        onHighlightChunk: setActiveShadowChunk,
+        onProgress: (p) => {
+          setTrainingProgress(p);
+          if (!p.active) {
+            setPlayingBlockId(null);
+            setActivePlayingLabel(null);
+          }
+        },
+        onNotice: setStatusNotice,
+        onErrorToast: showBottomToast,
+      });
+    },
+    [
+      convertChunkForBlockP2g,
+      echoSilenceMs,
+      edgeEnabled,
+      getOrFetchEdgeEntry,
+      packets,
+      showBottomToast,
+    ],
+  );
+
+  const handleStart3StepCycle = useCallback(
+    (blockId: string) => {
+      const pkt = packets[blockId];
+      if (!pkt) return;
+      setSelectedBlockId(blockId);
+      setActiveShadowChunk(null);
+      setPlayingBlockId(blockId);
+      setActivePlayingLabel(`🧠 ${blockId} 3단 체화`);
+
+      void runPolyglot3StepCycle({
+        koreanText: currentBundle.koreanText,
+        block: pkt.spec,
+        voiceId: pkt.voice,
+        normalPlaybackRate: pkt.playbackRate,
+        displayText: pkt.displayText,
+        p2gText: pkt.edgeTtsInputText,
+        safeFallbackP2gText: pkt.safeFallbackP2gText,
+        echoSilenceMs,
+        edgeEnabled,
+        getOrFetchEdgeEntry,
+        onProgress: (p) => {
+          setTrainingProgress(p);
+          if (!p.active) {
+            setPlayingBlockId(null);
+            setActivePlayingLabel(null);
+          }
+        },
+        onNotice: setStatusNotice,
+        onErrorToast: showBottomToast,
+      });
+    },
+    [
+      currentBundle.koreanText,
+      echoSilenceMs,
+      edgeEnabled,
+      getOrFetchEdgeEntry,
+      packets,
+      showBottomToast,
+    ],
+  );
+
   const handleExportMasterAudio = useCallback(
-    async (blockIds: string[], format: 'mp3' | 'wav') => {
+    async (blockIds: string[], format: 'mp3' | 'wav', cycle3StepFormat = false) => {
       const orderedIds = MDS_BLOCKS.map((b) => b.id).filter((id) => blockIds.includes(id));
       if (orderedIds.length === 0) return;
 
       setIsExporting(true);
       try {
+        if (cycle3StepFormat) {
+          setExportProgressText('한국어 의미 트랙 합성 중...');
+          const koEntry = await getOrFetchEdgeEntry(
+            currentBundle.koreanText,
+            AUX_VOICES.koPrimary,
+          );
+          const pairs: PolyglotCycleAudioTrackPair[] = [];
+          for (let i = 0; i < orderedIds.length; i++) {
+            const id = orderedIds[i];
+            const pkt = packets[id];
+            if (!pkt) continue;
+            setExportProgressText(`3단 체화 ${i + 1}/${orderedIds.length} (${id} 합성 중...)`);
+            const targetEntry = await getOrFetchEdgeEntry(pkt.edgeTtsInputText, pkt.voice);
+            pairs.push({ koBytes: koEntry.bytes, targetBytes: targetEntry.bytes });
+          }
+
+          if (pairs.length === 0) throw new Error('병합할 오디오 트랙이 없습니다.');
+          setExportProgressText(`3단 체화 ${format.toUpperCase()} 병합 중...`);
+
+          const blob =
+            format === 'mp3'
+              ? build3StepCycleMasterMp3Blob(pairs, echoSilenceMs, interBlockSilenceMs)
+              : await build3StepCycleMasterWavBlob(pairs, echoSilenceMs, interBlockSilenceMs);
+
+          const filename = `MDSMEDICINE_${APP_VERSION}_3step_cycle_${orderedIds.length}blocks.${format}`;
+          triggerBlobDownload(blob, filename);
+          setStatusNotice(
+            `🧠 3단 체화 ${format.toUpperCase()} 내보내기 완료 (${(blob.size / 1024).toFixed(1)} KB)`,
+          );
+          return;
+        }
+
         const tracks: Uint8Array[] = [];
         for (let i = 0; i < orderedIds.length; i++) {
           const id = orderedIds[i];
@@ -792,7 +985,7 @@ export default function App() {
         setExportProgressText('');
       }
     },
-    [getOrFetchEdgeEntry, interBlockSilenceMs, packets],
+    [currentBundle.koreanText, echoSilenceMs, getOrFetchEdgeEntry, interBlockSilenceMs, packets],
   );
 
   const activeBlockCount =
@@ -824,7 +1017,7 @@ export default function App() {
                 type="button"
                 className={`mds-rail-item ${active ? 'active' : ''}`}
                 style={active ? { backgroundColor: tab.activePastelHex } : undefined}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => handleChangeActiveTab(tab.id)}
               >
                 <span className="mds-nav-icon" aria-hidden="true">
                   {tab.icon}
@@ -863,6 +1056,8 @@ export default function App() {
               spbClassicShchEnabled={spbClassicShchEnabled}
               spbEkanyeEnabled={spbEkanyeEnabled}
               interBlockSilenceMs={interBlockSilenceMs}
+              echoSilenceMs={echoSilenceMs}
+              trainingProgress={trainingProgress}
               cachedBlockIds={cacheStats.cachedBlocks}
               onInputChange={setInputText}
               onTranslateSubmit={() => void handleTranslateSubmit()}
@@ -876,10 +1071,12 @@ export default function App() {
               onToggleSpbEkanye={handleToggleSpbEkanye}
               onSelectAndPlay={handleSelectAndPlay}
               onPlayPacket={handlePlayPacket}
+              onStart3StepCycle={handleStart3StepCycle}
               onToggleGender={handleToggleGender}
               onPlayAllFiltered={handlePlayAllFiltered}
               onStopPlayback={stopPlayback}
               onOpenGrammarForBlock={(id) => {
+                stopPlayback();
                 setSelectedBlockId(id);
                 setActiveTab('grammar_viz');
               }}
@@ -911,8 +1108,15 @@ export default function App() {
               spbClassicShchEnabled={spbClassicShchEnabled}
               spbEkanyeEnabled={spbEkanyeEnabled}
               latinMode={latinMode}
+              echoSilenceMs={echoSilenceMs}
+              trainingProgress={trainingProgress}
+              activeShadowChunk={activeShadowChunk}
               onSelectBlock={setSelectedBlockId}
               onToggleLatinMode={handleToggleLatinMode}
+              onCycleEchoSilence={handleCycleEchoSilence}
+              onStartChunkShadowing={handleStartChunkShadowing}
+              onStart3StepCycle={handleStart3StepCycle}
+              onStopPolyglotTraining={stopPlayback}
               onPlayPacket={handlePlayPacket}
               onPlayAuxiliaryText={handlePlayAuxiliaryText}
               onAddFavoriteWord={handleAddFavoriteWord}
@@ -934,6 +1138,7 @@ export default function App() {
               favoriteWords={favoriteWords}
               cachedKeyCount={cacheStats.count}
               onRestoreHistory={(entry, openGrammar) => {
+                stopPlayback();
                 setCurrentBundle(entry.bundle);
                 setInputText(entry.bundle.sourceInput);
                 setSelectedBlockId(entry.selectedBlockId);
@@ -992,6 +1197,7 @@ export default function App() {
               spbEkanyeEnabled={spbEkanyeEnabled}
               latinMode={latinMode}
               interBlockSilenceMs={interBlockSilenceMs}
+              echoSilenceMs={echoSilenceMs}
               cacheCount={cacheStats.count}
               cacheTotalBytes={cacheStats.totalBytes}
               isExporting={isExporting}
@@ -1006,6 +1212,7 @@ export default function App() {
               onToggleSpbClassicShch={() => setSpbClassicShchEnabled((v) => !v)}
               onToggleSpbEkanye={handleToggleSpbEkanye}
               onToggleLatinMode={handleToggleLatinMode}
+              onCycleEchoSilence={handleCycleEchoSilence}
               onPlayPacket={handlePlayPacket}
               onClearCache={handleClearCache}
               onExportMasterAudio={handleExportMasterAudio}
@@ -1024,7 +1231,7 @@ export default function App() {
               type="button"
               className={`mds-bar-item ${active ? 'active' : ''}`}
               style={active ? { backgroundColor: tab.activePastelHex } : undefined}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => handleChangeActiveTab(tab.id)}
             >
               <span className="mds-nav-icon" aria-hidden="true">
                 {tab.icon}

@@ -432,6 +432,55 @@ export function buildMergedMasterMp3Blob(
   return new Blob([merged], { type: 'audio/mpeg' });
 }
 
+export interface PolyglotCycleAudioTrackPair {
+  koBytes: Uint8Array;
+  targetBytes: Uint8Array;
+}
+
+/**
+ * Merges selected blocks into a single 3-Step Polyglot Internalization MP3:
+ * Per block: [Korean] -> [0.45s pause] -> [Target] -> [echoSilenceMs (default 1.5s)] -> [Target repeat]
+ * Separated by interBlockSilenceMs between blocks.
+ */
+export function build3StepCycleMasterMp3Blob(
+  entries: PolyglotCycleAudioTrackPair[],
+  echoSilenceMs: number,
+  interBlockSilenceMs: number,
+): Blob {
+  const koGap = buildSilentMp3Bytes(450);
+  const echoGap = buildSilentMp3Bytes(Math.max(500, echoSilenceMs));
+  const blockGap = interBlockSilenceMs > 0 ? buildSilentMp3Bytes(interBlockSilenceMs) : null;
+
+  const parts: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  const push = (chunk: Uint8Array) => {
+    parts.push(chunk);
+    totalBytes += chunk.byteLength;
+  };
+
+  entries.forEach((pair, idx) => {
+    const ko = stripId3v2Header(pair.koBytes);
+    const target = stripId3v2Header(pair.targetBytes);
+    push(ko);
+    push(koGap);
+    push(target);
+    push(echoGap);
+    push(target);
+    if (idx < entries.length - 1 && blockGap) {
+      push(blockGap);
+    }
+  });
+
+  const merged = new Uint8Array(totalBytes);
+  let cursor = 0;
+  for (const part of parts) {
+    merged.set(part, cursor);
+    cursor += part.byteLength;
+  }
+  return new Blob([merged], { type: 'audio/mpeg' });
+}
+
 function encodeMonoWav(samples: Float32Array, sampleRate: number): Blob {
   const dataLength = samples.length * 2;
   const buffer = new ArrayBuffer(44 + dataLength);
@@ -492,6 +541,51 @@ export async function buildMergedMasterWavBlob(
       cursor += buf.length;
       if (idx < decoded.length - 1) cursor += silenceSamples;
     });
+    return encodeMonoWav(merged, sampleRate);
+  } finally {
+    await ctx.close().catch(() => undefined);
+  }
+}
+
+export async function build3StepCycleMasterWavBlob(
+  entries: PolyglotCycleAudioTrackPair[],
+  echoSilenceMs: number,
+  interBlockSilenceMs: number,
+): Promise<Blob> {
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  const ctx = new AudioCtx();
+  try {
+    const decodedPairs: Array<{ ko: AudioBuffer; target: AudioBuffer }> = [];
+    for (const pair of entries) {
+      const ko = await ctx.decodeAudioData(pair.koBytes.slice().buffer);
+      const target = await ctx.decodeAudioData(pair.targetBytes.slice().buffer);
+      decodedPairs.push({ ko, target });
+    }
+    const sampleRate = decodedPairs[0]?.target.sampleRate ?? 24000;
+    const koGapSamples = Math.round((sampleRate * 450) / 1000);
+    const echoGapSamples = Math.round((sampleRate * Math.max(500, echoSilenceMs)) / 1000);
+    const blockGapSamples = Math.round((sampleRate * Math.max(0, interBlockSilenceMs)) / 1000);
+
+    let totalSamples = 0;
+    decodedPairs.forEach((p, idx) => {
+      totalSamples += p.ko.length + koGapSamples + p.target.length + echoGapSamples + p.target.length;
+      if (idx < decodedPairs.length - 1) totalSamples += blockGapSamples;
+    });
+
+    const merged = new Float32Array(totalSamples);
+    let cursor = 0;
+    decodedPairs.forEach((p, idx) => {
+      merged.set(p.ko.getChannelData(0), cursor);
+      cursor += p.ko.length + koGapSamples;
+      merged.set(p.target.getChannelData(0), cursor);
+      cursor += p.target.length + echoGapSamples;
+      merged.set(p.target.getChannelData(0), cursor);
+      cursor += p.target.length;
+      if (idx < decodedPairs.length - 1) cursor += blockGapSamples;
+    });
+
     return encodeMonoWav(merged, sampleRate);
   } finally {
     await ctx.close().catch(() => undefined);

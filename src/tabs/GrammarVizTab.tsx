@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AUX_VOICES,
   MDS_BLOCKS,
@@ -26,6 +26,17 @@ import {
   latinDisplayToItalianP2g,
   type LatinPronunciationMode,
 } from '../engine/latinItalianP2gEngine';
+import {
+  buildSemanticChunks,
+  findChunkCrossTabMatches,
+  type SemanticChunk,
+} from '../engines/polyglotChunker';
+import type {
+  BlindRecallMode,
+  EchoSilenceMs,
+  ShadowingProgress,
+} from '../services/polyglotTrainingRunner';
+import { PolyglotTrainingBar } from '../components/PolyglotTrainingBar';
 
 interface GrammarVizTabProps {
   selectedBlockId: string;
@@ -36,8 +47,15 @@ interface GrammarVizTabProps {
   spbClassicShchEnabled: boolean;
   spbEkanyeEnabled: boolean;
   latinMode: LatinPronunciationMode;
+  echoSilenceMs: EchoSilenceMs;
+  trainingProgress: ShadowingProgress;
+  activeShadowChunk: SemanticChunk | null;
   onSelectBlock: (blockId: string) => void;
   onToggleLatinMode: () => void;
+  onCycleEchoSilence: () => void;
+  onStartChunkShadowing: (blockId: string, chunks: SemanticChunk[]) => void;
+  onStart3StepCycle: (blockId: string) => void;
+  onStopPolyglotTraining: () => void;
   onPlayPacket: (blockId: string) => void;
   onPlayAuxiliaryText: (
     label: string,
@@ -67,14 +85,23 @@ export function GrammarVizTab({
   spbClassicShchEnabled,
   spbEkanyeEnabled,
   latinMode,
+  echoSilenceMs,
+  trainingProgress,
+  activeShadowChunk,
   onSelectBlock,
   onToggleLatinMode,
+  onCycleEchoSilence,
+  onStartChunkShadowing,
+  onStart3StepCycle,
+  onStopPolyglotTraining,
   onPlayPacket,
   onPlayAuxiliaryText,
   onAddFavoriteWord,
 }: GrammarVizTabProps) {
   const [selectedCapsule, setSelectedCapsule] = useState<GrammarTokenCapsule | null>(null);
   const [favSavedToast, setFavSavedToast] = useState<string | null>(null);
+  const [blindMode, setBlindMode] = useState<BlindRecallMode>('off');
+  const [revealedTokenIds, setRevealedTokenIds] = useState<Set<string>>(() => new Set());
 
   const targetSpec = getBlockSpec(selectedBlockId);
   const targetPacket = packets[selectedBlockId];
@@ -83,6 +110,23 @@ export function GrammarVizTab({
     if (!targetPacket) return null;
     return buildThreeTierGrammarViz(selectedBlockId, currentBundle, targetPacket);
   }, [selectedBlockId, currentBundle, targetPacket]);
+
+  const targetChunks = useMemo(() => {
+    if (!viz) return [];
+    return buildSemanticChunks(viz.bottomTargetTier.tokens, 3);
+  }, [viz]);
+
+  // Reset blind reveals & stop active shadowing only when block or sentence actually changes
+  const prevTargetKeyRef = useRef(`${selectedBlockId}::${currentBundle.id}`);
+  useEffect(() => {
+    const nextKey = `${selectedBlockId}::${currentBundle.id}`;
+    if (prevTargetKeyRef.current !== nextKey) {
+      prevTargetKeyRef.current = nextKey;
+      setRevealedTokenIds(new Set());
+      setSelectedCapsule(null);
+      onStopPolyglotTraining();
+    }
+  }, [selectedBlockId, currentBundle.id, onStopPolyglotTraining]);
 
   if (!viz || !targetPacket) return null;
 
@@ -102,8 +146,10 @@ export function GrammarVizTab({
     ...viz.middleKoreanTier.tokens,
     ...viz.bottomTargetTier.tokens,
   ];
-  const matchedTokenIds = findCrossTabMatches(selectedCapsule, allTabTokens);
-  const hasHighlight = selectedCapsule !== null;
+  const matchedTokenIds = activeShadowChunk
+    ? findChunkCrossTabMatches(activeShadowChunk, allTabTokens)
+    : findCrossTabMatches(selectedCapsule, allTabTokens);
+  const hasHighlight = activeShadowChunk !== null || selectedCapsule !== null;
 
   const resolveSoloAudioForCapsule = (token: GrammarTokenCapsule) => {
     const cleanSurface = token.row3Surface.replace(/[\u2066-\u2069]/g, '').trim();
@@ -156,6 +202,16 @@ export function GrammarVizTab({
   };
 
   const handleCapsuleClick = (token: GrammarTokenCapsule) => {
+    // Stop any running shadowing/3-step cycle cleanly before solo playback
+    onStopPolyglotTraining();
+    if (blindMode !== 'off') {
+      setRevealedTokenIds((prev) => {
+        if (prev.has(token.id)) return prev;
+        const next = new Set(prev);
+        next.add(token.id);
+        return next;
+      });
+    }
     setSelectedCapsule(token);
     setFavSavedToast(null);
     const solo = resolveSoloAudioForCapsule(token);
@@ -221,7 +277,13 @@ export function GrammarVizTab({
         {tier.tokens.map((token) => {
           const isMatch = hasHighlight && matchedTokenIds.has(token.id);
           const isDimmed = hasHighlight && !isMatch;
-          const isExact = selectedCapsule?.id === token.id;
+          const isExact =
+            selectedCapsule?.id === token.id ||
+            Boolean(activeShadowChunk?.tokens.some((t) => t.id === token.id));
+          const isRevealed = revealedTokenIds.has(token.id);
+          const isTargetBlurred =
+            blindMode === 'hide_target' && token.tierId === 'BOT_TARGET' && !isRevealed;
+          const isGlossBlurred = blindMode === 'hide_gloss' && !isRevealed;
 
           return (
             <button
@@ -233,9 +295,18 @@ export function GrammarVizTab({
               aria-label={`${token.row3Surface}, ${token.row1Label}, ${token.row2Gloss}`}
             >
               <span className="mds-cap-row1">{token.row1Label}</span>
-              <span className="mds-cap-row2">{token.row2Gloss}</span>
-              <span className="mds-cap-row3" dir={token.isRtl ? 'rtl' : 'ltr'}>
-                {token.row3Surface}
+              <span className={`mds-cap-row2 ${isGlossBlurred ? 'mds-blind-blur-row2' : ''}`}>
+                {token.row2Gloss}
+              </span>
+              <span className="mds-cap-row3-wrap" dir={token.isRtl ? 'rtl' : 'ltr'}>
+                <span className={`mds-cap-row3 ${isTargetBlurred ? 'mds-blind-blur-row3' : ''}`}>
+                  {token.row3Surface}
+                </span>
+                {isTargetBlurred && (
+                  <span className="mds-blind-reveal-badge" aria-hidden="true">
+                    탭하여 인출
+                  </span>
+                )}
               </span>
             </button>
           );
@@ -261,7 +332,7 @@ export function GrammarVizTab({
 
   return (
     <div className="mds-tab-stack">
-      {/* Block Selector Bar (All 16 Blocks) */}
+      {/* Block Selector Bar (All 16 Blocks) + Polyglot Training Bar */}
       <section className="mds-panel" style={{ ['--card-pastel' as string]: '#F9D5E5' }}>
         <div className="mds-row-between mds-wrap-gap">
           <div>
@@ -276,6 +347,7 @@ export function GrammarVizTab({
               className="mds-mini-btn"
               style={{ backgroundColor: '#FFF0C2' }}
               onClick={() => {
+                onStopPolyglotTraining();
                 setSelectedCapsule(null);
                 setFavSavedToast(null);
               }}
@@ -295,6 +367,7 @@ export function GrammarVizTab({
                 className={`mds-filter-chip ${active ? 'active' : ''}`}
                 style={active ? { backgroundColor: spec.pastelHex } : undefined}
                 onClick={() => {
+                  onStopPolyglotTraining();
                   onSelectBlock(spec.id);
                   setSelectedCapsule(null);
                 }}
@@ -304,6 +377,29 @@ export function GrammarVizTab({
             );
           })}
         </div>
+
+        {/* Polyglot 3-in-1 Automatic Internalization Bar */}
+        <PolyglotTrainingBar
+          selectedBlockId={selectedBlockId}
+          blindMode={blindMode}
+          revealedCount={revealedTokenIds.size}
+          totalChunks={targetChunks.length}
+          echoSilenceMs={echoSilenceMs}
+          progress={trainingProgress}
+          onChangeBlindMode={(nextMode) => {
+            setBlindMode(nextMode);
+            setRevealedTokenIds(new Set());
+          }}
+          onResetBlindReveals={() => setRevealedTokenIds(new Set())}
+          onRevealAllBlind={() => setRevealedTokenIds(new Set(allTabTokens.map((t) => t.id)))}
+          onStartChunkShadowing={() => {
+            setSelectedCapsule(null);
+            onStartChunkShadowing(selectedBlockId, targetChunks);
+          }}
+          onStart3StepCycle={() => onStart3StepCycle(selectedBlockId)}
+          onStopTraining={onStopPolyglotTraining}
+          onCycleEchoSilence={onCycleEchoSilence}
+        />
 
         {/* Selected Capsule Favorite Action Bar */}
         {selectedCapsule && (
