@@ -2,7 +2,7 @@
 // Eliminates Row 2 POS literal leaks ("noun", "preposition", etc.) and restores 10x cross-tab highlights.
 
 export const STRICT_FORBIDDEN_ROW2_REGEX =
-  /^(concept|핵심어|의미\(핵심\)|동작\/상태|실词\(핵심\)|实词\(핵심\)|unknown|none|n\/a|-|—|\s*|noun|verb|adjective|adverb|preposition|conjunction|determiner|pronoun|interjection|particle|article|auxiliary|negation|ar|pl|sk|ru|fi|de|en|ko|zh|us|gb|ca|ma|dz|co|msa|sa|kn|la|it|fr|es|pt|kk|uz|bn)$/i;
+  /^(concept|핵심어|의미\(핵심\)|동작\/상태|실词\(핵심\)|实词\(핵심\)|명사\s*표현|名\/词成分|名词成分|语句成分|主语成分|expression|unknown|none|n\/a|-|—|\s*|noun|verb|adjective|adverb|preposition|conjunction|determiner|pronoun|interjection|particle|article|auxiliary|negation|ar|pl|sk|ru|fi|de|en|ko|zh|us|gb|ca|ma|dz|co|msa|sa|kn|la|it|fr|es|pt|kk|uz|bn)$/i;
 
 export type V102SemanticRole =
   | 'SUBJ'

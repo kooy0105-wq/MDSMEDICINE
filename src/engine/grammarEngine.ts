@@ -9,6 +9,14 @@ import {
   STRICT_FORBIDDEN_ROW2_REGEX,
   lookupV102BlockLexicon,
 } from '../engines/v102GrammarLexiconPatch';
+import {
+  classifyEnglishTokenHeuristic,
+  classifyKoreanTokenHeuristic,
+  classifyTargetBlockTokenDynamic,
+  pickAlignedEnglishPivotWord,
+  pickAlignedKoreanPivotWord,
+  sliceChineseHintsForKoreanTokens,
+} from '../engines/dynamicSentenceGrammarAnalyzer';
 
 export interface PosSpec {
   code: string;
@@ -821,54 +829,6 @@ const LEXICON: CrossBlockLexEntry[] = [
   },
 ];
 
-// Clean descriptive fallback (NEVER outputs forbidden placeholders like "concept", "핵심어", "의미(핵심)", "동작/상태", "-")
-function safeFallbackGloss(pos: PosSpec, tierId: 'TOP_EN' | 'MID_KO' | 'BOT_TARGET'): string {
-  if (tierId === 'MID_KO') {
-    switch (pos.code) {
-      case 'JOSA': return '格助词';
-      case 'EOMI': return '连接词尾';
-      case 'VERB': return '谓语动词';
-      case 'SUBJ': return '主语成分';
-      case 'OBJ': return '名词成分';
-      case 'ADJ': return '定语修饰';
-      case 'ADV': return '状语副词';
-      case 'PREP': return '方位介词';
-      case 'CONJ': return '连词';
-      case 'DET': return '限定词';
-      case 'AUX': return '助动词';
-      case 'NEG': return '否定词';
-      default: return '语句成分';
-    }
-  }
-  if (tierId === 'TOP_EN') {
-    switch (pos.code) {
-      case 'VERB': return '서술어';
-      case 'AUX': return '보조동사';
-      case 'PREP': return '위치/관계어';
-      case 'DET': return '관사/지시어';
-      case 'CONJ': return '접속 표현';
-      case 'ADJ': return '수식 형용사';
-      case 'ADV': return '부사 표현';
-      case 'PRON': return '인칭 대명사';
-      case 'NEG': return '부정 표현';
-      default: return '명사 표현';
-    }
-  }
-  switch (pos.code) {
-    case 'VERB': return 'action';
-    case 'AUX': return 'helper';
-    case 'PREP': return 'relation';
-    case 'DET': return 'marker';
-    case 'CONJ': return 'connector';
-    case 'ADJ': return 'modifier';
-    case 'ADV': return 'degree/time';
-    case 'PRON': return 'referent';
-    case 'NEG': return 'negator';
-    case 'FILLER': return 'exclamation';
-    default: return 'expression';
-  }
-}
-
 function normalizeToken(token: string): string {
   return token.replace(/^[\s.,!?;:()"'،؟।॥—–-]+|[\s.,!?;:()"'،؟।॥—–-]+$/g, '').toLowerCase();
 }
@@ -887,32 +847,10 @@ function matchCrossBlockConcept(cleanLower: string): CrossBlockLexEntry | null {
   return null;
 }
 
-function inferPos(token: string, tierId: 'TOP_EN' | 'MID_KO' | 'BOT_TARGET'): PosSpec {
-  if (/\d/.test(token)) return POS_CATEGORIES.NUM;
-  if (tierId === 'MID_KO') {
-    if (/(?:습니다|합니다|갑니다|웁니다|지만)$/.test(token)) return POS_CATEGORIES.VERB;
-    if (/(?:에서|에는|으로|로|처럼|에)$/.test(token)) return POS_CATEGORIES.JOSA;
-    if (/[이가은는]$/.test(token)) return POS_CATEGORIES.SUBJ;
-    if (/[을를]$/.test(token)) return POS_CATEGORIES.OBJ;
-    if (token.endsWith('한')) return POS_CATEGORIES.ADJ;
-    return POS_CATEGORIES.OBJ;
-  }
-  if (token.length <= 2) return POS_CATEGORIES.PREP;
-  if (/(?:ing|ed)$/.test(token)) return POS_CATEGORIES.VERB;
-  if (token.endsWith('ly')) return POS_CATEGORIES.ADV;
-  return POS_CATEGORIES.OBJ;
-}
-
-function inferKoreanChinese(word: string): string {
-  if (/(?:에서|에는|에)$/.test(word)) return '在(处所)';
-  if (/(?:으로|로)$/.test(word)) return '往/用';
-  if (word.endsWith('처럼')) return '像…一样';
-  if (/[와과]$/.test(word)) return '和';
-  if (word.endsWith('지만')) return '但是';
-  if (/(?:습니다|갑니다|웁니다)$/.test(word)) return '谓语动词';
-  if (/[을를]$/.test(word)) return '宾语';
-  if (/[이가은는]$/.test(word)) return '主语';
-  return '名词成分';
+interface TierPivotContext {
+  koreanText: string;
+  chineseSimplifiedText: string;
+  englishUsText: string;
 }
 
 function tokenizeTier(
@@ -920,11 +858,18 @@ function tokenizeTier(
   tierId: 'TOP_EN' | 'MID_KO' | 'BOT_TARGET',
   blockId: string,
   isRtl: boolean,
+  pivotCtx?: TierPivotContext,
 ): GrammarTokenCapsule[] {
   const words = text
     .trim()
     .split(/\s+/)
     .filter((w) => w.length > 0 && normalizeToken(w).length > 0);
+
+  const zhHints =
+    tierId === 'MID_KO' && pivotCtx?.chineseSimplifiedText
+      ? sliceChineseHintsForKoreanTokens(pivotCtx.chineseSimplifiedText, words.length)
+      : [];
+
   return words.map((rawWord, idx) => {
     const cleanLower = normalizeToken(rawWord);
 
@@ -961,27 +906,50 @@ function tokenizeTier(
     const inflected =
       tierId === 'BOT_TARGET' && !v102Hit ? analyzeInflectedFullWord(blockId, rawWord) : null;
 
-    const pos = tierHit?.pos ?? crossLex?.pos ?? inferPos(cleanLower, tierId);
+    // Priority 3: Dynamic morphological/POS & real pivot-aligned meaning analyzer (ZERO 명사/명사 표현/名/词成分/expression leaks!)
+    const dynamicAnalyzed =
+      tierId === 'MID_KO'
+        ? classifyKoreanTokenHeuristic(rawWord, idx, zhHints[idx])
+        : tierId === 'TOP_EN' || blockId === 'B13' || blockId === 'B14' || blockId === 'B15'
+          ? classifyEnglishTokenHeuristic(
+              rawWord,
+              idx,
+              pivotCtx?.koreanText
+                ? pickAlignedKoreanPivotWord(pivotCtx.koreanText, idx, words.length)
+                : undefined,
+            )
+          : classifyTargetBlockTokenDynamic(
+              blockId,
+              rawWord,
+              idx,
+              pivotCtx?.englishUsText
+                ? pickAlignedEnglishPivotWord(pivotCtx.englishUsText, idx, words.length)
+                : undefined,
+            );
+
+    const dynamicPos = POS_CATEGORIES[dynamicAnalyzed.row1RoleId] ?? POS_CATEGORIES.OBJ;
+    const pos = tierHit?.pos ?? crossLex?.pos ?? dynamicPos;
     // NEVER assign arbitrary positional CONCEPT_IDX_* keys!
-    const conceptKey = tierHit?.conceptKey ?? crossLex?.conceptKey ?? '';
+    const conceptKey =
+      tierHit?.conceptKey || crossLex?.conceptKey || dynamicAnalyzed.conceptKey || '';
 
     const row1Label = inflected
       ? inflected[0]
-      : (tierHit?.roleLabel ?? pos.labelKo);
+      : (tierHit?.roleLabel ?? (crossLex ? crossLex.pos.labelKo : dynamicAnalyzed.row1Label));
 
     let rawRow2 = '';
     if (v102Hit) {
       rawRow2 = v102Hit.gloss;
     } else if (tierId === 'TOP_EN') {
-      rawRow2 = tierHit?.gloss ?? crossLex?.koGloss ?? '';
+      rawRow2 = tierHit?.gloss ?? crossLex?.koGloss ?? dynamicAnalyzed.row2Gloss;
     } else if (tierId === 'MID_KO') {
-      rawRow2 = tierHit?.gloss ?? crossLex?.zhGloss ?? inferKoreanChinese(cleanLower);
+      rawRow2 = tierHit?.gloss ?? crossLex?.zhGloss ?? dynamicAnalyzed.row2Gloss;
     } else if (blockId === 'B25') {
-      rawRow2 = tierHit?.gloss ?? crossLex?.enPivot ?? '';
+      rawRow2 = tierHit?.gloss ?? crossLex?.enPivot ?? dynamicAnalyzed.row2Gloss;
     } else if (blockId === 'B13' || blockId === 'B14' || blockId === 'B15') {
-      rawRow2 = tierHit?.gloss ?? crossLex?.koGloss ?? '';
+      rawRow2 = tierHit?.gloss ?? crossLex?.koGloss ?? dynamicAnalyzed.row2Gloss;
     } else {
-      rawRow2 = inflected ? inflected[1] : (crossLex?.enPivot ?? '');
+      rawRow2 = inflected ? inflected[1] : (crossLex?.enPivot ?? dynamicAnalyzed.row2Gloss);
     }
 
     let safeRow3 = rawWord;
@@ -992,8 +960,10 @@ function tokenizeTier(
     }
     if (isRtl) safeRow3 = isolateRtlCapsule(safeRow3);
 
-    const leaked = isLeakedRow2Gloss(rawRow2, rawWord);
-    const finalRow2 = leaked ? safeFallbackGloss(pos, tierId) : rawRow2.trim();
+    // Zero-Leak Guard: if rawRow2 is empty or matches any forbidden placeholder literal, fall back to dynamicAnalyzed.row2Gloss
+    const trimmedRow2 = (rawRow2 || '').trim();
+    const isForbidden = !trimmedRow2 || FORBIDDEN_ROW2_PLACEHOLDERS.test(trimmedRow2);
+    const finalRow2 = isForbidden ? dynamicAnalyzed.row2Gloss : trimmedRow2;
 
     return {
       id: `${tierId}_${idx}_${rawWord}`,
@@ -1107,6 +1077,12 @@ export function buildThreeTierGrammarViz(
     ? ' · 굴절어 완전 단어(Full Word) 보존'
     : '';
 
+  const pivotCtx: TierPivotContext = {
+    koreanText: bundle.koreanText,
+    chineseSimplifiedText: bundle.chineseSimplifiedText,
+    englishUsText: bundle.englishUsText,
+  };
+
   return {
     selectedBlockId: spec.id,
     topEnglishTier: {
@@ -1114,7 +1090,7 @@ export function buildThreeTierGrammarViz(
       title: topTitle,
       subtitle: topSubtitle,
       cardPastelHex: '#D6ECFF',
-      tokens: tokenizeTier(topText, 'TOP_EN', topBlockId, false),
+      tokens: tokenizeTier(topText, 'TOP_EN', topBlockId, false, pivotCtx),
       isRtl: false,
     },
     middleKoreanTier: {
@@ -1122,7 +1098,7 @@ export function buildThreeTierGrammarViz(
       title: '한국어 문법 카드 · 간체중국어 매핑',
       subtitle: 'Row 1 한국어 성분 · Row 2 간체중국어 뜻 · Row 3 원문',
       cardPastelHex: '#FFE0EB',
-      tokens: tokenizeTier(bundle.koreanText, 'MID_KO', 'KO', false),
+      tokens: tokenizeTier(bundle.koreanText, 'MID_KO', 'KO', false, pivotCtx),
       isRtl: false,
     },
     chineseTtsBarText: bundle.chineseSimplifiedText,
@@ -1131,7 +1107,7 @@ export function buildThreeTierGrammarViz(
       title: `${spec.id} ${spec.nameKo} (${spec.nativeSubtitle})`,
       subtitle: `Row 1 대상 문법/격 · Row 2 영어 피벗 · Row 3 원문${inflectionNote}`,
       cardPastelHex: spec.pastelHex,
-      tokens: tokenizeTier(targetPacket.displayText, 'BOT_TARGET', spec.id, spec.isRtl),
+      tokens: tokenizeTier(targetPacket.displayText, 'BOT_TARGET', spec.id, spec.isRtl, pivotCtx),
       isRtl: spec.isRtl,
     },
   };

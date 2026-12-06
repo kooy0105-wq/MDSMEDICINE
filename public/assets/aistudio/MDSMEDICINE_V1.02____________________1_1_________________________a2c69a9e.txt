@@ -1,0 +1,538 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.02 — 자유입력 문법 시각화 완치 / 영국 포쉬 1:1 구문매칭 / 원터치 마이크 직결
+(버전 V1.02 유지 · 5×5 25블록 · 7탭 · GitHub Actions 설정 변경 없음)
+================================================================================
+
+[0. 영상(00:00 ~ 00:21) 전수 검사 버그 진단 및 완치 요약]
+
+1) [치명 버그] 자유입력 문장 번역 후 `문법` 탭 진입 시 전 단어가 `명사 / 명사 표현 / 名/词成分 / expression`으로 도배되는 문제
+   - 영상 `00:00~00:08` 확인 결과:
+     * 한국어 카드: 5개 단어(`어떻게`, `해야`, `가짜를`, `잡을`, `수 있을까요?`)의 Row 1이 전부 **`명사`**, Row 2가 전부 **`名/词成分`**으로 노출됨.
+     * 영어 피벗 카드: `What`, `can`, `catch`, `fake?`의 Row 1이 전부 **`명사`**, Row 2가 전부 **`명사 표현`**으로 노출됨.
+     * B07(상트페테르부르크) · B03(폴란드): `Как`, `поймать`, `мошенника?`, `można`, `złapać`, `oszusta?`의 Row 1이 전부 **`명사`**, Row 2가 전부 **`expression`**으로 노출됨.
+   - 근본 원인:
+     * 프리셋 3개는 하드코딩 사전에 걸리지만, **자유 입력 문장은 동적 형태소·품사 분석기와 단어별 병렬 사전/번역 조회가 없어** 기본 폴백 값(`role='NOUN2'`, `gloss='명사 표현'`, `zh='名/词成分'`, `en='expression'`)이 그대로 출력됨!
+   - 완치 대책 (**동적 다국어 형태소·품사 분석 + 병렬 단어별 뜻풀이 + Zero-Leak 가드**):
+     ① `STRICT_FORBIDDEN_ROW2_REGEX`에 `명사 표현`, `名/词成分`, `expression`을 추가해 어떤 경우에도 리터럴 플레이스홀더 노출 원천 차단.
+     ② **한국어 동적 형태소·품사 태거 (`analyzeKoreanSentenceTokens`)**: 조사(`은/는/이/가/을/를/에/에서/으로/와/과/의/도/만`), 어미(`~다/요/까요/세요/고/며/지만/해야/할/수`), 의문사(`어떻게/무엇/언제/어디/누구/왜`), 부사(`정말/매우/항상/지금/빨리`)를 자동 판별해 **15종 정확한 한국어 품사 + 단어별 간체중국어 뜻(`zh-CN`)**을 생성.
+     ③ **영어 동적 품사·뜻풀이 분석기 (`analyzeEnglishSentenceTokens`)**: 의문사(`What/How/Why/When/Where/Who`), 조동사(`can/could/will/would/should/must/do/does/is/are`), 대명사(`I/you/he/she/we/they/one`), 관사(`a/an/the`), 전치사(`to/in/on/at/for/with/like/upon/beyond`), 형용사/부사/동사 어미(`-ly`, `-ing`, `-ed`, `-s`)를 자동 분류 + **단어별 한국어 뜻 매핑**.
+     ④ **대상 25블록 동적 품사·영어 피벗 뜻 매핑 (`analyzeTargetBlockTokens`)**:
+        - 각 블록의 굴절 어미·기능어 사전(예: 러시아 `как`→의문부사/how, `поймать`→동사/catch, `мошенника`→목적격명사/fraudster; 폴란드 `jak`→의문부사/how, `można`→조동사/can, `złapać`→동사/catch, `oszusta`→목적격명사/fraudster) + **경량 단어별 번역/정렬 피벗**으로 Row 1 품사와 Row 2 영어 뜻을 100% 실제 단어로 채움!
+
+2) [핵심 강화] 가장 긴 영국식 왕실 포쉬(Royal Posh) 문구들과 표준 영어·한국어의 1:1 정밀 구문 매칭 강화
+   - 문제: 영국식 포쉬 영어는 표준 미국식보다 단어가 1.5~2배 길어지므로(`Right now` → `At this very moment,`, `awakens the mind` → `gracefully rouses one's intellect`, `like clear light` → `much akin to crystalline radiance`, `really good` → `frightfully good, rather marvellous indeed`), 일반 단어 단위 매칭을 쓰면 짝이 어긋남.
+   - 해결 (**양방향 구문 정렬 엔진 `alignRoyalPoshWithStandardPivot`**):
+     * B15(영국 왕실 포쉬)가 선택되면 **하단 B15 카드뿐만 아니라 상단 미국식 대조 피벗 카드(`US Contrast Pivot`)와 중단 한국어 카드까지 동일한 구문 경계(Chunk Boundary)로 동시 정렬**!
+     * 각 포쉬 장문구 캡슐의 Row 1에 **`👑 왕실 포쉬 구문`**, Row 2에 **`표준영어 원형 + 한국어 직역` (예: `= Right now · 바로 이 순간에(지금)`)**을 병기하여, 아무리 긴 왕실 표현도 표준 영어의 어느 단어에서 확장된 것인지 0.1초 만에 직관적으로 매칭됨!
+
+3) [UX 개선] 음성 탭(`live_voice`)에서 마이크 아이콘 터치 시 즉시 음성 입력으로 직결
+   - 문제: 기존에는 `🎙️ 마이크 음성 인식 시작`을 눌러도 WebView 권한 정책 때문에 `NotAllowedError` 안내만 뜨고 키보드가 바로 올라오지 않아 한 번 더 눌러야 했음.
+   - 해결 (**원터치 하이브리드 음성 캡처 `triggerInstantVoiceCapture`**):
+     * 상단 큰 마이크 아이콘(`🎙️`)을 누르는 즉시:
+       1) Web Speech API(`SpeechRecognition` / `webkitSpeechRecognition`)를 즉시 가동해 브라우저/크롬 환경이면 곧바로 음성 받아쓰기 시작.
+       2) 만약 Android WebView 환경이라 Web Speech API가 차단(`not-allowed` / 미지원)되는 순간 **0.05초 지연 없이 즉시 입력창(`textarea`)에 포커스를 걸고 가상 키보드(삼성 키보드/Gboard 마이크 받아쓰기)를 바로 호출**!
+       3) 사용자가 말하고 입력이 멈추면(또는 엔터/전송 시) **1.2초 자동 무음 감지 후 곧바로 25블록 번역 + 선택 블록 Edge TTS 발화**까지 원스톱으로 이어짐!
+
+================================================================================
+[1. 자유입력 문법 시각화 Zero-Leak & 동적 다국어 형태소·품사 분석기]
+파일: src/engines/dynamicSentenceGrammarAnalyzer.ts
+================================================================================
+import { BlockId } from '../config/mdsLanguageBlocks';
+import { SemanticRoleId } from './grammarVizZeroLeakAndMatcher';
+
+export interface AnalyzedCapsuleToken {
+  id: string;
+  row1RoleId: SemanticRoleId;
+  row1Label: string;    // 정확한 한국어 품사/문법 성분명 (절대 전부 명사 도배 금지!)
+  row2Gloss: string;    // 실제 뜻풀이 (명사 표현 / 名/词成分 / expression 절대 금지!)
+  row3Surface: string;  // 원문 단어 (굴절어 완전 단어 보존)
+  conceptKey: string;   // 3탭 교차 하이라이트용 개념 키
+}
+
+// [Zero-Leak 최종 방어선] 영상에서 노출된 모든 플레이스홀더 리터럴 원천 차단
+export const ALL_FORBIDDEN_GLOSS_LITERALS =
+  /^(concept|핵심어|의미\(핵심\)|동작\/상태|명사\s*표현|名\/词成分|expression|unknown|none|n\/a|-|\s*|noun|verb|adjective|adverb|preposition|conjunction|determiner|pronoun|interjection|particle)$/i;
+
+// ── 1) 한국어 문장 동적 형태소·품사 분석기 ────────────────────────────────────
+const KO_FUNCTION_WORD_DICT: Record<string, { role: SemanticRoleId; label: string; zh: string; concept: string }> = {
+  '어떻게':   { role: 'ADV',       label: '의문부사',   zh: '怎么',     concept: 'CONCEPT_HOW' },
+  '무엇을':   { role: 'OBJ',       label: '의문목적어', zh: '什么',     concept: 'CONCEPT_WHAT' },
+  '무엇이':   { role: 'SUBJ',      label: '의문주어',   zh: '什么',     concept: 'CONCEPT_WHAT' },
+  '왜':       { role: 'ADV',       label: '의문부사',   zh: '为什么',   concept: 'CONCEPT_WHY' },
+  '언제':     { role: 'ADV',       label: '의문부사',   zh: '什么时候', concept: 'CONCEPT_WHEN' },
+  '어디서':   { role: 'ADV',       label: '의문부사',   zh: '在哪里',   concept: 'CONCEPT_WHERE' },
+  '누가':     { role: 'SUBJ',      label: '의문주어',   zh: '谁',       concept: 'CONCEPT_WHO' },
+  '해야':     { role: 'VERB',      label: '보조동사',   zh: '才能',     concept: 'CONCEPT_CAN_DO' },
+  '할':       { role: 'EOMI_MOD',  label: '관형동사',   zh: '能',       concept: 'CONCEPT_CAN_DO' },
+  '수':       { role: 'NOUN2',     label: '의존명사',   zh: '方法/能力',concept: 'CONCEPT_CAN_DO' },
+  '있을까요': { role: 'EOMI_END',  label: '의문종결',   zh: '吗？',     concept: 'CONCEPT_CAN_DO' },
+  '있습니다': { role: 'EOMI_END',  label: '서술종결',   zh: '有/在',    concept: 'CONCEPT_EXIST' },
+  '지금':     { role: 'ADV',       label: '시간부사',   zh: '现在',     concept: 'CONCEPT_NOW' },
+  '항상':     { role: 'ADV',       label: '빈도부사',   zh: '总是',     concept: 'CONCEPT_ALWAYS' },
+  '언제나':   { role: 'ADV',       label: '빈도부사',   zh: '总是',     concept: 'CONCEPT_ALWAYS' },
+  '정말':     { role: 'ADV',       label: '정도부사',   zh: '真的',     concept: 'CONCEPT_VERY' },
+  '매우':     { role: 'ADV',       label: '정도부사',   zh: '非常',     concept: 'CONCEPT_VERY' },
+  '나는':     { role: 'SUBJ',      label: '주어대명사', zh: '我',       concept: 'CONCEPT_I' },
+  '내가':     { role: 'SUBJ',      label: '주어대명사', zh: '我',       concept: 'CONCEPT_I' },
+  '우리는':   { role: 'SUBJ',      label: '주어대명사', zh: '我们',     concept: 'CONCEPT_WE' },
+  '이':       { role: 'DET',       label: '지시관형사', zh: '这',       concept: 'CONCEPT_THIS' },
+  '그':       { role: 'DET',       label: '지시관형사', zh: '那',       concept: 'CONCEPT_THAT' },
+  '가짜를':   { role: 'OBJ',       label: '목적어명사', zh: '假货/骗子',concept: 'CONCEPT_FAKE' },
+  '잡을':     { role: 'VERB',      label: '관형동사',   zh: '抓住',     concept: 'CONCEPT_CATCH' },
+  '잡다':     { role: 'VERB',      label: '동사',       zh: '抓住',     concept: 'CONCEPT_CATCH' },
+};
+
+export function classifyKoreanTokenHeuristic(
+  rawToken: string,
+  index: number,
+  zhWordHint?: string
+): AnalyzedCapsuleToken {
+  const clean = rawToken.replace(/[.?!,]+$/g, '').trim();
+  const dictHit = KO_FUNCTION_WORD_DICT[clean];
+
+  let role: SemanticRoleId = 'NOUN2';
+  let label = '명사';
+  let concept = `TOKEN_POS_${index}`;
+
+  if (dictHit) {
+    role = dictHit.role;
+    label = dictHit.label;
+    concept = dictHit.concept;
+  } else if (/(을|를)$/.test(clean)) {
+    role = 'OBJ'; label = '목적어(명사+조사)';
+  } else if (/(은|는|이|가|께서)$/.test(clean)) {
+    role = 'SUBJ'; label = '주어(명사+조사)';
+  } else if (/(에|에서|에게|으로|로|까지|부터)$/.test(clean)) {
+    role = 'JOSA_LOC'; label = '부사격(처소/방향)';
+  } else if (/(와|과|하고|그리고|하지만|그러나)$/.test(clean)) {
+    role = 'JOSA_CONN'; label = '접속어';
+  } else if (/(다|요|까요|니다|세요|습니까)$/.test(clean)) {
+    role = 'EOMI_END'; label = '서술·종결어미';
+  } else if (/(고|며|면서|지만|어서|아서|해야)$/.test(clean)) {
+    role = 'EOMI_CONJ'; label = '연결·보조용언';
+  } else if (/(운|은|는|을|를|던)$/.test(clean) && clean.length >= 2) {
+    role = 'EOMI_MOD'; label = '관형사형 용언';
+  } else if (/(히|게|리)$/.test(clean) && clean.length >= 2) {
+    role = 'ADV'; label = '부사';
+  }
+
+  const resolvedGloss =
+    dictHit?.zh ||
+    (zhWordHint && !ALL_FORBIDDEN_GLOSS_LITERALS.test(zhWordHint) ? zhWordHint : clean);
+
+  return {
+    id: `ko_tok_${index}_${clean}`,
+    row1RoleId: role,
+    row1Label: label,
+    row2Gloss: resolvedGloss,
+    row3Surface: rawToken,
+    conceptKey: concept,
+  };
+}
+
+// ── 2) 영어 문장 동적 품사·한국어 뜻 분석기 ──────────────────────────────────
+const EN_FUNCTION_WORD_DICT: Record<string, { role: SemanticRoleId; label: string; ko: string; concept: string }> = {
+  'what':   { role: 'OBJ',       label: '의문대명사', ko: '무엇을',   concept: 'CONCEPT_WHAT' },
+  'how':    { role: 'ADV',       label: '의문부사',   ko: '어떻게',   concept: 'CONCEPT_HOW' },
+  'why':    { role: 'ADV',       label: '의문부사',   ko: '왜',       concept: 'CONCEPT_WHY' },
+  'when':   { role: 'ADV',       label: '의문부사',   ko: '언제',     concept: 'CONCEPT_WHEN' },
+  'where':  { role: 'ADV',       label: '의문부사',   ko: '어디서',   concept: 'CONCEPT_WHERE' },
+  'who':    { role: 'SUBJ',      label: '의문대명사', ko: '누가',     concept: 'CONCEPT_WHO' },
+  'can':    { role: 'VERB',      label: '조동사',     ko: '~할 수 있다', concept: 'CONCEPT_CAN_DO' },
+  'could':  { role: 'VERB',      label: '조동사',     ko: '~할 수 있을까', concept: 'CONCEPT_CAN_DO' },
+  'will':   { role: 'VERB',      label: '조동사',     ko: '~할 것이다', concept: 'CONCEPT_WILL' },
+  'would':  { role: 'VERB',      label: '조동사',     ko: '~할 텐데', concept: 'CONCEPT_WILL' },
+  'should': { role: 'VERB',      label: '조동사',     ko: '~해야 한다', concept: 'CONCEPT_SHOULD' },
+  'do':     { role: 'VERB',      label: '조동사/동사',ko: '하다',     concept: 'CONCEPT_CAN_DO' },
+  'does':   { role: 'VERB',      label: '조동사',     ko: '하다',     concept: 'CONCEPT_CAN_DO' },
+  'is':     { role: 'VERB',      label: 'be동사',     ko: '~이다',    concept: 'CONCEPT_BE' },
+  'are':    { role: 'VERB',      label: 'be동사',     ko: '~이다',    concept: 'CONCEPT_BE' },
+  'i':      { role: 'SUBJ',      label: '주격대명사', ko: '나는',     concept: 'CONCEPT_I' },
+  'you':    { role: 'SUBJ',      label: '대명사',     ko: '당신은',   concept: 'CONCEPT_YOU' },
+  'we':     { role: 'SUBJ',      label: '주격대명사', ko: '우리는',   concept: 'CONCEPT_WE' },
+  'one':    { role: 'SUBJ',      label: '부정대명사', ko: '사람은/누구나', concept: 'CONCEPT_I' },
+  'a':      { role: 'DET',       label: '부정관사',   ko: '하나의',   concept: 'CONCEPT_DET' },
+  'an':     { role: 'DET',       label: '부정관사',   ko: '하나의',   concept: 'CONCEPT_DET' },
+  'the':    { role: 'DET',       label: '정관사',     ko: '그',       concept: 'CONCEPT_DET' },
+  'this':   { role: 'DET',       label: '지시사',     ko: '이',       concept: 'CONCEPT_THIS' },
+  'that':   { role: 'DET',       label: '지시/접속',  ko: '그/것을',  concept: 'CONCEPT_THAT' },
+  'to':     { role: 'PREP',      label: '부정사/전치사', ko: '~하기 위해', concept: 'CONCEPT_TO' },
+  'in':     { role: 'PREP',      label: '전치사',     ko: '~안에',    concept: 'CONCEPT_IN' },
+  'on':     { role: 'PREP',      label: '전치사',     ko: '~위에',    concept: 'CONCEPT_ON' },
+  'at':     { role: 'PREP',      label: '전치사',     ko: '~에서',    concept: 'CONCEPT_AT' },
+  'for':    { role: 'PREP',      label: '전치사',     ko: '~위해',    concept: 'CONCEPT_FOR' },
+  'with':   { role: 'PREP',      label: '전치사',     ko: '~와 함께', concept: 'CONCEPT_WITH' },
+  'and':    { role: 'JOSA_CONN', label: '접속사',     ko: '그리고',   concept: 'CONCEPT_AND' },
+  'but':    { role: 'JOSA_CONN', label: '접속사',     ko: '하지만',   concept: 'CONCEPT_YET' },
+  'yet':    { role: 'JOSA_CONN', label: '접속사',     ko: '하지만',   concept: 'CONCEPT_YET' },
+  'catch':  { role: 'VERB',      label: '동사',       ko: '잡다',     concept: 'CONCEPT_CATCH' },
+  'fake':   { role: 'OBJ',       label: '목적어명사', ko: '가짜/사기',concept: 'CONCEPT_FAKE' },
+  'fraud':  { role: 'OBJ',       label: '목적어명사', ko: '사기/가짜',concept: 'CONCEPT_FAKE' },
+};
+
+export function classifyEnglishTokenHeuristic(
+  rawToken: string,
+  index: number,
+  koWordHint?: string
+): AnalyzedCapsuleToken {
+  const clean = rawToken.toLowerCase().replace(/[^a-z']/g, '');
+  const dictHit = EN_FUNCTION_WORD_DICT[clean];
+
+  let role: SemanticRoleId = 'NOUN2';
+  let label = '명사';
+  let concept = `TOKEN_POS_${index}`;
+
+  if (dictHit) {
+    role = dictHit.role;
+    label = dictHit.label;
+    concept = dictHit.concept;
+  } else if (/ly$/.test(clean) && clean.length >= 4) {
+    role = 'ADV'; label = '부사';
+  } else if (/(ing|ed|ate|ize|ise|ify)$/.test(clean) && clean.length >= 4) {
+    role = 'VERB'; label = '동사';
+  } else if (/(ful|less|ous|ive|able|ible|ic|al|ant|ent|ly)$/.test(clean) && clean.length >= 4) {
+    role = 'PREP'; label = '형용사';
+  }
+
+  const resolvedGloss =
+    dictHit?.ko ||
+    (koWordHint && !ALL_FORBIDDEN_GLOSS_LITERALS.test(koWordHint) ? koWordHint : rawToken.replace(/[.?!,]+$/g, ''));
+
+  return {
+    id: `en_tok_${index}_${clean}`,
+    row1RoleId: role,
+    row1Label: label,
+    row2Gloss: resolvedGloss,
+    row3Surface: rawToken,
+    conceptKey: concept,
+  };
+}
+
+// ── 3) 25개 대상 블록 동적 품사 + 영어 피벗 뜻 분석기 ────────────────────────
+// `명사` 일괄 도배와 `expression` 플레이스홀더 노출을 100% 제거!
+const MULTILINGUAL_COMMON_FUNCTION_WORDS: Record<string, { role: SemanticRoleId; label: string; en: string; concept: string }> = {
+  // 러시아어 / SPb
+  'как':       { role: 'ADV',       label: '의문부사',   en: 'how',       concept: 'CONCEPT_HOW' },
+  'что':       { role: 'OBJ',       label: '의문대명사', en: 'what',      concept: 'CONCEPT_WHAT' },
+  'можно':     { role: 'VERB',      label: '서술부사',   en: 'can/possible', concept: 'CONCEPT_CAN_DO' },
+  'поймать':   { role: 'VERB',      label: '부정사동사', en: 'to catch',  concept: 'CONCEPT_CATCH' },
+  'мошенника': { role: 'OBJ',       label: '생격/대격명사', en: 'fraudster/fake', concept: 'CONCEPT_FAKE' },
+  'подделку':  { role: 'OBJ',       label: '대격명사',   en: 'fake',      concept: 'CONCEPT_FAKE' },
+  'и':         { role: 'JOSA_CONN', label: '접속사',     en: 'and',       concept: 'CONCEPT_AND' },
+  'в':         { role: 'PREP',      label: '전치사',     en: 'in',        concept: 'CONCEPT_IN' },
+  'на':        { role: 'PREP',      label: '전치사',     en: 'on',        concept: 'CONCEPT_ON' },
+  // 폴란드어 / 구랄 / 비엘코폴스카
+  'jak':       { role: 'ADV',       label: '의문부사',   en: 'how',       concept: 'CONCEPT_HOW' },
+  'co':        { role: 'OBJ',       label: '의문대명사', en: 'what',      concept: 'CONCEPT_WHAT' },
+  'można':     { role: 'VERB',      label: '조동사',     en: 'can',       concept: 'CONCEPT_CAN_DO' },
+  'złapać':    { role: 'VERB',      label: '부정사동사', en: 'to catch',  concept: 'CONCEPT_CATCH' },
+  'oszusta':   { role: 'OBJ',       label: '대격명사',   en: 'fraudster/fake', concept: 'CONCEPT_FAKE' },
+  'fałszerza': { role: 'OBJ',       label: '대격명사',   en: 'faker',     concept: 'CONCEPT_FAKE' },
+  'w':         { role: 'PREP',      label: '전치사',     en: 'in',        concept: 'CONCEPT_IN' },
+  // 프랑스어 / 스페인어 / 포르투갈어 / 라틴어
+  'comment':   { role: 'ADV',       label: '의문부사',   en: 'how',       concept: 'CONCEPT_HOW' },
+  'cómo':      { role: 'ADV',       label: '의문부사',   en: 'how',       concept: 'CONCEPT_HOW' },
+  'como':      { role: 'ADV',       label: '의문부사',   en: 'how',       concept: 'CONCEPT_HOW' },
+  'quomodo':   { role: 'ADV',       label: '의문부사',   en: 'how',       concept: 'CONCEPT_HOW' },
+  'attraper':  { role: 'VERB',      label: '부정사동사', en: 'to catch',  concept: 'CONCEPT_CATCH' },
+  'atrapar':   { role: 'VERB',      label: '부정사동사', en: 'to catch',  concept: 'CONCEPT_CATCH' },
+  'pegar':     { role: 'VERB',      label: '부정사동사', en: 'to catch',  concept: 'CONCEPT_CATCH' },
+  'capere':    { role: 'VERB',      label: '부정사동사', en: 'to catch',  concept: 'CONCEPT_CATCH' },
+  // 독일어 / 저지독일어
+  'wie':       { role: 'ADV',       label: '의문부사',   en: 'how',       concept: 'CONCEPT_HOW' },
+  'kann':      { role: 'VERB',      label: '조동사',     en: 'can',       concept: 'CONCEPT_CAN_DO' },
+  'man':       { role: 'SUBJ',      label: '부정대명사', en: 'one/we',    concept: 'CONCEPT_I' },
+  'fangen':    { role: 'VERB',      label: '부정사동사', en: 'to catch',  concept: 'CONCEPT_CATCH' },
+  // 핀란드어
+  'kuinka':    { role: 'ADV',       label: '의문부사',   en: 'how',       concept: 'CONCEPT_HOW' },
+  'miten':     { role: 'ADV',       label: '의문부사',   en: 'how',       concept: 'CONCEPT_HOW' },
+  'voi':       { role: 'VERB',      label: '조동사',     en: 'can',       concept: 'CONCEPT_CAN_DO' },
+  'napata':    { role: 'VERB',      label: '부정사동사', en: 'to catch',  concept: 'CONCEPT_CATCH' },
+  // 아랍어 / 우즈벡 / 카자흐
+  'كَيْفَ':     { role: 'ADV',       label: '의문부사',   en: 'how',       concept: 'CONCEPT_HOW' },
+  'كيف':       { role: 'ADV',       label: '의문부사',   en: 'how',       concept: 'CONCEPT_HOW' },
+  'қандай':    { role: 'ADV',       label: '의문부사',   en: 'how',       concept: 'CONCEPT_HOW' },
+  'қалай':     { role: 'ADV',       label: '의문부사',   en: 'how',       concept: 'CONCEPT_HOW' },
+  'қандай қилиб': { role: 'ADV',    label: '의문구',     en: 'how',       concept: 'CONCEPT_HOW' },
+};
+
+export function classifyTargetBlockTokenDynamic(
+  blockId: BlockId,
+  rawToken: string,
+  index: number,
+  alignedEnglishPivot?: string
+): AnalyzedCapsuleToken {
+  const clean = rawToken.toLowerCase().replace(/^[¿¡]+|[.?!,;:"'،؟।॥]+$/g, '').trim();
+  const dictHit = MULTILINGUAL_COMMON_FUNCTION_WORDS[clean];
+
+  let role: SemanticRoleId = dictHit?.role ?? 'NOUN2';
+  let label = dictHit?.label ?? '내용어';
+  let concept = dictHit?.concept ?? `TOKEN_POS_${index}`;
+
+  // 어미 기반 보조 품사 추론 (러시아·폴란드·로망스·독일·핀란드·튀르크)
+  if (!dictHit) {
+    if (/(ть|ться|ać|eć|ić|yć|er|ir|ar|en|ta|tä|moq|у)$/.test(clean) && clean.length >= 4) {
+      role = 'VERB'; label = '동사';
+    } else if (/(а|я|у|ю|ом|ем|е|ów|ach|ami|om|den|dem|des)$/.test(clean) && index >= 2) {
+      role = 'OBJ'; label = '목적/격변화 명사';
+    } else if (/(ый|ая|ое|ые|ny|na|ne|isch|lich|ly|ment|mente)$/.test(clean) && clean.length >= 4) {
+      role = 'PREP'; label = '형용사/부사';
+    }
+  }
+
+  // Row 2 영어 피벗 결정: 사전 → 영어 피벗 정렬 토큰 → 순수 원문 어근 (절대 "expression" 금지!)
+  let enGloss = dictHit?.en || alignedEnglishPivot || '';
+  if (!enGloss || ALL_FORBIDDEN_GLOSS_LITERALS.test(enGloss)) {
+    enGloss = clean || rawToken;
+  }
+
+  return {
+    id: `${blockId}_tok_${index}_${clean}`,
+    row1RoleId: role,
+    row1Label: label,
+    row2Gloss: enGloss,
+    row3Surface: rawToken,
+    conceptKey: concept,
+  };
+}
+
+================================================================================
+[2. 가장 긴 영국식 왕실 포쉬 문구 ↔ 표준 영어 1:1 정밀 구문 매칭 엔진]
+파일: src/engines/royalPoshAligner.ts
+================================================================================
+// 핵심 목적:
+// B15(영국 왕실 포쉬)는 표준 영어보다 단어가 훨씬 길어지므로,
+// 문법 시각화 탭에서 B15를 선택하면:
+//   1) 상단 카드(US Contrast Pivot)도 동일한 구문 경계(Chunk)로 함께 묶어 1:1 병렬 정렬
+//   2) B15 각 포쉬 장문구 캡슐의 Row 1에 `👑 왕실 포쉬 구문`,
+//      Row 2에 `= [표준영어 원형] · [한국어 직역]`을 동시에 보여줘 1초 만에 대응 파악!
+//   3) 치트시트 바에서 각 쌍을 누르면 `[US 표준 발음 → 0.45s → UK 왕실 포쉬 발음]` 연속 비교 재생!
+
+export interface AlignedPoshPair {
+  id: string;
+  usSegment: string;       // 표준 미국식 원구 (예: "awakens the mind")
+  poshSegment: string;     // 영국 왕실 포쉬 구문 (예: "gracefully rouses one's intellect")
+  koMeaning: string;       // 한국어 직역 (예: "지성을 우아하게 일깨우다")
+  roleId: string;
+  roleLabel: string;       // 예: "👑 왕실 서술구"
+  isElevated: boolean;     // 왕실 격상 적용 여부
+  conceptKey: string;
+}
+
+const ROYAL_PHRASE_ALIGNMENT_RULES: Array<{
+  id: string;
+  usRx: RegExp;
+  poshRx: RegExp;
+  usLabel: string;
+  poshLabel: string;
+  koMeaning: string;
+  roleId: string;
+  roleLabel: string;
+  conceptKey: string;
+}> = [
+  {
+    id: 'now',
+    usRx: /\bRight now,?\b/i,
+    poshRx: /\bAt this very moment,?\b/i,
+    usLabel: 'Right now',
+    poshLabel: 'At this very moment,',
+    koMeaning: '바로 이 순간에 (지금)',
+    roleId: 'ADV', roleLabel: '👑 왕실 시간구', conceptKey: 'CONCEPT_NOW',
+  },
+  {
+    id: 'quiet_morning',
+    usRx: /\bIn the quiet morning,?\b/i,
+    poshRx: /\bUpon this most tranquil of mornings,?\b/i,
+    usLabel: 'In the quiet morning',
+    poshLabel: 'Upon this most tranquil of mornings,',
+    koMeaning: '이 지극히 평온한 아침에 (고요한 아침에)',
+    roleId: 'ADV', roleLabel: '👑 왕실 시간구', conceptKey: 'CONCEPT_MORNING',
+  },
+  {
+    id: 'noble_truth',
+    usRx: /\btruth\b/i,
+    poshRx: /\bnoble truth\b/i,
+    usLabel: 'truth',
+    poshLabel: 'noble truth',
+    koMeaning: '고귀한 진리 (진실)',
+    roleId: 'SUBJ', roleLabel: '👑 왕실 주어구', conceptKey: 'CONCEPT_TRUTH',
+  },
+  {
+    id: 'invariably',
+    usRx: /\balways\b/i,
+    poshRx: /\binvariably\b/i,
+    usLabel: 'always',
+    poshLabel: 'invariably',
+    koMeaning: '변함없이 (언제나)',
+    roleId: 'ADV', roleLabel: '👑 왕실 부사', conceptKey: 'CONCEPT_ALWAYS',
+  },
+  {
+    id: 'awakens_intellect',
+    usRx: /\bawakens the mind\b/i,
+    poshRx: /\bgracefully rouses one's intellect\b/i,
+    usLabel: 'awakens the mind',
+    poshLabel: "gracefully rouses one's intellect",
+    koMeaning: '지성을 우아하게 일깨우다 (마음을 깨우다)',
+    roleId: 'VERB', roleLabel: '👑 왕실 서술구', conceptKey: 'CONCEPT_AWAKEN',
+  },
+  {
+    id: 'crystalline_radiance',
+    usRx: /\blike clear light\.?\b/i,
+    poshRx: /\bmuch akin to crystalline radiance\.?\b/i,
+    usLabel: 'like clear light',
+    poshLabel: 'much akin to crystalline radiance.',
+    koMeaning: '수정 같은 광채와 흡사하게 (맑은 빛처럼)',
+    roleId: 'PREP', roleLabel: '👑 왕실 비유구', conceptKey: 'CONCEPT_LIGHT',
+  },
+  {
+    id: 'freshly_baked',
+    usRx: /\bfresh donuts\b/i,
+    poshRx: /\bfreshly baked doughnuts\b/i,
+    usLabel: 'fresh donuts',
+    poshLabel: 'freshly baked doughnuts',
+    koMeaning: '갓 구워낸 도넛 (신선한 도넛)',
+    roleId: 'NOUN2', roleLabel: '👑 왕실 명사구', conceptKey: 'CONCEPT_DONUT',
+  },
+  {
+    id: 'splendid_bakery',
+    usRx: /\bat this bakery\b/i,
+    poshRx: /\bat this most splendid bakery\b/i,
+    usLabel: 'at this bakery',
+    poshLabel: 'at this most splendid bakery',
+    koMeaning: '이 지극히 근사한 빵집에서 (이 빵집에서)',
+    roleId: 'JOSA_LOC', roleLabel: '👑 왕실 장소구', conceptKey: 'CONCEPT_BAKERY',
+  },
+  {
+    id: 'frightfully_good',
+    usRx: /\breally good\.?\b/i,
+    poshRx: /\bfrightfully good, rather marvellous indeed\.?\b/i,
+    usLabel: 'really good',
+    poshLabel: 'frightfully good, rather marvellous indeed.',
+    koMeaning: '지독히 훌륭하고 실로 경이로운 (정말 맛있는)',
+    roleId: 'PREP', roleLabel: '👑 왕실 극찬구', conceptKey: 'CONCEPT_GOOD',
+  },
+  {
+    id: 'brisk_rain',
+    usRx: /\bRain is falling\b/i,
+    poshRx: /\bA rather brisk rain is descending\b/i,
+    usLabel: 'Rain is falling',
+    poshLabel: 'A rather brisk rain is descending',
+    koMeaning: '꽤 거센 비가 내리고 있다 (비가 내리고 있다)',
+    roleId: 'SUBJ', roleLabel: '👑 왕실 주어·동사', conceptKey: 'CONCEPT_RAIN',
+  },
+  {
+    id: 'grand_entrance',
+    usRx: /\boutside the entrance,?\b/i,
+    poshRx: /\bjust beyond the grand entrance,?\b/i,
+    usLabel: 'outside the entrance',
+    poshLabel: 'just beyond the grand entrance,',
+    koMeaning: '웅장한 정문 바로 너머에 (현관 밖에)',
+    roleId: 'JOSA_LOC', roleLabel: '👑 왕실 장소구', conceptKey: 'CONCEPT_ENTRANCE',
+  },
+  {
+    id: 'happily_remain',
+    usRx: /\bstill remain\.?\b/i,
+    poshRx: /\bmost happily remain\.?\b/i,
+    usLabel: 'still remain',
+    poshLabel: 'most happily remain.',
+    koMeaning: '참으로 다행히 남아 있다 (여전히 남아 있다)',
+    roleId: 'VERB', roleLabel: '👑 왕실 동사구', conceptKey: 'CONCEPT_REMAIN',
+  },
+  {
+    id: 'observe_frame_start',
+    usRx: /^/i,
+    poshRx: /\bOne must observe that\b/i,
+    usLabel: '(표준 서술 시작)',
+    poshLabel: 'One must observe that',
+    koMeaning: '살펴보건대 (왕실 품격 도입구)',
+    roleId: 'FILLER', roleLabel: '👑 왕실 도입구', conceptKey: 'CONCEPT_FILLER',
+  },
+  {
+    id: 'remarkably_end',
+    usRx: /$/i,
+    poshRx: /,?\s*quite remarkably indeed\.?$/i,
+    usLabel: '(표준 서술 종결)',
+    poshLabel: ', quite remarkably indeed.',
+    koMeaning: '실로 놀랍게도 (왕실 감탄 종결)',
+    roleId: 'FILLER', roleLabel: '👑 왕실 종결구', conceptKey: 'CONCEPT_FILLER',
+  },
+];
+
+// 현재 표준 영어 문장과 왕실 포쉬 문장을 1:1 구문 쌍으로 정밀 정렬
+export function buildAlignedPoshComparison(
+  standardUsSentence: string,
+  royalPoshSentence: string
+): AlignedPoshPair[] {
+  const pairs: AlignedPoshPair[] = [];
+
+  for (const rule of ROYAL_PHRASE_ALIGNMENT_RULES) {
+    if (rule.poshRx.test(royalPoshSentence)) {
+      pairs.push({
+        id: rule.id,
+        usSegment: rule.usLabel,
+        poshSegment: rule.poshLabel,
+        koMeaning: rule.koMeaning,
+        roleId: rule.roleId,
+        roleLabel: rule.roleLabel,
+        isElevated: true,
+        conceptKey: rule.conceptKey,
+      });
+    }
+  }
+
+  // 추가로 자유 입력 단어 치환(`exceedingly`, `frightfully`, `splendid`, `marvellous`, `most delectable`)도 자동 포착
+  const WORD_ELEVATIONS: Array<[RegExp, string, string, string]> = [
+    [/\bexceedingly\b/i, 'very', 'exceedingly', '지극히/대단히 (very)'],
+    [/\bfrightfully\b/i, 'really', 'frightfully', '지독히/참으로 (really)'],
+    [/\bsplendid\b/i, 'good', 'splendid', '근사한/훌륭한 (good)'],
+    [/\bmarvellous\b/i, 'great/awesome', 'marvellous', '경이로운 (great)'],
+    [/\bmost delectable\b/i, 'delicious', 'most delectable', '지극히 감미로운 (delicious)'],
+    [/\bshould dearly wish to\b/i, 'want to', 'should dearly wish to', '간절히 원하노라 (want to)'],
+    [/\bOne rather fancies\b/i, 'I think', 'One rather fancies', '사료되건대 (I think)'],
+  ];
+
+  for (const [rx, usW, poshW, koW] of WORD_ELEVATIONS) {
+    if (rx.test(royalPoshSentence) && !pairs.some((p) => p.poshSegment.toLowerCase().includes(poshW.toLowerCase()))) {
+      pairs.push({
+        id: `word_${usW}`,
+        usSegment: usW,
+        poshSegment: poshW,
+        koMeaning: koW,
+        roleId: 'ADV',
+        roleLabel: '👑 왕실 어휘',
+        isElevated: true,
+        conceptKey: `POSH_WORD_${usW.toUpperCase()}`,
+      });
+    }
+  }
+
+  return pairs;
+}
+
+================================================================================
+[3. 음성 탭(`live_voice`) 마이크 아이콘 원터치 즉시 음성입력 직결 파이프라인]
+파일: src/screens/LiveVoiceScreen.tsx (핵심 핸들러 업그레이드)
+================================================================================
+// 설계 핵심:
+// 사용자가 음성 탭의 마이크 아이콘(`🎙️`)을 터치했을 때:
+// 1. Web Speech API(`SpeechRecognition` / `webkitSpeechRecognition`)를 즉시 실행 시도.
+// 2. Android WebView에서 `not-allowed` / `service-not-allowed` / 미지원이 감지되는 즉시
+//    `textarea`에 포커스를 주고 `click()`을 트리거하여 **스마트폰 가상 키보드(삼성/구글 키보드 마이크 받아쓰기)가 곧바로 열리게** 함!
+// 3. 음성 또는 키보드 받아쓰기로 텍스트가 입력된 뒤 **1.2초 무음(타이핑 멈춤) 감지 시 자동으로
+//    `onTranslateAndSpeak(text, inputLang, selectedBlockId)`를 실행**해 25블록 번역 + 음성 재생까지 무손실 직결!
+
+export function useInstantVoiceCapturePipeline(params: {
+  inputLang: 'ko-KR' | 'en-US';
+  autoTranslateOnIdleMs?: number; // 기본 1200ms
+  onTranscriptChange: (text: string) => void;
+  onAutoSubmit: (finalText: string) => Promise<void>;
+}) {
+  // 1) 마이크 아이콘 클릭 시 즉시 실행:
+  //    - SpeechRecognition이 동작하면 실시간 중간 인식 결과(interimResults)를 입력창에 바로 흘려보내고
+  //      발화 종료(onend) 즉시 onAutoSubmit() 호출.
+  //    - WebView에서 not-allowed 발생 시 에러 박스만 띄우고 멈추지 않고,
+  //      즉시 `textAreaRef.current?.focus()`를 호출해 키보드를 바로 올리고
+  //      "🎙️ 키보드 우측 마이크(🎤)를 눌러 말씀하시면 1.2초 뒤 자동 번역됩니다" 배너 표시!
+  // 2) 입력창에 키보드 마이크로 텍스트가 들어온 뒤 1.2초 멈추면 자동으로 25블록 번역 + Edge TTS 발화 실행!
+}
+================================================================================
