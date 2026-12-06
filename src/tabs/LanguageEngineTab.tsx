@@ -12,7 +12,7 @@ import type {
   EchoSilenceMs,
   ShadowingProgress,
 } from '../services/polyglotTrainingRunner';
-import { MasterLed16Deck } from '../components/MasterLed16Deck';
+import { MasterLed25Deck } from '../components/MasterLed25Deck';
 
 interface LanguageEngineTabProps {
   inputText: string;
@@ -92,11 +92,16 @@ export function LanguageEngineTab({
     return b.group === filterMode;
   });
   const activeFilterIds = new Set(filteredBlocks.map((b) => b.id));
+  const standardCount = MDS_BLOCKS.filter((b) => b.group === 'standard').length;
+  const dialectCount = MDS_BLOCKS.filter((b) => b.group === 'dialect_regional').length;
+  const classicalCount = MDS_BLOCKS.filter((b) => b.group === 'classical_p2g').length;
 
   const getP2gBoxLabel = (blockId: string): string => {
-    if (blockId === 'B3') return 'sk-SK Edge TTS P2G 입력 (UI 폴란드 문자 유지):';
-    if (blockId === 'B4') return '모스크바 표준 [ʂn] 대비 Edge P2G (UI 정서법 булочной 유지):';
-    if (blockId === 'B5') {
+    if (blockId === 'B02') return '페래포흐욜라(Peräpohjola) 북부 사투리 P2G (h-음위전환 · d-탈락):';
+    if (blockId === 'B04') return '포즈난 비엘코폴스카(Wielkopolska) 사투리 P2G (Tej/tera/fest):';
+    if (blockId === 'B05') return 'sk-SK Edge TTS P2G 입력 (UI 폴란드 문자 유지):';
+    if (blockId === 'B06') return '모스크바 표준 [ʂn] 대비 Edge P2G (UI 정서법 булочной 유지):';
+    if (blockId === 'B07') {
       if (spbEkanyeEnabled) {
         return spbEraMode === 'classic1920'
           ? 'SPb 정통 에까니예(ьэ/йэ/э) · ч-н · шч Edge P2G (23세 ♀ 원음):'
@@ -106,25 +111,30 @@ export function LanguageEngineTab({
         ? '1920 고전 SPb 안전 P2G (ч-н / шч / 경음 · 23세 ♀ 원음):'
         : '현대 SPb 안전 P2G (ч-н · 23세 원음):';
     }
-    if (blockId === 'B7') return 'ar-SA 어말 탄윈-파타 → نْ P2G 입력 (UI 정서법 جِدًّا 유지):';
-    if (blockId === 'B10') return 'kn-IN 칸나다(+0x0380) 1:1 P2G 입력 (슈와 탈락 0%):';
-    if (blockId === 'B11') {
+    if (blockId === 'B09') return '북독일 저지(Plattdeutsch) 비구개음화(S-t/S-p) P2G 입력:';
+    if (blockId === 'B10') return 'ar-SA 어말 탄윈-파타 → نْ P2G 입력 (UI 정서법 جِدًّا 유지):';
+    if (blockId === 'B12') return 'ar-DZ 알제리 다르자 날카로운 스타카토 + 고역 EQ(2.8kHz +2.5dB) 입력:';
+    if (blockId === 'B13') return 'en-US 뉴욕 Non-rhotic & aw-raising(wawm/cawfee/baykuhree) P2G 입력:';
+    if (blockId === 'B16') return 'kn-IN 칸나다(+0x0380) 1:1 P2G 입력 (슈와 탈락 0%):';
+    if (blockId === 'B18') {
       return latinMode === 'classical'
         ? 'it-IT 고전 라틴어(Classical · sùnt 보호) P2G 입력:'
         : 'it-IT 교회 라틴어(Ecclesiastical · sùnt 보호) P2G 입력:';
     }
+    if (blockId === 'B21') return 'es-CO 콜롬비아식 강화(ahorita/vea/buñuelos/deliciosísimos) 입력:';
+    if (blockId === 'B22') return 'es-AR 아르헨티나식 강화(Che/Voseo/facturas/re ricas) 입력:';
     return 'Edge TTS P2G 입력:';
   };
 
   return (
     <div className="mds-tab-stack">
-      {/* Free KO/EN Input & 16-Block Parallel Translation */}
+      {/* Free KO/EN Input & 25-Block Parallel Translation */}
       <section className="mds-panel" style={{ ['--card-pastel' as string]: '#FFE4C4' }}>
         <div className="mds-row-between">
           <div>
-            <h2 className="mds-section-title">자유 입력 · 16블록 실시간 병렬 번역</h2>
+            <h2 className="mds-section-title">자유 입력 · 25블록 실시간 병렬 번역</h2>
             <p className="mds-helper-text">
-              한국어 또는 영어를 입력하면 유럽·슬라브·사투리·고전(산스크리트·라틴)·중동·중앙아시아·영미 16블록과 간체중국어로 동시 변환됩니다.
+              한국어 또는 영어를 입력하면 핀란드·폴란드·러시아·독일·아랍·영미·인도아리아·고전·로망스·중앙아시아 25블록과 간체중국어로 동시 변환됩니다.
             </p>
           </div>
           <span className="mds-pastel-badge" style={{ backgroundColor: '#FFE4C4' }}>
@@ -149,7 +159,7 @@ export function LanguageEngineTab({
             onClick={onTranslateSubmit}
             disabled={isTranslating || !inputText.trim()}
           >
-            {isTranslating ? '⏳ 16블록 번역 중...' : '🌐 16블록 번역 적용'}
+            {isTranslating ? '⏳ 25블록 번역 중...' : '🌐 25블록 번역 적용'}
           </button>
 
           <button
@@ -199,7 +209,7 @@ export function LanguageEngineTab({
               style={filterMode === 'all' ? { backgroundColor: '#DFD3FF' } : undefined}
               onClick={() => onChangeFilter('all')}
             >
-              전체 16
+              전체 {MDS_BLOCKS.length}
             </button>
             <button
               type="button"
@@ -207,7 +217,7 @@ export function LanguageEngineTab({
               style={filterMode === 'standard' ? { backgroundColor: '#A8E6CF' } : undefined}
               onClick={() => onChangeFilter('standard')}
             >
-              표준 11
+              표준 {standardCount}
             </button>
             <button
               type="button"
@@ -215,7 +225,7 @@ export function LanguageEngineTab({
               style={filterMode === 'dialect_regional' ? { backgroundColor: '#FFC3A0' } : undefined}
               onClick={() => onChangeFilter('dialect_regional')}
             >
-              사투리·지역 3
+              사투리·지역 {dialectCount}
             </button>
             <button
               type="button"
@@ -223,7 +233,7 @@ export function LanguageEngineTab({
               style={filterMode === 'classical_p2g' ? { backgroundColor: '#FFDCA8' } : undefined}
               onClick={() => onChangeFilter('classical_p2g')}
             >
-              고전 P2G 2 ★
+              고전·특수 P2G {classicalCount} ★
             </button>
             <button
               type="button"
@@ -239,7 +249,7 @@ export function LanguageEngineTab({
               style={{ backgroundColor: '#F4C2C2' }}
               onClick={onToggleLatinMode}
             >
-              B11 라틴: {latinMode === 'classical' ? '고전(기본)' : '교회'}
+              B18 라틴: {latinMode === 'classical' ? '고전(기본)' : '교회'}
             </button>
           </div>
 
@@ -296,7 +306,7 @@ export function LanguageEngineTab({
           </div>
         )}
 
-        <MasterLed16Deck
+        <MasterLed25Deck
           blocks={MDS_BLOCKS}
           genders={genders}
           selectedBlockId={selectedBlockId}
@@ -308,8 +318,8 @@ export function LanguageEngineTab({
         />
       </section>
 
-      {/* 16-Block Detailed Cards */}
-      <section className="mds-block-cards-grid" aria-label="16개 언어 블록 상세 카드">
+      {/* 25-Block Detailed Cards */}
+      <section className="mds-block-cards-grid" aria-label="25개 언어 블록 상세 카드">
         {filteredBlocks.map((spec) => {
           const packet = packets[spec.id];
           if (!packet) return null;
@@ -343,7 +353,7 @@ export function LanguageEngineTab({
                 </div>
 
                 <div className="mds-card-actions">
-                  {spec.id === 'B11' && (
+                  {spec.id === 'B18' && (
                     <button
                       type="button"
                       className="mds-mini-btn"
@@ -354,7 +364,7 @@ export function LanguageEngineTab({
                       {latinMode === 'classical' ? '고전→교회' : '교회→고전'}
                     </button>
                   )}
-                  {spec.id === 'B5' && (
+                  {spec.id === 'B07' && (
                     <>
                       <button
                         type="button"
@@ -443,13 +453,15 @@ export function LanguageEngineTab({
               <div className="mds-card-meta-footer">
                 <span>화자: {packet.voice}</span>
                 <span>
-                  {spec.id === 'B5'
+                  {spec.id === 'B07'
                     ? `배속 ${packet.playbackRate.toFixed(2)}x · SPb 정통 에까니예 (23세 ${
                         (genders[spec.id] ?? 'primary') === 'primary'
                           ? spec.primarySymbol
                           : spec.secondarySymbol
                       } 원음)`
-                    : `배속: ${packet.playbackRate.toFixed(2)}x · ${spec.scriptLabel}`}
+                    : spec.useSharpCrispEq
+                      ? `배속 ${packet.playbackRate.toFixed(2)}x · ⚡ 날카로운 고역 EQ (+2.5dB 2.8kHz)`
+                      : `배속: ${packet.playbackRate.toFixed(2)}x · ${spec.scriptLabel}`}
                 </span>
               </div>
             </article>

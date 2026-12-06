@@ -1,4 +1,4 @@
-name: Build MDSMEDICINE V1.01 APK
+name: Build MDSMEDICINE V1.02 APK
 
 on:
   push:
@@ -37,7 +37,7 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      - name: Apply V1.01 versionCode/versionName, permissions and new App Icon
+      - name: Apply V1.02 versionCode/versionName, permissions and new App Icon
         run: |
           node -e '
             const fs = require("fs");
@@ -56,8 +56,8 @@ jobs:
 
             const gPath = "android/app/build.gradle";
             let g = fs.readFileSync(gPath, "utf8");
-            g = g.replace(/versionCode\s+\d+/, "versionCode 101");
-            g = g.replace(/versionName\s+\"[^\"]+\"/, "versionName \"1.01\"");
+            g = g.replace(/versionCode\s+\d+/, "versionCode 102");
+            g = g.replace(/versionName\s+\"[^\"]+\"/, "versionName \"1.02\"");
             fs.writeFileSync(gPath, g);
           '
           if [ -f scripts/apply-android-icon.mjs ]; then
@@ -67,11 +67,11 @@ jobs:
       - name: Build Debug APK
         run: |
           (cd android && chmod +x gradlew && ./gradlew assembleDebug)
-          cp android/app/build/outputs/apk/debug/app-debug.apk MDSMEDICINE-V1.01-debug.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk MDSMEDICINE-V1.02-debug.apk
 
-      - name: Upload MDSMEDICINE V1.01 APK artifact
+      - name: Upload MDSMEDICINE V1.02 APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MDSMEDICINE-V1.01-debug-apk
-          path: MDSMEDICINE-V1.01-debug.apk
+          name: MDSMEDICINE-V1.02-debug-apk
+          path: MDSMEDICINE-V1.02-debug.apk
           retention-days: 30

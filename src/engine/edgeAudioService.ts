@@ -1,11 +1,12 @@
 import {
   DEFAULT_EDGE_TTS_WORKER_URL,
+  LEGACY_BLOCKED_WORKER_PATTERNS,
   type RenderedBlockPacket,
   assertMonolingualEdgeVoice,
 } from './mdsSpecs';
 
 const WORKER_STORAGE_KEY = 'mdsmedicine_edge_worker_url_v100';
-export const EDGE_TTS_CACHE_PREFIX = 'v101_spb_ekanye_v5::';
+export const EDGE_TTS_CACHE_PREFIX = 'v102_5x5_25block_v1::';
 
 export interface CachedAudioEntry {
   key: string;
@@ -23,10 +24,17 @@ export interface WorkerPingResult {
   message: string;
 }
 
+function isBlockedWorkerUrl(url: string): boolean {
+  const lower = url.toLowerCase();
+  if (LEGACY_BLOCKED_WORKER_PATTERNS.some((p) => lower.includes(p))) return true;
+  if (lower.includes('.kooy0105.workers.dev') && url !== DEFAULT_EDGE_TTS_WORKER_URL) return true;
+  return false;
+}
+
 export function resolveWorkerUrl(): string {
   try {
     const saved = window.localStorage.getItem(WORKER_STORAGE_KEY)?.trim() ?? '';
-    if (!saved || (saved.includes('.kooy0105.workers.dev') && saved !== DEFAULT_EDGE_TTS_WORKER_URL)) {
+    if (!saved || isBlockedWorkerUrl(saved)) {
       window.localStorage.setItem(WORKER_STORAGE_KEY, DEFAULT_EDGE_TTS_WORKER_URL);
       return DEFAULT_EDGE_TTS_WORKER_URL;
     }
@@ -38,10 +46,7 @@ export function resolveWorkerUrl(): string {
 
 export function saveWorkerUrl(url: string): string {
   const clean = url.trim();
-  const normalized =
-    !clean || (clean.includes('.kooy0105.workers.dev') && clean !== DEFAULT_EDGE_TTS_WORKER_URL)
-      ? DEFAULT_EDGE_TTS_WORKER_URL
-      : clean;
+  const normalized = !clean || isBlockedWorkerUrl(clean) ? DEFAULT_EDGE_TTS_WORKER_URL : clean;
   try {
     window.localStorage.setItem(WORKER_STORAGE_KEY, normalized);
   } catch {
@@ -64,6 +69,7 @@ export function isValidMp3Buffer(bytes: Uint8Array): boolean {
 
 let playbackGenerationId = 0;
 let activeAudioEl: HTMLAudioElement | null = null;
+let activeEqCtx: AudioContext | null = null;
 let activeGuardTimer: ReturnType<typeof setTimeout> | null = null;
 let activeCancelResolver: (() => void) | null = null;
 let activeAbortController: AbortController | null = null;
@@ -106,6 +112,16 @@ export function stopAllVoicePlayback(): number {
       audio.load?.();
     } catch {
       // ignore teardown errors on detached elements
+    }
+  }
+
+  if (activeEqCtx !== null) {
+    const eqCtx = activeEqCtx;
+    activeEqCtx = null;
+    try {
+      void eqCtx.close();
+    } catch {
+      // ignore AudioContext close errors
     }
   }
 
@@ -261,14 +277,64 @@ export function applyPlaybackRateWithPitchPreservation(
 }
 
 /**
+ * B12 Algerian Sharp Darja lightweight crisp high-frequency EQ chain:
+ * - Highpass 140Hz (cuts muddy low-end)
+ * - Peaking 2800Hz, Q=1.3, +2.5dB (sharp Maghrebi consonant attack)
+ * - Highshelf 5500Hz, +1.5dB (sibilant & plosive edge clarity)
+ * Wrapped in try/catch: if WebView/CORS blocks MediaElementAudioSourceNode,
+ * silently bypasses and lets pure HTMLAudioElement play with 0% mute risk.
+ */
+function attachAlgerianSharpEqIfSupported(audio: HTMLAudioElement): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return null;
+    const ctx = new AudioCtx();
+    const source = ctx.createMediaElementSource(audio);
+
+    const highpass = ctx.createBiquadFilter();
+    highpass.type = 'highpass';
+    highpass.frequency.value = 140;
+
+    const peaking = ctx.createBiquadFilter();
+    peaking.type = 'peaking';
+    peaking.frequency.value = 2800;
+    peaking.Q.value = 1.3;
+    peaking.gain.value = 2.5;
+
+    const highshelf = ctx.createBiquadFilter();
+    highshelf.type = 'highshelf';
+    highshelf.frequency.value = 5500;
+    highshelf.gain.value = 1.5;
+
+    source.connect(highpass);
+    highpass.connect(peaking);
+    peaking.connect(highshelf);
+    highshelf.connect(ctx.destination);
+
+    if (ctx.state === 'suspended') {
+      void ctx.resume().catch(() => undefined);
+    }
+    return ctx;
+  } catch {
+    // Zero-mute bypass: let pure HTMLAudioElement play normally
+    return null;
+  }
+}
+
+/**
  * Plays an audio object URL tied to a specific playbackGenerationId.
  * - If superseded by stopAllVoicePlayback(), the 25s guard timer is immediately cleared
  *   and the Promise resolves cleanly (NEVER rejects with a false timeout error).
+ * - Optional useSharpCrispEq (B12 Algerian Darja) boosts crispness safely with zero-mute bypass.
  */
 export function playAudioUrlWithGeneration(
   objectUrl: string,
   rate: number,
   myGen: number,
+  useSharpCrispEq = false,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     if (myGen !== playbackGenerationId) {
@@ -277,8 +343,16 @@ export function playAudioUrlWithGeneration(
     }
 
     const audio = new Audio(objectUrl);
+    if (useSharpCrispEq) {
+      audio.crossOrigin = 'anonymous';
+    }
     applyPlaybackRateWithPitchPreservation(audio, rate);
     activeAudioEl = audio;
+
+    const eqCtx = useSharpCrispEq ? attachAlgerianSharpEqIfSupported(audio) : null;
+    if (eqCtx) {
+      activeEqCtx = eqCtx;
+    }
 
     let settled = false;
 
@@ -292,6 +366,16 @@ export function playAudioUrlWithGeneration(
       }
       if (activeAudioEl === audio) {
         activeAudioEl = null;
+      }
+      if (eqCtx !== null) {
+        if (activeEqCtx === eqCtx) {
+          activeEqCtx = null;
+        }
+        try {
+          void eqCtx.close();
+        } catch {
+          // ignore
+        }
       }
       audio.onended = null;
       audio.onerror = null;

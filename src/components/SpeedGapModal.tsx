@@ -82,7 +82,7 @@ export function SpeedGapModal({
             className="mds-range"
           />
           <p className="mds-helper-text">
-            전 16블록 모두 Android WebView 무음 방지를 위해 1.00x 이하 안전 배속(B3 0.97x · B5 1920 SPb 0.98x · B7 아랍어 0.96x · B9 영국 0.98x · B10 산스크리트 0.93x · B11 라틴 0.95x · B12 프랑스 0.98x · B16 카자흐 0.98x)과 순수 원음(preservesPitch=true)으로 재생됩니다.
+            전 25블록 모두 Android WebView 무음 방지를 위해 1.00x 이하 안전 배속(B02 페래포흐욜라 0.96x · B05 구랄스키 0.97x · B07 1920 SPb 0.98x · B09 저지독일어 0.96x · B10 표준아랍어 0.96x · B12 알제리 샤프 EQ 0.97x · B16 산스크리트 0.93x · B18 라틴어 0.95x · B22 아르헨티나 0.97x)과 순수 원음(preservesPitch=true)으로 재생됩니다.
           </p>
         </div>
       </div>

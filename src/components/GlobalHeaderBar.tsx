@@ -58,7 +58,7 @@ export function GlobalHeaderBar({
           className="mds-header-pill"
           style={{ backgroundColor: '#D6E6F2' }}
           onClick={onToggleBatchGender}
-          aria-label="전체 16블록 화자 성별 일괄 전환"
+          aria-label="전체 25블록 화자 성별 일괄 전환"
         >
           {isBatchSecondary ? '👥 2순위 성별' : '👤 1순위'}
         </button>

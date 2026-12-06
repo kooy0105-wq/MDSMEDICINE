@@ -4,6 +4,7 @@ import {
   type RenderedBlockPacket,
   MDS_BLOCKS,
   assertMonolingualEdgeVoice,
+  normalizeLegacyBlockId,
 } from './mdsSpecs';
 import { buildSanskritPacket } from './sanskritKannadaP2gEngine';
 import {
@@ -18,6 +19,15 @@ import {
   type EkanyeIntensity,
   type SpbEraMode,
 } from './spbEkanyeP2gEngine';
+import {
+  buildAlgerianSharpPacket,
+  buildArgentineEnhancedPacket,
+  buildColombianEnhancedPacket,
+  buildNewYorkEnglishPacket,
+  buildPerapohjolaPacket,
+  buildPlattdeutschPacket,
+  buildWielkopolskaPacket,
+} from '../engines/v102DialectAccentEngines';
 
 const FORBIDDEN_SLOVAK_DISPLAY_RE = /[ľĽôÔäÄŕŔťŤďĎžŽšŠňŇ]/;
 
@@ -311,7 +321,7 @@ export function goralskiDisplayToSlovakP2g(displayText: string): string {
   return patchGoralskiResidualSibilant(converted);
 }
 
-// --- B4 Moscow Standard & B5 Saint Petersburg Authentic Ekan'ye Engine ---
+// --- B06 Moscow Standard & B07 Saint Petersburg Authentic Ekan'ye Engine ---
 
 export { buildMoscowStandardPacket } from './moscowStandardP2gEngine';
 
@@ -333,7 +343,7 @@ export function toSpbEdgeTtsInput(
     .edgeTtsInputText;
 }
 
-// --- B6 German, B7 Arabic MSA, B14 Argentine Rioplatense ---
+// --- B08 German, B10 Arabic MSA, B22 Argentine Rioplatense ---
 
 export function normalizeGermanHochdeutsch(raw: string): string {
   return raw
@@ -351,7 +361,7 @@ export function normalizeArabicMsa(raw: string): string {
 }
 
 /**
- * B7 Arabic MSA P2G:
+ * B10 Arabic MSA P2G:
  * - UI displayText keeps authentic Fus'ha orthography (جِدًّا, دائِمًا).
  * - edgeTtsInputText replaces word-final Tanwin-Fatha (-an) with explicit Nun+Sukun (نْ)
  *   to prevent ar-SA-HamedNeural from stretching sentence-final جِدًّا into "-an-na".
@@ -380,22 +390,86 @@ export function refineArgentineRioplatense(spanishText: string): {
   displayText: string;
   edgeTtsInputText: string;
 } {
-  const out = spanishText
-    .trim()
-    .replace(unicodeWordRegex('tú'), (m) => preserveCase(m, 'vos'))
-    .replace(unicodeWordRegex('eres'), (m) => preserveCase(m, 'sos'))
-    .replace(unicodeWordRegex('tienes'), (m) => preserveCase(m, 'tenés'))
-    .replace(unicodeWordRegex('puedes'), (m) => preserveCase(m, 'podés'))
-    .replace(unicodeWordRegex('quieres'), (m) => preserveCase(m, 'querés'))
-    .replace(unicodeWordRegex('rosquillas'), (m) => preserveCase(m, 'facturas'))
-    .replace(unicodeWordRegex('donuts'), (m) => preserveCase(m, 'facturas'))
-    .replace(unicodeWordRegex('muy\\s+ricos'), (m) => preserveCase(m, 're ricos'))
-    .replace(unicodeWordRegex('deliciosos'), (m) => preserveCase(m, 'riquísimos'));
-  return { displayText: out, edgeTtsInputText: out };
+  return buildArgentineEnhancedPacket(spanishText);
 }
 
 export function isolateRtlCapsule(token: string): string {
   return `\u2067${token}\u2069`;
+}
+
+export interface BlockP2gRuntimeOptions {
+  spbEraMode: SpbEraMode;
+  spbClassicShchEnabled: boolean;
+  spbEkanyeEnabled: boolean;
+  latinMode: LatinPronunciationMode;
+  /** True when converting an isolated word or short chunk (avoid adding sentence-level prefixes). */
+  isSnippet?: boolean;
+}
+
+/**
+ * Single source of truth for converting any block's display text / chunk / word into Edge TTS P2G text
+ * across all 25 blocks (B01–B25).
+ */
+export function convertTextForBlockP2g(
+  blockId: string,
+  text: string,
+  opts: BlockP2gRuntimeOptions,
+): { primary: string; safeFallback?: string } {
+  const resolvedId = normalizeLegacyBlockId(blockId);
+  if (resolvedId === 'B02') {
+    return { primary: buildPerapohjolaPacket(text).edgeTtsInputText };
+  }
+  if (resolvedId === 'B04') {
+    return { primary: buildWielkopolskaPacket(text, !opts.isSnippet).edgeTtsInputText };
+  }
+  if (resolvedId === 'B05') {
+    const display = opts.isSnippet ? text : polishToGoralskiDisplay(text);
+    return { primary: goralskiDisplayToSlovakP2g(display) };
+  }
+  if (resolvedId === 'B06') {
+    return { primary: buildMoscowStandardPacket(text).edgeTtsInputText };
+  }
+  if (resolvedId === 'B07') {
+    const spbText = opts.isSnippet ? text : applySpbLexiconDisplay(text, opts.spbEraMode);
+    const variants = toSpbEkanyeEdgeTtsVariants(
+      spbText,
+      opts.spbEraMode,
+      opts.spbClassicShchEnabled,
+      opts.spbEkanyeEnabled ? 'authentic' : 'mild',
+    );
+    return {
+      primary: variants.edgeTtsInputText,
+      safeFallback: variants.safeFallbackP2gText,
+    };
+  }
+  if (resolvedId === 'B08') {
+    return { primary: normalizeGermanHochdeutsch(text) };
+  }
+  if (resolvedId === 'B09') {
+    return { primary: buildPlattdeutschPacket(text).edgeTtsInputText };
+  }
+  if (resolvedId === 'B10') {
+    return { primary: buildArabicMsaPacket(text).edgeTtsInputText };
+  }
+  if (resolvedId === 'B12') {
+    return { primary: buildAlgerianSharpPacket(text).edgeTtsInputText };
+  }
+  if (resolvedId === 'B13') {
+    return { primary: buildNewYorkEnglishPacket(text).edgeTtsInputText };
+  }
+  if (resolvedId === 'B16') {
+    return { primary: buildSanskritPacket(text).edgeTtsInputText };
+  }
+  if (resolvedId === 'B18') {
+    return { primary: buildLatinPacket(text, opts.latinMode).edgeTtsInputText };
+  }
+  if (resolvedId === 'B21') {
+    return { primary: buildColombianEnhancedPacket(text).edgeTtsInputText };
+  }
+  if (resolvedId === 'B22') {
+    return { primary: buildArgentineEnhancedPacket(text).edgeTtsInputText };
+  }
+  return { primary: text.trim() };
 }
 
 export function buildAllPackets(
@@ -420,14 +494,22 @@ export function buildAllPackets(
     let safeFallbackP2gText: string | undefined;
     let ipaText = bundle.ipaOverrides[spec.id] ?? '';
 
-    if (spec.id === 'B3') {
+    if (spec.id === 'B02') {
+      const fiNorth = buildPerapohjolaPacket(raw);
+      displayText = fiNorth.displayText;
+      edgeTtsInputText = fiNorth.edgeTtsInputText;
+    } else if (spec.id === 'B04') {
+      const wlkp = buildWielkopolskaPacket(raw, true);
+      displayText = wlkp.displayText;
+      edgeTtsInputText = wlkp.edgeTtsInputText;
+    } else if (spec.id === 'B05') {
       displayText = polishToGoralskiDisplay(raw);
       edgeTtsInputText = goralskiDisplayToSlovakP2g(displayText);
-    } else if (spec.id === 'B4') {
+    } else if (spec.id === 'B06') {
       const moscow = buildMoscowStandardPacket(raw);
       displayText = moscow.displayText;
       edgeTtsInputText = moscow.edgeTtsInputText;
-    } else if (spec.id === 'B5') {
+    } else if (spec.id === 'B07') {
       const spb = buildSpbEkanyePacket(
         raw,
         spbEraMode,
@@ -439,23 +521,39 @@ export function buildAllPackets(
       edgeTtsInputText = spb.edgeTtsInputText;
       safeFallbackP2gText = spb.safeFallbackP2gText;
       ipaText = spb.edgeIpaText;
-    } else if (spec.id === 'B6') {
+    } else if (spec.id === 'B08') {
       displayText = normalizeGermanHochdeutsch(raw);
       edgeTtsInputText = displayText;
-    } else if (spec.id === 'B7') {
+    } else if (spec.id === 'B09') {
+      const platt = buildPlattdeutschPacket(raw);
+      displayText = platt.displayText;
+      edgeTtsInputText = platt.edgeTtsInputText;
+    } else if (spec.id === 'B10') {
       const ar = buildArabicMsaPacket(raw);
       displayText = ar.displayText;
       edgeTtsInputText = ar.edgeTtsInputText;
-    } else if (spec.id === 'B10') {
+    } else if (spec.id === 'B12') {
+      const dz = buildAlgerianSharpPacket(raw);
+      displayText = dz.displayText;
+      edgeTtsInputText = dz.edgeTtsInputText;
+    } else if (spec.id === 'B13') {
+      const nyc = buildNewYorkEnglishPacket(raw);
+      displayText = nyc.displayText;
+      edgeTtsInputText = nyc.edgeTtsInputText;
+    } else if (spec.id === 'B16') {
       const sa = buildSanskritPacket(raw);
       displayText = sa.displayText;
       edgeTtsInputText = sa.edgeTtsInputText;
-    } else if (spec.id === 'B11') {
+    } else if (spec.id === 'B18') {
       const la = buildLatinPacket(raw, latinMode);
       displayText = la.displayText;
       edgeTtsInputText = la.edgeTtsInputText;
-    } else if (spec.id === 'B14') {
-      const ar = refineArgentineRioplatense(raw);
+    } else if (spec.id === 'B21') {
+      const co = buildColombianEnhancedPacket(raw);
+      displayText = co.displayText;
+      edgeTtsInputText = co.edgeTtsInputText;
+    } else if (spec.id === 'B22') {
+      const ar = buildArgentineEnhancedPacket(raw);
       displayText = ar.displayText;
       edgeTtsInputText = ar.edgeTtsInputText;
     }
@@ -463,7 +561,7 @@ export function buildAllPackets(
     const voice = assertMonolingualEdgeVoice(
       slot === 'primary' ? spec.primaryVoice : spec.secondaryVoice,
     );
-    // Strict <= 1.00x upper clamp to eliminate Android WebView >1.0x mute bug across all 16 blocks
+    // Strict <= 1.00x upper clamp to eliminate Android WebView >1.0x mute bug across all 25 blocks
     const playbackRate = Math.min(
       1.0,
       Math.max(0.75, Number((spec.defaultRate * (1 + rateOffsetPercent / 100)).toFixed(2))),

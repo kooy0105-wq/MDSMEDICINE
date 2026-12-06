@@ -102,7 +102,7 @@ export function EdgeExportTab({
             </p>
           </div>
           <span className="mds-pastel-badge" style={{ backgroundColor: '#C7F2E3' }}>
-            단일언어 Neural 16종 고정
+            단일언어 Neural {MDS_BLOCKS.length}종 고정
           </span>
         </div>
 
@@ -161,7 +161,7 @@ export function EdgeExportTab({
       <section className="mds-panel" style={{ ['--card-pastel' as string]: '#FFE4C4' }}>
         <div className="mds-row-between mds-wrap-gap">
           <div>
-            <h2 className="mds-section-title">마스터 오디오 병합 내보내기 (16블록 MP3 · WAV)</h2>
+            <h2 className="mds-section-title">마스터 오디오 병합 내보내기 (25블록 MP3 · WAV)</h2>
             <p className="mds-helper-text">
               선택한 블록들을 블록 간 무음 {(interBlockSilenceMs / 1000).toFixed(3)}s 간격으로 하나의 파일로 병합 다운로드합니다.
             </p>
@@ -177,7 +177,7 @@ export function EdgeExportTab({
             className="mds-filter-chip"
             onClick={() => setSelectedExportIds(MDS_BLOCKS.map((b) => b.id))}
           >
-            전체 16
+            전체 {MDS_BLOCKS.length}
           </button>
           <button
             type="button"
@@ -186,7 +186,7 @@ export function EdgeExportTab({
               setSelectedExportIds(MDS_BLOCKS.filter((b) => b.group === 'standard').map((b) => b.id))
             }
           >
-            표준 11
+            표준 {MDS_BLOCKS.filter((b) => b.group === 'standard').length}
           </button>
           <button
             type="button"
@@ -197,7 +197,7 @@ export function EdgeExportTab({
               )
             }
           >
-            사투리·지역 3
+            사투리·지역 {MDS_BLOCKS.filter((b) => b.group === 'dialect_regional').length}
           </button>
           <button
             type="button"
@@ -208,7 +208,7 @@ export function EdgeExportTab({
               )
             }
           >
-            고전 P2G 2
+            고전·특수 P2G {MDS_BLOCKS.filter((b) => b.group === 'classical_p2g').length}
           </button>
           <button
             type="button"
@@ -302,13 +302,13 @@ export function EdgeExportTab({
         </div>
       </section>
 
-      {/* P2G Options (B5 SPb Classic + B11 Latin Classical/Ecclesiastical) + 16-Block Voice Table */}
+      {/* P2G Options (B07 SPb Classic + B18 Latin Classical/Ecclesiastical) + 25-Block Voice Table */}
       <section className="mds-panel" style={{ ['--card-pastel' as string]: '#A2D2FF' }}>
         <div className="mds-row-between mds-wrap-gap">
           <div>
-            <h2 className="mds-section-title">16블록 전용 단일언어 화자 ID · 배속 규격표</h2>
+            <h2 className="mds-section-title">25블록 전용 단일언어 화자 ID · 배속 규격표</h2>
             <p className="mds-helper-text">
-              B4 모스크바 [ʂn] 대비, B5 SPb 정통 에까니예(ьэ/йэ · ч-н · щ→шч · 23세 ♀ 원음 0.98x), B11 라틴어 고전/교회 토글 및 16개 블록 1·2순위 화자를 실시간 제어합니다.
+              B06 모스크바 [ʂn] 대비, B07 SPb 정통 에까니예(ьэ/йэ · ч-н · щ→шч · 23세 ♀ 원음 0.98x), B12 알제리 고역 EQ, B18 라틴어 고전/교회 토글 및 25개 블록 1·2순위 화자를 실시간 제어합니다.
             </p>
           </div>
           <div className="mds-chip-row">
@@ -318,7 +318,7 @@ export function EdgeExportTab({
               style={{ backgroundColor: '#F4C2C2' }}
               onClick={onToggleLatinMode}
             >
-              B11 라틴: {latinMode === 'classical' ? '고전(기본)' : '교회'}
+              B18 라틴: {latinMode === 'classical' ? '고전(기본)' : '교회'}
             </button>
             <button
               type="button"
@@ -326,7 +326,7 @@ export function EdgeExportTab({
               style={{ backgroundColor: spbEkanyeEnabled ? '#A8E6CF' : '#EDE0D4' }}
               onClick={onToggleSpbEkanye}
             >
-              B5 정통 에까니예: {spbEkanyeEnabled ? 'ON (기본)' : 'OFF'}
+              B07 정통 에까니예: {spbEkanyeEnabled ? 'ON (기본)' : 'OFF'}
             </button>
             <button
               type="button"
@@ -342,7 +342,7 @@ export function EdgeExportTab({
               style={{ backgroundColor: spbClassicShchEnabled ? '#A2D2FF' : '#EDE0D4' }}
               onClick={onToggleSpbClassicShch}
             >
-              B5 고전 щ→шч: {spbClassicShchEnabled ? 'ON (기본)' : 'OFF'}
+              B07 고전 щ→шч: {spbClassicShchEnabled ? 'ON (기본)' : 'OFF'}
             </button>
           </div>
         </div>

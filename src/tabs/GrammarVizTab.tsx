@@ -13,19 +13,9 @@ import {
   type GrammarCardTier,
   type GrammarTokenCapsule,
 } from '../engine/grammarEngine';
-import {
-  buildArabicMsaPacket,
-  buildMoscowStandardPacket,
-  goralskiDisplayToSlovakP2g,
-  refineArgentineRioplatense,
-  toSpbEdgeTtsInput,
-} from '../engine/p2gEngines';
+import { convertTextForBlockP2g } from '../engine/p2gEngines';
 import type { SpbEraMode } from '../engine/spbEkanyeP2gEngine';
-import { devanagariToKannadaP2g } from '../engine/sanskritKannadaP2gEngine';
-import {
-  latinDisplayToItalianP2g,
-  type LatinPronunciationMode,
-} from '../engine/latinItalianP2gEngine';
+import type { LatinPronunciationMode } from '../engine/latinItalianP2gEngine';
 import {
   buildSemanticChunks,
   findChunkCrossTabMatches,
@@ -63,6 +53,7 @@ interface GrammarVizTabProps {
     voice: string,
     fallbackLang: string,
     rate: number,
+    useSharpCrispEq?: boolean,
   ) => void;
   onAddFavoriteWord: (payload: {
     blockId: string;
@@ -133,13 +124,15 @@ export function GrammarVizTab({
   const isSecondaryBatch = (genders[selectedBlockId] ?? 'primary') === 'secondary';
   const koVoice = isSecondaryBatch ? AUX_VOICES.koSecondary : AUX_VOICES.koPrimary;
   const zhVoice = isSecondaryBatch ? AUX_VOICES.zhSecondary : AUX_VOICES.zhPrimary;
-  const topPivotBlock = selectedBlockId === 'B8' ? getBlockSpec('B9') : getBlockSpec('B8');
+  const isNorthAmericaEnglish = selectedBlockId === 'B13' || selectedBlockId === 'B14';
+  const topPivotBlock = isNorthAmericaEnglish ? getBlockSpec('B15') : getBlockSpec('B13');
   const topPivotVoice =
     (genders[topPivotBlock.id] ?? 'primary') === 'primary'
       ? topPivotBlock.primaryVoice
       : topPivotBlock.secondaryVoice;
-  const topPivotText =
-    selectedBlockId === 'B8' ? currentBundle.englishUkText : currentBundle.englishUsText;
+  const topPivotText = isNorthAmericaEnglish
+    ? currentBundle.englishUkText
+    : currentBundle.englishUsText;
 
   const allTabTokens = [
     ...viz.topEnglishTier.tokens,
@@ -160,6 +153,7 @@ export function GrammarVizTab({
         voice: topPivotVoice,
         fallbackLang: topPivotBlock.fallbackLang,
         rate: topPivotBlock.defaultRate,
+        useSharpCrispEq: false,
       };
     }
     if (token.tierId === 'MID_KO') {
@@ -169,35 +163,23 @@ export function GrammarVizTab({
         voice: koVoice,
         fallbackLang: 'ko-KR',
         rate: 1.0,
+        useSharpCrispEq: false,
       };
     }
-    let ttsWord = cleanSurface;
-    if (selectedBlockId === 'B3') {
-      ttsWord = goralskiDisplayToSlovakP2g(cleanSurface);
-    } else if (selectedBlockId === 'B4') {
-      ttsWord = buildMoscowStandardPacket(cleanSurface).edgeTtsInputText;
-    } else if (selectedBlockId === 'B5') {
-      ttsWord = toSpbEdgeTtsInput(
-        cleanSurface,
-        spbClassicShchEnabled,
-        spbEraMode,
-        spbEkanyeEnabled,
-      );
-    } else if (selectedBlockId === 'B7') {
-      ttsWord = buildArabicMsaPacket(cleanSurface).edgeTtsInputText;
-    } else if (selectedBlockId === 'B10') {
-      ttsWord = devanagariToKannadaP2g(cleanSurface);
-    } else if (selectedBlockId === 'B11') {
-      ttsWord = latinDisplayToItalianP2g(cleanSurface, latinMode);
-    } else if (selectedBlockId === 'B14') {
-      ttsWord = refineArgentineRioplatense(cleanSurface).edgeTtsInputText;
-    }
+    const p2g = convertTextForBlockP2g(selectedBlockId, cleanSurface, {
+      spbEraMode,
+      spbClassicShchEnabled,
+      spbEkanyeEnabled,
+      latinMode,
+      isSnippet: true,
+    });
     return {
       blockId: selectedBlockId,
-      edgeTtsText: ttsWord,
+      edgeTtsText: p2g.primary,
       voice: targetPacket.voice,
       fallbackLang: targetSpec.fallbackLang,
       rate: targetPacket.playbackRate,
+      useSharpCrispEq: Boolean(targetSpec.useSharpCrispEq),
     };
   };
 
@@ -221,6 +203,7 @@ export function GrammarVizTab({
       solo.voice,
       solo.fallbackLang,
       solo.rate,
+      solo.useSharpCrispEq,
     );
   };
 
@@ -318,27 +301,31 @@ export function GrammarVizTab({
   );
 
   const p2gCaption =
-    selectedBlockId === 'B3'
+    selectedBlockId === 'B05'
       ? 'UI 폴란드 철자 유지 · 발화 시 sk-SK P2G 전송:'
-      : selectedBlockId === 'B4'
+      : selectedBlockId === 'B06'
         ? 'UI 정서법 유지 · 발화 시 모스크바 [ʂn] P2G 전송:'
-        : selectedBlockId === 'B5'
+        : selectedBlockId === 'B07'
           ? 'UI 정서법 유지 · 발화 시 SPb 정통 에까니예(ьэ/йэ) · ч-н P2G 전송:'
-          : selectedBlockId === 'B10'
-            ? 'UI 데바나가리 유지 · 발화 시 kn-IN 칸나다(+0x0380) P2G 전송:'
-            : selectedBlockId === 'B11'
-              ? `UI 라틴 문자 유지 · 발화 시 it-IT ${latinMode === 'classical' ? '고전' : '교회'} P2G 전송:`
-              : 'Edge TTS P2G 전송:';
+          : selectedBlockId === 'B09'
+            ? 'UI 저지독일어 유지 · 발화 시 St/Sp 비구개음화 P2G 전송:'
+            : selectedBlockId === 'B13'
+              ? 'UI 표준 영어 유지 · 발화 시 NYC Non-rhotic/aw-raising P2G 전송:'
+              : selectedBlockId === 'B16'
+                ? 'UI 데바나가리 유지 · 발화 시 kn-IN 칸나다(+0x0380) P2G 전송:'
+                : selectedBlockId === 'B18'
+                  ? `UI 라틴 문자 유지 · 발화 시 it-IT ${latinMode === 'classical' ? '고전' : '교회'} P2G 전송:`
+                  : 'Edge TTS P2G 전송:';
 
   return (
     <div className="mds-tab-stack">
-      {/* Block Selector Bar (All 16 Blocks) + Polyglot Training Bar */}
+      {/* Block Selector Bar (All 25 Blocks) + Polyglot Training Bar */}
       <section className="mds-panel" style={{ ['--card-pastel' as string]: '#F9D5E5' }}>
         <div className="mds-row-between mds-wrap-gap">
           <div>
-            <h2 className="mds-section-title">3단 9줄 문법 시각화 · 10배 크로스 하이라이트 (16블록)</h2>
+            <h2 className="mds-section-title">3단 9줄 문법 시각화 · 10배 크로스 하이라이트 (25블록)</h2>
             <p className="mds-helper-text">
-              B2/B3(폴란드 7격), B4/B5(러시아 6격), B10(산스크리트 8격), B11(라틴 6격)은 완전 단어(Full Word) 보존 · 캡슐 탭 시 단독 원어 발화!
+              B03~B05(폴란드 7격), B06~B07(러시아 6격), B16(산스크리트 8격), B18(라틴 6격)은 완전 단어(Full Word) 보존 · 캡슐 탭 시 단독 원어 발화!
             </p>
           </div>
           {hasHighlight && (
@@ -491,7 +478,7 @@ export function GrammarVizTab({
         viz.bottomTargetTier,
         () => onPlayPacket(selectedBlockId),
         `▶ ${selectedBlockId} 전체 발음`,
-        selectedBlockId === 'B11' ? (
+        selectedBlockId === 'B18' ? (
           <button
             type="button"
             className="mds-mini-btn"

@@ -1,0 +1,612 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.02 전체 애플리케이션 아키텍처 및 마스터 수정본
+(5×5 25블록 확장 · 사투리 억양/IPA 대폭 강화 · 폴리글롯 3대 체화 · APK V1.02)
+================================================================================
+
+[0. V1.02 마스터 업그레이드 핵심 요약]
+1) 버전 상향: V1.01 → V1.02 (`versionCode = 102`, `versionName = "1.02"`).
+   - 산출물 APK 파일명: `MDSMEDICINE-V1.02-debug.apk`
+   - 캐시 스키마 키: `v102_5x5_25block_v1::` (기존 캐시 자동 정화)
+   - 브랜드 타이틀: `쥐룡기어 · MDSMEDICINE V1.02`
+2) 마스터 LED 오디오 데크 확장: 4×4(16블록) → **5×5(25블록: B01 ~ B25)**
+   - 모바일 화면(360~412px)에서 정확히 **5열(`grid-cols-5`) 5행**으로 25개 타일이 깨짐 없이 정렬되도록 컴팩트 타일 규격 적용.
+   - 필터 4종 재편: `전체 25` | `표준 14` | `사투리·지역 9` | `고전·특수 P2G 2`
+3) 25블록 전 구간 단일 언어(`MonolingualNeural`) 화자 고정 & `MultilingualNeural` 전면 금지:
+   - Edge TTS 호출 불변 규격:
+     * `const DEFAULT_EDGE_TTS_WORKER_URL = 'https://cloudflare-edge-tts.kooy0105.workers.dev/tts';`
+     * 구 주소(`damp-poetry-732e.kooy0105.workers.dev`) 전면 차단.
+     * `POST`, `mode: 'cors'`, `credentials: 'omit'`, `cache: 'no-store'`, `headers: { 'Content-Type': 'application/json' }`, 본문 `{ text: cleanText, voice }` ONLY.
+     * 전 25블록 `playbackRate <= 1.00`, `preservesPitch = true` 고정 (Android WebView 뮤트 0%).
+4) V1.02 사투리 억양·P2G·IPA 집중 강화 10대 축:
+   - **B02 핀란드 페래포흐욜라**: 어중 `h` 음위전환(`saunaan→saunhan`, `metsään→methän`, `leipomoon→leipomhon`), `d` 탈락(`meidän→meän`, `todella→toella`), 이중모음 열림(`uo→ua`, `ie→ia`), 느긋한 북부 억양(`0.92x`).
+   - **B04 폴란드 비엘코폴스카**: 포즈난 이중모음화(`ó→uł`, `o→ło`), 크라쿠프-포즈난 유성음화, 포즈난 고유 어휘(`tej`, `ino`, `pyry`, `fest`, `kaj`).
+   - **B05 폴란드 구랄**: 폴란드 문자 표기 유지 + `sk-SK-LukasNeural` 첫음절 강세 P2G (`vejsťem`, `svjeze`, `syťko`, `ťeply`, `v tej`).
+   - **B06 모스크바 표준 vs B07 상트페테르부르크**: B06(`булошной`, `дощь`, 이까니예) vs B07(`23세 ♀ 원음 고정`, 정통 에까니예 `вьэсьма`/`сьэйчас`/`йэшчё`/`фсьэгда`, 안전 하이픈 `булоч-ной`, `дошть`, `боршч`).
+   - **B09 독일 북독일 저지(Plattdeutsch)**: `de-DE-KillianNeural` + 저지독일어(`Moin`, `wat`, `dat`, `ik`, `heiß→heet`, `warm→warm`, `Brot→Broot`) + 비구개음화 `sp/st` P2G.
+   - **B11 아랍 모로코(Darija) vs B12 아랍 알제리(Darja 날카롭게)**:
+     * B11(`ar-MA-JamalNeural`): 모로코 다리자 단모음 축약·`بزاف`, `هاد`, `زوين`.
+     * B12(`ar-DZ-IsmaelNeural`): 알제리 다르자(`واش`, `بزاف`, `هاذا`, `مليح`, `دوك`) + **날카로운 스타카토 억양** (`1.00x`, 경량 Web Audio 고역 명료도 부스트 `2.8kHz +2.5dB` / `140Hz Highpass` — 오류 시 무음 없이 자동 바이패스).
+   - **B13 미국 뉴욕 사투리**: `en-US-GuyNeural` + 뉴욕 Non-rhotic & aw-raising P2G (`coffee→cawfee`, `water→wawduh`, `warm→wawm`, `talk→tawk`, `bakery→baykuhree`, `here→heah`).
+   - **B21 콜롬비아 스페인어(콜롬비아식 강화)**: `es-CO-GonzaloNeural` + 콜롬비아 현지 어휘·어조(`ahorita mismo`, `qué más`, `bacano`, `chévere`, `buñuelos`, `súper ricos`, 어말 `-s` 명료 보존).
+   - **B22 아르헨티나 스페인어(아르헨티나식 강화)**: `es-AR-TomasNeural` + 리오플라텐세 강화(`che`, `voseo: vos/sos/tenés/mirá`, `facturas`, `re ricos`, `bárbaro`, `sheísmo [ʃ]` 정밀 IPA).
+   - **B10 아랍 MSA(`جِدَّنْ`) · B16 산스크리트(`kn-IN +0x0380`, `उष्णा रोटिका`) · B18 라틴어(`it-IT`, `sùnt`/`dùlchia`)** 100% 계승.
+5) 기존 검증 기능 100% 보존:
+   - 하단 6개 메인 탭(`엔진·음성·문법·대조·복습·내보내기`), 3단 9줄 문법 시각화 + Zero-Leak 가드 + 명시적 개념 키 10배 교차 연동, 폴리글롯 3대 체화 엔진(블라인드 인출·구절 자동 섀도잉·3단 체화 사이클), 새 흡연 쥐룡 앱 아이콘 + 히어로 배너, APK 빌드 파이프라인.
+
+================================================================================
+[1. 5×5 25블록 마스터 레지스트리] src/config/mdsLanguageBlocks.ts
+================================================================================
+export const APP_IDENTITY = {
+  brandTitle: '쥐룡기어',
+  projectCode: 'MDSMEDICINE',
+  version: 'V1.02',
+  versionCode: 102,
+  appId: 'com.mousedragon.mdsmedicine',
+  subtitle: '5×5 · 25블록 (핀란드·폴란드·러시아·독일·아랍·영미·고전·로망스·중앙아시아)',
+  badgeSummary: 'V1.02 · 25블록 5×5 · Edge TTS · 초정밀 사투리 IPA',
+} as const;
+
+export const DEFAULT_EDGE_TTS_WORKER_URL =
+  'https://cloudflare-edge-tts.kooy0105.workers.dev/tts';
+
+export const LEGACY_BLOCKED_WORKER_PATTERNS = [
+  'damp-poetry-732e.kooy0105.workers.dev',
+  'damp-poetry-732e',
+] as const;
+
+export const EDGE_TTS_CACHE_SCHEMA_VERSION = 'v102_5x5_25block_v1';
+
+export type BlockId =
+  | 'B01' | 'B02' | 'B03' | 'B04' | 'B05'
+  | 'B06' | 'B07' | 'B08' | 'B09' | 'B10'
+  | 'B11' | 'B12' | 'B13' | 'B14' | 'B15'
+  | 'B16' | 'B17' | 'B18' | 'B19' | 'B20'
+  | 'B21' | 'B22' | 'B23' | 'B24' | 'B25';
+
+export type BlockFilterGroup =
+  | 'all'
+  | 'standard'
+  | 'dialect_regional'
+  | 'classical_p2g';
+
+export interface MdsLanguageBlockConfig {
+  id: BlockId;
+  order: number;
+  titleKo: string;
+  subtitleNative: string;
+  deckTitle: string;         // 5×5 타일 1행 (모바일 5열 초간결 표기)
+  deckSubtitle: string;      // 5×5 타일 2행
+  group: Exclude<BlockFilterGroup, 'all'>;
+  regionFamily: 'uralic' | 'slavic' | 'germanic' | 'semitic' | 'indic' | 'romance' | 'turkic';
+  pastelHex: string;         // 25블록 전 구간 색조 분리 (강제 다크 잉크 #1A1D24)
+  primaryVoice: string;      // 1순위 Monolingual Neural ID
+  secondaryVoice: string;    // 2순위 반대 성별 Monolingual Neural ID
+  primaryGender: 'M' | 'F';
+  secondaryGender: 'M' | 'F';
+  playbackRate: number;      // 전 블록 <= 1.00x (WebView 뮤트 0%)
+  preservesPitch: boolean;   // 전 블록 true 고정
+  useSharpCrispEq?: boolean; // B12 알제리 방언 전용 날카로운 고역 EQ (실패 시 바이패스)
+  fallbackLangTag: string;
+  isRtl: boolean;
+  fullWordInflection: boolean;
+  usesP2gEngine: boolean;
+  p2gBadgeText?: string;
+}
+
+export const MDS_LANGUAGE_BLOCKS: readonly MdsLanguageBlockConfig[] = [
+  // ── ROW 1 (B01 ~ B05): 핀란드 2 + 폴란드 3 ──────────────────────────────────
+  {
+    id: 'B01', order: 1,
+    titleKo: '핀란드 표준어', subtitleNative: 'Yleiskieli',
+    deckTitle: '핀란드표준', deckSubtitle: 'FI-STD',
+    group: 'standard', regionFamily: 'uralic', pastelHex: '#A8E6CF',
+    primaryVoice: 'fi-FI-HarriNeural', secondaryVoice: 'fi-FI-NooraNeural',
+    primaryGender: 'M', secondaryGender: 'F',
+    playbackRate: 1.0, preservesPitch: true, fallbackLangTag: 'fi-FI',
+    isRtl: false, fullWordInflection: false, usesP2gEngine: false,
+  },
+  {
+    id: 'B02', order: 2,
+    titleKo: '페래포흐욜라 사투리 ★', subtitleNative: 'Peräpohjola (Lapland)',
+    deckTitle: '페래포흐★', deckSubtitle: 'FI-북부',
+    group: 'dialect_regional', regionFamily: 'uralic', pastelHex: '#B5EAD7',
+    primaryVoice: 'fi-FI-HarriNeural', secondaryVoice: 'fi-FI-NooraNeural',
+    primaryGender: 'M', secondaryGender: 'F',
+    playbackRate: 0.92, preservesPitch: true, fallbackLangTag: 'fi-FI',
+    isRtl: false, fullWordInflection: false, usesP2gEngine: true,
+    p2gBadgeText: '어중 h 음위전환 · d 탈락 · 북부 억양',
+  },
+  {
+    id: 'B03', order: 3,
+    titleKo: '폴란드 표준어', subtitleNative: 'Polszczyzna ogólna',
+    deckTitle: '폴란드표준', deckSubtitle: 'PL-STD',
+    group: 'standard', regionFamily: 'slavic', pastelHex: '#FFD1DC',
+    primaryVoice: 'pl-PL-ZofiaNeural', secondaryVoice: 'pl-PL-MarekNeural',
+    primaryGender: 'F', secondaryGender: 'M',
+    playbackRate: 1.0, preservesPitch: true, fallbackLangTag: 'pl-PL',
+    isRtl: false, fullWordInflection: true, usesP2gEngine: false,
+  },
+  {
+    id: 'B04', order: 4,
+    titleKo: '비엘코폴스카 사투리 ★', subtitleNative: 'Gwara wielkopolska (Poznań)',
+    deckTitle: '비엘코★', deckSubtitle: 'PL-포즈난',
+    group: 'dialect_regional', regionFamily: 'slavic', pastelHex: '#FFD8BE',
+    primaryVoice: 'pl-PL-MarekNeural', secondaryVoice: 'pl-PL-ZofiaNeural',
+    primaryGender: 'M', secondaryGender: 'F',
+    playbackRate: 0.97, preservesPitch: true, fallbackLangTag: 'pl-PL',
+    isRtl: false, fullWordInflection: true, usesP2gEngine: true,
+    p2gBadgeText: '이중모음화 · 포즈난 어휘(tej/ino)',
+  },
+  {
+    id: 'B05', order: 5,
+    titleKo: '폴란드 구랄 사투리 ★', subtitleNative: 'Gwara góralska (sk-SK P2G)',
+    deckTitle: '구랄사투리★', deckSubtitle: 'PL→SK',
+    group: 'dialect_regional', regionFamily: 'slavic', pastelHex: '#FFC3A0',
+    primaryVoice: 'sk-SK-LukasNeural', secondaryVoice: 'sk-SK-ViktoriaNeural',
+    primaryGender: 'M', secondaryGender: 'F',
+    playbackRate: 0.97, preservesPitch: true, fallbackLangTag: 'pl-PL',
+    isRtl: false, fullWordInflection: true, usesP2gEngine: true,
+    p2gBadgeText: '폴란드 표기 → sk-SK 첫음절 강세 P2G',
+  },
+
+  // ── ROW 2 (B06 ~ B10): 러시아 2 + 독일 2 + 아랍 표준 1 ──────────────────────
+  {
+    id: 'B06', order: 6,
+    titleKo: '러시아 표준어 (모스크바)', subtitleNative: 'Московская · Иканье [ʂn]',
+    deckTitle: '러시아표준', deckSubtitle: 'RU-MSK',
+    group: 'standard', regionFamily: 'slavic', pastelHex: '#D0C4FF',
+    primaryVoice: 'ru-RU-SvetlanaNeural', secondaryVoice: 'ru-RU-DmitryNeural',
+    primaryGender: 'F', secondaryGender: 'M',
+    playbackRate: 1.0, preservesPitch: true, fallbackLangTag: 'ru-RU',
+    isRtl: false, fullWordInflection: true, usesP2gEngine: true,
+    p2gBadgeText: '모스크바 이까니예 + [ʂn]/дощь P2G',
+  },
+  {
+    id: 'B07', order: 7,
+    titleKo: '상트페테르부르크 사투리 ★', subtitleNative: 'Петербургская · Эканье (23세 ♀)',
+    deckTitle: 'SPb사투리★', deckSubtitle: 'RU-SPb',
+    group: 'dialect_regional', regionFamily: 'slavic', pastelHex: '#A2D2FF',
+    primaryVoice: 'ru-RU-SvetlanaNeural', secondaryVoice: 'ru-RU-DmitryNeural',
+    primaryGender: 'F', secondaryGender: 'M',
+    playbackRate: 0.98, preservesPitch: true, fallbackLangTag: 'ru-RU',
+    isRtl: false, fullWordInflection: true, usesP2gEngine: true,
+    p2gBadgeText: '정통 에까니예(ьэ/йэ) · ч-н · шч · 23세♀',
+  },
+  {
+    id: 'B08', order: 8,
+    titleKo: '독일 표준어', subtitleNative: 'Hochdeutsch',
+    deckTitle: '독일표준', deckSubtitle: 'DE-STD',
+    group: 'standard', regionFamily: 'germanic', pastelHex: '#D4F0C7',
+    primaryVoice: 'de-DE-ConradNeural', secondaryVoice: 'de-DE-KatjaNeural',
+    primaryGender: 'M', secondaryGender: 'F',
+    playbackRate: 1.0, preservesPitch: true, fallbackLangTag: 'de-DE',
+    isRtl: false, fullWordInflection: false, usesP2gEngine: false,
+  },
+  {
+    id: 'B09', order: 9,
+    titleKo: '북독일 저지 방언 ★', subtitleNative: 'Plattdeutsch (Niederdeutsch)',
+    deckTitle: '북독일저지★', deckSubtitle: 'DE-Platt',
+    group: 'dialect_regional', regionFamily: 'germanic', pastelHex: '#C9E4CA',
+    primaryVoice: 'de-DE-KillianNeural', secondaryVoice: 'de-DE-AmalaNeural',
+    primaryGender: 'M', secondaryGender: 'F',
+    playbackRate: 0.96, preservesPitch: true, fallbackLangTag: 'de-DE',
+    isRtl: false, fullWordInflection: false, usesP2gEngine: true,
+    p2gBadgeText: 'Moin/wat/dat/ik · sp/st 비구개음화',
+  },
+  {
+    id: 'B10', order: 10,
+    titleKo: '아랍 표준어 (MSA)', subtitleNative: 'العربية الفصحى (MSA)',
+    deckTitle: '아랍표준', deckSubtitle: 'AR-MSA',
+    group: 'standard', regionFamily: 'semitic', pastelHex: '#FFE5B4',
+    primaryVoice: 'ar-SA-HamedNeural', secondaryVoice: 'ar-SA-ZariyahNeural',
+    primaryGender: 'M', secondaryGender: 'F',
+    playbackRate: 0.96, preservesPitch: true, fallbackLangTag: 'ar-SA',
+    isRtl: true, fullWordInflection: false, usesP2gEngine: true,
+    p2gBadgeText: 'Tashkeel · جِدَّنْ 문말 P2G',
+  },
+
+  // ── ROW 3 (B11 ~ B15): 아랍 마그레브 2 + 영미권 3 ───────────────────────────
+  {
+    id: 'B11', order: 11,
+    titleKo: '아랍 모로코 방언 ★', subtitleNative: 'الدارجة المغربية (Darija)',
+    deckTitle: '모로코★', deckSubtitle: 'AR-MA',
+    group: 'dialect_regional', regionFamily: 'semitic', pastelHex: '#E0BBE4',
+    primaryVoice: 'ar-MA-JamalNeural', secondaryVoice: 'ar-MA-MounaNeural',
+    primaryGender: 'M', secondaryGender: 'F',
+    playbackRate: 0.98, preservesPitch: true, fallbackLangTag: 'ar-MA',
+    isRtl: true, fullWordInflection: false, usesP2gEngine: true,
+    p2gBadgeText: '모로코 다리자 단모음 축약 · بزاف',
+  },
+  {
+    id: 'B12', order: 12,
+    titleKo: '아랍 알제리 방언 (날카롭게) ★', subtitleNative: 'الدارجة الجزائرية (Sharp Darja)',
+    deckTitle: '알제리⚡★', deckSubtitle: 'AR-DZ',
+    group: 'dialect_regional', regionFamily: 'semitic', pastelHex: '#B8F2E6',
+    primaryVoice: 'ar-DZ-IsmaelNeural', secondaryVoice: 'ar-DZ-AminaNeural',
+    primaryGender: 'M', secondaryGender: 'F',
+    playbackRate: 1.0, preservesPitch: true, useSharpCrispEq: true,
+    fallbackLangTag: 'ar-DZ', isRtl: true, fullWordInflection: false, usesP2gEngine: true,
+    p2gBadgeText: '알제리 다르자 · 날카로운 고역 스타카토',
+  },
+  {
+    id: 'B13', order: 13,
+    titleKo: '미국 뉴욕 사투리 ★', subtitleNative: 'New York English (NYC)',
+    deckTitle: '뉴욕영어★', deckSubtitle: 'EN-NYC',
+    group: 'dialect_regional', regionFamily: 'germanic', pastelHex: '#B8E0F6',
+    primaryVoice: 'en-US-GuyNeural', secondaryVoice: 'en-US-MichelleNeural',
+    primaryGender: 'M', secondaryGender: 'F',
+    playbackRate: 0.98, preservesPitch: true, fallbackLangTag: 'en-US',
+    isRtl: false, fullWordInflection: false, usesP2gEngine: true,
+    p2gBadgeText: 'NYC Non-rhotic · aw-raising(cawfee)',
+  },
+  {
+    id: 'B14', order: 14,
+    titleKo: '캐나다식 영어', subtitleNative: 'Canadian English (Raising)',
+    deckTitle: '캐나다영어', deckSubtitle: 'EN-CA',
+    group: 'standard', regionFamily: 'germanic', pastelHex: '#D6ECFF',
+    primaryVoice: 'en-CA-LiamNeural', secondaryVoice: 'en-CA-ClaraNeural',
+    primaryGender: 'M', secondaryGender: 'F',
+    playbackRate: 1.0, preservesPitch: true, fallbackLangTag: 'en-CA',
+    isRtl: false, fullWordInflection: false, usesP2gEngine: false,
+  },
+  {
+    id: 'B15', order: 15,
+    titleKo: '영국식 영어 (RP)', subtitleNative: 'British English (RP)',
+    deckTitle: '영국영어', deckSubtitle: 'EN-GB',
+    group: 'standard', regionFamily: 'germanic', pastelHex: '#E5D9F2',
+    primaryVoice: 'en-GB-RyanNeural', secondaryVoice: 'en-GB-SoniaNeural',
+    primaryGender: 'M', secondaryGender: 'F',
+    playbackRate: 0.98, preservesPitch: true, fallbackLangTag: 'en-GB',
+    isRtl: false, fullWordInflection: false, usesP2gEngine: false,
+  },
+
+  // ── ROW 4 (B16 ~ B20): 인도아리아 2 + 고전/로망스 3 ───────────────────────────
+  {
+    id: 'B16', order: 16,
+    titleKo: '산스크리트어 ★', subtitleNative: 'संस्कृतम् (kn-IN P2G)',
+    deckTitle: '산스크리트★', deckSubtitle: 'SA→KN',
+    group: 'classical_p2g', regionFamily: 'indic', pastelHex: '#FFDCA8',
+    primaryVoice: 'kn-IN-GaganNeural', secondaryVoice: 'kn-IN-SapnaNeural',
+    primaryGender: 'M', secondaryGender: 'F',
+    playbackRate: 0.93, preservesPitch: true, fallbackLangTag: 'hi-IN',
+    isRtl: false, fullWordInflection: true, usesP2gEngine: true,
+    p2gBadgeText: '데바나가리 → 칸나다(+0x0380) 슈와보존',
+  },
+  {
+    id: 'B17', order: 17,
+    titleKo: '벵골어', subtitleNative: 'বাংলা (Bengali)',
+    deckTitle: '벵골어', deckSubtitle: 'BN-IN',
+    group: 'standard', regionFamily: 'indic', pastelHex: '#FFF0C2',
+    primaryVoice: 'bn-IN-BashkarNeural', secondaryVoice: 'bn-IN-TanishaaNeural',
+    primaryGender: 'M', secondaryGender: 'F',
+    playbackRate: 0.98, preservesPitch: true, fallbackLangTag: 'bn-IN',
+    isRtl: false, fullWordInflection: false, usesP2gEngine: false,
+  },
+  {
+    id: 'B18', order: 18,
+    titleKo: '라틴어 ★', subtitleNative: 'Latina (it-IT P2G)',
+    deckTitle: '라틴어★', deckSubtitle: 'LA→IT',
+    group: 'classical_p2g', regionFamily: 'romance', pastelHex: '#F4C2C2',
+    primaryVoice: 'it-IT-DiegoNeural', secondaryVoice: 'it-IT-ElsaNeural',
+    primaryGender: 'M', secondaryGender: 'F',
+    playbackRate: 0.95, preservesPitch: true, fallbackLangTag: 'it-IT',
+    isRtl: false, fullWordInflection: true, usesP2gEngine: true,
+    p2gBadgeText: '고전/교회 토글 · sùnt 보호 it-IT P2G',
+  },
+  {
+    id: 'B19', order: 19,
+    titleKo: '프랑스어', subtitleNative: 'Français standard',
+    deckTitle: '프랑스어', deckSubtitle: 'FR-FR',
+    group: 'standard', regionFamily: 'romance', pastelHex: '#C7CEEA',
+    primaryVoice: 'fr-FR-HenriNeural', secondaryVoice: 'fr-FR-DeniseNeural',
+    primaryGender: 'M', secondaryGender: 'F',
+    playbackRate: 0.98, preservesPitch: true, fallbackLangTag: 'fr-FR',
+    isRtl: false, fullWordInflection: false, usesP2gEngine: false,
+  },
+  {
+    id: 'B20', order: 20,
+    titleKo: '카스티야 스페인어', subtitleNative: 'Español castellano',
+    deckTitle: '카스티야', deckSubtitle: 'ES-ES',
+    group: 'standard', regionFamily: 'romance', pastelHex: '#FFDFBA',
+    primaryVoice: 'es-ES-AlvaroNeural', secondaryVoice: 'es-ES-ElviraNeural',
+    primaryGender: 'M', secondaryGender: 'F',
+    playbackRate: 1.0, preservesPitch: true, fallbackLangTag: 'es-ES',
+    isRtl: false, fullWordInflection: false, usesP2gEngine: false,
+  },
+
+  // ── ROW 5 (B21 ~ B25): 중남미 3 + 중앙아시아 튀르크 2 ─────────────────────────
+  {
+    id: 'B21', order: 21,
+    titleKo: '콜롬비아 스페인어 (강화) ★', subtitleNative: 'Español colombiano (Bogotá/Paisa)',
+    deckTitle: '콜롬비아★', deckSubtitle: 'ES-CO',
+    group: 'dialect_regional', regionFamily: 'romance', pastelHex: '#FDE4CF',
+    primaryVoice: 'es-CO-GonzaloNeural', secondaryVoice: 'es-CO-SalomeNeural',
+    primaryGender: 'M', secondaryGender: 'F',
+    playbackRate: 0.97, preservesPitch: true, fallbackLangTag: 'es-CO',
+    isRtl: false, fullWordInflection: false, usesP2gEngine: true,
+    p2gBadgeText: '콜롬비아 강화 · ahorita/buñuelos/bacano',
+  },
+  {
+    id: 'B22', order: 22,
+    titleKo: '아르헨티나 스페인어 (강화) ★', subtitleNative: 'Español rioplatense (Voseo/Che)',
+    deckTitle: '아르헨★', deckSubtitle: 'ES-AR',
+    group: 'dialect_regional', regionFamily: 'romance', pastelHex: '#BEE9E8',
+    primaryVoice: 'es-AR-TomasNeural', secondaryVoice: 'es-AR-ElenaNeural',
+    primaryGender: 'M', secondaryGender: 'F',
+    playbackRate: 1.0, preservesPitch: true, fallbackLangTag: 'es-AR',
+    isRtl: false, fullWordInflection: false, usesP2gEngine: true,
+    p2gBadgeText: '아르헨 강화 · Che/Voseo/facturas/[ʃ]',
+  },
+  {
+    id: 'B23', order: 23,
+    titleKo: '브라질 포르투갈어', subtitleNative: 'Português do Brasil',
+    deckTitle: '브라질어', deckSubtitle: 'PT-BR',
+    group: 'standard', regionFamily: 'romance', pastelHex: '#CAFFBF',
+    primaryVoice: 'pt-BR-AntonioNeural', secondaryVoice: 'pt-BR-FranciscaNeural',
+    primaryGender: 'M', secondaryGender: 'F',
+    playbackRate: 1.0, preservesPitch: true, fallbackLangTag: 'pt-BR',
+    isRtl: false, fullWordInflection: false, usesP2gEngine: false,
+  },
+  {
+    id: 'B24', order: 24,
+    titleKo: '우즈벡어', subtitleNative: 'Oʻzbek tili',
+    deckTitle: '우즈벡어', deckSubtitle: 'UZ-UZ',
+    group: 'standard', regionFamily: 'turkic', pastelHex: '#D8F3DC',
+    primaryVoice: 'uz-UZ-SardorNeural', secondaryVoice: 'uz-UZ-MadinaNeural',
+    primaryGender: 'M', secondaryGender: 'F',
+    playbackRate: 0.98, preservesPitch: true, fallbackLangTag: 'uz-UZ',
+    isRtl: false, fullWordInflection: false, usesP2gEngine: false,
+  },
+  {
+    id: 'B25', order: 25,
+    titleKo: '카자흐어', subtitleNative: 'Қазақ тілі',
+    deckTitle: '카자흐어', deckSubtitle: 'KK-KZ',
+    group: 'standard', regionFamily: 'turkic', pastelHex: '#B5E2FA',
+    primaryVoice: 'kk-KZ-DauletNeural', secondaryVoice: 'kk-KZ-AigulNeural',
+    primaryGender: 'M', secondaryGender: 'F',
+    playbackRate: 0.98, preservesPitch: true, fallbackLangTag: 'kk-KZ',
+    isRtl: false, fullWordInflection: false, usesP2gEngine: false,
+  },
+] as const;
+
+================================================================================
+[2. V1.02 신규 사투리 억양·P2G·IPA 강화 엔진 모음]
+파일: src/engines/v102DialectAccentEngines.ts
+================================================================================
+
+// ── 2-A. B02 핀란드 페래포흐욜라 사투리 (Peräpohjola / 라플란드·토르니오) ─────
+// 핵심 3대 음운:
+// 1) 어중 h 보존 및 음위전환: saunaan→saunhan, metsään→methän, leipomoon→leipomhon
+// 2) d 탈락: todella→toella, meidän→meän, edessä→eessä, sydän→syän
+// 3) 이중모음 열림: tuoreet→tuareet, leipä→leipä/leipää, tie→tia, mies→mias
+export function buildPerapohjolaPacket(standardFinnish: string) {
+  let out = standardFinnish.trim()
+    .replace(/\btodella\b/gi, 'toella')
+    .replace(/\bmeidän\b/gi, 'meän')
+    .replace(/\bedessä\b/gi, 'eessä')
+    .replace(/\bsydän\b/gi, 'syän')
+    .replace(/\btuoreet\b/gi, 'tuareet')
+    .replace(/\btuore\b/gi, 'tuare')
+    .replace(/\btässä\b/gi, 'täsä')
+    .replace(/\bleipomossa\b/gi, 'leipomosa')
+    .replace(/\bleipomoon\b/gi, 'leipomhon')
+    .replace(/\bsaunaan\b/gi, 'saunhan')
+    .replace(/\bmetsään\b/gi, 'methän')
+    .replace(/\bhyviltä\b/gi, 'hyvältä')
+    .replace(/\bmaistuvat\b/gi, 'maistuu')
+    .replace(/\bsisäänkäynnin\b/gi, 'sisähäkäynnin');
+  return { displayText: out, edgeTtsInputText: out };
+}
+
+// ── 2-B. B04 폴란드 비엘코폴스카 사투리 (포즈난 · Gwara wielkopolska) ─────────
+// 핵심: 포즈난 어휘(tej, ino, pyry, fest, kaj), 어두 순음화/이중모음화(o→ło),
+//       포즈난식 어말 축약 및 절제 억양
+export function buildWielkopolskaPacket(standardPolish: string) {
+  const displayText = standardPolish.trim()
+    .replace(/\bteraz\b/gi, 'tera')
+    .replace(/\bbardzo\b/gi, 'fest')
+    .replace(/\bwszystko\b/gi, 'wszytko')
+    .replace(/\btylko\b/gi, 'ino')
+    .replace(/\bziemniaki\b/gi, 'pyry')
+    .replace(/\bchleb\b/gi, 'chlyb')
+    .replace(/\bciepły\b/gi, 'cieplutki')
+    .replace(/\bświeże\b/gi, 'świeżutkie');
+  // 포즈난 특유의 앞말 붙임·절제 리듬 유지
+  const edgeTtsInputText = `Tej, ${displayText}`;
+  return { displayText: `Tej, ${displayText}`, edgeTtsInputText };
+}
+
+// ── 2-C. B09 독일 북독일 저지 방언 (Plattdeutsch) ────────────────────────────
+// 핵심: Moin, wat, dat, ik, Broot, warm, gode, sp/st 비구개음화([sp/st]) 유도
+export function buildPlattdeutschPacket(standardGerman: string) {
+  const displayText = standardGerman.trim()
+    .replace(/\bGerade jetzt\b/gi, 'Moin, jüst nu')
+    .replace(/\bwas\b/gi, 'wat')
+    .replace(/\bdas\b/gi, 'dat')
+    .replace(/\bich\b/gi, 'ik')
+    .replace(/\bBrot\b/g, 'Broot')
+    .replace(/\bwarme\b/gi, 'warme')
+    .replace(/\bfrischen\b/gi, 'frischen')
+    .replace(/\bsehr gut\b/gi, 'bannig good')
+    .replace(/\bBäckerei\b/g, 'Bäckeree');
+  // sp/st 비구개음화 근사 및 저지독일어 장모음 유도
+  const edgeTtsInputText = displayText
+    .replace(/\bSt/g, 'S-t')
+    .replace(/\bSp/g, 'S-p');
+  return { displayText, edgeTtsInputText };
+}
+
+// ── 2-D. B12 아랍 알제리 방언 (날카롭게 · Sharp Darja) ───────────────────────
+// 핵심: 알제리 다르자 고유 어휘(دوك, هاذ, بزاف, بنين/مليح, واش) +
+//       날카롭고 끊어지는 북아프리카 스타카토 억양 + 경량 고역 명료도 EQ(2.8kHz +2.5dB)
+export function buildAlgerianSharpPacket(algerianText: string) {
+  const displayText = algerianText.trim();
+  // 알제리식 날카로운 절제 리듬을 위해 문두·접속부 미세 휴지 배치
+  const edgeTtsInputText = displayText.replace(/،/g, '، ');
+  return { displayText, edgeTtsInputText };
+}
+
+// ── 2-E. B13 미국 뉴욕 사투리 (NYC Non-rhotic & aw-raising P2G) ──────────────
+// UI displayText는 표준 영어(또는 뉴욕 구어) 표기 유지,
+// Edge TTS(en-US-GuyNeural) 전송 시에만 뉴욕 특유의 Non-rhotic & aw-raising 음가 유도!
+export function buildNewYorkEnglishPacket(usEnglish: string) {
+  const displayText = usEnglish.trim();
+  const edgeTtsInputText = displayText
+    .replace(/\bRight now\b/gi, "Right now, listen,")
+    .replace(/\bwarm\b/gi, 'wawm')
+    .replace(/\bcoffee\b/gi, 'cawfee')
+    .replace(/\bwater\b/gi, 'wawduh')
+    .replace(/\btalk\b/gi, 'tawk')
+    .replace(/\bwalk\b/gi, 'wawk')
+    .replace(/\bfor\b/gi, 'faw')
+    .replace(/\bmore\b/gi, 'maw')
+    .replace(/\bbakery\b/gi, 'baykuhree')
+    .replace(/\breally good\b/gi, 'real good, unbelievable');
+  return { displayText, edgeTtsInputText };
+}
+
+// ── 2-F. B21 콜롬비아 스페인어 (콜롬비아식 강화 · Bogotá / Paisa) ────────────
+// 핵심: ahorita mismo, buñuelos/pan blandito, súper ricos / deliciosísimos,
+//       qué más, bacano, chévere, 어말 -s 선명 보존
+export function buildColombianEnhancedPacket(spanishText: string) {
+  const out = spanishText.trim()
+    .replace(/\bAhora mismo\b/gi, 'Ahorita mismo, vea,')
+    .replace(/\brosquillas\b/gi, 'buñuelos')
+    .replace(/\bdonuts\b/gi, 'buñuelos')
+    .replace(/\bbuenísimas\b/gi, 'súper ricos y deliciosísimos')
+    .replace(/\bmuy buenos\b/gi, 're bacanos')
+    .replace(/\bestán buenísimas\b/gi, 'están deliciosísimos');
+  return { displayText: out, edgeTtsInputText: out };
+}
+
+// ── 2-G. B22 아르헨티나 스페인어 (아르헨티나식 강화 · Rioplatense Voseo/Che) ──
+// 핵심: Che, vos/sos/tenés/mirá, facturas, re ricos, bárbaro, sheísmo [ʃ] IPA
+export function buildArgentineEnhancedPacket(spanishText: string) {
+  const out = spanishText.trim()
+    .replace(/\bAhora mismo\b/gi, 'Che, ahora mismo')
+    .replace(/\btú\b/gi, 'vos')
+    .replace(/\beres\b/gi, 'sos')
+    .replace(/\btienes\b/gi, 'tenés')
+    .replace(/\brosquillas\b/gi, 'facturas')
+    .replace(/\bdonuts\b/gi, 'facturas')
+    .replace(/\bbuenísimas\b/gi, 're ricas, bárbaras')
+    .replace(/\briquísimas\b/gi, 're ricas, bárbaras');
+  return { displayText: out, edgeTtsInputText: out };
+}
+
+================================================================================
+[3. B12 알제리 날카로운 고역 명료도 EQ (무음 0% 안전 바이패스)]
+================================================================================
+// edgeTtsClient.ts 내부: opts.useSharpCrispEq === true (B12 알제리 방언 전용)
+// - Highpass 140Hz (탁한 저역 컷)
+// - Peaking 2800Hz, Q=1.3, +2.5dB (알제리 마그레브 자음 어택 날카롭게 강조)
+// - Highshelf 5500Hz, +1.5dB (치찰음·파열음 에지 강조)
+// - try/catch 감싸기: WebView/CORS 제한 시 예외를 삼키고 순수 HTMLAudioElement로 정상 재생!
+
+================================================================================
+[4. 5×5 마스터 LED 오디오 데크 컴포넌트] src/components/MasterLed25Deck.tsx
+================================================================================
+// 기존 4×4(16타일) → 5×5(25타일: B01~B25)
+// - 모바일 360~412px 폭에서 정확히 `grid-cols-5 gap-1`로 5×5 매트릭스 유지.
+// - 각 타일 내부: 상단 LED 점 + 블록 번호(B01~B25) + P2G 미니 배지,
+//   하단 초간결 1행 한글명(`deckTitle`) + 2행 코드(`deckSubtitle`).
+// - 배경: 파스텔 18% 블렌딩(선택 시 35%), 테두리: 파스텔 75%(활성 100%).
+
+================================================================================
+[5. 25블록 검증 완료 대표 예문 1 (따뜻한 빵집과 도넛) 전체 IPA·P2G 뱅크]
+================================================================================
+KO: 지금 이 빵집에는 따뜻한 빵과 갓 구운 도넛이 정말 맛있습니다.
+EN: Right now the warm bread and fresh donuts at this bakery taste really good.
+ZH: 现在这家面包店里温热的面包和新鲜的甜甜圈真的非常好吃。
+
+- B01 (핀란드 표준):
+  Display: `Juuri nyt lämmin leipä ja tuoreet munkit tässä leipomossa maistuvat todella hyviltä.`
+  IPA: `/ˈjuːri nyt ˈlæmmin ˈleipæ jɑ ˈtuoreːt ˈmuŋkit ˈtæssæ ˈleipomosːɑ ˈmɑistuvɑt ˈtodellɑ ˈhyviltæ/`
+- B02 (페래포흐욜라 ★):
+  Display: `Juuri nyt lämmin leipä ja tuareet munkit täsä leipomosa maistuu toella hyvältä.`
+  IPA: `/ˈjuːri nyt ˈlæmmin ˈleipæ jɑ ˈtuɑreːt ˈmuŋkit ˈtæsæ ˈleipomosɑ ˈmɑistuː ˈtoellɑ ˈhyvæltæ/ [Peräpohjola · d-탈락 · 0.92x]`
+- B03 (폴란드 표준):
+  Display: `Teraz w tej piekarni wszystko jest bardzo smaczne, ciepły chleb i świeże pączki.`
+  IPA: `/ˈtɛras f tɛj pjɛˈkarɲi ˈfʂɨstkɔ jɛst ˈbardzɔ ˈsmatʂnɛ ˈtɕɛpwɨ xlɛp i ˈɕfjɛʐɛ ˈpɔntʂkʲi/`
+- B04 (비엘코폴스카 ★):
+  Display: `Tej, tera w tej piekarni wszytko jest fest smaczne, cieplutki chlyb i świeżutkie pączki.`
+  IPA: `/tɛj | ˈtɛra f tɛj pjɛˈkarɲi ˈfʂɨtkɔ jɛst fɛst ˈsmatʂnɛ ˈtɕɛplutkʲi xlɨp i ɕfjɛˈʐutkʲɛ ˈpɔntʂkʲi/ [Poznań · 0.97x]`
+- B05 (폴란드 구랄 ★):
+  Display: `Teroz w tej piekarni syćko jest barz smacne, ciepły chlyb i świeze poncki.`
+  P2G: `Teroz v tej pjekarni syťko jest barz smacne, ťeply chlyb i svjeze poncki.`
+  IPA: `/ˈtɛrɔs v tɛj ˈpjɛkarɲi ˈsɨtɕkɔ jɛst barz ˈsmatsnɛ ˈtɕɛpwɨ xlɨp i ˈɕfjɛzɛ ˈpɔntskʲi/ [Góralska · 첫음절 강세]`
+- B06 (러시아 표준 · 모스크바):
+  Display: `Сейчас в этой булочной тёплый батон и свежие пончики очень вкусные.`
+  P2G: `Сейчас в этой булошной тёплый батон и свежие пончики очень вкусные.`
+  IPA: `/sʲɪjˈtɕas v ˈɛtəj ˈbuɫəʂnəj ˈtʲɵpɫɨj bɐˈton i ˈsvʲeʐɨjə ˈpontɕɪkʲɪ ˈotɕɪnʲ ˈfkusnɨjə/ [모스크바 이까니예 · [ʂn]]`
+- B07 (상트페테르부르크 ★ · 23세 ♀ 원음):
+  Display: `Нынче в этой булочной тёплая булка и свежие пышки весьма вкусные.`
+  P2G: `Нынче, в этой булоч-ной тёплая булка и свежые пышки, вьэсьма вкусные.`
+  IPA: `/ˈnɨnʲtɕe | v ˈɛtəj ˈbuɫətɕnəj ˈtʲɵpɫəjə ˈbuɫkə i ˈsvʲeʐɨje ˈpɨʂkʲi | vʲesʲˈma ˈfkusnɨje ↘/ [SPb 정통 에까니예 · 23세♀]`
+- B08 (독일 표준):
+  Display: `Gerade jetzt schmecken das warme Brot und die frischen Berliner in dieser Bäckerei sehr gut.`
+  IPA: `/ɡəˈʁaːdə jɛt͡st ˈʃmɛkn̩ das ˈvaʁmə bʁoːt ʊnt diː ˈfʁɪʃn̩ bɛʁˈliːnɐ ɪn ˈdiːzɐ bɛkəˈʁaɪ̯ zeːɐ̯ ɡuːt/`
+- B09 (북독일 저지 ★):
+  Display: `Moin, jüst nu smeckt dat warme Broot un de frischen Berliner in disse Bäckeree bannig good.`
+  IPA: `/mɔɪ̯n | jʏst nuː smɛkt dat ˈvaʁmə bʁoːt ʊn də ˈfʁɪʃn̩ bɛʁˈliːnɐ ɪn ˈdɪsə bɛkəˈʁeː ˈbanɪç ɡoːt/ [Plattdeutsch · 0.96x]`
+- B10 (아랍 표준 MSA):
+  Display: `الآنَ الخُبْزُ الدّافِئُ والكَعْكُ الطّازَجُ في هذا المَخْبَزِ لَذيذٌ جِدًّا.`
+  P2G: `الآنَ الخُبْزُ الدّافِئُ والكَعْكُ الطّازَجُ في هذا المَخْبَزِ لَذيذٌ جِدَّنْ.`
+  IPA: `/ʔalˈʔaːna lˈxubzu dˈdaːfiʔu walˈkaʕku tˤˈtˤaːzadʒu fiː ˈhaːðaː lˈmaxbazi laˈðiːðun ˈdʒiddan/`
+- B11 (아랍 모로코 ★):
+  Display: `دابا الخبز السخون والسفنج الجديد ف هاد المخبزة بنين بزاف.`
+  IPA: `/ˈdaːba lˈxubz sˈsxuːn w sˈsfəndʒ lʒˈdiːd f haːd lˈməxbaza bˈniːn bəzˈzaːf/ [Darija · MA]`
+- B12 (아랍 알제리 날카롭게 ★):
+  Display: `دوك الخبز السخون والسفنج الجديد في هاذ الكوشة بنين بزاف.`
+  IPA: `/duːk lˈxubz sˈsxuːn w sˈsfəndʒ lʒˈdiːd fi haːð lˈkuːʃa bˈniːn bəzˈzaːf/ [Sharp Darja · DZ · +2.5dB 2.8kHz]`
+- B13 (미국 뉴욕 ★):
+  Display: `Right now the warm bread and fresh donuts at this bakery taste really good.`
+  P2G: `Right now, listen, the wawm bread and fresh donuts at this baykuhree taste real good, unbelievable.`
+  IPA: `/ɹaɪt naʊ ðə wɔəm bɹɛd ən fɹɛʃ ˈdoʊnʌts æt ðɪs ˈbeɪkəɹi teɪst ɹɪəl ɡʊd/ [NYC Non-rhotic · aw-raising]`
+- B14 (캐나다 영어):
+  Display: `Right now the warm bread and fresh doughnuts at this bakery taste really good, eh.`
+  IPA: `/ɹʌɪt nʌʊ ðə wɔɹm bɹɛd ænd fɹɛʃ ˈdoʊnʌts æt ðɪs ˈbeɪkəɹi teɪst ˈɹɪli ɡʊd eɪ/ [Canadian Raising]`
+- B15 (영국 영어 RP):
+  Display: `Right now the warm bread and fresh doughnuts at this bakery taste really lovely.`
+  IPA: `/ɹaɪt naʊ ðə wɔːm bɹɛd ənd fɹɛʃ ˈdəʊnʌts ət ðɪs ˈbeɪkəɹi teɪst ˈɹɪəli ˈlʌvli/ [RP Non-rhotic]`
+- B16 (산스크리트어 ★):
+  Display: `अधुना अस्मिन् आपणे उष्णा रोटिका नवं मोदकं च अतीव स्वादु अस्ति।`
+  P2G: `ಅಧುನಾ ಅಸ್ಮಿನ್ ಆಪಣೇ ಉಷ್ಣಾ ರೋಟಿಕಾ ನವಂ ಮೋದಕಂ ಚ ಅತೀವ ಸ್ವಾದು ಅಸ್ತಿ.`
+  IPA: `/ɐdʱʊˈnɑː ɐsˈmɪn ɑːpɐˈɳeː ˈʊʂɳɑː roːʈɪˈkɑː ˈnɐʋɐm moːdɐˈkɐm tɕɐ ɐˈtiːʋɐ sʋɑːˈdʊ ˈɐstɪ/ [kn-IN 슈와보존]`
+- B17 (벵골어):
+  Display: `এই মুহূর্তে এই বেকারির গরম রুটি আর তাজা ডোনাট সত্যিই খুব সুস্বাদু।`
+  IPA: `/ei muˈhurt̪e ei ˈbekarir ˈɡɔrom ˈruʈi ar ˈt̪adʒa ˈɖonaʈ ˈʃot̪ːi kʰub ʃuʃˈʃad̪u/`
+- B18 (라틴어 ★):
+  Display: `Nunc in hoc pistorio panis calidus et crustula recentia valde dulcia sunt.`
+  P2G: `Nùnc in hoc pistòrio panis càlidus et crùstula rechentia ualde dùlchia sùnt.`
+  IPA: `/nʊŋk ɪn hoːk pɪsˈtoːrioː ˈpaːnɪs ˈkalɪdʊs ɛt ˈkrʊstʊla rɛˈkɛntia ˈwaldɛ ˈdʊlkia sʊnt/ [Classical it-IT]`
+- B19 (프랑스어):
+  Display: `En ce moment, le pain chaud et les beignets frais de cette boulangerie sont vraiment délicieux.`
+  IPA: `/ɑ̃ sə mɔ.mɑ̃ lə pɛ̃ ʃo e le bɛ.ɲɛ fʁɛ də sɛt bu.lɑ̃ʒ.ʁi sɔ̃ vʁɛ.mɑ̃ de.li.sjø/`
+- B20 (카스티야 스페인어):
+  Display: `Ahora mismo el pan caliente y las rosquillas recién hechas de esta panadería están buenísimas.`
+  IPA: `/aˈoɾa ˈmizmo el paŋ kaˈljente i laz rosˈkiʎaz reˈθjen ˈetʃaz ðe ˈesta panaðeˈɾia esˈtam bweˈnisimas/`
+- B21 (콜롬비아 스페인어 강화 ★):
+  Display: `Ahorita mismo, vea, el pan calentico y los buñuelos recién hechos de esta panadería están deliciosísimos.`
+  IPA: `/aoˈɾita ˈmizmo ˈβea el paŋ kalenˈtiko i loz βuˈɲweloz reˈsjen ˈetʃoz ðe ˈesta panaðeˈɾia esˈtan delisjoˈsisimos/ [CO 강화]`
+- B22 (아르헨티나 스페인어 강화 ★):
+  Display: `Che, ahora mismo el pan calentito y las facturas recién salidas de esta panadería están re ricas, bárbaras.`
+  IPA: `/tʃe aˈoɾa ˈmizmo el paŋ kalenˈtito i las fakˈtuɾas reˈsjen saˈliðaz ðe ˈesta panaðeˈɾia esˈtan re ˈrikas ˈbaɾβaɾas/ [AR Voseo/Che]`
+- B23 (브라질어):
+  Display: `Agora mesmo o pão quentinho e os sonhos fresquinhos desta padaria estão deliciosos.`
+  IPA: `/aˈɡɔɾɐ ˈmezmu u pɐ̃w̃ kẽˈtʃĩɲu i us ˈsõɲus fɾesˈkĩɲus ˈdɛstɐ padaˈɾiɐ isˈtɐ̃w̃ delisiˈɔzus/`
+- B24 (우즈벡어):
+  Display: `Hozir aynan shu novvoyxonadagi issiq non va yangi pishgan ponchiklar juda mazali.`
+  IPA: `/hɒˈzɪr ɑjˈnæn ʃu nɒvvɒjxɒnædæˈɡɪ ɪsˈsɪq nɒn væ jæŋˈɡɪ pɪʃˈɡæn pɒntʃɪkˈlær dʒuˈdæ mæzæˈlɪ/`
+- B25 (카자흐어):
+  Display: `Дәл қазір осы наубайханадағы жылы нан мен жаңа піскен бауырсақтар өте дәмді.`
+  IPA: `/dæl qɑˈzɪr woˈsə nɑwbɑjxɑnɑdɑˈʁə ʒəˈlə nɑn mʲen ʒɑˈŋɑ pɪsˈkʲen bɑwərsɑqˈtɑr wøˈtʲe dæmˈdɪ/`
+
+================================================================================
+[6. APK 빌드 워크플로우 V1.02 상향] .github/workflows/build-apk.yml
+================================================================================
+- `versionCode 102`, `versionName "1.02"`
+- 산출물 파일명: `MDSMEDICINE-V1.02-debug.apk`
+- 아티팩트명: `MDSMEDICINE-V1.02-debug-apk`
+- 기존 `scripts/apply-android-icon.mjs` 새 흡연 쥐룡 앱 아이콘 자동 주입 100% 유지.
+================================================================================

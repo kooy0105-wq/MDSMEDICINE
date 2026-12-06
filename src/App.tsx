@@ -6,6 +6,7 @@ import {
   MDS_BLOCKS,
   MDS_TABS,
   getBlockSpec,
+  normalizeLegacyBlockId,
   type BlockFilterMode,
   type FavoriteWordEntry,
   type GenderSlot,
@@ -15,26 +16,9 @@ import {
   type RenderedBlockPacket,
   type ReviewHistoryEntry,
 } from './engine/mdsSpecs';
-import {
-  applySpbLexiconDisplay,
-  buildAllPackets,
-  buildArabicMsaPacket,
-  buildMoscowStandardPacket,
-  goralskiDisplayToSlovakP2g,
-  normalizeGermanHochdeutsch,
-  polishToGoralskiDisplay,
-  refineArgentineRioplatense,
-  toSpbEdgeTtsInput,
-} from './engine/p2gEngines';
-import {
-  toSpbEkanyeEdgeTtsVariants,
-  type SpbEraMode,
-} from './engine/spbEkanyeP2gEngine';
-import { devanagariToKannadaP2g } from './engine/sanskritKannadaP2gEngine';
-import {
-  latinDisplayToItalianP2g,
-  type LatinPronunciationMode,
-} from './engine/latinItalianP2gEngine';
+import { buildAllPackets, convertTextForBlockP2g } from './engine/p2gEngines';
+import type { SpbEraMode } from './engine/spbEkanyeP2gEngine';
+import type { LatinPronunciationMode } from './engine/latinItalianP2gEngine';
 import {
   beginTrackedFetchAbortController,
   build3StepCycleMasterMp3Blob,
@@ -62,7 +46,7 @@ import {
   type EchoSilenceMs,
   type ShadowingProgress,
 } from './services/polyglotTrainingRunner';
-import { translateFreeInputToSixteenBlocks } from './engine/translatorService';
+import { translateFreeInputToTwentyFiveBlocks } from './engine/translatorService';
 import { GlobalHeaderBar } from './components/GlobalHeaderBar';
 import { HeroBanner } from './components/HeroBanner';
 import { SpeedGapModal } from './components/SpeedGapModal';
@@ -142,7 +126,7 @@ export default function App() {
   );
   const [inputText, setInputText] = useState<string>(CATCHPHRASE_BANK[0].sourceInput);
   const [isTranslating, setIsTranslating] = useState<boolean>(false);
-  const [selectedBlockId, setSelectedBlockId] = useState<string>('B5');
+  const [selectedBlockId, setSelectedBlockId] = useState<string>('B07');
   const [filterMode, setFilterMode] = useState<BlockFilterMode>('all');
   const [showP2gDebug, setShowP2gDebug] = useState<boolean>(false);
 
@@ -153,7 +137,7 @@ export default function App() {
     IDLE_SHADOWING_PROGRESS,
   );
   const [activeShadowChunk, setActiveShadowChunk] = useState<SemanticChunk | null>(null);
-  const [statusNotice, setStatusNotice] = useState<string>('16블록 4×4 Edge TTS 준비 완료');
+  const [statusNotice, setStatusNotice] = useState<string>('25블록 5×5 Edge TTS 준비 완료');
   const [bottomToast, setBottomToast] = useState<string | null>(null);
   const [showSpeedGapModal, setShowSpeedGapModal] = useState<boolean>(false);
 
@@ -337,8 +321,8 @@ export default function App() {
   );
 
   const playAudioUrl = useCallback(
-    (objectUrl: string, rate: number, seqId: number): Promise<void> =>
-      playAudioUrlWithGeneration(objectUrl, rate, seqId),
+    (objectUrl: string, rate: number, seqId: number, useSharpCrispEq = false): Promise<void> =>
+      playAudioUrlWithGeneration(objectUrl, rate, seqId, useSharpCrispEq),
     [],
   );
 
@@ -411,9 +395,16 @@ export default function App() {
             const entry = await getOrFetchEdgeEntry(step.text, packet.voice, true);
             if (playbackSeqRef.current !== seqId) return;
             setStatusNotice(
-              `${packet.spec.id} 재생 중 (${packet.playbackRate.toFixed(2)}x · 원음)`,
+              `${packet.spec.id} 재생 중 (${packet.playbackRate.toFixed(2)}x · ${
+                packet.spec.useSharpCrispEq ? '⚡ 샤프 EQ' : '원음'
+              })`,
             );
-            await playAudioUrl(entry.objectUrl, Math.min(packet.playbackRate, 1.0), seqId);
+            await playAudioUrl(
+              entry.objectUrl,
+              Math.min(packet.playbackRate, 1.0),
+              seqId,
+              Boolean(packet.spec.useSharpCrispEq),
+            );
             return;
           } catch (err) {
             if (
@@ -500,7 +491,14 @@ export default function App() {
   }, [filterMode, interBlockSilenceMs, packets, speakPacketInternal, stopPlayback]);
 
   const handlePlayAuxiliaryText = useCallback(
-    (label: string, text: string, voice: string, fallbackLang: string, rate: number) => {
+    (
+      label: string,
+      text: string,
+      voice: string,
+      fallbackLang: string,
+      rate: number,
+      useSharpCrispEq = false,
+    ) => {
       stopPlayback();
       const seqId = playbackSeqRef.current;
       const adjustedRate = Math.min(
@@ -515,8 +513,10 @@ export default function App() {
             setStatusNotice(`${label} Edge TTS 합성 중...`);
             const entry = await getOrFetchEdgeEntry(text, voice, true);
             if (playbackSeqRef.current !== seqId) return;
-            setStatusNotice(`${label} 재생 중 (${adjustedRate.toFixed(2)}x)`);
-            await playAudioUrl(entry.objectUrl, adjustedRate, seqId);
+            setStatusNotice(
+              `${label} 재생 중 (${adjustedRate.toFixed(2)}x${useSharpCrispEq ? ' · ⚡ EQ' : ''})`,
+            );
+            await playAudioUrl(entry.objectUrl, adjustedRate, seqId, useSharpCrispEq);
             return;
           } catch (err) {
             if (
@@ -552,38 +552,24 @@ export default function App() {
 
   const handlePlayCustomExample = useCallback(
     (blockId: string, rawText: string) => {
-      const spec = getBlockSpec(blockId);
-      const slot = genders[blockId] ?? 'primary';
+      const resolvedId = normalizeLegacyBlockId(blockId);
+      const spec = getBlockSpec(resolvedId);
+      const slot = genders[resolvedId] ?? 'primary';
       const voice = slot === 'primary' ? spec.primaryVoice : spec.secondaryVoice;
-      let ttsText = rawText;
-      if (blockId === 'B3') {
-        ttsText = goralskiDisplayToSlovakP2g(polishToGoralskiDisplay(rawText));
-      } else if (blockId === 'B4') {
-        ttsText = buildMoscowStandardPacket(rawText).edgeTtsInputText;
-      } else if (blockId === 'B5') {
-        ttsText = toSpbEdgeTtsInput(
-          applySpbLexiconDisplay(rawText, spbEraMode),
-          spbClassicShchEnabled,
-          spbEraMode,
-          spbEkanyeEnabled,
-        );
-      } else if (blockId === 'B6') {
-        ttsText = normalizeGermanHochdeutsch(rawText);
-      } else if (blockId === 'B7') {
-        ttsText = buildArabicMsaPacket(rawText).edgeTtsInputText;
-      } else if (blockId === 'B10') {
-        ttsText = devanagariToKannadaP2g(rawText.replace(/उष्णं\s+रोटिका/g, 'उष्णा रोटिका'));
-      } else if (blockId === 'B11') {
-        ttsText = latinDisplayToItalianP2g(rawText, latinMode);
-      } else if (blockId === 'B14') {
-        ttsText = refineArgentineRioplatense(rawText).edgeTtsInputText;
-      }
+      const ttsText = convertTextForBlockP2g(resolvedId, rawText, {
+        spbEraMode,
+        spbClassicShchEnabled,
+        spbEkanyeEnabled,
+        latinMode,
+        isSnippet: false,
+      }).primary;
       handlePlayAuxiliaryText(
         `${spec.id} ${spec.nameKo} 대조 예문`,
         ttsText,
         voice,
         spec.fallbackLang,
         spec.defaultRate,
+        Boolean(spec.useSharpCrispEq),
       );
     },
     [
@@ -600,9 +586,9 @@ export default function App() {
     const trimmed = inputText.trim();
     if (!trimmed) return;
     setIsTranslating(true);
-    setStatusNotice('16개 언어·사투리·고전 블록 병렬 번역 중...');
+    setStatusNotice('25개 언어·사투리·고전 블록 병렬 번역 중...');
     try {
-      const translated = await translateFreeInputToSixteenBlocks(trimmed);
+      const translated = await translateFreeInputToTwentyFiveBlocks(trimmed);
       setCurrentBundle(translated);
       const newPackets = buildAllPackets(
         translated,
@@ -615,7 +601,7 @@ export default function App() {
       );
       const preview = newPackets[selectedBlockId]?.displayText ?? translated.englishUsText;
       pushReviewHistory(translated, selectedBlockId, preview);
-      setStatusNotice('16블록 번역 및 P2G 변환 완료');
+      setStatusNotice('25블록 번역 및 P2G 변환 완료');
     } catch {
       setStatusNotice('번역 네트워크 오류 — 현재 문장 유지');
     } finally {
@@ -635,11 +621,12 @@ export default function App() {
 
   const handleTranslateAndSpeakLive = useCallback(
     async (transcript: string, targetBlockId: string) => {
+      const resolvedTargetId = normalizeLegacyBlockId(targetBlockId);
       setIsTranslating(true);
-      setSelectedBlockId(targetBlockId);
+      setSelectedBlockId(resolvedTargetId);
       setInputText(transcript);
       try {
-        const translated = await translateFreeInputToSixteenBlocks(transcript);
+        const translated = await translateFreeInputToTwentyFiveBlocks(transcript);
         setCurrentBundle(translated);
         const newPackets = buildAllPackets(
           translated,
@@ -650,7 +637,7 @@ export default function App() {
           spbEraMode,
           spbEkanyeEnabled,
         );
-        const targetPkt = newPackets[targetBlockId];
+        const targetPkt = newPackets[resolvedTargetId];
         if (targetPkt) {
           setLiveHistory((prev) => [
             {
@@ -701,8 +688,8 @@ export default function App() {
     setGenders(nextMap);
     setStatusNotice(
       nextSlot === 'primary'
-        ? '전 16블록 1순위 화자로 일괄 전환'
-        : '전 16블록 2순위 화자로 일괄 전환',
+        ? '전 25블록 1순위 화자로 일괄 전환'
+        : '전 25블록 2순위 화자로 일괄 전환',
     );
   }, [isBatchSecondary]);
 
@@ -711,8 +698,8 @@ export default function App() {
       const next: LatinPronunciationMode = prev === 'classical' ? 'ecclesiastical' : 'classical';
       setStatusNotice(
         next === 'classical'
-          ? 'B11 라틴어: 고전 라틴어(Classical Restored) P2G 모드'
-          : 'B11 라틴어: 교회 라틴어(Ecclesiastical) P2G 모드',
+          ? 'B18 라틴어: 고전 라틴어(Classical Restored) P2G 모드'
+          : 'B18 라틴어: 교회 라틴어(Ecclesiastical) P2G 모드',
       );
       return next;
     });
@@ -723,8 +710,8 @@ export default function App() {
       const next: SpbEraMode = prev === 'classic1920' ? 'modernSpb' : 'classic1920';
       setStatusNotice(
         next === 'classic1920'
-          ? 'B5 상트페테르부르크: 🏛️ 1920 고전 SPb 방언 (23세 ♀ 원음 · 0.98x)'
-          : 'B5 상트페테르부르크: 🏙️ 현대 SPb 방언 (23세 ♀ 원음 · 0.98x)',
+          ? 'B07 상트페테르부르크: 🏛️ 1920 고전 SPb 방언 (23세 ♀ 원음 · 0.98x)'
+          : 'B07 상트페테르부르크: 🏙️ 현대 SPb 방언 (23세 ♀ 원음 · 0.98x)',
       );
       return next;
     });
@@ -735,8 +722,8 @@ export default function App() {
       const next = !prev;
       setStatusNotice(
         next
-          ? 'B5 상트페테르부르크: 정통 에까니예(ьэ/йэ/э) ON · 23세 ♀ 원음'
-          : 'B5 상트페테르부르크: 정통 에까니예 OFF (안전 ч-н/шч 유지)',
+          ? 'B07 상트페테르부르크: 정통 에까니예(ьэ/йэ/э) ON · 23세 ♀ 원음'
+          : 'B07 상트페테르부르크: 정통 에까니예 OFF (안전 ч-н/шч 유지)',
       );
       return next;
     });
@@ -796,42 +783,14 @@ export default function App() {
   }, []);
 
   const convertChunkForBlockP2g = useCallback(
-    (blockId: string, chunkDisplay: string): { primary: string; safeFallback?: string } => {
-      if (blockId === 'B3') {
-        return { primary: goralskiDisplayToSlovakP2g(chunkDisplay) };
-      }
-      if (blockId === 'B4') {
-        return { primary: buildMoscowStandardPacket(chunkDisplay).edgeTtsInputText };
-      }
-      if (blockId === 'B5') {
-        const variants = toSpbEkanyeEdgeTtsVariants(
-          chunkDisplay,
-          spbEraMode,
-          spbClassicShchEnabled,
-          spbEkanyeEnabled ? 'authentic' : 'mild',
-        );
-        return {
-          primary: variants.edgeTtsInputText,
-          safeFallback: variants.safeFallbackP2gText,
-        };
-      }
-      if (blockId === 'B6') {
-        return { primary: normalizeGermanHochdeutsch(chunkDisplay) };
-      }
-      if (blockId === 'B7') {
-        return { primary: buildArabicMsaPacket(chunkDisplay).edgeTtsInputText };
-      }
-      if (blockId === 'B10') {
-        return { primary: devanagariToKannadaP2g(chunkDisplay) };
-      }
-      if (blockId === 'B11') {
-        return { primary: latinDisplayToItalianP2g(chunkDisplay, latinMode) };
-      }
-      if (blockId === 'B14') {
-        return { primary: refineArgentineRioplatense(chunkDisplay).edgeTtsInputText };
-      }
-      return { primary: chunkDisplay };
-    },
+    (blockId: string, chunkDisplay: string): { primary: string; safeFallback?: string } =>
+      convertTextForBlockP2g(blockId, chunkDisplay, {
+        spbEraMode,
+        spbClassicShchEnabled,
+        spbEkanyeEnabled,
+        latinMode,
+        isSnippet: true,
+      }),
     [latinMode, spbClassicShchEnabled, spbEkanyeEnabled, spbEraMode],
   );
 
@@ -990,7 +949,7 @@ export default function App() {
 
   const activeBlockCount =
     filterMode === 'all'
-      ? 16
+      ? MDS_BLOCKS.length
       : MDS_BLOCKS.filter((b) => b.group === filterMode).length;
 
   return (
@@ -1139,15 +1098,17 @@ export default function App() {
               cachedKeyCount={cacheStats.count}
               onRestoreHistory={(entry, openGrammar) => {
                 stopPlayback();
+                const resolvedId = normalizeLegacyBlockId(entry.selectedBlockId);
                 setCurrentBundle(entry.bundle);
                 setInputText(entry.bundle.sourceInput);
-                setSelectedBlockId(entry.selectedBlockId);
+                setSelectedBlockId(resolvedId);
                 setActiveTab(openGrammar ? 'grammar_viz' : 'language_engine');
               }}
               onReplayHistory={(entry) => {
+                const resolvedId = normalizeLegacyBlockId(entry.selectedBlockId);
                 setCurrentBundle(entry.bundle);
                 setInputText(entry.bundle.sourceInput);
-                setSelectedBlockId(entry.selectedBlockId);
+                setSelectedBlockId(resolvedId);
                 const rebuilt = buildAllPackets(
                   entry.bundle,
                   genders,
@@ -1157,7 +1118,7 @@ export default function App() {
                   spbEraMode,
                   spbEkanyeEnabled,
                 );
-                const pkt = rebuilt[entry.selectedBlockId];
+                const pkt = rebuilt[resolvedId];
                 if (pkt) {
                   stopPlayback();
                   const seqId = playbackSeqRef.current;
@@ -1172,15 +1133,19 @@ export default function App() {
               onDeleteHistory={(id) =>
                 setReviewHistory((prev) => prev.filter((item) => item.id !== id))
               }
-              onPlayFavorite={(fav) =>
+              onPlayFavorite={(fav) => {
+                const resolvedFavId =
+                  fav.blockId === 'KO' ? 'KO' : normalizeLegacyBlockId(fav.blockId);
+                const favSpec = resolvedFavId === 'KO' ? null : getBlockSpec(resolvedFavId);
                 handlePlayAuxiliaryText(
                   `즐겨찾기: ${fav.word}`,
                   fav.edgeTtsText,
                   fav.voice,
-                  fav.blockId === 'KO' ? 'ko-KR' : getBlockSpec(fav.blockId).fallbackLang,
+                  favSpec ? favSpec.fallbackLang : 'ko-KR',
                   fav.playbackRate,
-                )
-              }
+                  Boolean(favSpec?.useSharpCrispEq),
+                );
+              }}
               onDeleteFavorite={(id) =>
                 setFavoriteWords((prev) => prev.filter((f) => f.id !== id))
               }

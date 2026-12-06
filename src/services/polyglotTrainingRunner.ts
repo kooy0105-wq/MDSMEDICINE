@@ -71,6 +71,7 @@ export interface UtterancePlayerParams {
   displayText: string;
   fallbackLang: string;
   playbackRate: number;
+  useSharpCrispEq?: boolean;
   edgeEnabled: boolean;
   getOrFetchEdgeEntry: (text: string, voice: string, trackAbort?: boolean) => Promise<CachedAudioEntry>;
   onNotice?: (msg: string) => void;
@@ -109,7 +110,12 @@ async function speakUtteranceInSession(
       try {
         const entry = await params.getOrFetchEdgeEntry(candidates[i].text, params.voice, true);
         if (mySession !== trainingSessionId) return false;
-        await playAudioUrlWithGeneration(entry.objectUrl, clampedRate, myGen);
+        await playAudioUrlWithGeneration(
+          entry.objectUrl,
+          clampedRate,
+          myGen,
+          Boolean(params.useSharpCrispEq),
+        );
         return mySession === trainingSessionId;
       } catch (err) {
         if (
@@ -188,6 +194,7 @@ export async function runChunkAutoShadowing(params: {
       displayText: chunk.displayText,
       fallbackLang: block.fallbackLang,
       playbackRate: Math.min(1.0, playbackRate),
+      useSharpCrispEq: Boolean(block.useSharpCrispEq),
       edgeEnabled,
       getOrFetchEdgeEntry: params.getOrFetchEdgeEntry,
       onNotice: params.onNotice,
@@ -300,6 +307,7 @@ export async function runPolyglot3StepCycle(params: {
     displayText,
     fallbackLang: block.fallbackLang,
     playbackRate: 0.85,
+    useSharpCrispEq: Boolean(block.useSharpCrispEq),
     edgeEnabled,
     getOrFetchEdgeEntry: params.getOrFetchEdgeEntry,
     onNotice: params.onNotice,
@@ -344,6 +352,7 @@ export async function runPolyglot3StepCycle(params: {
     displayText,
     fallbackLang: block.fallbackLang,
     playbackRate: finalRate,
+    useSharpCrispEq: Boolean(block.useSharpCrispEq),
     edgeEnabled,
     getOrFetchEdgeEntry: params.getOrFetchEdgeEntry,
     onNotice: params.onNotice,

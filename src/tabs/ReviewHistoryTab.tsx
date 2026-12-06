@@ -134,7 +134,7 @@ export function ReviewHistoryTab({
           ) : (
             <div className="mds-fav-grid">
               {favoriteWords.map((fav) => {
-                const isRtl = fav.blockId === 'B7';
+                const isRtl = fav.blockId !== 'KO' && getBlockSpec(fav.blockId).isRtl;
                 const blockColor =
                   fav.blockId === 'KO'
                     ? '#FFE0EB'
