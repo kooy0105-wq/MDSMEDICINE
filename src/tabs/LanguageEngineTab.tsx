@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import {
   CATCHPHRASE_BANK,
   MDS_BLOCKS,
@@ -95,6 +96,7 @@ export function LanguageEngineTab({
   copiedCompact28,
   onCopyCompact28Lines,
 }: LanguageEngineTabProps) {
+  const freeInputRef = useRef<HTMLTextAreaElement | null>(null);
   const filteredBlocks = MDS_BLOCKS.filter((b) => {
     if (filterMode === 'all') return true;
     return b.group === filterMode;
@@ -154,6 +156,7 @@ export function LanguageEngineTab({
         </div>
 
         <textarea
+          ref={freeInputRef}
           className="mds-textarea"
           rows={2}
           value={inputText}
@@ -171,6 +174,19 @@ export function LanguageEngineTab({
             disabled={isTranslating || !inputText.trim()}
           >
             {isTranslating ? '⏳ 25블록 번역 중...' : '🌐 25블록 번역 적용'}
+          </button>
+
+          <button
+            type="button"
+            className="mds-pastel-btn"
+            style={{ backgroundColor: '#FFD6E0', color: '#1A1D24' }}
+            onClick={() => {
+              onInputChange('');
+              window.setTimeout(() => freeInputRef.current?.focus(), 0);
+            }}
+            aria-label="자유 입력창 내용 즉시 지우기"
+          >
+            🗑️ 지우기
           </button>
 
           <button

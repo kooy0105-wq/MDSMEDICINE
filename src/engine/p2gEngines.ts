@@ -34,6 +34,7 @@ import {
 } from '../engines/v102EnglishDialectEngines';
 import { transformToRoyalPoshEnglish } from '../engines/royalPoshTransformer';
 import { buildUzbekCyrillicPacket } from '../engines/uzbekCyrillicP2gEngine';
+import { enrichArabicTashkeel } from '../engines/arabicTashkeelEnricher';
 
 const FORBIDDEN_SLOVAK_DISPLAY_RE = /[ľĽôÔäÄŕŔťŤďĎžŽšŠňŇ]/;
 
@@ -544,11 +545,16 @@ export function buildAllPackets(
       displayText = platt.displayText;
       edgeTtsInputText = platt.edgeTtsInputText;
     } else if (spec.id === 'B10') {
-      const ar = buildArabicMsaPacket(raw);
+      const enrichedMsa = enrichArabicTashkeel(raw, 'msa');
+      const ar = buildArabicMsaPacket(enrichedMsa);
       displayText = ar.displayText;
       edgeTtsInputText = ar.edgeTtsInputText;
+    } else if (spec.id === 'B11') {
+      displayText = enrichArabicTashkeel(raw, 'moroccan');
+      edgeTtsInputText = displayText;
     } else if (spec.id === 'B12') {
-      const dz = buildAlgerianSharpPacket(raw);
+      const enrichedDz = enrichArabicTashkeel(raw, 'algerian');
+      const dz = buildAlgerianSharpPacket(enrichedDz);
       displayText = dz.displayText;
       edgeTtsInputText = dz.edgeTtsInputText;
     } else if (spec.id === 'B13') {
@@ -560,10 +566,13 @@ export function buildAllPackets(
       displayText = ca.displayText;
       edgeTtsInputText = ca.edgeTtsInputText;
     } else if (spec.id === 'B15') {
-      const royalPosh = transformToRoyalPoshEnglish(bundle.englishUsText || raw);
-      displayText = royalPosh.displayText;
-      edgeTtsInputText = royalPosh.edgeTtsInputText;
-      if (!ipaText) ipaText = royalPosh.ipaText;
+      const baseEn = (bundle.englishUsText || raw).trim();
+      if (baseEn && !/[가-힣]/.test(baseEn)) {
+        const royalPosh = transformToRoyalPoshEnglish(baseEn);
+        displayText = royalPosh.displayText;
+        edgeTtsInputText = royalPosh.edgeTtsInputText;
+        if (!ipaText) ipaText = royalPosh.ipaText;
+      }
     } else if (spec.id === 'B16') {
       const sa = buildSanskritPacket(raw);
       displayText = sa.displayText;

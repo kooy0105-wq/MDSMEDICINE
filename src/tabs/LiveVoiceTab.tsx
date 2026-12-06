@@ -190,14 +190,17 @@ export function LiveVoiceTab({
     }
   };
 
-  const handleManualTranslateSpeak = () => {
+  const handleManualTranslateSpeak = async () => {
     const clean = transcript.trim();
     if (!clean || isTranslating) return;
     setMicFallbackWarning(null);
     setMicMessage(
-      `"${clean}" → 25블록 번역 및 ${selectedBlockId} (${targetSpec.nameKo}) Edge TTS 발화 중...`,
+      `"${clean}" → 25블록 온라인 번역 완료 후 ${selectedBlockId} (${targetSpec.nameKo}) 발화 중...`,
     );
-    void onTranslateAndSpeakLive(clean, selectedBlockId);
+    await onTranslateAndSpeakLive(clean, selectedBlockId);
+    setMicMessage(
+      `${selectedBlockId} (${targetSpec.nameKo}) 번역·재생 완료 — 새 문장을 말하거나 입력해 보세요.`,
+    );
   };
 
   return (
@@ -294,7 +297,7 @@ export function LiveVoiceTab({
             type="button"
             className="mds-pastel-btn"
             style={{ backgroundColor: targetSpec.pastelHex }}
-            onClick={handleManualTranslateSpeak}
+            onClick={() => void handleManualTranslateSpeak()}
             disabled={isTranslating || transcript.trim().length === 0}
           >
             {isTranslating

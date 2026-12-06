@@ -26,8 +26,11 @@ export interface V102DialectPacket {
  * 3) 이중모음 열림: tuoreet→tuareet, tuore→tuare
  */
 export function buildPerapohjolaPacket(standardFinnish: string): V102DialectPacket {
-  const out = standardFinnish
-    .trim()
+  const trimmed = standardFinnish.trim();
+  if (!trimmed || /[가-힣]/.test(trimmed)) {
+    return { displayText: trimmed, edgeTtsInputText: trimmed };
+  }
+  const out = trimmed
     .replace(unicodeWordRegex('todella'), (m) => preserveCase(m, 'toella'))
     .replace(unicodeWordRegex('meidän'), (m) => preserveCase(m, 'meän'))
     .replace(unicodeWordRegex('edessä'), (m) => preserveCase(m, 'eessä'))
@@ -55,8 +58,11 @@ export function buildWielkopolskaPacket(
   standardPolish: string,
   addSentenceTej = true,
 ): V102DialectPacket {
-  let transformed = standardPolish
-    .trim()
+  const trimmed = standardPolish.trim();
+  if (!trimmed || /[가-힣]/.test(trimmed)) {
+    return { displayText: trimmed, edgeTtsInputText: trimmed };
+  }
+  let transformed = trimmed
     .replace(unicodeWordRegex('teraz'), (m) => preserveCase(m, 'tera'))
     .replace(unicodeWordRegex('bardzo'), (m) => preserveCase(m, 'fest'))
     .replace(unicodeWordRegex('wszystko'), (m) => preserveCase(m, 'wszytko'))
@@ -83,8 +89,11 @@ export function buildWielkopolskaPacket(
  * 핵심: Moin, jüst nu, wat, dat, ik, Broot, bannig good, Bäckeree + sp/st 비구개음화 P2G
  */
 export function buildPlattdeutschPacket(standardGerman: string): V102DialectPacket {
-  const displayText = standardGerman
-    .trim()
+  const trimmed = standardGerman.trim();
+  if (!trimmed || /[가-힣]/.test(trimmed)) {
+    return { displayText: trimmed, edgeTtsInputText: trimmed };
+  }
+  const displayText = trimmed
     .replace(/\bGerade\s+jetzt\b/gi, 'Moin, jüst nu')
     .replace(unicodeWordRegex('was'), (m) => preserveCase(m, 'wat'))
     .replace(unicodeWordRegex('das'), (m) => preserveCase(m, 'dat'))
@@ -144,6 +153,9 @@ export function buildNewYorkEnglishPacket(usEnglish: string): V102DialectPacket 
  */
 export function buildColombianEnhancedPacket(spanishText: string): V102DialectPacket {
   let out = spanishText.trim();
+  if (!out || /[가-힣]/.test(out)) {
+    return { displayText: out, edgeTtsInputText: out };
+  }
   if (!/\bAhorita mismo,\s*vea,/i.test(out)) {
     out = out.replace(/\bAhora mismo\b/gi, 'Ahorita mismo, vea,');
   }
@@ -166,6 +178,9 @@ export function buildColombianEnhancedPacket(spanishText: string): V102DialectPa
  */
 export function buildArgentineEnhancedPacket(spanishText: string): V102DialectPacket {
   let out = spanishText.trim();
+  if (!out || /[가-힣]/.test(out)) {
+    return { displayText: out, edgeTtsInputText: out };
+  }
   if (!/^Che,\s+/i.test(out)) {
     out = out.replace(/\bAhora mismo\b/gi, 'Che, ahora mismo');
   }

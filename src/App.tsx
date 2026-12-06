@@ -20,6 +20,7 @@ import { buildAllPackets, convertTextForBlockP2g } from './engine/p2gEngines';
 import type { SpbEraMode } from './engine/spbEkanyeP2gEngine';
 import type { LatinPronunciationMode } from './engine/latinItalianP2gEngine';
 import {
+  SCRIPT_MISMATCH_ERROR_MESSAGE,
   beginTrackedFetchAbortController,
   build3StepCycleMasterMp3Blob,
   build3StepCycleMasterWavBlob,
@@ -28,6 +29,7 @@ import {
   cacheKeyForPacket,
   fetchEdgeTtsBytes,
   getCurrentPlaybackGeneration,
+  isScriptMismatchForVoice,
   makeEdgeCacheKey,
   playAudioUrlWithGeneration,
   resolveWorkerUrl,
@@ -46,7 +48,7 @@ import {
   type EchoSilenceMs,
   type ShadowingProgress,
 } from './services/polyglotTrainingRunner';
-import { translateFreeInputToTwentyFiveBlocks } from './engine/translatorService';
+import { translateAll25Blocks } from './engines/fastParallelTranslator';
 import { GlobalHeaderBar } from './components/GlobalHeaderBar';
 import { HeroBanner } from './components/HeroBanner';
 import { SpeedGapModal } from './components/SpeedGapModal';
@@ -369,6 +371,18 @@ export default function App() {
   const speakPacketInternal = useCallback(
     async (packet: RenderedBlockPacket, seqId: number, recordHistory: boolean) => {
       if (playbackSeqRef.current !== seqId) return;
+
+      // 문자계 불일치(Script Mismatch) 선제 차단: 외국어 블록에 한글이 남아있으면 Edge TTS(502) 및 시스템 TTS 발화 차단
+      if (
+        !packet.displayText.trim() ||
+        isScriptMismatchForVoice(packet.voice, packet.edgeTtsInputText) ||
+        isScriptMismatchForVoice(packet.voice, packet.displayText)
+      ) {
+        setStatusNotice(SCRIPT_MISMATCH_ERROR_MESSAGE);
+        showBottomToast(SCRIPT_MISMATCH_ERROR_MESSAGE);
+        return;
+      }
+
       setPlayingBlockId(packet.spec.id);
       setActivePlayingLabel(`${packet.spec.id} ${packet.spec.nameKo}`);
 
@@ -424,6 +438,11 @@ export default function App() {
               playbackSeqRef.current !== seqId ||
               (err instanceof Error && err.name === 'AbortError')
             ) {
+              return;
+            }
+            if (err instanceof Error && err.name === 'ScriptMismatchError') {
+              setStatusNotice(SCRIPT_MISMATCH_ERROR_MESSAGE);
+              showBottomToast(SCRIPT_MISMATCH_ERROR_MESSAGE);
               return;
             }
             lastError = err instanceof Error ? err.message : String(err);
@@ -536,6 +555,11 @@ export default function App() {
               playbackSeqRef.current !== seqId ||
               (err instanceof Error && err.name === 'AbortError')
             ) {
+              return;
+            }
+            if (err instanceof Error && err.name === 'ScriptMismatchError') {
+              setStatusNotice(SCRIPT_MISMATCH_ERROR_MESSAGE);
+              showBottomToast(SCRIPT_MISMATCH_ERROR_MESSAGE);
               return;
             }
             const msg = err instanceof Error ? err.message : String(err);
@@ -653,9 +677,15 @@ export default function App() {
     const trimmed = inputText.trim();
     if (!trimmed) return;
     setIsTranslating(true);
-    setStatusNotice('25개 언어·사투리·고전 블록 병렬 번역 중...');
+    setStatusNotice('25개 언어·사투리·고전 블록 온라인 병렬 번역 중...');
     try {
-      const translated = await translateFreeInputToTwentyFiveBlocks(trimmed);
+      const result = await translateAll25Blocks(trimmed);
+      if (result.allNetworkFailed) {
+        setStatusNotice(SCRIPT_MISMATCH_ERROR_MESSAGE);
+        showBottomToast(SCRIPT_MISMATCH_ERROR_MESSAGE);
+        return;
+      }
+      const translated = result.bundle;
       setCurrentBundle(translated);
       const newPackets = buildAllPackets(
         translated,
@@ -668,9 +698,16 @@ export default function App() {
       );
       const preview = newPackets[selectedBlockId]?.displayText ?? translated.englishUsText;
       pushReviewHistory(translated, selectedBlockId, preview);
-      setStatusNotice('25블록 번역 및 P2G 변환 완료');
+      if (result.failedBlockIds.length > 0) {
+        setStatusNotice(
+          `25블록 중 ${result.succeededCount}블록 번역 완료 (일부 블록 영어 피벗 유지)`,
+        );
+      } else {
+        setStatusNotice('25블록 실시간 번역 · 방언 · 단모음 · B15 왕실 포쉬 변환 완료');
+      }
     } catch {
-      setStatusNotice('번역 네트워크 오류 — 현재 문장 유지');
+      setStatusNotice(SCRIPT_MISMATCH_ERROR_MESSAGE);
+      showBottomToast(SCRIPT_MISMATCH_ERROR_MESSAGE);
     } finally {
       setIsTranslating(false);
     }
@@ -681,6 +718,7 @@ export default function App() {
     pushReviewHistory,
     rateOffsetPercent,
     selectedBlockId,
+    showBottomToast,
     spbClassicShchEnabled,
     spbEkanyeEnabled,
     spbEraMode,
@@ -688,12 +726,22 @@ export default function App() {
 
   const handleTranslateAndSpeakLive = useCallback(
     async (transcript: string, targetBlockId: string) => {
+      const cleanTranscript = transcript.trim();
+      if (!cleanTranscript) return;
       const resolvedTargetId = normalizeLegacyBlockId(targetBlockId);
       setIsTranslating(true);
       setSelectedBlockId(resolvedTargetId);
-      setInputText(transcript);
+      setInputText(cleanTranscript);
+      setStatusNotice(`"${cleanTranscript}" → 25블록 실시간 병렬 번역 중...`);
       try {
-        const translated = await translateFreeInputToTwentyFiveBlocks(transcript);
+        // 반드시 25블록 온라인 병렬 번역(translateAll25Blocks)을 await로 완전 완료한 뒤 재생!
+        const result = await translateAll25Blocks(cleanTranscript);
+        if (result.allNetworkFailed) {
+          setStatusNotice(SCRIPT_MISMATCH_ERROR_MESSAGE);
+          showBottomToast(SCRIPT_MISMATCH_ERROR_MESSAGE);
+          return;
+        }
+        const translated = result.bundle;
         setCurrentBundle(translated);
         const newPackets = buildAllPackets(
           translated,
@@ -705,26 +753,38 @@ export default function App() {
           spbEkanyeEnabled,
         );
         const targetPkt = newPackets[resolvedTargetId];
-        if (targetPkt) {
-          setLiveHistory((prev) => [
-            {
-              id: `live_${Date.now()}`,
-              timestampMs: Date.now(),
-              transcript,
-              targetBlockId,
-              translatedDisplay: targetPkt.displayText,
-            },
-            ...prev.slice(0, 24),
-          ]);
-          stopPlayback();
-          const seqId = playbackSeqRef.current;
-          void speakPacketInternal(targetPkt, seqId, true).finally(() => {
-            if (playbackSeqRef.current === seqId) {
-              setPlayingBlockId(null);
-              setActivePlayingLabel(null);
-            }
-          });
+        if (
+          !targetPkt ||
+          !targetPkt.displayText.trim() ||
+          isScriptMismatchForVoice(targetPkt.voice, targetPkt.displayText) ||
+          isScriptMismatchForVoice(targetPkt.voice, targetPkt.edgeTtsInputText)
+        ) {
+          setStatusNotice(SCRIPT_MISMATCH_ERROR_MESSAGE);
+          showBottomToast(SCRIPT_MISMATCH_ERROR_MESSAGE);
+          return;
         }
+
+        setLiveHistory((prev) => [
+          {
+            id: `live_${Date.now()}`,
+            timestampMs: Date.now(),
+            transcript: cleanTranscript,
+            targetBlockId: resolvedTargetId,
+            translatedDisplay: targetPkt.displayText,
+          },
+          ...prev.slice(0, 24),
+        ]);
+        stopPlayback();
+        const seqId = playbackSeqRef.current;
+        await speakPacketInternal(targetPkt, seqId, true).finally(() => {
+          if (playbackSeqRef.current === seqId) {
+            setPlayingBlockId(null);
+            setActivePlayingLabel(null);
+          }
+        });
+      } catch {
+        setStatusNotice(SCRIPT_MISMATCH_ERROR_MESSAGE);
+        showBottomToast(SCRIPT_MISMATCH_ERROR_MESSAGE);
       } finally {
         setIsTranslating(false);
       }
@@ -733,6 +793,7 @@ export default function App() {
       genders,
       latinMode,
       rateOffsetPercent,
+      showBottomToast,
       spbClassicShchEnabled,
       spbEkanyeEnabled,
       spbEraMode,

@@ -159,11 +159,46 @@ export function beginTrackedFetchAbortController(): AbortController {
   return ctrl;
 }
 
+export const SCRIPT_MISMATCH_ERROR_MESSAGE =
+  '번역이 아직 완료되지 않았습니다. 네트워크 확인 후 다시 번역해 주세요.';
+
+export function isScriptMismatchForVoice(voice: string, text: string): boolean {
+  const safeVoice = voice.trim().toLowerCase();
+  if (!safeVoice.startsWith('ko-') && /[가-힣]/.test(text)) {
+    return true;
+  }
+  return false;
+}
+
+function waitAbortable(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      const abortErr = new Error('Playback fetch aborted');
+      abortErr.name = 'AbortError';
+      reject(abortErr);
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      const abortErr = new Error('Playback fetch aborted');
+      abortErr.name = 'AbortError';
+      reject(abortErr);
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 /**
  * Strict Edge TTS Cloudflare Worker request:
  * POST, mode: 'cors', credentials: 'omit', cache: 'no-store',
  * headers: { 'Content-Type': 'application/json' },
  * body: JSON.stringify({ text: cleanText, voice }) — NO rate/pitch/format in body.
+ * Includes Script Mismatch Guard (blocks Korean Hangul on non-ko voices) and
+ * automatic 450ms 1-retry resilience on transient HTTP 502 / 503 responses.
  */
 export async function fetchEdgeTtsBytes(
   workerUrl: string,
@@ -175,59 +210,83 @@ export async function fetchEdgeTtsBytes(
   const cleanText = text.replace(/\s+/g, ' ').trim();
   if (!cleanText) throw new Error('Empty TTS text');
 
-  const controller = new AbortController();
-  let abortedByTimeout = false;
-  const onExternalAbort = () => controller.abort();
-  if (externalSignal) {
-    if (externalSignal.aborted) {
-      const abortErr = new Error('Playback fetch aborted');
-      abortErr.name = 'AbortError';
-      throw abortErr;
-    }
-    externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  // 문자계 불일치(Script Mismatch) 차단 가드: ko-KR 화자가 아닌데 한글([가-힣])이 들어있으면 즉시 차단 (HTTP 502 방지)
+  if (isScriptMismatchForVoice(safeVoice, cleanText)) {
+    const mismatchErr = new Error(SCRIPT_MISMATCH_ERROR_MESSAGE);
+    mismatchErr.name = 'ScriptMismatchError';
+    throw mismatchErr;
   }
 
-  const timeoutId = setTimeout(() => {
-    abortedByTimeout = true;
-    controller.abort();
-  }, 8000);
-  try {
-    const res = await fetch(workerUrl, {
-      method: 'POST',
-      mode: 'cors',
-      credentials: 'omit',
-      cache: 'no-store',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: cleanText, voice: safeVoice }),
-      signal: controller.signal,
-    });
-
-    const contentType = res.headers.get('content-type') ?? '';
-    if (!res.ok || contentType.includes('application/json') || contentType.includes('text/')) {
-      const errBody = await res.text().catch(() => '');
-      console.error('[MDSMEDICINE Edge TTS Error]', res.status, contentType, errBody.slice(0, 240));
-      throw new Error(`HTTP ${res.status}: ${errBody.slice(0, 80) || contentType}`);
-    }
-
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    if (!isValidMp3Buffer(bytes)) {
-      console.error('[MDSMEDICINE Edge TTS] Invalid MP3 response length:', bytes.byteLength);
-      throw new Error(`Invalid MP3 (${bytes.byteLength}B)`);
-    }
-    return bytes;
-  } catch (err) {
-    if (externalSignal?.aborted && !abortedByTimeout) {
-      const abortErr = new Error('Playback fetch aborted');
-      abortErr.name = 'AbortError';
-      throw abortErr;
-    }
-    throw err;
-  } finally {
-    clearTimeout(timeoutId);
+  const maxAttempts = 2; // 최초 1회 + HTTP 502/503 시 450ms 대기 후 1회 자동 재시도
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const controller = new AbortController();
+    let abortedByTimeout = false;
+    const onExternalAbort = () => controller.abort();
     if (externalSignal) {
-      externalSignal.removeEventListener('abort', onExternalAbort);
+      if (externalSignal.aborted) {
+        const abortErr = new Error('Playback fetch aborted');
+        abortErr.name = 'AbortError';
+        throw abortErr;
+      }
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+
+    const timeoutId = setTimeout(() => {
+      abortedByTimeout = true;
+      controller.abort();
+    }, 8000);
+    try {
+      const res = await fetch(workerUrl, {
+        method: 'POST',
+        mode: 'cors',
+        credentials: 'omit',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: cleanText, voice: safeVoice }),
+        signal: controller.signal,
+      });
+
+      const contentType = res.headers.get('content-type') ?? '';
+      if (!res.ok || contentType.includes('application/json') || contentType.includes('text/')) {
+        const errBody = await res.text().catch(() => '');
+        // 일시적 HTTP 502 / 503 응답 시 450ms 대기 후 1회 자동 재시도
+        if ((res.status === 502 || res.status === 503) && attempt < maxAttempts - 1) {
+          console.warn(
+            `[MDSMEDICINE Edge TTS] Transient HTTP ${res.status} — retrying once after 450ms...`,
+          );
+          clearTimeout(timeoutId);
+          if (externalSignal) {
+            externalSignal.removeEventListener('abort', onExternalAbort);
+          }
+          await waitAbortable(450, externalSignal);
+          continue;
+        }
+        console.error('[MDSMEDICINE Edge TTS Error]', res.status, contentType, errBody.slice(0, 240));
+        throw new Error(`HTTP ${res.status}: ${errBody.slice(0, 80) || contentType}`);
+      }
+
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (!isValidMp3Buffer(bytes)) {
+        console.error('[MDSMEDICINE Edge TTS] Invalid MP3 response length:', bytes.byteLength);
+        throw new Error(`Invalid MP3 (${bytes.byteLength}B)`);
+      }
+      return bytes;
+    } catch (err) {
+      if (externalSignal?.aborted && !abortedByTimeout) {
+        const abortErr = new Error('Playback fetch aborted');
+        abortErr.name = 'AbortError';
+        throw abortErr;
+      }
+      throw err;
+    } finally {
+      clearTimeout(timeoutId);
+      if (externalSignal) {
+        externalSignal.removeEventListener('abort', onExternalAbort);
+      }
     }
   }
+
+  throw new Error('Edge TTS retry exhausted');
 }
 
 export async function pingEdgeWorker(workerUrl: string): Promise<WorkerPingResult> {
