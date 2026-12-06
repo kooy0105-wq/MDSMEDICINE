@@ -35,6 +35,10 @@ import {
 import { transformToRoyalPoshEnglish } from '../engines/royalPoshTransformer';
 import { buildUzbekCyrillicPacket } from '../engines/uzbekCyrillicP2gEngine';
 import { enrichArabicTashkeel } from '../engines/arabicTashkeelEnricher';
+import {
+  guardBlockScriptIntegrity,
+  sanitizeClassicalFreeTranslation,
+} from '../engines/dualLayerProtectionGuard';
 
 const FORBIDDEN_SLOVAK_DISPLAY_RE = /[ľĽôÔäÄŕŔťŤďĎžŽšŠňŇ]/;
 
@@ -574,11 +578,13 @@ export function buildAllPackets(
         if (!ipaText) ipaText = royalPosh.ipaText;
       }
     } else if (spec.id === 'B16') {
-      const sa = buildSanskritPacket(raw);
+      const sanitizedSa = sanitizeClassicalFreeTranslation('B16', raw);
+      const sa = buildSanskritPacket(sanitizedSa);
       displayText = sa.displayText;
       edgeTtsInputText = sa.edgeTtsInputText;
     } else if (spec.id === 'B18') {
-      const la = buildLatinPacket(raw, latinMode);
+      const sanitizedLa = sanitizeClassicalFreeTranslation('B18', raw);
+      const la = buildLatinPacket(sanitizedLa, latinMode);
       displayText = la.displayText;
       edgeTtsInputText = la.edgeTtsInputText;
     } else if (spec.id === 'B21') {
@@ -593,6 +599,29 @@ export function buildAllPackets(
       const uz = buildUzbekCyrillicPacket(raw);
       displayText = uz.displayText;
       edgeTtsInputText = uz.edgeTtsInputText;
+    }
+
+    // 제2보호층(전 탭·전 블록 문자계 무결성 가드): 한글 누출·B05 슬로바키아 문자·B10~B12 아랍 단모음·B24 우즈벡 키릴 강제 보정
+    const guardedDisplay = guardBlockScriptIntegrity(
+      spec.id,
+      displayText,
+      bundle.englishUsText,
+    );
+    if (guardedDisplay !== displayText) {
+      displayText = guardedDisplay;
+      if (spec.id === 'B24') {
+        edgeTtsInputText = buildUzbekCyrillicPacket(displayText).edgeTtsInputText;
+      } else if (spec.id === 'B05') {
+        edgeTtsInputText = goralskiDisplayToSlovakP2g(displayText);
+      } else if (spec.id === 'B10') {
+        edgeTtsInputText = buildArabicMsaPacket(displayText).edgeTtsInputText;
+      } else if (spec.id === 'B11') {
+        edgeTtsInputText = displayText;
+      } else if (spec.id === 'B12') {
+        edgeTtsInputText = buildAlgerianSharpPacket(displayText).edgeTtsInputText;
+      } else if (spec.id !== 'B07' && spec.id !== 'B16' && spec.id !== 'B18') {
+        edgeTtsInputText = displayText;
+      }
     }
 
     const voice = assertMonolingualEdgeVoice(

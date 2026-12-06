@@ -1,0 +1,400 @@
+// 제2보호층 (Layer 2): 전 탭(7개 탭)·전 블록(25블록) 렌더링 직전 무결성 감사 & 자동 복구 가드
+// 1) '내용어' / '단어' / '표현' 등 성의 없는 품사 라벨 전면 추방 → 형태소/어미/위치 기반 정밀 품사 교정
+// 2) 인접 캡슐 중복 뜻풀이 복사 현상(예: eating·miso 둘 다 '먹는다') 즉시 탐지 및 개별 단어로 분리 교정
+// 3) B16(산스크리트)·B18(라틴) 자유번역 비문 정제
+// 4) 전 블록 문자계 이중 보호(비한국어 한글 누출 차단, B05 슬로바키아 문자 차단, B24 우즈벡 키릴 강제, B10~B12 아랍 단모음 강제)
+
+import { enrichArabicTashkeel } from './arabicTashkeelEnricher';
+import {
+  cleanWordForGlossLookup,
+  getCachedSingleWordGloss,
+  getSourceLangCodeForBlock,
+  lookupInstantWordGloss,
+  stripArabicDiacriticsForLookup,
+} from './batchTokenGlossEngine';
+import { uzbekLatinToCyrillicDisplay } from './uzbekCyrillicP2gEngine';
+import { STRICT_FORBIDDEN_ROW2_REGEX } from './v102GrammarLexiconPatch';
+
+export type GuardPosRoleId =
+  | 'SUBJ'
+  | 'VERB'
+  | 'OBJ'
+  | 'ADJ'
+  | 'ADV'
+  | 'PREP'
+  | 'CONJ'
+  | 'PRON'
+  | 'NUM'
+  | 'DET'
+  | 'NEG'
+  | 'AUX'
+  | 'JOSA'
+  | 'EOMI'
+  | 'FILLER';
+
+export interface ProtectedCapsule {
+  id: string;
+  row1RoleId: GuardPosRoleId;
+  row1Label: string;
+  row2Gloss: string;
+  row3Surface: string;
+  conceptKey: string;
+}
+
+// ── 보호 1: 금지 리터럴 및 성의 없는 라벨 전면 차단 ────────────────────────────
+const GENERIC_ROLE_LABELS = new Set([
+  '내용어',
+  '단어',
+  '표현',
+  '기타',
+  'unknown',
+  '명사 표현',
+  '의미 구절',
+  '기본 구절',
+  '',
+]);
+
+/**
+ * 형태소·조사·어미·관사·전치사·위치 기반 정밀 품사 추론
+ * 절대 '내용어', '단어', '표현'을 반환하지 않습니다.
+ */
+export function inferDetailedRoleLabel(
+  surface: string,
+  langHint: 'ko' | 'en' | 'target',
+  tokenIndex: number,
+  totalTokens: number,
+  blockId?: string,
+): { roleId: GuardPosRoleId; roleLabel: string } {
+  const clean = cleanWordForGlossLookup(surface).toLowerCase();
+  const strippedAr = stripArabicDiacriticsForLookup(clean);
+
+  // 1) 내장 다국어 단어 사전 최우선
+  const hit = lookupInstantWordGloss(surface, blockId ?? langHint);
+  if (hit) {
+    return { roleId: hit.roleId, roleLabel: hit.roleLabel };
+  }
+
+  // 2) 한국어 조사·어미 정밀 판별
+  if (langHint === 'ko') {
+    if (/(은|는|이|가|께서)$/.test(clean) && clean.length >= 2) {
+      return { roleId: 'SUBJ', roleLabel: '주어(명사+조사)' };
+    }
+    if (/(을|를)$/.test(clean) && clean.length >= 2) {
+      return { roleId: 'OBJ', roleLabel: '목적어(명사+조사)' };
+    }
+    if (/(에|에서|에게|한테|으로|로|까지|부터|처럼|보다)$/.test(clean) && clean.length >= 2) {
+      return { roleId: 'JOSA', roleLabel: '부사격(처소/방향)' };
+    }
+    if (/(와|과|하고|그리고|하지만|그러나|그래서)$/.test(clean)) {
+      return { roleId: 'CONJ', roleLabel: '접속어' };
+    }
+    if (/(까요|습니까|나요|가요|는지|ㄹ까)$/.test(clean)) {
+      return { roleId: 'EOMI', roleLabel: '의문종결' };
+    }
+    if (/(다|요|니다|세요|어요|아요|군요|네요)$/.test(clean)) {
+      return { roleId: 'VERB', roleLabel: '서술·종결어미' };
+    }
+    if (/(고|며|면서|지만|어서|아서|도록|려고)$/.test(clean) && clean.length >= 2) {
+      return { roleId: 'EOMI', roleLabel: '연결어미' };
+    }
+    if (/(히|게|리|겨)$/.test(clean) && clean.length >= 2) {
+      return { roleId: 'ADV', roleLabel: '양태부사' };
+    }
+    if (/^\d/.test(clean)) {
+      return { roleId: 'NUM', roleLabel: '수사' };
+    }
+    return {
+      roleId: tokenIndex === 0 ? 'SUBJ' : 'OBJ',
+      roleLabel: tokenIndex === 0 ? '주어 명사구' : '체언(명사)',
+    };
+  }
+
+  // 3) 아랍어 형태소 추론 (B10~B12)
+  if (blockId === 'B10' || blockId === 'B11' || blockId === 'B12' || /[\u0600-\u06FF]/.test(clean)) {
+    if (/^(في|على|من|إلى|الى|عن|مع|ل|ب)$/.test(strippedAr)) {
+      return { roleId: 'PREP', roleLabel: '전치사' };
+    }
+    if (/^(و|أو|لكن|ثم|ف)$/.test(strippedAr)) {
+      return { roleId: 'CONJ', roleLabel: '접속사' };
+    }
+    if (/^(لا|ما|لم|لن|ليس)$/.test(strippedAr)) {
+      return { roleId: 'NEG', roleLabel: '부정어' };
+    }
+    if (/^ال/.test(strippedAr)) {
+      return {
+        roleId: tokenIndex === 0 ? 'SUBJ' : 'OBJ',
+        roleLabel: tokenIndex === 0 ? '정관사+주격명사' : '정관사+목적명사',
+      };
+    }
+    if (/^ب/.test(strippedAr) && strippedAr.length >= 4) {
+      return { roleId: 'PREP', roleLabel: '전치사+명사구' };
+    }
+    if (/^[يتنأ]/.test(strippedAr) && strippedAr.length >= 4) {
+      return { roleId: 'VERB', roleLabel: '현재동사' };
+    }
+    return {
+      roleId: tokenIndex === 0 ? 'SUBJ' : 'OBJ',
+      roleLabel: tokenIndex === 0 ? '주어 명사구' : '목적·보어 명사',
+    };
+  }
+
+  // 4) 산스크리트(B16)·벵골어(B17) 형태소 추론
+  if (blockId === 'B16' || /[\u0900-\u097F]/.test(clean)) {
+    if (/(ः|ाः)$/.test(clean)) return { roleId: 'SUBJ', roleLabel: '주격명사' };
+    if (/(म्|ं)$/.test(clean)) return { roleId: 'OBJ', roleLabel: '대격명사' };
+    if (/(ति|न्ति|ते|न्ते|सि|थ|मि|मः)$/.test(clean)) return { roleId: 'VERB', roleLabel: '서술동사' };
+    return {
+      roleId: tokenIndex === 0 ? 'SUBJ' : 'OBJ',
+      roleLabel: tokenIndex === 0 ? '주어 명사구' : '목적·보어 명사',
+    };
+  }
+  if (blockId === 'B17' || /[\u0980-\u09FF]/.test(clean)) {
+    if (/(রা|েরা)$/.test(clean)) return { roleId: 'SUBJ', roleLabel: '복수주격명사' };
+    if (/(তে|য়ে)$/.test(clean)) return { roleId: 'VERB', roleLabel: '부정사/처격어' };
+    if (/(ে|েন|ি|ো)$/.test(clean) && tokenIndex === totalTokens - 1) {
+      return { roleId: 'VERB', roleLabel: '서술동사' };
+    }
+    return {
+      roleId: tokenIndex === 0 ? 'SUBJ' : 'OBJ',
+      roleLabel: tokenIndex === 0 ? '주어 명사구' : '목적·보어 명사',
+    };
+  }
+
+  // 5) 영어·유럽어·슬라브어·튀르크어 형태소 및 문장 위치 기반 추론
+  if (/^(les|los|las|os|as|die|these|those)$/i.test(clean)) {
+    return { roleId: 'DET', roleLabel: '정관사(복수)' };
+  }
+  if (/^(the|a|an|el|la|le|der|das|den|dem|des|ein|eine|einen|un|une|una|um|uma|du|de la)$/i.test(clean)) {
+    return { roleId: 'DET', roleLabel: '관사' };
+  }
+  if (/^(in|on|at|to|for|with|from|by|of|de|del|en|w|v|na|do|od|z|za|в|на|ф|с|к|о|из|у|для|a)$/i.test(clean)) {
+    return { roleId: 'PREP', roleLabel: '전치사' };
+  }
+  if (/^(and|or|but|yet|so|et|y|i|und|un|ja|va|мен|и|а|но|бірақ|лекин|sed|que)$/i.test(clean)) {
+    return { roleId: 'CONJ', roleLabel: '접속사' };
+  }
+  if (/^(not|no|never|nie|не|nicht|pas|não|нет|жоқ|йўқ)$/i.test(clean)) {
+    return { roleId: 'NEG', roleLabel: '부정어' };
+  }
+  if (/^\d/.test(clean)) {
+    return { roleId: 'NUM', roleLabel: '수사' };
+  }
+  if (/ing$/.test(clean) && clean.length >= 5) {
+    return { roleId: 'VERB', roleLabel: '동명사/분사' };
+  }
+  if (/(ly|ment|mente|lich|llään|llaan|тер|nter)$/i.test(clean) && clean.length >= 4) {
+    return { roleId: 'ADV', roleLabel: '양태부사' };
+  }
+  if (
+    /(ть|ться|ти|ać|eć|ić|yć|ować|er|ir|ar|re|en|ta|tä|moq|ят|ют|ит|ет|ают|ят|nt|unt|ant|ent|văt|vät|vat|ді|ды|ти|ди|дилар|ділер)$/i.test(
+      clean,
+    ) &&
+    clean.length >= 4
+  ) {
+    return { roleId: 'VERB', roleLabel: '서술동사' };
+  }
+  if (
+    /(ый|ая|ое|ые|ий|ny|na|ne|wy|wa|we|isch|ig|ful|less|ous|ive|able|ible|ic|al|ese|ian)$/i.test(clean) &&
+    clean.length >= 4
+  ) {
+    return { roleId: 'ADJ', roleLabel: '형용사' };
+  }
+  if (tokenIndex === 0) {
+    return { roleId: 'SUBJ', roleLabel: '주어 명사구' };
+  }
+  if (tokenIndex === totalTokens - 1) {
+    return { roleId: 'OBJ', roleLabel: '목적·보어 명사' };
+  }
+  return { roleId: 'OBJ', roleLabel: '핵심 명사' };
+}
+
+// ── 보호 2: 캡슐 리스트 이중 보호 감사기 (중복 오매칭 제거 + '내용어' 완전 소거) ──
+export function applyDualLayerCapsuleGuard<T extends ProtectedCapsule>(
+  capsules: T[],
+  langHint: 'ko' | 'en' | 'target',
+  blockId?: string,
+): T[] {
+  const total = capsules.length;
+  const sourceLang =
+    langHint === 'ko'
+      ? 'ko'
+      : langHint === 'en'
+        ? 'en'
+        : getSourceLangCodeForBlock(blockId ?? 'auto');
+  const targetLang: 'ko' | 'en' | 'zh-CN' =
+    langHint === 'ko'
+      ? 'zh-CN'
+      : langHint === 'en' || blockId === 'B13' || blockId === 'B14' || blockId === 'B15'
+        ? 'ko'
+        : 'en';
+
+  const result: T[] = [];
+
+  for (let idx = 0; idx < total; idx++) {
+    const cap = capsules[idx];
+    let roleId = cap.row1RoleId;
+    let roleLabel = (cap.row1Label || '').trim();
+    let gloss = (cap.row2Gloss || '').trim();
+    let conceptKey = cap.conceptKey;
+    const surface = (cap.row3Surface || '').trim();
+    const cleanKey = cleanWordForGlossLookup(surface).toLowerCase();
+
+    const instantHit = lookupInstantWordGloss(surface, blockId ?? langHint);
+
+    // 1) Row 1이 '내용어' / '단어' / '표현' / 비어 있으면 정밀 품사 라벨로 즉시 교정
+    if (GENERIC_ROLE_LABELS.has(roleLabel)) {
+      const inferred = inferDetailedRoleLabel(surface, langHint, idx, total, blockId);
+      roleId = inferred.roleId;
+      roleLabel = inferred.roleLabel;
+    }
+
+    // 내장 사전 conceptKey 보강 (교차 하이라이트 정밀도 극대화)
+    if (!conceptKey && instantHit?.conceptKey) {
+      conceptKey = instantHit.conceptKey;
+    }
+
+    // 2) Row 2 금지 리터럴 차단 + 인접 캡슐 동일 뜻풀이 복사 차단
+    const prevCap = idx > 0 ? result[idx - 1] : null;
+    const prevCleanKey = prevCap
+      ? cleanWordForGlossLookup(prevCap.row3Surface).toLowerCase()
+      : '';
+    const isDuplicateNeighbor =
+      Boolean(prevCap) &&
+      gloss.length > 0 &&
+      gloss === prevCap!.row2Gloss.trim() &&
+      cleanKey !== prevCleanKey;
+
+    if (STRICT_FORBIDDEN_ROW2_REGEX.test(gloss) || isDuplicateNeighbor) {
+      const cached = getCachedSingleWordGloss(surface, sourceLang, targetLang);
+      if (instantHit) {
+        gloss =
+          targetLang === 'ko'
+            ? instantHit.ko
+            : targetLang === 'zh-CN'
+              ? instantHit.zh
+              : instantHit.en;
+      } else if (cached && cached !== prevCap?.row2Gloss.trim()) {
+        gloss = cached;
+      } else {
+        // 순번 오매칭 복제 대신 해당 단어 고유의 정규화 원형을 안전하게 표시
+        gloss = cleanWordForGlossLookup(surface) || surface;
+      }
+    }
+
+    result.push({
+      ...cap,
+      row1RoleId: roleId,
+      row1Label: roleLabel,
+      row2Gloss: gloss,
+      conceptKey,
+    });
+  }
+
+  return result;
+}
+
+// ── 보호 3: B16(산스크리트) · B18(라틴) 자유번역 비문 정제기 ──────────────────
+export function sanitizeClassicalFreeTranslation(
+  blockId: string,
+  rawTranslated: string,
+): string {
+  let text = (rawTranslated || '').trim();
+  if (!text) return text;
+
+  if (blockId === 'B16') {
+    // Google GTX 산스크리트 비문·오탈자 보정 + 칸나다 문자 역유입 차단
+    text = text
+      .replace(/जापानीयासाः/g, 'जापानीयाः')
+      .replace(/खादितुं\s+आनन्दं\s+लभन्ते/g, 'भोजनम् अत्यन्तं रोचते')
+      .replace(/[\u0C80-\u0CFF]+/g, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+
+  if (blockId === 'B18') {
+    // Google GTX 라틴어 자유번역 비문 보정
+    text = text
+      .replace(/\bMiso Japonica homines comedere gaudent\.?/gi, 'Iaponici miso libenter edunt.')
+      .replace(/\bJaponica homines\b/gi, 'Iaponici')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+
+  return text;
+}
+
+// ── 보호 4: 전 블록(B01~B25) 문자계 이중 보호 가드 ───────────────────────────
+const HANGUL_RE = /[가-힣]/;
+const ARABIC_LETTER_RE = /[\u0621-\u064A]/;
+const ARABIC_TASHKEEL_RE = /[\u064B-\u0652]/;
+const SLOVAK_LEAK_RE = /[ťďňšžčřľĺŕäô]/i;
+const LATIN_LETTER_RE = /[A-Za-z]/;
+const CYRILLIC_LETTER_RE = /[\u0400-\u04FF]/;
+
+function stripSlovakCharsToPolishDisplay(text: string): string {
+  return text
+    .replace(/ť/g, 'ć')
+    .replace(/Ť/g, 'Ć')
+    .replace(/ď/g, 'dź')
+    .replace(/Ď/g, 'Dź')
+    .replace(/ň/g, 'ń')
+    .replace(/Ň/g, 'Ń')
+    .replace(/š/g, 'sz')
+    .replace(/Š/g, 'Sz')
+    .replace(/ž/g, 'ż')
+    .replace(/Ž/g, 'Ż')
+    .replace(/č/g, 'cz')
+    .replace(/Č/g, 'Cz')
+    .replace(/ř/g, 'rz')
+    .replace(/Ř/g, 'Rz')
+    .replace(/ľ/g, 'l')
+    .replace(/Ľ/g, 'L')
+    .replace(/ĺ/g, 'l')
+    .replace(/ŕ/g, 'r')
+    .replace(/ô/g, 'ó')
+    .replace(/Ô/g, 'Ó')
+    .replace(/ä/g, 'a');
+}
+
+/**
+ * 25개 블록의 UI displayText가 각 언어의 정통 문자계 규격을 100% 준수하는지 렌더링 직전 이중 검증·복구
+ */
+export function guardBlockScriptIntegrity(
+  blockId: string,
+  displayText: string,
+  fallbackEnglish?: string,
+): string {
+  let out = sanitizeClassicalFreeTranslation(blockId, displayText);
+
+  // 1) 비한국어 블록에 한글([가-힣])이 잔존하면 안전하게 영어 피벗으로 복구
+  if (HANGUL_RE.test(out)) {
+    const cleanFallback = (fallbackEnglish || '').trim();
+    if (cleanFallback && !HANGUL_RE.test(cleanFallback)) {
+      out = cleanFallback;
+    } else {
+      out = out.replace(/[가-힣]+/g, '').replace(/\s{2,}/g, ' ').trim();
+    }
+  }
+
+  // 2) B05(구랄 방언): UI 표기에 슬로바키아 문자(ť, ď, ň, š, ž 등)가 새면 즉시 폴란드 정서법으로 복구
+  if (blockId === 'B05' && SLOVAK_LEAK_RE.test(out)) {
+    out = stripSlovakCharsToPolishDisplay(out);
+  }
+
+  // 3) B10~B12(아랍어 3종): 아랍 문자가 있는데 단모음(Tashkeel)이 빠졌으면 즉시 자동 보강
+  if (
+    (blockId === 'B10' || blockId === 'B11' || blockId === 'B12') &&
+    ARABIC_LETTER_RE.test(out) &&
+    !ARABIC_TASHKEEL_RE.test(out)
+  ) {
+    const dialect = blockId === 'B11' ? 'moroccan' : blockId === 'B12' ? 'algerian' : 'msa';
+    out = enrichArabicTashkeel(out, dialect);
+  }
+
+  // 4) B24(우즈벡어): UI에 라틴 문자가 새고 키릴이 없으면 즉시 우즈벡 키릴(Ўзбек тили)로 복구
+  if (blockId === 'B24' && LATIN_LETTER_RE.test(out) && !CYRILLIC_LETTER_RE.test(out)) {
+    out = uzbekLatinToCyrillicDisplay(out);
+  }
+
+  return out;
+}

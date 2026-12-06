@@ -2,6 +2,12 @@
 // 한국어 / 영어 피벗 / 대상 25블록 모두에서 "명사 / 명사 표현 / 名/词成分 / expression" 도배를 100% 제거합니다.
 
 import { STRICT_FORBIDDEN_ROW2_REGEX } from './v102GrammarLexiconPatch';
+import {
+  getCachedSingleWordGloss,
+  getSourceLangCodeForBlock,
+  lookupInstantWordGloss,
+} from './batchTokenGlossEngine';
+import { inferDetailedRoleLabel } from './dualLayerProtectionGuard';
 
 export type DynamicPosCode =
   | 'SUBJ'
@@ -146,44 +152,28 @@ const KO_FUNCTION_WORD_DICT: Record<
   '싶습니다':   { role: 'AUX',    label: '보조형용사',     zh: '想要',       concept: 'CONCEPT_WANT' },
 };
 
-// 한국어 단어 수에 맞춰 간체중국어 번역문을 자연스럽게 비례 분할해 실제 중국어 뜻 힌트 제공
-export function sliceChineseHintsForKoreanTokens(
-  chineseSentence: string,
-  koreanTokenCount: number,
-): string[] {
-  const cleanZh = chineseSentence
-    .replace(/[，。？！、；：“”‘’（）()[\]\s]+/g, ' ')
-    .trim();
-  if (!cleanZh || koreanTokenCount <= 0) return [];
-
-  const chars = Array.from(cleanZh.replace(/\s+/g, ''));
-  if (chars.length === 0) return [];
-
-  const out: string[] = [];
-  for (let i = 0; i < koreanTokenCount; i++) {
-    const start = Math.floor((i * chars.length) / koreanTokenCount);
-    const end = Math.max(start + 1, Math.floor(((i + 1) * chars.length) / koreanTokenCount));
-    out.push(chars.slice(start, end).join(''));
-  }
-  return out;
-}
-
 export function classifyKoreanTokenHeuristic(
   rawToken: string,
   index: number,
-  zhWordHint?: string,
+  totalTokens = 1,
 ): AnalyzedCapsuleToken {
   const clean = cleanSurfaceToken(rawToken);
   const dictHit = KO_FUNCTION_WORD_DICT[clean];
+  const instantHit = dictHit ? null : lookupInstantWordGloss(rawToken, 'ko');
+  const cachedZh = dictHit || instantHit?.zh ? null : getCachedSingleWordGloss(rawToken, 'ko', 'zh-CN');
 
   let role: DynamicPosCode = 'OBJ';
-  let label = '체언(명사)';
+  let label = '';
   let concept = '';
 
   if (dictHit) {
     role = dictHit.role;
     label = dictHit.label;
     concept = dictHit.concept;
+  } else if (instantHit) {
+    role = (instantHit.role === 'IOBJ' ? 'OBJ' : instantHit.role) as DynamicPosCode;
+    label = instantHit.labelKo;
+    concept = instantHit.concept ?? '';
   } else if (/(을|를)$/.test(clean) && clean.length >= 2) {
     role = 'OBJ';
     label = '목적어(명사+조사)';
@@ -217,9 +207,14 @@ export function classifyKoreanTokenHeuristic(
   } else if (/^\d/.test(clean)) {
     role = 'NUM';
     label = '수사';
+  } else {
+    const inferred = inferDetailedRoleLabel(rawToken, 'ko', index, totalTokens);
+    role = (inferred.role === 'IOBJ' ? 'OBJ' : inferred.role) as DynamicPosCode;
+    label = inferred.label;
   }
 
-  const candidateZh = dictHit?.zh || zhWordHint || '';
+  // 제1보호층: 순번 비례 분할 전면 폐기 — 오직 자기 단어의 사전·즉시사전·단어별 번역 캐시만 사용
+  const candidateZh = dictHit?.zh || instantHit?.zh || cachedZh || '';
   const resolvedGloss =
     candidateZh && !ALL_FORBIDDEN_GLOSS_LITERALS.test(candidateZh.trim())
       ? candidateZh.trim()
@@ -373,19 +368,25 @@ const EN_FUNCTION_WORD_DICT: Record<
 export function classifyEnglishTokenHeuristic(
   rawToken: string,
   index: number,
-  koWordHint?: string,
+  totalTokens = 1,
 ): AnalyzedCapsuleToken {
   const clean = cleanSurfaceToken(rawToken).toLowerCase().replace(/[^a-z']/g, '');
   const dictHit = EN_FUNCTION_WORD_DICT[clean];
+  const instantHit = dictHit ? null : lookupInstantWordGloss(rawToken, 'en');
+  const cachedKo = dictHit || instantHit?.ko ? null : getCachedSingleWordGloss(rawToken, 'en', 'ko');
 
   let role: DynamicPosCode = 'OBJ';
-  let label = '명사';
+  let label = '';
   let concept = '';
 
   if (dictHit) {
     role = dictHit.role;
     label = dictHit.label;
     concept = dictHit.concept;
+  } else if (instantHit) {
+    role = (instantHit.role === 'IOBJ' ? 'OBJ' : instantHit.role) as DynamicPosCode;
+    label = instantHit.labelKo;
+    concept = instantHit.concept ?? '';
   } else if (/^\d/.test(rawToken)) {
     role = 'NUM';
     label = '수사';
@@ -401,9 +402,14 @@ export function classifyEnglishTokenHeuristic(
   } else if (/(tion|sion|ment|ness|ity|ship|ism|ist)$/.test(clean) && clean.length >= 5) {
     role = 'OBJ';
     label = '추상명사';
+  } else {
+    const inferred = inferDetailedRoleLabel(rawToken, 'en', index, totalTokens);
+    role = (inferred.role === 'IOBJ' ? 'OBJ' : inferred.role) as DynamicPosCode;
+    label = inferred.label;
   }
 
-  const candidateKo = dictHit?.ko || koWordHint || '';
+  // 제1보호층: 순번 오매칭 전면 폐기 — 오직 자기 단어의 사전·즉시사전·단어별 번역 캐시만 사용
+  const candidateKo = dictHit?.ko || instantHit?.ko || cachedKo || '';
   const resolvedGloss =
     candidateKo && !ALL_FORBIDDEN_GLOSS_LITERALS.test(candidateKo.trim())
       ? candidateKo.trim()
@@ -596,91 +602,45 @@ const MULTILINGUAL_COMMON_FUNCTION_WORDS: Record<
   'আজ':          { role: 'ADV',    label: '시간부사',     en: 'today',          concept: 'CONCEPT_TODAY' },
 };
 
-/**
- * 영어 피벗 문장 단어 목록에서 타깃 블록 i번째 토큰과 대응하는 실제 영어 단어를 비례 정렬 추출
- */
-export function pickAlignedEnglishPivotWord(
-  englishSentence: string,
-  targetIndex: number,
-  totalTargetTokens: number,
-): string {
-  const enWords = englishSentence
-    .trim()
-    .split(/\s+/)
-    .map((w) => cleanSurfaceToken(w))
-    .filter((w) => w.length > 0 && !ALL_FORBIDDEN_GLOSS_LITERALS.test(w));
-  if (enWords.length === 0) return '';
-  if (totalTargetTokens <= 1) return enWords[0];
-  const ratio = targetIndex / Math.max(1, totalTargetTokens - 1);
-  const enIdx = Math.min(enWords.length - 1, Math.round(ratio * (enWords.length - 1)));
-  return enWords[enIdx];
-}
-
-export function pickAlignedKoreanPivotWord(
-  koreanSentence: string,
-  enIndex: number,
-  totalEnTokens: number,
-): string {
-  const koWords = koreanSentence
-    .trim()
-    .split(/\s+/)
-    .map((w) => cleanSurfaceToken(w))
-    .filter((w) => w.length > 0 && !ALL_FORBIDDEN_GLOSS_LITERALS.test(w));
-  if (koWords.length === 0) return '';
-  if (totalEnTokens <= 1) return koWords[0];
-  const ratio = enIndex / Math.max(1, totalEnTokens - 1);
-  const koIdx = Math.min(koWords.length - 1, Math.round(ratio * (koWords.length - 1)));
-  return koWords[koIdx];
-}
-
 export function classifyTargetBlockTokenDynamic(
   blockId: string,
   rawToken: string,
   index: number,
-  alignedEnglishPivot?: string,
+  totalTokens = 1,
 ): AnalyzedCapsuleToken {
   const clean = cleanSurfaceToken(rawToken).toLowerCase();
   const strippedAr = stripArabicDiacriticsLocal(clean);
+
+  // 제1보호층: 블록별 즉시 다국어 단어 사전 → 공용 기능어 사전 → 단일 단어 번역 캐시 (순번 매칭 전면 금지!)
+  const instantHit = lookupInstantWordGloss(rawToken, blockId);
   const dictHit =
     MULTILINGUAL_COMMON_FUNCTION_WORDS[clean] ??
     MULTILINGUAL_COMMON_FUNCTION_WORDS[strippedAr];
+  const srcLangCode = getSourceLangCodeForBlock(blockId);
+  const cachedEn =
+    instantHit?.en || dictHit?.en
+      ? null
+      : getCachedSingleWordGloss(rawToken, srcLangCode, 'en');
 
-  let role: DynamicPosCode = dictHit?.role ?? 'OBJ';
-  let label = dictHit?.label ?? '내용어';
-  let concept = dictHit?.concept ?? '';
+  let role: DynamicPosCode;
+  let label: string;
+  let concept = instantHit?.concept || dictHit?.concept || '';
 
-  // 굴절 어미 기반 보조 품사 추론 (전부 명사 도배 방지)
-  if (!dictHit) {
-    if (/^\d/.test(clean)) {
-      role = 'NUM';
-      label = '수사';
-    } else if (
-      /(ть|ться|ти|ać|eć|ić|yć|ować|er|ir|ar|re|en|ta|tä|moq|у|аймын|амын)$/.test(clean) &&
-      clean.length >= 4
-    ) {
-      role = 'VERB';
-      label = '동사';
-    } else if (
-      /(а|я|у|ю|ом|ем|ов|ей|ów|ach|ami|em|ni|ны|ні|ға|ге|қа|ке|den|dem|des)$/.test(clean) &&
-      clean.length >= 4 &&
-      index >= 1
-    ) {
-      role = 'OBJ';
-      label = '목적/격변화 명사';
-    } else if (
-      /(ый|ая|ое|ые|ий|ny|na|ne|wy|wa|we|isch|lich|ig|ly|ment|mente|oso|osa|ique)$/.test(clean) &&
-      clean.length >= 4
-    ) {
-      role = 'ADJ';
-      label = '형용사/부사';
-    } else if (clean.length <= 2) {
-      role = 'PREP';
-      label = '기능어/전치사';
-    }
+  if (instantHit) {
+    role = (instantHit.role === 'IOBJ' ? 'OBJ' : instantHit.role) as DynamicPosCode;
+    label = instantHit.labelKo;
+  } else if (dictHit) {
+    role = dictHit.role;
+    label = dictHit.label;
+  } else {
+    // 제2보호층: '내용어' 절대 사용 금지 — 형태소·접미사·어순 기반 세부 품사 추론기
+    const inferred = inferDetailedRoleLabel(rawToken, 'target', index, totalTokens, blockId);
+    role = (inferred.role === 'IOBJ' ? 'OBJ' : inferred.role) as DynamicPosCode;
+    label = inferred.label;
   }
 
-  // Row 2 영어 피벗: 사전 → 영어 피벗 정렬 토큰 → 순수 원문 어근 (절대 "expression" 금지!)
-  let enGloss = dictHit?.en || alignedEnglishPivot || '';
+  // Row 2 영어 피벗: 자기 단어의 사전/캐시 뜻풀이만 사용 (옆 단어/순번 오매칭 0%)
+  let enGloss = instantHit?.en || dictHit?.en || cachedEn || '';
   if (!enGloss || ALL_FORBIDDEN_GLOSS_LITERALS.test(enGloss.trim())) {
     enGloss = clean || rawToken;
   }

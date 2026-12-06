@@ -24,6 +24,12 @@ import {
 } from '../engines/polyglotChunker';
 import { transformToRoyalPoshEnglish } from '../engines/royalPoshTransformer';
 import { buildBidirectionalPoshChunks } from '../engines/royalPoshAligner';
+import {
+  batchHydrateWordGlosses,
+  cleanWordForGlossLookup,
+  getSourceLangCodeForBlock,
+  type BatchGlossRequestItem,
+} from '../engines/batchTokenGlossEngine';
 import type {
   BlindRecallMode,
   EchoSilenceMs,
@@ -99,6 +105,7 @@ export function GrammarVizTab({
   const [blindMode, setBlindMode] = useState<BlindRecallMode>('off');
   const [revealedTokenIds, setRevealedTokenIds] = useState<Set<string>>(() => new Set());
   const [poshChunkMode, setPoshChunkMode] = useState<boolean>(true);
+  const [glossRevision, setGlossRevision] = useState<number>(0);
   const lastCapsuleClickRef = useRef<{ id: string; ts: number }>({ id: '', ts: 0 });
 
   const targetSpec = getBlockSpec(selectedBlockId);
@@ -107,7 +114,49 @@ export function GrammarVizTab({
   const baseViz = useMemo(() => {
     if (!targetPacket) return null;
     return buildThreeTierGrammarViz(selectedBlockId, currentBundle, targetPacket);
-  }, [selectedBlockId, currentBundle, targetPacket]);
+  }, [selectedBlockId, currentBundle, targetPacket, glossRevision]);
+
+  // 제1보호층: 사전에 없는 자유입력 미등록 단어를 단어별 병렬 번역(batchHydrateWordGlosses)으로 1회 보강
+  useEffect(() => {
+    if (!baseViz) return;
+    const pending: BatchGlossRequestItem[] = [];
+    const collect = (
+      tokens: GrammarTokenCapsule[],
+      sourceLang: string,
+      targetLang: 'ko' | 'zh-CN' | 'en',
+    ) => {
+      if (sourceLang === targetLang) return;
+      for (const tok of tokens) {
+        const cleanSurf = cleanWordForGlossLookup(tok.row3Surface);
+        const cleanGloss = cleanWordForGlossLookup(tok.row2Gloss);
+        if (cleanSurf.length >= 2 && cleanSurf === cleanGloss) {
+          pending.push({ rawWord: tok.row3Surface, sourceLang, targetLang });
+        }
+      }
+    };
+
+    const isEnTarget =
+      selectedBlockId === 'B13' || selectedBlockId === 'B14' || selectedBlockId === 'B15';
+    collect(baseViz.topEnglishTier.tokens, 'en', 'ko');
+    collect(baseViz.middleKoreanTier.tokens, 'ko', 'zh-CN');
+    collect(
+      baseViz.bottomTargetTier.tokens,
+      getSourceLangCodeForBlock(selectedBlockId),
+      isEnTarget ? 'ko' : 'en',
+    );
+
+    if (pending.length === 0) return;
+
+    let cancelled = false;
+    batchHydrateWordGlosses(pending, 6).then((updated) => {
+      if (!cancelled && updated > 0) {
+        setGlossRevision((r) => r + 1);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedBlockId, currentBundle.id, targetPacket?.displayText]);
 
   const royalPoshInfo = useMemo(() => {
     if (selectedBlockId !== 'B15') return null;

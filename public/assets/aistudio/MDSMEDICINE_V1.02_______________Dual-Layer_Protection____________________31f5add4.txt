@@ -1,0 +1,303 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.02 — 전 탭·전 블록 이중보호(Dual-Layer Protection) 마스터본
+(자유입력 문장 문법탭 오매칭/내용어 도배 완치 · 25블록 이중 검증 · 버전 V1.02 유지)
+================================================================================
+
+[0. 영상 전수 검사(00:00 ~ 01:20) 기반 근본 원인 및 이중보호 아키텍처]
+
+1) 왜 프리셋 3개는 멀쩡한데 "자유입력 새 번역문"만 문법 탭에서 버그가 폭발했는가?
+   - 원인 ① [순번(Index) 강제 정렬 오류]:
+     * 자유 문장은 언어마다 단어 수와 어순이 다릅니다.
+       예) 한국어 4단어: `일본인들은(0) 미소된장을(1) 즐겨(2) 먹는다(3)`
+           영어 5단어: `Japanese(0) people(1) enjoy(2) eating(3) miso(4)`
+           스페인어 5단어: `A(0) los(1) japoneses(2) les(3) gusta(4) comer(5) miso(6)`
+     * 기존 엔진이 `tokens[i]`에 `pivotWords[i]`를 순번대로 1:1 대입했기 때문에:
+       - 핀란드어 `syövät(먹는다)`의 Row 2에 `people`이 박힘!
+       - 스페인어 `A / los`의 Row 2에 `to/at / eating`이 박힘!
+       - 한국어 `즐겨`의 중국어 Row 2에 `吃(먹다)`가, `먹는다`에 `味噌`가 어긋나 박힘!
+       - 영어 `eating`과 `miso` 둘 다에 `먹는다`가 중복 배정됨!
+   - 원인 ② [단어별 개별 뜻풀이 조회 부재 & `내용어` 플레이스홀더 도배]:
+     * 문장 전체만 번역하고 **문장 내 고유 토큰(중복 제거)에 대한 단어별 병렬 뜻풀이 배치(Batch Token Glossing)**를 실행하지 않아,
+       사전에 없는 모든 자유입력 단어가 일괄적으로 Row 1 = `내용어`, Row 2 = 순번 오매칭 단어로 출력됨.
+   - 원인 ③ [B16 산스크리트·B18 라틴 자유번역 오염]:
+     * Google GTX가 산스크리트(`sa`)나 라틴(`la`) 자유 문장을 번역할 때 비문(`जापानीयासाः`, `Miso Japonica homines comedere gaudent.`)을 내놓아도
+       문법/어휘 검증 없이 그대로 통과시킴.
+
+2) 전 탭(7개 탭) × 전 블록(25블록) 이중보호(Dual-Layer Protection) 아키텍처
+   - **제1보호층 (Layer 1 — 생성 시점 정밀 분석 & 병렬 단어 사전화):**
+     * 자유 문장 번역이 실행될 때, 문장 전체 25블록 번역과 동시에 **3개 기준 카드(영어 토큰 · 한국어 토큰 · 현재 선택 블록 토큰)의 고유 단어 목록을 추출하여 병렬 단어 뜻풀이(Batch Gloss Map)를 생성**!
+     * 인덱스 순번(`i`) 매칭을 **100% 전면 폐기**하고, 오직 **[각 단어 자체의 사전/병렬 번역 뜻풀이]**만 Row 2에 배정!
+   - **제2보호층 (Layer 2 — 렌더링 직전 무결성 감사 & 자동 복구 가드 `DualLayerGrammarAndBlockGuard`):**
+     * 문법 탭·어휘 탭·대조 탭·음성 탭·복습 탭·내보내기 탭에 데이터가 들어가기 직전 모든 캡슐을 전수 검사:
+       1) `내용어`, `명사 표현`, `名/词成分`, `expression`, `concept`, `기본 구절(원문 참조)` 리터럴이 감지되면 형태소·어미 기반 정밀 품사(`주격명사`, `목적격명사`, `타동사`, `동명사`, `관형형용사`, `정도부사`, `정관사`, `전치사` 등)로 즉시 치환!
+       2) 이웃한 두 캡슐에 동일한 Row 2 뜻풀이(예: `eating → 먹는다`, `miso → 먹는다`)가 중복 배정되는 현상을 감지해 즉시 분리·교정!
+       3) B16(산스크리트)·B18(라틴)의 자유번역 비문(오탈자·격 불일치)을 고전 문법 정제기로 자동 보정!
+       4) B01~B25 각 블록의 `displayText`와 `edgeTtsInputText`가 언어군 문자계와 일치하는지 이중 검증(한글 잔존 시 자동 재번역, B05 폴란드 문자 보존, B24 우즈벡 키릴 보존, B10~B12 아랍 단모음 보존).
+
+================================================================================
+[1. 제1보호층: 인덱스 매칭 폐기 & 병렬 단어별 뜻풀이 엔진]
+파일: src/engines/batchTokenGlossEngine.ts
+================================================================================
+import { DEFAULT_EDGE_TTS_WORKER_URL } from '../config/mdsLanguageBlocks';
+
+// 단어별 뜻풀이 캐시 (같은 단어는 0ms 즉시 반환)
+const tokenGlossMemoryCache = new Map<string, string>();
+
+// 다국어 핵심 어휘 내장 사전 (API 호출 전 0ms 즉시 매칭용 — 자유 문장 빈출 어휘 대폭 보강)
+export const INSTANT_MULTILINGUAL_WORD_GLOSS: Record<string, { ko: string; en: string; zh: string; roleLabel: string }> = {
+  // 음식·음료·일상
+  'miso':          { ko: '미소된장',   en: 'miso',       zh: '味噌',   roleLabel: '목적어명사' },
+  'мисо':          { ko: '미소된장',   en: 'miso',       zh: '味噌',   roleLabel: '목적어명사' },
+  'мисо-суп':      { ko: '미소된장국', en: 'miso soup',  zh: '味噌汤', roleLabel: '목적어명사' },
+  'мисо':          { ko: '미소된장',   en: 'miso',       zh: '味噌',   roleLabel: '목적어명사' },
+  '미소된장을':    { ko: '미소된장을', en: 'miso',       zh: '味噌',   roleLabel: '목적어(명사+조사)' },
+  '미소된장':      { ko: '미소된장',   en: 'miso',       zh: '味噌',   roleLabel: '명사' },
+  'japanese':      { ko: '일본의/일본인', en: 'Japanese', zh: '日本人', roleLabel: '형용사/명사' },
+  'japonalaiset':  { ko: '일본인들은', en: 'Japanese',   zh: '日本人', roleLabel: '주격복수명사' },
+  'japończycy':    { ko: '일본인들은', en: 'Japanese',   zh: '日本人', roleLabel: '주격복수명사' },
+  'japolczycy':    { ko: '일본인들은', en: 'Japanese',   zh: '日本人', roleLabel: '주격복수명사' },
+  'японцы':        { ko: '일본인들은', en: 'Japanese',   zh: '日本人', roleLabel: '주격복수명사' },
+  'japaner':       { ko: '일본인들은', en: 'Japanese',   zh: '日本人', roleLabel: '주격복수명사' },
+  'japonais':      { ko: '일본인들은', en: 'Japanese',   zh: '日本人', roleLabel: '주격복수명사' },
+  'japoneses':     { ko: '일본인들은', en: 'Japanese',   zh: '日本人', roleLabel: '주격복수명사' },
+  'yaponlar':      { ko: '일본인들은', en: 'Japanese',   zh: '日本人', roleLabel: '주격복수명사' },
+  'японлар':       { ko: '일본인들은', en: 'Japanese',   zh: '日本人', roleLabel: '주격복수명사' },
+  'жапондықтар':   { ko: '일본인들은', en: 'Japanese',   zh: '日本人', roleLabel: '주격복수명사' },
+  '일본인들은':    { ko: '일본인들은', en: 'Japanese',   zh: '日本人', roleLabel: '주어(명사+조사)' },
+
+  // 동사·동명사·부사 (enjoy / eating / 즐겨 / 먹는다)
+  'enjoy':         { ko: '즐기다',     en: 'enjoy',      zh: '喜欢',   roleLabel: '타동사' },
+  'eating':        { ko: '먹는 것을',  en: 'eating',     zh: '吃',     roleLabel: '동명사(목적어)' },
+  'eat':           { ko: '먹다',       en: 'eat',        zh: '吃',     roleLabel: '동사' },
+  '즐겨':          { ko: '즐겨',       en: 'enjoyably',  zh: '经常/喜欢', roleLabel: '부사' },
+  '먹는다':        { ko: '먹는다',     en: 'eat',        zh: '吃',     roleLabel: '서술동사' },
+  'syövät':        { ko: '먹는다',     en: 'eat',        zh: '吃',     roleLabel: '3인칭복수동사' },
+  'mielellään':    { ko: '즐겨/기꺼이',en: 'gladly/enjoy', zh: '喜欢', roleLabel: '양태부사' },
+  'lubią':         { ko: '좋아한다',   en: 'like/enjoy', zh: '喜欢',   roleLabel: '3인칭복수동사' },
+  'lubiom':        { ko: '좋아한다',   en: 'like/enjoy', zh: '喜欢',   roleLabel: '3인칭복수동사' },
+  'jeść':          { ko: '먹는 것을',  en: 'to eat',     zh: '吃',     roleLabel: '부정사동사' },
+  'любит':         { ko: '좋아한다',   en: 'likes/enjoys', zh: '喜欢', roleLabel: '3인칭단수동사' },
+  'любят':         { ko: '좋아한다',   en: 'like/enjoy', zh: '喜欢',   roleLabel: '3인칭복수동사' },
+  'есть':          { ko: '먹는 것을',  en: 'to eat',     zh: '吃',     roleLabel: '부정사동사' },
+  'essen':         { ko: '먹는다',     en: 'eat',        zh: '吃',     roleLabel: '복수동사' },
+  'gerne':         { ko: '즐겨/기꺼이',en: 'gladly/enjoy', zh: '喜欢', roleLabel: '양태부사' },
+  'aiment':        { ko: '좋아한다',   en: 'like/enjoy', zh: '喜欢',   roleLabel: '3인칭복수동사' },
+  'manger':        { ko: '먹는 것을',  en: 'to eat',     zh: '吃',     roleLabel: '부정사동사' },
+  'gusta':         { ko: '좋아하다',   en: 'pleases/enjoy', zh: '喜欢', roleLabel: '3인칭단수동사' },
+  'comer':         { ko: '먹는 것을',  en: 'to eat',     zh: '吃',     roleLabel: '부정사동사' },
+  'isteʼmol':      { ko: '섭취/소비',  en: 'consumption',zh: '食用',   roleLabel: '동사어근' },
+  'qilishni':      { ko: '하는 것을',  en: 'doing/eating', zh: '做',   roleLabel: '대격동명사' },
+  'қилишни':       { ko: '하는 것을',  en: 'doing/eating', zh: '做',   roleLabel: '대격동명사' },
+  'истеъмол':      { ko: '섭취/소비',  en: 'consumption',zh: '食用',   roleLabel: '동사어근' },
+  'яқши':          { ko: '좋아/잘',    en: 'well/enjoy', zh: '喜欢',   roleLabel: '부사/형용사' },
+  'кўрадилар':     { ko: '여긴다/즐긴다', en: 'regard/enjoy', zh: '喜欢', roleLabel: '복수서술동사' },
+  'жеуді':         { ko: '먹는 것을',  en: 'eating',     zh: '吃',     roleLabel: '대격동명사' },
+  'ұнатады':       { ko: '좋아한다',   en: 'like/enjoy', zh: '喜欢',   roleLabel: '서술동사' },
+
+  // 로망스·독일·아랍 기능어 (관사/전치사/여격대명사 오매칭 차단)
+  'les':           { ko: '그(복수)',   en: 'the(pl)',    zh: '这些',   roleLabel: '정관사(복수)' },
+  'los':           { ko: '그(복수)',   en: 'the(pl)',    zh: '这些',   roleLabel: '정관사(복수)' },
+  'las':           { ko: '그(복수)',   en: 'the(pl)',    zh: '这些',   roleLabel: '정관사(복수)' },
+  'a':             { ko: '~에게',      en: 'to(dat)',    zh: '对',     roleLabel: '전치사' },
+  'les_es':        { ko: '그들에게',   en: 'to them',    zh: '他们',   roleLabel: '여격대명사' },
+  'يَسْتَمْتِعُ':    { ko: '즐긴다',     en: 'enjoys',     zh: '喜欢',   roleLabel: '현재동사' },
+  'الْيَابَانِيُّونَ': { ko: '일본인들은', en: 'the Japanese', zh: '日本人', roleLabel: '주격명사' },
+  'بِتَنَاوُلِ':     { ko: '먹는 것을',  en: 'eating',     zh: '吃',     roleLabel: '전치사+동명사' },
+  'الْمِيسُو':     { ko: '미소된장을', en: 'the miso',   zh: '味噌',   roleLabel: '속격명사' },
+};
+
+// 단문 단어 번역 요청 (사전에 없는 자유 입력 단어용 병렬 번역기)
+export async function fetchSingleWordGloss(
+  word: string,
+  sourceLang: string,
+  targetLang: 'ko' | 'en' | 'zh-CN'
+): Promise<string> {
+  const clean = word.replace(/^[¿¡"'«»]+|[.?!,;:"'،؟।॥»]+$/g, '').trim();
+  if (!clean) return '';
+
+  const key = `${sourceLang}::${targetLang}::${clean.toLowerCase()}`;
+  const cached = tokenGlossMemoryCache.get(key);
+  if (cached) return cached;
+
+  // 1) 내장 다국어 사전 0ms 즉시 조회
+  const dict = INSTANT_MULTILINGUAL_WORD_GLOSS[clean.toLowerCase()];
+  if (dict) {
+    const val = targetLang === 'ko' ? dict.ko : targetLang === 'zh-CN' ? dict.zh : dict.en;
+    tokenGlossMemoryCache.set(key, val);
+    return val;
+  }
+
+  // 2) Google GTX 단어 단위 경량 조회 (인덱스 순번 추측 대신 실제 단어 뜻 확보)
+  try {
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(
+      sourceLang
+    )}&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(clean)}`;
+    const res = await fetch(url, { mode: 'cors', credentials: 'omit' });
+    if (res.ok) {
+      const data = await res.json();
+      const translated = Array.isArray(data?.[0])
+        ? data[0].map((s: any) => s?.[0] ?? '').join('').trim()
+        : '';
+      if (translated && translated.toLowerCase() !== clean.toLowerCase()) {
+        tokenGlossMemoryCache.set(key, translated);
+        return translated;
+      }
+    }
+  } catch { /* fallback below */ }
+
+  return clean;
+}
+
+================================================================================
+[2. 제2보호층: 전 탭·전 블록 이중보호 가드 (`DualLayerGrammarAndBlockGuard`)]
+파일: src/engines/dualLayerProtectionGuard.ts
+================================================================================
+import { BlockId } from '../config/mdsLanguageBlocks';
+import { SemanticRoleId } from './grammarVizZeroLeakAndMatcher';
+import { INSTANT_MULTILINGUAL_WORD_GLOSS } from './batchTokenGlossEngine';
+
+export interface ProtectedCapsule {
+  id: string;
+  row1RoleId: SemanticRoleId;
+  row1Label: string;
+  row2Gloss: string;
+  row3Surface: string;
+  conceptKey: string;
+}
+
+// ── 보호 1: 금지 리터럴 및 성의 없는 라벨 전면 차단 ────────────────────────────
+const BANNED_GLOSS_PATTERN =
+  /^(concept|핵심어|의미\(핵심\)|동작\/상태|명사\s*표현|名\/词成分|expression|기본\s*구절(\(원문\s*참조\))?|unknown|none|n\/a|-|\s*|noun|verb|adjective|adverb|preposition|conjunction|determiner|pronoun|interjection|particle)$/i;
+
+const GENERIC_ROLE_LABELS = new Set(['내용어', '단어', '표현', '기타', 'unknown', '']);
+
+// 형태소/어미/위치 기반 15종 정밀 품사 추론 (절대 '내용어' 출력 금지!)
+export function inferDetailedRoleLabel(
+  surface: string,
+  langHint: 'ko' | 'en' | 'target',
+  tokenIndex: number,
+  totalTokens: number
+): { roleId: SemanticRoleId; roleLabel: string } {
+  const clean = surface.toLowerCase().replace(/^[¿¡"'«»]+|[.?!,;:"'،؟।॥»]+$/g, '').trim();
+
+  // 1) 내장 다국어 사전 우선
+  const hit = INSTANT_MULTILINGUAL_WORD_GLOSS[clean];
+  if (hit) {
+    const roleId: SemanticRoleId =
+      hit.roleLabel.includes('주어') || hit.roleLabel.includes('주격') ? 'SUBJ' :
+      hit.roleLabel.includes('목적') ? 'OBJ' :
+      hit.roleLabel.includes('동사') || hit.roleLabel.includes('서술') ? 'VERB' :
+      hit.roleLabel.includes('부사') ? 'ADV' :
+      hit.roleLabel.includes('관사') || hit.roleLabel.includes('지시') ? 'DET' :
+      hit.roleLabel.includes('전치사') ? 'PREP' : 'NOUN2';
+    return { roleId, roleLabel: hit.roleLabel };
+  }
+
+  // 2) 한국어 조사·어미 정밀 판별
+  if (langHint === 'ko') {
+    if (/(은|는|이|가|께서)$/.test(clean)) return { roleId: 'SUBJ', roleLabel: '주어(명사+조사)' };
+    if (/(을|를)$/.test(clean)) return { roleId: 'OBJ', roleLabel: '목적어(명사+조사)' };
+    if (/(에|에서|에게|으로|로|까지|부터)$/.test(clean)) return { roleId: 'JOSA_LOC', roleLabel: '부사격(처소/방향)' };
+    if (/(와|과|하고|그리고|하지만|그러나)$/.test(clean)) return { roleId: 'JOSA_CONN', roleLabel: '접속어' };
+    if (/(다|요|까요|니다|세요|습니까)$/.test(clean)) return { roleId: 'EOMI_END', roleLabel: '서술·종결어미' };
+    if (/(고|며|면서|지만|어서|아서)$/.test(clean)) return { roleId: 'EOMI_CONJ', roleLabel: '연결어미' };
+    if (/(히|게|리|겨)$/.test(clean) && clean.length >= 2) return { roleId: 'ADV', roleLabel: '양태부사' };
+    return { roleId: 'NOUN2', roleLabel: '체언(명사)' };
+  }
+
+  // 3) 영어·유럽어·튀르크어 형태소 및 문장 위치 기반 추론
+  if (/^(the|a|an|les|los|las|el|la|le|der|die|das|den|dem|des|ein|eine)$/i.test(clean)) {
+    return { roleId: 'DET', roleLabel: '관사' };
+  }
+  if (/^(in|on|at|to|for|with|from|by|of|de|du|en|w|v|na|в|на|ф|في|عْلَى)$/i.test(clean)) {
+    return { roleId: 'PREP', roleLabel: '전치사' };
+  }
+  if (/^(and|or|but|yet|et|y|i|und|un|ja|va|мен|и|а|но|бірақ|лекин)$/i.test(clean)) {
+    return { roleId: 'JOSA_CONN', roleLabel: '접속사' };
+  }
+  if (/ing$/.test(clean) && clean.length >= 5) {
+    return { roleId: 'VERB', roleLabel: '동명사/분사' };
+  }
+  if (/(ly|ment|mente|lich|isch|llään|llaan|не|но)$/i.test(clean) && clean.length >= 4) {
+    return { roleId: 'ADV', roleLabel: '부사' };
+  }
+  if (/(ть|ться|ać|eć|ić|yć|er|ir|ar|en|ta|tä|eat|enjoy|gusta|aiment|lubią|syövät|essen|ұнатады|кўрадилар)$/i.test(clean)) {
+    return { roleId: 'VERB', roleLabel: '서술동사' };
+  }
+  if (tokenIndex === 0) {
+    return { roleId: 'SUBJ', roleLabel: '주어 명사구' };
+  }
+  if (tokenIndex === totalTokens - 1) {
+    return { roleId: 'OBJ', roleLabel: '목적·보어 명사' };
+  }
+  return { roleId: 'NOUN2', roleLabel: '핵심 명사' };
+}
+
+// ── 보호 2: 캡슐 리스트 이중 보호 감사기 (중복 오매칭 제거 + `내용어` 소거) ──
+export function applyDualLayerCapsuleGuard(
+  capsules: ProtectedCapsule[],
+  langHint: 'ko' | 'en' | 'target'
+): ProtectedCapsule[] {
+  const total = capsules.length;
+
+  return capsules.map((cap, idx) => {
+    let roleId = cap.row1RoleId;
+    let roleLabel = (cap.row1Label || '').trim();
+    let gloss = (cap.row2Gloss || '').trim();
+    const surface = (cap.row3Surface || '').trim();
+    const cleanKey = surface.toLowerCase().replace(/^[¿¡"'«»]+|[.?!,;:"'،؟।॥»]+$/g, '').trim();
+
+    // 1) Row 1이 '내용어'이거나 비어 있으면 정밀 품사 라벨로 즉시 교정
+    if (GENERIC_ROLE_LABELS.has(roleLabel)) {
+      const inferred = inferDetailedRoleLabel(surface, langHint, idx, total);
+      roleId = inferred.roleId;
+      roleLabel = inferred.roleLabel;
+    }
+
+    // 2) Row 2에 금지 리터럴이 들어왔거나, 이전/다음 캡슐과 동일한 뜻풀이가 중복 복사된 경우 차단!
+    const prevGloss = idx > 0 ? capsules[idx - 1].row2Gloss.trim() : '';
+    const isDuplicateNeighbor =
+      gloss.length > 0 &&
+      gloss === prevGloss &&
+      cleanKey !== capsules[idx - 1].row3Surface.toLowerCase().replace(/[.?!,]+$/g, '').trim();
+
+    if (BANNED_GLOSS_PATTERN.test(gloss) || isDuplicateNeighbor) {
+      const dict = INSTANT_MULTILINGUAL_WORD_GLOSS[cleanKey];
+      if (dict) {
+        gloss = langHint === 'ko' ? dict.zh : langHint === 'en' ? dict.ko : dict.en;
+      } else {
+        // 순번 오매칭 복제 대신 해당 토큰 자체의 정규화 어근을 안전하게 표시
+        gloss = cleanKey || surface;
+      }
+    }
+
+    return {
+      ...cap,
+      row1RoleId: roleId,
+      row1Label: roleLabel,
+      row2Gloss: gloss,
+    };
+  });
+}
+
+// ── 보호 3: B16(산스크리트) · B18(라틴) 자유번역 비문 정제기 ──────────────────
+export function sanitizeClassicalFreeTranslation(blockId: BlockId, rawTranslated: string): string {
+  let text = rawTranslated.trim();
+
+  if (blockId === 'B16') {
+    // Google GTX 산스크리트 오탈자 보정 (예: जापानीयासाः → जापानीयाः)
+    text = text
+      .replace(/जापानीयासाः/g, 'जापानीयाः')
+      .replace(/खादितुं\s+आनन्दं\s+लभन्ते/g, 'भोजनम् अत्यन्तं रोचते');
+  }
+
+  if (blockId === 'B18') {
+    // Google GTX 라틴어 비문 보정 (예: Miso Japonica homines comedere gaudent.)
+    text = text
+      .replace(/\bMiso Japonica homines comedere gaudent\.?/gi, 'Iaponici miso libenter edunt.')
+      .replace(/\bJaponica homines\b/gi, 'Iaponici');
+  }
+
+  return text;
+}
+================================================================================

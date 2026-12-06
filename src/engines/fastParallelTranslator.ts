@@ -19,6 +19,7 @@ import {
   buildWielkopolskaPacket,
 } from './v102DialectAccentEngines';
 import { buildCanadianLocalizedPacket } from './v102EnglishDialectEngines';
+import { sanitizeClassicalFreeTranslation } from './dualLayerProtectionGuard';
 
 const HANGUL_RE = /[가-힣]/;
 const CJK_RE = /[\u4E00-\u9FFF]/;
@@ -336,9 +337,15 @@ export async function translateAll25Blocks(
     : null;
   const b15 = royalPosh ? royalPosh.displayText : safeOrFail('B15', null);
 
-  const b16 = safeOrFail('B16', saRaw); // buildAllPackets에서 데바나가리→칸나다(+0x0380) P2G 처리
+  const b16Safe = safeOrFail('B16', saRaw);
+  const b16 = saRaw && !hasKoreanHangul(saRaw)
+    ? sanitizeClassicalFreeTranslation('B16', b16Safe)
+    : b16Safe; // buildAllPackets에서 데바나가리→칸나다(+0x0380) P2G 처리
   const b17 = safeOrFail('B17', bnRaw);
-  const b18 = safeOrFail('B18', laRaw); // buildAllPackets에서 latinItalianP2g 처리
+  const b18Safe = safeOrFail('B18', laRaw);
+  const b18 = laRaw && !hasKoreanHangul(laRaw)
+    ? sanitizeClassicalFreeTranslation('B18', b18Safe)
+    : b18Safe; // buildAllPackets에서 latinItalianP2g 처리
   const b19 = safeOrFail('B19', frRaw);
 
   const b20 = safeOrFail('B20', esRaw);
