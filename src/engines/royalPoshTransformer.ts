@@ -1,7 +1,7 @@
 // Universal British Royal Posh (Upper RP) Transformer for B15
 // Primary Voice: en-GB-ThomasNeural (0.94x, preservesPitch = true)
 // Secondary Voice: en-GB-SoniaNeural (0.95x, preservesPitch = true)
-// Applies to ALL presets AND every user free-input translation dynamically (60+ elevation rules).
+// Applies to ALL presets AND every user free-input translation dynamically (longest-phrase-first).
 
 export interface PoshComparisonPair {
   id: string;
@@ -11,7 +11,7 @@ export interface PoshComparisonPair {
   roleId: string;
   roleLabel: string;
   conceptKeys: string[];
-  /** True when the rule is a synthetic frame (e.g. Royal framing) rather than a verbatim US phrase. */
+  /** True when the rule is a synthetic frame (e.g. Pray tell, / quite unmistakably so.) rather than a verbatim US phrase. */
   isFrame?: boolean;
 }
 
@@ -64,8 +64,8 @@ const US_TO_UK_SPELLING: Array<[RegExp, string]> = [
   [/\belevator\b/gi, 'lift'],
 ];
 
-// ── 2) Universal Everyday English -> British Royal Posh Elevation Rules (60+) ─
-interface RoyalElevationRule {
+// ── 2) Royal Posh Grammar & Lexical Elevation Rules (Longest Phrase First) ────
+export interface RoyalGrammarRule {
   id: string;
   rx: RegExp;
   usLabel: string;
@@ -77,8 +77,8 @@ interface RoyalElevationRule {
   tag?: string;
 }
 
-export const ROYAL_POSH_RULES: RoyalElevationRule[] = [
-  // [A. 프리셋 1·2·3·4 최장 구문 우선 매칭]
+export const ROYAL_GRAMMAR_RULES: RoyalGrammarRule[] = [
+  // [A. 대표 예문 1·2·3·4 전용 최장 정밀 구문]
   {
     id: 'right_now',
     rx: /\bRight now,?/gi,
@@ -136,7 +136,7 @@ export const ROYAL_POSH_RULES: RoyalElevationRule[] = [
     poshReplacement: 'freshly baked doughnuts',
     koHint: '신선한 도넛 → 갓 구워낸 도넛(UK)',
     roleId: 'OBJ',
-    roleLabel: '👑 왕실 명사구',
+    roleLabel: '👑 왕실 목적구',
     conceptKeys: ['CONCEPT_FRESH', 'CONCEPT_DONUT'],
   },
   {
@@ -223,7 +223,141 @@ export const ROYAL_POSH_RULES: RoyalElevationRule[] = [
     tag: '🇬🇧 UK',
   },
 
-  // [B. 자유입력 핵심 생활 구문·절 60+ 왕실 격상 규칙 (최장 구문 우선)]
+  // [B. 자유입력 주어·인칭 왕실 문법 격상]
+  {
+    id: 'koreans',
+    rx: /\bKoreans\b/g,
+    usLabel: 'Koreans',
+    poshReplacement: 'The good people of Korea',
+    koHint: '한국인들은 → 한국의 선량한 국민들은',
+    roleId: 'SUBJ',
+    roleLabel: '👑 왕실 주어구',
+    conceptKeys: ['CONCEPT_KOREANS'],
+  },
+  {
+    id: 'people',
+    rx: /\bpeople\b/gi,
+    usLabel: 'people',
+    poshReplacement: 'gentlefolk',
+    koHint: '사람들 → 신사 숙녀 여러분(사람들)',
+    roleId: 'SUBJ',
+    roleLabel: '👑 왕실 주어구',
+    conceptKeys: ['CONCEPT_PEOPLE'],
+  },
+  {
+    id: 'everyone',
+    rx: /\b(everyone|everybody)\b/gi,
+    usLabel: 'everyone',
+    poshReplacement: 'every last soul',
+    koHint: '모두가 → 모든 이가 한결같이',
+    roleId: 'SUBJ',
+    roleLabel: '👑 왕실 주어구',
+    conceptKeys: ['CONCEPT_EVERYONE'],
+  },
+
+  // [C. 자유입력 감정·열광·기호 서술어 왕실 격상 (긴 구문 우선)]
+  {
+    id: 'crazy_about_pl',
+    rx: /\bare (crazy|wild|mad|passionate|enthusiastic|obsessed) (about|with)\b/gi,
+    usLabel: 'are crazy about',
+    poshReplacement: 'harbour an unbridled passion for',
+    koHint: '~에 열광한다 → ~에 주체할 수 없는 열정을 품고 있다',
+    roleId: 'VERB',
+    roleLabel: '👑 왕실 서술구',
+    conceptKeys: ['CONCEPT_PASSION'],
+  },
+  {
+    id: 'crazy_about_sg',
+    rx: /\b(is|am) (crazy|wild|mad|passionate|enthusiastic|obsessed) (about|with)\b/gi,
+    usLabel: 'is crazy about',
+    poshReplacement: 'harbours an unbridled passion for',
+    koHint: '~에 열광한다 → ~에 주체할 수 없는 열정을 품고 있다',
+    roleId: 'VERB',
+    roleLabel: '👑 왕실 서술구',
+    conceptKeys: ['CONCEPT_PASSION'],
+  },
+  {
+    id: 'love_verb_sg',
+    rx: /\b(really )?loves\b/gi,
+    usLabel: 'loves',
+    poshReplacement: 'holds a profound affection for',
+    koHint: '무척 좋아한다 → 깊은 애정을 품고 있다',
+    roleId: 'VERB',
+    roleLabel: '👑 왕실 서술구',
+    conceptKeys: ['CONCEPT_LOVE'],
+  },
+  {
+    id: 'love_verb',
+    rx: /\b(really )?love\b/gi,
+    usLabel: 'love',
+    poshReplacement: 'hold a profound affection for',
+    koHint: '무척 좋아한다 → 깊은 애정을 품고 있다',
+    roleId: 'VERB',
+    roleLabel: '👑 왕실 서술구',
+    conceptKeys: ['CONCEPT_LOVE'],
+  },
+  {
+    id: 'like_verb_sg',
+    rx: /\b(really )?(likes|enjoys)\b/gi,
+    usLabel: 'likes/enjoys',
+    poshReplacement: 'takes immense delight in',
+    koHint: '좋아한다/즐긴다 → 지대한 기쁨을 느낀다',
+    roleId: 'VERB',
+    roleLabel: '👑 왕실 서술구',
+    conceptKeys: ['CONCEPT_LIKE_VERB'],
+  },
+  {
+    id: 'like_verb',
+    rx: /(?<!\b(?:is|are|was|were|be|looks?|seems?|feels?|sounds?|tastes?|much)\s+)\b(really )?(like|enjoy)\b/gi,
+    usLabel: 'like/enjoy',
+    poshReplacement: 'take immense delight in',
+    koHint: '좋아하다/즐기다 → 지대한 기쁨을 느끼다',
+    roleId: 'VERB',
+    roleLabel: '👑 왕실 서술구',
+    conceptKeys: ['CONCEPT_LIKE_VERB'],
+  },
+  {
+    id: 'hate_verb_sg',
+    rx: /\b(hates|dislikes)\b/gi,
+    usLabel: 'hates/dislikes',
+    poshReplacement: 'harbours a distinct distaste for',
+    koHint: '싫어한다 → 뚜렷한 반감을 품고 있다',
+    roleId: 'VERB',
+    roleLabel: '👑 왕실 서술구',
+    conceptKeys: ['CONCEPT_HATE'],
+  },
+  {
+    id: 'hate_verb',
+    rx: /\b(hate|dislike)\b/gi,
+    usLabel: 'hate/dislike',
+    poshReplacement: 'harbour a distinct distaste for',
+    koHint: '싫어하다 → 뚜렷한 반감을 품고 있다',
+    roleId: 'VERB',
+    roleLabel: '👑 왕실 서술구',
+    conceptKeys: ['CONCEPT_HATE'],
+  },
+
+  // [D. 음료·음식·복합 목적구 — 중복 방지 최장 구문 우선!]
+  {
+    id: 'iced_americano',
+    rx: /\biced Americano( coffee)?\b/gi,
+    usLabel: 'iced Americano coffee',
+    poshReplacement: 'chilled Americano',
+    koHint: '아이스 아메리카노 → 차갑게 식힌 아메리카노',
+    roleId: 'OBJ',
+    roleLabel: '👑 왕실 목적구',
+    conceptKeys: ['CONCEPT_COFFEE', 'CONCEPT_AMERICANO'],
+  },
+  {
+    id: 'americano',
+    rx: /\bAmericano( coffee)?\b/gi,
+    usLabel: 'Americano',
+    poshReplacement: 'finest roasted Americano',
+    koHint: '아메리카노 → 최상급 원두 아메리카노',
+    roleId: 'OBJ',
+    roleLabel: '👑 왕실 목적구',
+    conceptKeys: ['CONCEPT_COFFEE', 'CONCEPT_AMERICANO'],
+  },
   {
     id: 'how_can',
     rx: /\bHow can (I|we|one)\b/gi,
@@ -241,7 +375,7 @@ export const ROYAL_POSH_RULES: RoyalElevationRule[] = [
     poshReplacement: 'apprehend an impostor',
     koHint: '가짜를 잡다 → 사기꾼(위조자)을 검거하다',
     roleId: 'VERB',
-    roleLabel: '👑 왕실 동사·목적구',
+    roleLabel: '👑 왕실 서술·목적구',
     conceptKeys: ['CONCEPT_CATCH', 'CONCEPT_FAKE'],
   },
   {
@@ -345,26 +479,6 @@ export const ROYAL_POSH_RULES: RoyalElevationRule[] = [
     conceptKeys: ['CONCEPT_SELF', 'CONCEPT_KNOW'],
   },
   {
-    id: 'i_like',
-    rx: /\bI (really )?like\b/gi,
-    usLabel: 'I like',
-    poshReplacement: 'One is exceedingly fond of',
-    koHint: '나는 좋아한다 → 지극히 애호한다',
-    roleId: 'VERB',
-    roleLabel: '👑 왕실 서술구',
-    conceptKeys: ['CONCEPT_SELF', 'CONCEPT_LIKE_VERB'],
-  },
-  {
-    id: 'i_love',
-    rx: /\bI love\b/gi,
-    usLabel: 'I love',
-    poshReplacement: 'One most dearly adores',
-    koHint: '나는 사랑한다 → 지극히 흠모한다',
-    roleId: 'VERB',
-    roleLabel: '👑 왕실 서술구',
-    conceptKeys: ['CONCEPT_SELF', 'CONCEPT_LOVE'],
-  },
-  {
     id: 'thank_you',
     rx: /\bthank you\b/gi,
     usLabel: 'thank you',
@@ -411,7 +525,7 @@ export const ROYAL_POSH_RULES: RoyalElevationRule[] = [
     poshReplacement: 'proceed to',
     koHint: '~에 가다 → ~로 행차하다(나아가다)',
     roleId: 'VERB',
-    roleLabel: '👑 왕실 동사구',
+    roleLabel: '👑 왕실 서술구',
     conceptKeys: ['CONCEPT_GO'],
   },
   {
@@ -421,11 +535,11 @@ export const ROYAL_POSH_RULES: RoyalElevationRule[] = [
     poshReplacement: 'partake of a most civilised repast',
     koHint: '식사하다 → 품격 있는 성찬을 들다',
     roleId: 'VERB',
-    roleLabel: '👑 왕실 동사구',
+    roleLabel: '👑 왕실 서술구',
     conceptKeys: ['CONCEPT_EAT'],
   },
 
-  // [C. 범용 일상 단어 → 영국 왕실 어휘 대거 격상]
+  // [E. 개별 생활 어휘 왕실 격상]
   {
     id: 'store_shop',
     rx: /\b(stores?|shops?)\b/gi,
@@ -453,7 +567,7 @@ export const ROYAL_POSH_RULES: RoyalElevationRule[] = [
     poshReplacement: 'paid a visit to',
     koHint: '방문했다 → 방문을 행했다',
     roleId: 'VERB',
-    roleLabel: '👑 왕실 동사구',
+    roleLabel: '👑 왕실 서술구',
     conceptKeys: ['CONCEPT_VISIT'],
   },
   {
@@ -483,7 +597,7 @@ export const ROYAL_POSH_RULES: RoyalElevationRule[] = [
     poshReplacement: 'finest roasted coffee',
     koHint: '커피 → 최상급 원두 커피',
     roleId: 'OBJ',
-    roleLabel: '👑 왕실 명사구',
+    roleLabel: '👑 왕실 목적구',
     conceptKeys: ['CONCEPT_COFFEE'],
   },
   {
@@ -493,7 +607,7 @@ export const ROYAL_POSH_RULES: RoyalElevationRule[] = [
     poshReplacement: 'finest afternoon tea',
     koHint: '차 → 최상급 애프터눈 티',
     roleId: 'OBJ',
-    roleLabel: '👑 왕실 명사구',
+    roleLabel: '👑 왕실 목적구',
     conceptKeys: ['CONCEPT_TEA'],
   },
   {
@@ -503,7 +617,7 @@ export const ROYAL_POSH_RULES: RoyalElevationRule[] = [
     poshReplacement: 'purest spring water',
     koHint: '물 → 맑은 샘물',
     roleId: 'OBJ',
-    roleLabel: '👑 왕실 명사구',
+    roleLabel: '👑 왕실 목적구',
     conceptKeys: ['CONCEPT_WATER'],
   },
   {
@@ -513,7 +627,7 @@ export const ROYAL_POSH_RULES: RoyalElevationRule[] = [
     poshReplacement: 'exquisite fare',
     koHint: '음식 → 정갈한 성찬',
     roleId: 'OBJ',
-    roleLabel: '👑 왕실 명사구',
+    roleLabel: '👑 왕실 목적구',
     conceptKeys: ['CONCEPT_FOOD'],
   },
   {
@@ -523,7 +637,7 @@ export const ROYAL_POSH_RULES: RoyalElevationRule[] = [
     poshReplacement: 'partake of',
     koHint: '먹다 → 들다(섭취하다)',
     roleId: 'VERB',
-    roleLabel: '👑 왕실 동사구',
+    roleLabel: '👑 왕실 서술구',
     conceptKeys: ['CONCEPT_EAT'],
   },
   {
@@ -823,7 +937,7 @@ export const ROYAL_POSH_RULES: RoyalElevationRule[] = [
     poshReplacement: 'render assistance',
     koHint: '돕다 → 조력을 베풀다',
     roleId: 'VERB',
-    roleLabel: '👑 왕실 동사구',
+    roleLabel: '👑 왕실 서술구',
     conceptKeys: ['CONCEPT_HELP'],
   },
   {
@@ -837,6 +951,9 @@ export const ROYAL_POSH_RULES: RoyalElevationRule[] = [
     conceptKeys: ['CONCEPT_MANY'],
   },
 ];
+
+// Export alias so royalPoshAligner and other consumers continue working seamlessly
+export const ROYAL_POSH_RULES = ROYAL_GRAMMAR_RULES;
 
 // Simple Korean gloss helpers for non-elevated connector/base segments in chunk mode
 const PLAIN_SEGMENT_HINTS: Array<{
@@ -1012,6 +1129,7 @@ const QUICK_EN_TO_KO_WORD: Record<string, string> = {
   under: '~아래에',
   over: '~너머에',
   across: '~가로질러',
+  into: '~안으로',
   and: '그리고',
   but: '하지만',
   or: '또는',
@@ -1032,6 +1150,7 @@ const QUICK_EN_TO_KO_WORD: Record<string, string> = {
   sofa: '소파',
   book: '책',
   read: '읽다',
+  reads: '읽는다',
   write: '쓰다',
   work: '일하다',
   school: '학교',
@@ -1059,10 +1178,14 @@ const QUICK_EN_TO_KO_WORD: Record<string, string> = {
   too: '역시',
   more: '더',
   most: '가장',
+  penguin: '펭귄',
+  ice: '얼음',
+  stars: '별빛',
+  stamps: '우표',
 };
 
 const PROPER_NOUN_KEEP_CAP_RX =
-  /^(I|London|Britain|British|England|English|Korea|Korean|Seoul|Busan|Moscow|Petersburg|Paris|Rome|Berlin|Tokyo|America|American|Canada|Canadian|Europe|European|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|January|February|March|April|May|June|July|August|September|October|November|December)$/;
+  /^(I|London|Britain|British|England|English|Korea|Korean|Koreans|Seoul|Busan|Moscow|Petersburg|Paris|Rome|Berlin|Tokyo|America|American|Americano|Canada|Canadian|Europe|European|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|January|February|March|April|May|June|July|August|September|October|November|December)$/;
 
 // ── 3) Universal Royal Posh Transformer Main Function ─────────────────────────
 export function transformToRoyalPoshEnglish(
@@ -1082,23 +1205,34 @@ export function transformToRoyalPoshEnglish(
   }
 
   let out = trimmedInput;
-  const appliedPairs: PoshComparisonPair[] = [];
-  const appliedRulesByPlaceholder = new Map<string, RoyalElevationRule>();
+  const appliedRulesByPlaceholder = new Map<string, RoyalGrammarRule>();
 
   // Step 1: US -> UK Spelling
   for (const [rx, rep] of US_TO_UK_SPELLING) {
     out = out.replace(rx, rep);
   }
 
-  // Step 2: Royal Posh elevation using atomic placeholders so later rules never mangle earlier replacements
+  // Step 2: Royal Posh grammar & lexical elevation using atomic placeholders (prevents double-replacement!)
   let placeholderIdx = 0;
-  for (const rule of ROYAL_POSH_RULES) {
+  for (const rule of ROYAL_GRAMMAR_RULES) {
     rule.rx.lastIndex = 0;
     if (rule.rx.test(out)) {
       rule.rx.lastIndex = 0;
       const token = `@@ROYAL_${placeholderIdx++}@@`;
       out = out.replace(rule.rx, token);
       appliedRulesByPlaceholder.set(token, rule);
+    }
+  }
+
+  // Order appliedPairs in exact left-to-right sentence appearance order
+  const appliedPairs: PoshComparisonPair[] = [];
+  const seenIds = new Set<string>();
+  const tokenOrderRx = /@@ROYAL_\d+@@/g;
+  let tokMatch: RegExpExecArray | null;
+  while ((tokMatch = tokenOrderRx.exec(out)) !== null) {
+    const rule = appliedRulesByPlaceholder.get(tokMatch[0]);
+    if (rule && !seenIds.has(rule.id)) {
+      seenIds.add(rule.id);
       appliedPairs.push({
         id: rule.id,
         usPhrase: rule.usLabel,
@@ -1117,42 +1251,49 @@ export function transformToRoyalPoshEnglish(
     expanded = expanded.split(token).join(rule.poshReplacement);
   }
 
-  // Step 4: Only when 0 lexical/phrase rules fired, wrap with Royal Posh frame
-  // and lowercase the first letter unless the first word is a proper noun (I, London, etc.)
-  let framedStart = false;
-  let framedEnd = false;
-  const alreadyFramed = /^One must observe that\b/i.test(expanded);
-  if (appliedPairs.length === 0 && expanded.length > 0 && !alreadyFramed) {
+  // Step 4: Royal Cadence Completion when < 3 rules matched:
+  // - Interrogative -> prepend "Pray tell, " (👑 왕실 의문도입)
+  // - Declarative   -> append ", quite unmistakably so." (👑 왕실 품격종결)
+  let addedPrayTell = false;
+  let addedUnmistakably = false;
+  if (appliedPairs.length < 3 && expanded.length > 0) {
+    const isQuestion = /\?$/.test(expanded);
     const cleanedBody = expanded.replace(/[.!?]+$/, '').trim();
-    const firstWord = cleanedBody.split(/\s+/)[0]?.replace(/[^A-Za-z]/g, '') ?? '';
-    const keepCap = PROPER_NOUN_KEEP_CAP_RX.test(firstWord);
-    const bodyFixed =
-      cleanedBody.length > 0 && !keepCap
-        ? cleanedBody.charAt(0).toLowerCase() + cleanedBody.slice(1)
-        : cleanedBody;
-    expanded = `One must observe that ${bodyFixed}, quite remarkably indeed.`;
-    framedStart = true;
-    framedEnd = true;
-    appliedPairs.unshift({
-      id: 'royal_frame_start',
-      usPhrase: '(일반 서술)',
-      poshPhrase: 'One must observe that ...',
-      koHint: '왕실 품격 도입 (살펴보건대)',
-      roleId: 'FILLER',
-      roleLabel: '👑 왕실 도입구',
-      conceptKeys: ['CONCEPT_ROYAL_FRAME_OPEN'],
-      isFrame: true,
-    });
-    appliedPairs.push({
-      id: 'royal_frame_end',
-      usPhrase: '(일반 종결)',
-      poshPhrase: '..., quite remarkably indeed.',
-      koHint: '왕실 감탄 종결 (실로 놀랍게도)',
-      roleId: 'FILLER',
-      roleLabel: '👑 왕실 종결구',
-      conceptKeys: ['CONCEPT_ROYAL_FRAME_CLOSE'],
-      isFrame: true,
-    });
+    if (isQuestion) {
+      if (!/^Pray tell,/i.test(cleanedBody)) {
+        const firstWord = cleanedBody.split(/\s+/)[0]?.replace(/[^A-Za-z]/g, '') ?? '';
+        const keepCap = PROPER_NOUN_KEEP_CAP_RX.test(firstWord);
+        const bodyFixed =
+          cleanedBody.length > 0 && !keepCap
+            ? cleanedBody.charAt(0).toLowerCase() + cleanedBody.slice(1)
+            : cleanedBody;
+        expanded = `Pray tell, ${bodyFixed}?`;
+        addedPrayTell = true;
+        appliedPairs.unshift({
+          id: 'royal_pray_tell',
+          usPhrase: '(의문 도입)',
+          poshPhrase: 'Pray tell,',
+          koHint: '부디 말씀해 주시겠습니까 (왕실 의문 도입)',
+          roleId: 'FILLER',
+          roleLabel: '👑 왕실 의문도입',
+          conceptKeys: ['CONCEPT_ROYAL_PRAY_TELL'],
+          isFrame: true,
+        });
+      }
+    } else if (!/quite unmistakably so\.?$/i.test(cleanedBody)) {
+      expanded = `${cleanedBody}, quite unmistakably so.`;
+      addedUnmistakably = true;
+      appliedPairs.push({
+        id: 'royal_unmistakably',
+        usPhrase: '(강조 종결)',
+        poshPhrase: 'quite unmistakably so.',
+        koHint: '실로 의심할 여지 없이 그러하다 (왕실 종결구)',
+        roleId: 'FILLER',
+        roleLabel: '👑 왕실 품격종결',
+        conceptKeys: ['CONCEPT_ROYAL_UNMISTAKABLY'],
+        isFrame: true,
+      });
+    }
   }
 
   // Punctuation & leading capitalization cleanup
@@ -1168,13 +1309,13 @@ export function transformToRoyalPoshEnglish(
     finalText = finalText.charAt(0).toUpperCase() + finalText.slice(1);
   }
 
-  // Step 5: Build dynamic Royal Posh semantic chunks with REAL Korean meanings (ZERO placeholder leaks!)
-  const chunks = buildAlignedPoshChunks(
+  // Step 5: Fine-grained Royal Posh chunk decomposition (3~5 independent capsules, ZERO giant blobs!)
+  const chunks = buildFineGrainedRoyalChunks(
     finalText,
     appliedRulesByPlaceholder,
     out,
-    framedStart,
-    framedEnd,
+    addedPrayTell,
+    addedUnmistakably,
     koreanSentence,
     enPivotTokens,
   );
@@ -1191,9 +1332,8 @@ export function transformToRoyalPoshEnglish(
 }
 
 /**
- * Resolve real Korean gloss & grammatical role for any non-elevated free-input English segment
- * using top English pivot tokens, Korean sentence clauses, and quick English->Korean lexicon.
- * NEVER emits "의미 구절" or "기본 구절(원문 참조)".
+ * Resolve real Korean gloss & fine-grained grammatical role for any non-elevated segment.
+ * NEVER emits "의미 구절", "기본 구절(원문 참조)", or giant single-blob "핵심 서술 구절".
  */
 function resolveRealGlossForPlainSegment(
   segmentSurface: string,
@@ -1203,9 +1343,8 @@ function resolveRealGlossForPlainSegment(
 ): { roleId: string; roleLabel: string; row2Gloss: string; conceptKeys: string[] } {
   const bare = segmentSurface.replace(/[.,!?;:]+$/g, '').trim();
   const bareLower = bare.toLowerCase();
-
-  // 1) Match words in this segment against top English pivot tokens (which already have dynamic Korean glosses!)
   const words = bareLower.replace(/[^a-z'\s]/g, '').split(/\s+/).filter(Boolean);
+
   const matchedEnGlosses: string[] = [];
   const matchedConcepts: string[] = [];
 
@@ -1225,7 +1364,6 @@ function resolveRealGlossForPlainSegment(
     }
   }
 
-  // 2) Supplement any remaining words from QUICK_EN_TO_KO_WORD
   let fromQuickFallback = false;
   if (matchedEnGlosses.length === 0) {
     for (const w of words) {
@@ -1237,7 +1375,6 @@ function resolveRealGlossForPlainSegment(
     }
   }
 
-  // 3) Fallback to aligned Korean clause from currentBundle.koreanText, or surface text itself (never placeholder)
   const clauseFallback =
     koClauses.length > 0
       ? koClauses[Math.min(segmentIdx, koClauses.length - 1)]
@@ -1252,10 +1389,14 @@ function resolveRealGlossForPlainSegment(
       : clauseFallback || (matchedEnGlosses.length > 0 ? matchedEnGlosses.join(' ') : bare);
 
   const isSubordinate =
-    /^(so that|so|which|who|that|because|when|while|if|although|though)\b/i.test(bare);
+    /^(so that|so|which|who|that|because|when|while|if|although|though|and|but|yet)\b/i.test(bare);
   const isPrepPhrase =
-    /^(in|on|at|to|for|with|from|by|under|over|across|beyond|between|through)\b/i.test(bare);
-  const isDetOnly = words.length === 1 && /^(the|a|an|this|that|these|those|my|your|our|his|her)$/.test(words[0]);
+    /^(in|on|at|to|for|with|from|by|under|over|across|beyond|between|through|about|into)\b/i.test(bare);
+  const isDetOnly =
+    words.length === 1 && /^(the|a|an|this|that|these|those|my|your|our|his|her)$/.test(words[0]);
+  const isVerbPhrase =
+    /^(is|are|was|were|am|can|could|will|would|should|has|have|had|does|do|did)\b/i.test(bare) ||
+    (words.length === 1 && /(s|ed|ing)$/.test(words[0]) && segmentIdx > 0);
 
   const roleId = isSubordinate
     ? 'CONJ'
@@ -1263,15 +1404,23 @@ function resolveRealGlossForPlainSegment(
       ? 'PREP'
       : isDetOnly
         ? 'DET'
-        : 'VERB';
+        : isVerbPhrase
+          ? 'VERB'
+          : segmentIdx === 0
+            ? 'SUBJ'
+            : 'OBJ';
 
   const roleLabel = isSubordinate
-    ? '종속·목적 구절'
+    ? '연결·종속구'
     : isPrepPhrase
-      ? '전치사·장소 구절'
+      ? '전치사·장소구'
       : isDetOnly
         ? '관사·지시어'
-        : '핵심 서술 구절';
+        : isVerbPhrase
+          ? '서술 동사구'
+          : segmentIdx === 0
+            ? '주어 명사구'
+            : '보어·목적구';
 
   return {
     roleId,
@@ -1282,12 +1431,67 @@ function resolveRealGlossForPlainSegment(
   };
 }
 
-export function buildAlignedPoshChunks(
+/**
+ * Split any longer plain (unmatched) single-clause text into subject / verb / prepositional chunks
+ * so short comma-less sentences never clump into one giant capsule.
+ */
+function splitPlainSegmentFinely(cleaned: string): string[] {
+  // First split at commas, conjunctions, and known short connectors
+  const primaryParts = cleaned
+    .split(/(?<=,)\s+|\s+(?=\b(?:and|yet|but|so that|on the kerb|taste)\b)|(?<=\b(?:and|yet|but|taste))\s+/i)
+    .map((s) => s.trim())
+    .filter((s) => s && !/^[.,!?;:]+$/.test(s));
+
+  const fineParts: string[] = [];
+  for (const part of primaryParts) {
+    const words = part.split(/\s+/).filter(Boolean);
+    // Keep preset known phrases intact (e.g. "the warm bread", "on the kerb", "I check my schedule")
+    const bare = part.replace(/[.,!?;:]+$/g, '').trim();
+    if (words.length <= 3 || PLAIN_SEGMENT_HINTS.some((h) => h.rx.test(bare))) {
+      fineParts.push(part);
+      continue;
+    }
+
+    // Split multi-word plain clause at prepositional boundary (in/on/at/to/for/with/from/under/over/across/into/about)
+    const prepSplit = part
+      .split(/\s+(?=\b(?:in|on|at|to|for|with|from|under|over|across|into|about|by)\b)/i)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    for (const seg of prepSplit) {
+      const segWords = seg.split(/\s+/).filter(Boolean);
+      if (
+        segWords.length >= 3 &&
+        !/^(in|on|at|to|for|with|from|under|over|across|into|about|by)\b/i.test(seg)
+      ) {
+        // Split [Subject NP] + [Verb / Predicate] at aux or 3rd-person/past verb if found
+        const verbSplitIdx = segWords.findIndex(
+          (w, idx) =>
+            idx >= 1 &&
+            idx < segWords.length &&
+            /^(is|are|was|were|am|can|could|will|would|should|has|have|had|does|do|did|sleeps|reads|writes|walks|runs|waddles|dazzles|collects|collect)$/i.test(
+              w.replace(/[.,!?]+$/, ''),
+            ),
+        );
+        if (verbSplitIdx >= 1) {
+          fineParts.push(segWords.slice(0, verbSplitIdx).join(' '));
+          fineParts.push(segWords.slice(verbSplitIdx).join(' '));
+          continue;
+        }
+      }
+      fineParts.push(seg);
+    }
+  }
+
+  return fineParts;
+}
+
+export function buildFineGrainedRoyalChunks(
   finalText: string,
-  appliedRulesByPlaceholder: Map<string, RoyalElevationRule>,
+  appliedRulesByPlaceholder: Map<string, RoyalGrammarRule>,
   placeholderTemplate: string,
-  framedStart: boolean,
-  framedEnd: boolean,
+  addedPrayTell: boolean,
+  addedUnmistakably: boolean,
   koreanSentence?: string,
   enPivotTokens?: EnPivotTokenHint[],
 ): PoshChunkCapsule[] {
@@ -1305,10 +1509,7 @@ export function buildAlignedPoshChunks(
       .trim();
     if (!cleaned || /^[.,!?;:]+$/.test(cleaned)) return;
 
-    const subParts = cleaned
-      .split(/(?<=,)\s+|\s+(?=\b(?:and|yet|but|on the kerb|taste)\b)|(?<=\b(?:and|yet|but|taste))\s+/i)
-      .map((s) => s.trim())
-      .filter((s) => s && !/^[.,!?;:]+$/.test(s));
+    const subParts = splitPlainSegmentFinely(cleaned);
 
     for (const part of subParts) {
       const bare = part.replace(/[.,!?;:]+$/g, '').trim();
@@ -1326,8 +1527,8 @@ export function buildAlignedPoshChunks(
       } else {
         const resolved = resolveRealGlossForPlainSegment(
           part,
-          framedStart ? 0 : chunks.length,
-          framedStart && koreanSentence?.trim() ? [koreanSentence.trim()] : koClauses,
+          chunks.length,
+          koClauses,
           enPivotTokens,
         );
         chunks.push({
@@ -1342,31 +1543,24 @@ export function buildAlignedPoshChunks(
     }
   };
 
-  if (framedStart) {
+  // 1) Leading "Pray tell," chunk for <3-hit interrogatives
+  if (addedPrayTell) {
     chunks.push({
-      id: `royal_chunk_${chunks.length}_frame_start`,
+      id: `royal_chunk_${chunks.length}_pray_tell`,
       row1RoleId: 'FILLER',
-      row1Label: '👑 왕실 도입구',
-      row2Gloss: '= (표준 서술 시작) · 살펴보건대 (왕실 품격 도입구)',
-      row3Surface: 'One must observe that',
+      row1Label: '👑 왕실 의문도입',
+      row2Gloss: '= (의문 도입) · 부디 말씀해 주시겠습니까 (왕실 의문 도입)',
+      row3Surface: 'Pray tell,',
       poshTag: '👑 Royal Posh',
-      usEquivalent: '(표준 서술 시작)',
-      conceptKeys: ['CONCEPT_ROYAL_FRAME_OPEN'],
+      usEquivalent: '(의문 도입)',
+      conceptKeys: ['CONCEPT_ROYAL_PRAY_TELL'],
     });
   }
 
-  // Tokenize placeholderTemplate into alternating plain segments and @@ROYAL_N@@ elevated phrases
-  let templateClean = framedStart
+  // 2) Tokenize placeholderTemplate along EVERY matched Royal Posh phrase boundary (@@ROYAL_N@@)
+  let templateClean = addedUnmistakably
     ? placeholderTemplate.replace(/[.!?]+$/, '').trim()
     : placeholderTemplate;
-
-  // Lowercase first letter of template body if framedStart lowercased it
-  if (framedStart && templateClean.length > 0 && !templateClean.startsWith('@@ROYAL_')) {
-    const firstWord = templateClean.split(/\s+/)[0]?.replace(/[^A-Za-z]/g, '') ?? '';
-    if (!PROPER_NOUN_KEEP_CAP_RX.test(firstWord)) {
-      templateClean = templateClean.charAt(0).toLowerCase() + templateClean.slice(1);
-    }
-  }
 
   const parts = templateClean.split(/(@@ROYAL_\d+@@)/g);
 
@@ -1377,10 +1571,16 @@ export function buildAlignedPoshChunks(
     const rule = appliedRulesByPlaceholder.get(piece);
     if (rule) {
       let surface = rule.poshReplacement;
-      // Capitalize first chunk if it opens the sentence
-      if (chunks.length === 0 && /^[a-z]/.test(surface)) {
+      // Lowercase first letter if immediately preceded by "Pray tell," unless proper noun
+      if (addedPrayTell && chunks.length === 1) {
+        const firstWord = surface.split(/\s+/)[0]?.replace(/[^A-Za-z]/g, '') ?? '';
+        if (!PROPER_NOUN_KEEP_CAP_RX.test(firstWord)) {
+          surface = surface.charAt(0).toLowerCase() + surface.slice(1);
+        }
+      } else if (chunks.length === 0 && /^[a-z]/.test(surface)) {
         surface = surface.charAt(0).toUpperCase() + surface.slice(1);
       }
+
       // Attach trailing punctuation directly to this elevated chunk
       const nextPiece = parts[i + 1];
       if (nextPiece && /^\s*[.,!?;:]+\s*$/.test(nextPiece)) {
@@ -1388,9 +1588,11 @@ export function buildAlignedPoshChunks(
         if (!surface.endsWith(punct)) surface += punct;
         i += 1;
       }
+
       const cleanKo = rule.koHint.includes('→')
         ? rule.koHint.split('→').pop()?.trim() ?? rule.koHint
         : rule.koHint;
+
       chunks.push({
         id: `royal_chunk_${chunks.length}_${rule.id}`,
         row1RoleId: rule.roleId,
@@ -1402,20 +1604,36 @@ export function buildAlignedPoshChunks(
         conceptKeys: rule.conceptKeys,
       });
     } else {
-      pushPlainText(piece);
+      let plainPiece = piece;
+      if (addedPrayTell && chunks.length === 1) {
+        const trimmed = plainPiece.trimStart();
+        const firstWord = trimmed.split(/\s+/)[0]?.replace(/[^A-Za-z]/g, '') ?? '';
+        if (trimmed && !PROPER_NOUN_KEEP_CAP_RX.test(firstWord)) {
+          plainPiece = trimmed.charAt(0).toLowerCase() + trimmed.slice(1);
+        }
+      }
+      pushPlainText(plainPiece);
     }
   }
 
-  if (framedEnd) {
+  // 3) Trailing ", quite unmistakably so." chunk for <3-hit declaratives
+  if (addedUnmistakably) {
+    // Attach trailing comma cleanly to previous chunk if missing
+    if (chunks.length > 0 && !chunks[chunks.length - 1].row3Surface.endsWith(',')) {
+      chunks[chunks.length - 1] = {
+        ...chunks[chunks.length - 1],
+        row3Surface: `${chunks[chunks.length - 1].row3Surface.replace(/[.!?]+$/, '')},`,
+      };
+    }
     chunks.push({
-      id: `royal_chunk_${chunks.length}_frame_end`,
+      id: `royal_chunk_${chunks.length}_unmistakably`,
       row1RoleId: 'FILLER',
-      row1Label: '👑 왕실 종결구',
-      row2Gloss: '= (표준 서술 종결) · 실로 놀랍게도 (왕실 감탄 종결구)',
-      row3Surface: 'quite remarkably indeed.',
+      row1Label: '👑 왕실 품격종결',
+      row2Gloss: '= (강조 종결) · 실로 의심할 여지 없이 그러하다 (왕실 종결구)',
+      row3Surface: 'quite unmistakably so.',
       poshTag: '👑 Royal Posh',
-      usEquivalent: '(표준 서술 종결)',
-      conceptKeys: ['CONCEPT_ROYAL_FRAME_CLOSE'],
+      usEquivalent: '(강조 종결)',
+      conceptKeys: ['CONCEPT_ROYAL_UNMISTAKABLY'],
     });
   }
 
@@ -1424,7 +1642,7 @@ export function buildAlignedPoshChunks(
     chunks.push({
       id: 'royal_chunk_0_full',
       row1RoleId: 'VERB',
-      row1Label: '핵심 서술 구절',
+      row1Label: '서술 동사구',
       row2Gloss: (koreanSentence ?? '').trim() || finalText,
       row3Surface: finalText,
       poshTag: '👑 Royal Posh',
@@ -1434,3 +1652,6 @@ export function buildAlignedPoshChunks(
 
   return chunks;
 }
+
+// Backward-compatible export alias
+export const buildAlignedPoshChunks = buildFineGrainedRoyalChunks;
