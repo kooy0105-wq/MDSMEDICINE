@@ -116,7 +116,10 @@ export function ReviewHistoryTab({
                       </div>
                     </div>
                     <div className="mds-history-source">{entry.bundle.koreanText}</div>
-                    <div className="mds-history-target" dir={spec.isRtl ? 'rtl' : 'ltr'}>
+                    <div
+                      className={`mds-history-target ${spec.isRtl ? 'arabic-rtl' : ''}`}
+                      dir={spec.isRtl ? 'rtl' : 'ltr'}
+                    >
                       {entry.previewText}
                     </div>
                   </article>
@@ -172,7 +175,10 @@ export function ReviewHistoryTab({
                         </button>
                       </div>
                     </div>
-                    <div className="mds-fav-word" dir={isRtl ? 'rtl' : 'ltr'}>
+                    <div
+                      className={`mds-fav-word ${isRtl ? 'arabic-rtl' : ''}`}
+                      dir={isRtl ? 'rtl' : 'ltr'}
+                    >
                       {fav.word}
                     </div>
                     <div className="mds-helper-text">

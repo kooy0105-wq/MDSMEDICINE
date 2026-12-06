@@ -60,6 +60,7 @@ import { VocabEtymologyScreen } from './screens/VocabEtymologyScreen';
 import {
   copyTextToClipboardSafe,
   formatAll25BlocksForClipboard,
+  formatCompact28LinesForClipboard,
 } from './utils/clipboardExporter';
 
 const HISTORY_KEY = 'mdsmedicine_review_history_v101';
@@ -145,6 +146,7 @@ export default function App() {
   const [statusNotice, setStatusNotice] = useState<string>('25블록 5×5 Edge TTS 준비 완료');
   const [bottomToast, setBottomToast] = useState<string | null>(null);
   const [copiedAllBlocks, setCopiedAllBlocks] = useState<boolean>(false);
+  const [copiedCompact28, setCopiedCompact28] = useState<boolean>(false);
   const [showSpeedGapModal, setShowSpeedGapModal] = useState<boolean>(false);
 
   const [isExporting, setIsExporting] = useState<boolean>(false);
@@ -225,11 +227,13 @@ export default function App() {
   }, [spbEkanyeEnabled]);
 
   const copyTimerRef = useRef<number | null>(null);
+  const compactCopyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
       if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
+      if (compactCopyTimerRef.current) window.clearTimeout(compactCopyTimerRef.current);
       stopPolyglotTraining();
       for (const entry of audioCacheRef.current.values()) {
         URL.revokeObjectURL(entry.objectUrl);
@@ -559,35 +563,88 @@ export default function App() {
     ],
   );
 
-  const handlePlayCustomExample = useCallback(
-    (blockId: string, rawText: string) => {
-      const resolvedId = normalizeLegacyBlockId(blockId);
-      const spec = getBlockSpec(resolvedId);
-      const slot = genders[resolvedId] ?? 'primary';
-      const voice = slot === 'primary' ? spec.primaryVoice : spec.secondaryVoice;
-      const ttsText = convertTextForBlockP2g(resolvedId, rawText, {
-        spbEraMode,
-        spbClassicShchEnabled,
-        spbEkanyeEnabled,
-        latinMode,
-        isSnippet: false,
-      }).primary;
-      handlePlayAuxiliaryText(
-        `${spec.id} ${spec.nameKo} 대조 예문`,
-        ttsText,
-        voice,
-        spec.fallbackLang,
-        spec.defaultRate,
-        Boolean(spec.useSharpCrispEq),
+  /**
+   * Sequential US <-> UK Posh (Upper RP) comparison player for B15 cheatsheet chips:
+   * Plays [US B13 voice -> 450ms pause -> UK Posh B15 ThomasNeural 0.95x] under generation lock.
+   */
+  const handlePlayPoshComparisonPair = useCallback(
+    (usPhrase: string, poshPhrase: string) => {
+      stopPlayback();
+      const seqId = playbackSeqRef.current;
+      const usSpec = getBlockSpec('B13');
+      const ukSpec = getBlockSpec('B15');
+      const usVoice =
+        (genders.B13 ?? 'primary') === 'primary' ? usSpec.primaryVoice : usSpec.secondaryVoice;
+      const ukVoice =
+        (genders.B15 ?? 'primary') === 'primary' ? ukSpec.primaryVoice : ukSpec.secondaryVoice;
+      const usRate = Math.min(
+        1.0,
+        Math.max(0.75, Number((usSpec.defaultRate * (1 + rateOffsetPercent / 100)).toFixed(2))),
       );
+      const ukRate = Math.min(
+        1.0,
+        Math.max(0.75, Number((ukSpec.defaultRate * (1 + rateOffsetPercent / 100)).toFixed(2))),
+      );
+
+      setPlayingBlockId('B15');
+      setActivePlayingLabel(`🇺🇸 ${usPhrase} → 🎩 ${poshPhrase}`);
+
+      const speakStep = async (
+        stepLabel: string,
+        text: string,
+        voice: string,
+        fallbackLang: string,
+        rate: number,
+      ) => {
+        if (playbackSeqRef.current !== seqId) return;
+        if (edgeEnabled) {
+          try {
+            setStatusNotice(`${stepLabel} 합성 중...`);
+            const entry = await getOrFetchEdgeEntry(text, voice, true);
+            if (playbackSeqRef.current !== seqId) return;
+            setStatusNotice(`${stepLabel} 재생 중 (${rate.toFixed(2)}x)`);
+            await playAudioUrl(entry.objectUrl, rate, seqId, false);
+            return;
+          } catch (err) {
+            if (
+              playbackSeqRef.current !== seqId ||
+              (err instanceof Error && err.name === 'AbortError')
+            ) {
+              return;
+            }
+          }
+        }
+        if (playbackSeqRef.current !== seqId) return;
+        await speakBrowserFallback(text, fallbackLang, rate);
+      };
+
+      void (async () => {
+        await speakStep(`🇺🇸 미국식: ${usPhrase}`, usPhrase, usVoice, usSpec.fallbackLang, usRate);
+        if (playbackSeqRef.current !== seqId) return;
+        await new Promise((r) => window.setTimeout(r, 450));
+        if (playbackSeqRef.current !== seqId) return;
+        await speakStep(
+          `🎩 영국 포쉬: ${poshPhrase}`,
+          poshPhrase,
+          ukVoice,
+          ukSpec.fallbackLang,
+          ukRate,
+        );
+      })().finally(() => {
+        if (playbackSeqRef.current === seqId) {
+          setPlayingBlockId(null);
+          setActivePlayingLabel(null);
+        }
+      });
     },
     [
-      genders,
-      handlePlayAuxiliaryText,
-      latinMode,
-      spbClassicShchEnabled,
-      spbEkanyeEnabled,
-      spbEraMode,
+      edgeEnabled,
+      genders.B13,
+      genders.B15,
+      getOrFetchEdgeEntry,
+      playAudioUrl,
+      rateOffsetPercent,
+      stopPlayback,
     ],
   );
 
@@ -816,6 +873,36 @@ export default function App() {
         copyTimerRef.current = window.setTimeout(() => {
           setCopiedAllBlocks(false);
           copyTimerRef.current = null;
+        }, 2200);
+      } else {
+        setStatusNotice('클립보드 복사 실패 — 브라우저 권한을 확인하세요.');
+        showBottomToast('클립보드 복사에 실패했습니다.');
+      }
+    });
+  }, [currentBundle, packets, showBottomToast]);
+
+  const handleCopyCompact28Lines = useCallback(() => {
+    const compact = formatCompact28LinesForClipboard({
+      sourceKo: currentBundle.koreanText,
+      sourceEn: currentBundle.englishUsText,
+      sourceZh: currentBundle.chineseSimplifiedText,
+      blocks: MDS_BLOCKS.map((spec) => {
+        const pkt = packets[spec.id];
+        return {
+          displayText: pkt?.displayText ?? currentBundle.rawBlockTexts[spec.id] ?? '',
+        };
+      }),
+    });
+
+    void copyTextToClipboardSafe(compact).then((ok) => {
+      if (ok) {
+        setCopiedCompact28(true);
+        setStatusNotice('✅ 간략 28줄 복사 완료! (한·영·중 3줄 + 25개 원문)');
+        showBottomToast('✅ 간략 28줄 복사 완료!');
+        if (compactCopyTimerRef.current) window.clearTimeout(compactCopyTimerRef.current);
+        compactCopyTimerRef.current = window.setTimeout(() => {
+          setCopiedCompact28(false);
+          compactCopyTimerRef.current = null;
         }, 2200);
       } else {
         setStatusNotice('클립보드 복사 실패 — 브라우저 권한을 확인하세요.');
@@ -1083,6 +1170,8 @@ export default function App() {
               }}
               copiedAllBlocks={copiedAllBlocks}
               onCopyAll25Blocks={handleCopyAll25Blocks}
+              copiedCompact28={copiedCompact28}
+              onCopyCompact28Lines={handleCopyCompact28Lines}
             />
           )}
 
@@ -1121,6 +1210,7 @@ export default function App() {
               onStart3StepCycle={handleStart3StepCycle}
               onStopPolyglotTraining={stopPlayback}
               onPlayPacket={handlePlayPacket}
+              onPlayPoshComparisonPair={handlePlayPoshComparisonPair}
               onPlayAuxiliaryText={handlePlayAuxiliaryText}
               onAddFavoriteWord={handleAddFavoriteWord}
             />
@@ -1146,9 +1236,9 @@ export default function App() {
           {activeTab === 'grammar_compare' && (
             <GrammarCompareTab
               packets={packets}
+              playingBlockId={playingBlockId}
               latinMode={latinMode}
               onPlayPacket={handlePlayPacket}
-              onPlayCustomExample={handlePlayCustomExample}
             />
           )}
 

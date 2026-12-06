@@ -43,6 +43,8 @@ export interface GrammarTokenCapsule {
   row2Gloss: string;
   row3Surface: string;
   conceptKey: string;
+  extraConceptKeys?: string[];
+  poshTag?: string;
   isRtl: boolean;
 }
 
@@ -63,18 +65,14 @@ export interface GrammarVizResult {
   bottomTargetTier: GrammarCardTier;
 }
 
-export interface GrammarCompareCard {
+export interface CompareFamilyGroup {
   id: string;
   familyTitle: string;
+  shortTitle: string;
   blocksLabel: string;
   pastelHex: string;
+  blockIds: string[];
   structuralHighlights: string[];
-  contrastExampleA: string;
-  contrastExampleALabel: string;
-  contrastBlockA: string;
-  contrastExampleB: string;
-  contrastExampleBLabel: string;
-  contrastBlockB: string;
 }
 
 // ── GrammarVizZeroLeakGuard: blocks literal placeholders, English POS literals (noun/preposition/etc.), ISO codes, and raw echoes ──
@@ -970,6 +968,21 @@ function tokenizeTier(
  * Matches ONLY via explicit semantic conceptKey, or (for unknown free-input words)
  * via normalized non-stopword content word intersection.
  */
+function collectExplicitConceptKeys(token: GrammarTokenCapsule): string[] {
+  const keys: string[] = [];
+  if (token.conceptKey && !token.conceptKey.startsWith('CONCEPT_IDX_')) {
+    keys.push(token.conceptKey);
+  }
+  if (token.extraConceptKeys && token.extraConceptKeys.length > 0) {
+    for (const k of token.extraConceptKeys) {
+      if (k && !k.startsWith('CONCEPT_IDX_') && !keys.includes(k)) {
+        keys.push(k);
+      }
+    }
+  }
+  return keys;
+}
+
 export function findCrossTabMatches(
   selected: GrammarTokenCapsule | null,
   allTabTokens: GrammarTokenCapsule[],
@@ -977,10 +990,13 @@ export function findCrossTabMatches(
   if (!selected) return new Set<string>();
   const matchedIds = new Set<string>([selected.id]);
 
-  // Stage 1: Explicit semantic concept key match
-  if (selected.conceptKey && !selected.conceptKey.startsWith('CONCEPT_IDX_')) {
+  // Stage 1: Explicit semantic concept key match (supports multi-concept Posh chunks in both directions)
+  const selectedKeys = collectExplicitConceptKeys(selected);
+  if (selectedKeys.length > 0) {
+    const selectedKeySet = new Set(selectedKeys);
     for (const t of allTabTokens) {
-      if (t.conceptKey === selected.conceptKey) {
+      const targetKeys = collectExplicitConceptKeys(t);
+      if (targetKeys.some((k) => selectedKeySet.has(k))) {
         matchedIds.add(t.id);
       }
     }
@@ -1075,158 +1091,126 @@ export function buildThreeTierGrammarViz(
   };
 }
 
-export const GRAMMAR_COMPARE_CARDS: GrammarCompareCard[] = [
+/**
+ * Single Source of Truth (SSOT) 9 Language Family Groups covering ALL 25 blocks (B01..B25).
+ * Displayed texts, voices, playback rates, and P2G lines are read dynamically from live packets[blockId].
+ */
+export const COMPARE_FAMILY_GROUPS: CompareFamilyGroup[] = [
   {
     id: 'cmp_uralic',
-    familyTitle: '1. 우랄어군 — 핀란드 표준(B01) vs 페래포흐욜라 북부 사투리(B02) ★',
+    familyTitle: '1. 우랄어군 2종 — 핀란드 표준(B01) · 페래포흐욜라 북부 사투리(B02) ★',
+    shortTitle: '우랄어군 (B01·B02)',
     blocksLabel: 'B01 Yleiskieli · B02 Peräpohjola',
     pastelHex: '#A8E6CF',
+    blockIds: ['B01', 'B02'],
     structuralHighlights: [
       'B01 표준어: 15종 격 접미사(-ssa/-lla/-sta) + 모음조화 + 자음 계교체(leipomossa, todella)',
-      'B02 페래포흐욜라(라플란드): 어중 h 음위전환(saunaan→saunhan, metsään→methän) + d 탈락(todella→toella, edessä→eessä)',
+      'B02 페래포흐욜라(라플란드): 어중 h 음위전환(saunaan→saunhan) + d 탈락(todella→toella, edessä→eessä)',
       '이중모음 열림(tuoreet→tuareet) + 느긋한 북부 억양(0.92x, HarriNeural / NooraNeural)',
     ],
-    contrastExampleA: 'Juuri nyt lämmin leipä ja tuoreet munkit tässä leipomossa maistuvat todella hyviltä.',
-    contrastExampleALabel: 'B01 핀란드 표준어',
-    contrastBlockA: 'B01',
-    contrastExampleB: 'Juuri nyt lämmin leipä ja tuareet munkit täsä leipomosa maistuu toella hyvältä.',
-    contrastExampleBLabel: 'B02 페래포흐욜라 ★',
-    contrastBlockB: 'B02',
   },
   {
     id: 'cmp_west_slavic',
     familyTitle: '2. 서슬라브 3종 — 폴란드 표준(B03) · 비엘코폴스카(B04) · 구랄(B05) ★',
+    shortTitle: '서슬라브 3종 (B03·B04·B05)',
     blocksLabel: 'B03 STD · B04 Poznań · B05 Góralska',
     pastelHex: '#FFC3A0',
+    blockIds: ['B03', 'B04', 'B05'],
     structuralHighlights: [
-      'B03 표준(뒤에서 2음절 강세) ↔ B04 포즈난 비엘코폴스카(Tej/tera/wszytko/fest/chlyb/pyry, 0.97x)',
+      'B03 폴란드 표준(뒤에서 2음절 강세, 7격 굴절) ↔ B04 포즈난 비엘코폴스카(Tej/tera/wszytko/fest/chlyb, 0.97x)',
       'B05 구랄 사투리: 타트라 산악 첫 음절 강세 + 마주르화(sz→s, cz→c) + 비모음 분해(pączki→poncki)',
       'B05 UI는 폴란드 문자 100% 유지, 음성 합성만 sk-SK P2G(świeze→svjeze, pie→pje, w→v)',
     ],
-    contrastExampleA: 'Tej, tera w tej piekarni wszytko jest fest smaczne, cieplutki chlyb i świeżutkie pączki.',
-    contrastExampleALabel: 'B04 비엘코폴스카 ★',
-    contrastBlockA: 'B04',
-    contrastExampleB: 'Teroz w tej piekarni syćko jest barz smacne, ciepły chlyb i świeze poncki.',
-    contrastExampleBLabel: 'B05 폴란드 구랄 ★',
-    contrastBlockB: 'B05',
   },
   {
     id: 'cmp_east_slavic',
-    familyTitle: '3. 동슬라브 — 모스크바 표준(B06) [ʂn/ɕː] vs SPb 정통 에까니예(B07) ★',
+    familyTitle: '3. 동슬라브 2종 — 모스크바 표준(B06) [ʂn/ɕː] · SPb 정통 에까니예(B07) ★',
+    shortTitle: '동슬라브 2종 (B06·B07)',
     blocksLabel: 'B06 Московская · B07 SPb 에까니예',
     pastelHex: '#A2D2FF',
+    blockIds: ['B06', 'B07'],
     structuralHighlights: [
       'B06 모스크바 표준: 이까니예 + [ʂn](булошной) + 연음 дождь→дощь ("도쉬")',
       'B07 SPb 정통 에까니예: ьэ/йэ/э + 안전 하이픈 ч-н(булоч-ной) + 2단계 щ→шч + 경음 дождь→дошть ("도쉬트")',
       'ru-RU-SvetlanaNeural 0.98x 순수 23세 ♀ 원음(preservesPitch=true) 고정 · 오카니예 절대 금지',
     ],
-    contrastExampleA: 'Сейчас в этой булочной тёплый батон и свежие пончики очень вкусные.',
-    contrastExampleALabel: 'B06 모스크바 표준',
-    contrastBlockA: 'B06',
-    contrastExampleB: 'Нынче в этой булочной тёплая булка и свежие пышки весьма вкусные.',
-    contrastExampleBLabel: 'B07 SPb 정통 에까니예 ★',
-    contrastBlockB: 'B07',
   },
   {
     id: 'cmp_germanic_de',
-    familyTitle: '4. 독일어 2종 — 표준 Hochdeutsch(B08) vs 북독일 저지 Plattdeutsch(B09) ★',
+    familyTitle: '4. 독일어 2종 — 표준 Hochdeutsch(B08) · 북독일 저지 Plattdeutsch(B09) ★',
+    shortTitle: '독일어 2종 (B08·B09)',
     blocksLabel: 'B08 Hochdeutsch · B09 Plattdeutsch',
     pastelHex: '#D4F0C7',
+    blockIds: ['B08', 'B09'],
     structuralHighlights: [
       'B08 표준 독일어: V2 정동사 어순 + 4격 관사(in dieser Bäckerei) + ConradNeural 1.00x',
-      'B09 북독일 저지 방언(Plattdeutsch): Moin / jüst nu / wat / dat / ik / Broot / bannig good',
-      'B09 P2G 엔진: 북독일 특유의 비구개음화 St/Sp([st/sp]) 근사 및 KillianNeural 0.96x 억양',
+      'B09 북독일 저지 방언(Plattdeutsch): Moin / jüst nu / dat warme Broot / un / bannig good',
+      'B09 P2G 엔진: 비구개음화 St/Sp([st/sp]) 근사 + un→unn 장모음 오독 방지(KillianNeural 0.96x)',
     ],
-    contrastExampleA: 'Gerade jetzt schmecken das warme Brot und die frischen Berliner in dieser Bäckerei sehr gut.',
-    contrastExampleALabel: 'B08 독일 표준어',
-    contrastBlockA: 'B08',
-    contrastExampleB: 'Moin, jüst nu smeckt dat warme Broot un de frischen Berliner in disse Bäckeree bannig good.',
-    contrastExampleBLabel: 'B09 북독일 저지 ★',
-    contrastBlockB: 'B09',
   },
   {
     id: 'cmp_semitic',
     familyTitle: '5. 셈어군 3종 — 아랍 표준 MSA(B10) · 모로코(B11) · 날카로운 알제리(B12) ★',
+    shortTitle: '셈어군 3종 (B10·B11·B12)',
     blocksLabel: 'B10 MSA · B11 Darija · B12 Sharp DZ',
     pastelHex: '#FFE5B4',
+    blockIds: ['B10', 'B11', 'B12'],
     structuralHighlights: [
       'B10 아랍 표준(MSA): Tashkeel 보강 + 문말 탄윈 جِدَّنْ 정규화 (ar-SA-HamedNeural 0.96x)',
-      'B11 모로코 다리자(ar-MA): 단모음 대폭 축약 · دابا / ف هاد / بزاف 리듬',
+      'B11 모로코 다리자(ar-MA): 타쉬킬 병기 + دابا / ف هاد / بزاف 단모음 축약 리듬',
       'B12 알제리 다르자(ar-DZ): دوك / هاذ الكوشة + 경량 Web Audio 고역 EQ(140Hz HP · 2.8kHz +2.5dB) 스타카토',
     ],
-    contrastExampleA: 'الآنَ الخُبْزُ الدّافِئُ والكَعْكُ الطّازَجُ في هذا المَخْبَزِ لَذيذٌ جِدًّا.',
-    contrastExampleALabel: 'B10 아랍 표준 (MSA)',
-    contrastBlockA: 'B10',
-    contrastExampleB: 'دوك الخبز السخون والسفنج الجديد في هاذ الكوشة بنين بزاف.',
-    contrastExampleBLabel: 'B12 알제리 날카롭게 ⚡★',
-    contrastBlockB: 'B12',
   },
   {
     id: 'cmp_english_3',
-    familyTitle: '6. 영미권 3종 — 미국 뉴욕(B13) ★ · 캐나다(B14) · 영국 RP(B15)',
-    blocksLabel: 'B13 NYC · B14 EN-CA · B15 UK RP',
+    familyTitle: '6. 영미권 3종 — 미국 뉴욕(B13) ★ · 캐나다(B14) · 영국 포쉬 RP(B15) ★',
+    shortTitle: '영미권 3종 (B13·B14·B15)',
+    blocksLabel: 'B13 NYC · B14 EN-CA · B15 UK Posh',
     pastelHex: '#B8E0F6',
+    blockIds: ['B13', 'B14', 'B15'],
     structuralHighlights: [
       'B13 뉴욕 사투리: UI 표준 영어 유지 + P2G Non-rhotic & aw-raising(wawm/cawfee/baykuhree, GuyNeural)',
-      'B14 캐나다 영어(LiamNeural 1.00x): Canadian Raising(/ʌɪ/, /ʌʊ/) + doughnuts · eh',
-      'B15 영국 영어 RP(RyanNeural 0.98x): 비권설 /wɔːm/, /ˈdəʊnʌts/, chemist / lift / flat',
+      'B14 캐나다 영어(LiamNeural 0.99x): Canadian Raising(/ʌɪ/, /ʌʊ/) + doughnuts · super good, eh — real beauty',
+      'B15 영국 포쉬(Upper RP, en-GB-ThomasNeural 0.95x): At this very moment / freshly baked doughnuts / splendid bakery / frightfully good, rather marvellous indeed',
     ],
-    contrastExampleA: 'Right now the warm bread and fresh donuts at this bakery taste really good.',
-    contrastExampleALabel: 'B13 미국 뉴욕 ★',
-    contrastBlockA: 'B13',
-    contrastExampleB: 'Right now the warm bread and fresh doughnuts at this bakery taste really lovely.',
-    contrastExampleBLabel: 'B15 영국 영어 (RP)',
-    contrastBlockB: 'B15',
   },
   {
     id: 'cmp_indic',
     familyTitle: '7. 인도아리아 2종 — 산스크리트 8격(B16) ★ · 현대 벵골어(B17)',
+    shortTitle: '인도아리아 2종 (B16·B17)',
     blocksLabel: 'B16 संस्कृतम् (kn-IN) · B17 বাংলা',
     pastelHex: '#FFDCA8',
+    blockIds: ['B16', 'B17'],
     structuralHighlights: [
       'B16 산스크리트어: 8격 굴절 완전 단어 + 데바나가리→칸나다(+0x0380) 1:1 P2G로 슈와 탈락 0% 달성',
       'B17 벵골어(bn-IN-BashkarNeural 0.98x): 동부 인도아리아 원순 내재 모음 [ɔ]·[o] 조화 및 SOV 어순',
       '고전 산스크리트 어근(रोटिका / स्वादु)이 현대 벵골어(রুটি / সুস্বাদু)로 이어지는 음운 변천 직관 대조',
     ],
-    contrastExampleA: 'अधुना अस्मिन् आपणे उष्णा रोटिका नवं मोदकं च अतीव स्वादु अस्ति।',
-    contrastExampleALabel: 'B16 산스크리트 ★',
-    contrastBlockA: 'B16',
-    contrastExampleB: 'এই মুহূর্তে এই বেকারির গরম রুটি আর তাজা ডোনাট সত্যিই খুব সুস্বাদু।',
-    contrastExampleBLabel: 'B17 벵골어',
-    contrastBlockB: 'B17',
   },
   {
     id: 'cmp_romance_6',
     familyTitle: '8. 로망스어군 6종 — 라틴(B18)★ · 불(B19) · 카스티야(B20) · 콜롬비아(B21)★ · 아르헨(B22)★ · 브라질(B23)',
+    shortTitle: '로망스어군 6종 (B18~B23)',
     blocksLabel: 'B18 LA · B19 FR · B20 ES · B21 CO · B22 AR · B23 PT',
     pastelHex: '#F4C2C2',
+    blockIds: ['B18', 'B19', 'B20', 'B21', 'B22', 'B23'],
     structuralHighlights: [
       'B18 라틴어: 6격·SOV + 고전/교회 이중 it-IT P2G 토글(sùnt 보호) · B19 프랑스어 · B20 카스티야 [θ]',
       'B21 콜롬비아 강화(GonzaloNeural 0.97x): Ahorita mismo, vea / pan calentico / buñuelos / deliciosísimos',
-      'B22 아르헨티나 강화(TomasNeural 1.00x): Che / Voseo(vos·sos·tenés) / facturas / re ricas, bárbaras / [ʃ]',
+      'B22 아르헨티나 강화(TomasNeural 1.00x): Che / Voseo / facturas / re ricas · B23 브라질 포르투갈어(AntonioNeural)',
     ],
-    contrastExampleA: 'Ahorita mismo, vea, el pan calentico y los buñuelos recién hechos de esta panadería están deliciosísimos.',
-    contrastExampleALabel: 'B21 콜롬비아 강화 ★',
-    contrastBlockA: 'B21',
-    contrastExampleB: 'Che, ahora mismo el pan calentito y las facturas recién salidas de esta panadería están re ricas, bárbaras.',
-    contrastExampleBLabel: 'B22 아르헨티나 강화 ★',
-    contrastBlockB: 'B22',
   },
   {
     id: 'cmp_turkic',
-    familyTitle: '9. 중앙아시아 튀르크어군 2종 — 우즈벡어(B24) · 카자흐어(B25)',
-    blocksLabel: 'B24 Oʻzbek · B25 Қазақ',
+    familyTitle: '9. 중앙아시아 튀르크어군 2종 — 우즈벡어 키릴(B24) · 카자흐어(B25)',
+    shortTitle: '튀르크어군 2종 (B24·B25)',
+    blocksLabel: 'B24 Ўзбек (키릴) · B25 Қазақ',
     pastelHex: '#B5E2FA',
+    blockIds: ['B24', 'B25'],
     structuralHighlights: [
-      '한국어와 동일한 교착어·SOV 어순 + 처격/소유/복수 접사 순차 결합(novvoyxonadagi ↔ наубайханадағы)',
-      'B24 우즈벡어(uz-UZ-SardorNeural): 라틴 문자 정서법, 페르시아 차용 어휘(non, juda, mazali), 원순 [ɒ]',
+      '한국어와 동일한 교착어·SOV 어순 + 처격/소유/복수 접사 순차 결합(новвойхонадаги ↔ наубайханадағы)',
+      'B24 우즈벡어(uz-UZ-SardorNeural): 100% 정통 우즈벡 키릴 UI(Ҳозир... Ў/Қ/Ғ/Ҳ) + 발화 시 1:1 무손실 라틴 P2G 자동 전송',
       'B25 카자흐어(kk-KZ-DauletNeural): 엄격한 전설/후설 모음조화 + 구개수음 қ/ғ·비음 ң 변별',
     ],
-    contrastExampleA: 'Hozir aynan shu novvoyxonadagi issiq non va yangi pishgan ponchiklar juda mazali.',
-    contrastExampleALabel: 'B24 우즈벡어',
-    contrastBlockA: 'B24',
-    contrastExampleB: 'Дәл қазір осы наубайханадағы жылы нан мен жаңа піскен бауырсақтар өте дәмді.',
-    contrastExampleBLabel: 'B25 카자흐어',
-    contrastBlockB: 'B25',
   },
 ];

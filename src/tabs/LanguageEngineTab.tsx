@@ -51,6 +51,8 @@ interface LanguageEngineTabProps {
   onOpenGrammarForBlock: (blockId: string) => void;
   copiedAllBlocks: boolean;
   onCopyAll25Blocks: () => void;
+  copiedCompact28: boolean;
+  onCopyCompact28Lines: () => void;
 }
 
 export function LanguageEngineTab({
@@ -90,6 +92,8 @@ export function LanguageEngineTab({
   onOpenGrammarForBlock,
   copiedAllBlocks,
   onCopyAll25Blocks,
+  copiedCompact28,
+  onCopyCompact28Lines,
 }: LanguageEngineTabProps) {
   const filteredBlocks = MDS_BLOCKS.filter((b) => {
     if (filterMode === 'all') return true;
@@ -195,6 +199,16 @@ export function LanguageEngineTab({
             aria-label="현재 25블록 전체 번역본과 IPA를 클립보드에 복사"
           >
             {copiedAllBlocks ? '✅ 25블록 복사 완료!' : '📋 25블록 전체 복사'}
+          </button>
+
+          <button
+            type="button"
+            className="mds-pastel-btn"
+            style={{ backgroundColor: '#FFF3B0' }}
+            onClick={onCopyCompact28Lines}
+            aria-label="한국어 영어 중국어 3줄과 25개 번역 원문만 순수 28줄로 간략 복사"
+          >
+            {copiedCompact28 ? '✅ 간략 28줄 복사 완료!' : '📄 간략 복사'}
           </button>
         </div>
 

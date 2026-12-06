@@ -21,6 +21,30 @@ export function formatAll25BlocksForClipboard(params: {
   return lines.join('\n');
 }
 
+/**
+ * Compact 28-line clipboard exporter:
+ * Line 1: Korean, Line 2: English, Line 3: Simplified Chinese, Lines 4-28: B01..B25 displayText ONLY.
+ * Zero headers, dividers, block IDs, language names, or IPA lines.
+ */
+export function formatCompact28LinesForClipboard(params: {
+  sourceKo: string;
+  sourceEn: string;
+  sourceZh: string;
+  blocks: Array<{ displayText: string }>;
+}): string {
+  const cleanLine = (raw: string) =>
+    (raw || '')
+      .replace(/[\r\n]+/g, ' ')
+      .trim();
+
+  return [
+    cleanLine(params.sourceKo),
+    cleanLine(params.sourceEn),
+    cleanLine(params.sourceZh),
+    ...params.blocks.map((b) => cleanLine(b.displayText)),
+  ].join('\n');
+}
+
 export async function copyTextToClipboardSafe(text: string): Promise<boolean> {
   try {
     if (typeof navigator !== 'undefined' && navigator.clipboard && window.isSecureContext) {

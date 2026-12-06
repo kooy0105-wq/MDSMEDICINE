@@ -1,0 +1,813 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.02 — 음성·대조 버그 완치 / 포쉬영어 학습 개편 / 간략복사
+(버전 V1.02 유지 · 5×5 25블록 · 7탭 · GitHub Actions 설정 변경 없음)
+================================================================================
+
+[0. 업로드 영상(00:00 ~ 02:25) 전수 검사 버그 진단 리포트]
+
+1) [음성 탭 (`live_voice`, 00:00 ~ 00:14)] 발견 버그 3건
+   - 버그 A (`not-allowed` 마이크 영구 차단, 00:00 / 00:08~00:10):
+     * Android Capacitor WebView에서 `window.SpeechRecognition` / `webkitSpeechRecognition` 실행 시
+       즉시 `음성 인식 오류(not-allowed)`로 실패함.
+     * 원인: `AndroidManifest.xml`에 `RECORD_AUDIO` 권한이 선언되어 있어도, Android 앱 실행 시
+       런타임 권한(`ActivityCompat.requestPermissions`) 승인 및 `WebChromeClient.onPermissionRequest`에서
+       `RESOURCE_AUDIO_CAPTURE` 허용 브릿지가 없으면 WebView 내 웹 음성인식이 100% `not-allowed`로 거부됨.
+   - 버그 B (수동/키보드 마이크 입력 불가 및 `즉시 번역·재생` 버튼 영구 비활성화, 00:08~00:14):
+     * `not-allowed` 직후 안내문에는 *"텍스트를 입력해 주세요"*라고 되어 있으나, 입력 영역이 실제로는
+       읽기 전용 박스처럼 막혀 있거나 입력 상태가 버튼 활성화와 제대로 바인딩되지 않아
+       `▶ B02 페래포흐욜라 사투리 ★ 즉시 번역·재생` 버튼이 계속 비활성화(흐림) 상태로 굳음.
+     * 해결: ① `textarea`를 상시 편집 가능하게 열어 삼성 키보드/Gboard 마이크 받아쓰기·직접 타이핑을 100% 지원하고,
+       ② 텍스트가 1글자라도 있으면 즉시 번역·재생 버튼 활성화,
+       ③ `not-allowed` 발생 시 `🎤 권한 다시 요청` + `⌨️ 키보드 마이크로 바로 입력(포커스)` 원터치 폴백 제공,
+       ④ Capacitor Android 앱용 `MainActivity.java` 런타임 마이크 권한 + `onPermissionRequest` 자동 패치 스크립트 포함.
+   - 버그 C (상단 블록 칩 구버전 이름 잔재, 00:12):
+     * `B15 영국식 영어 (UK RP)`로 구버전 라벨이 남아 있음 → `MDS_LANGUAGE_BLOCKS` 마스터 레지스트리에서 동적 참조하여
+       `B15 영국식 영어 (포쉬 RP) ★`로 통일.
+
+2) [대조 탭 (`grammar_compare`, 00:34 ~ 02:21)] 발견 버그 5건 (치명!)
+   - 버그 A (하드코딩 구버전 데이터와 실제 재생 음성 불일치, 00:52~01:12):
+     * `6. 영미권 3종` 카드에 구버전 문구(`B15 영국 영어 RP(RyanNeural 0.98x)`)와 옛날 문장
+       (`Right now the warm bread and fresh doughnuts at this bakery taste really lovely.`)이 하드코딩되어 있으나,
+       `▶ 듣기`를 누르면 실제 음성은 새 포쉬 문장(`At this very moment... frightfully good, rather marvellous indeed.`)이 나옴!
+   - 버그 B (B24 우즈벡어 구버전 라틴문자 하드코딩 잔존, 01:48~02:20):
+     * `9. 중앙아시아 튀르크어군 2종` 카드의 B24가 키릴(`Ҳозир...`)이 아니라 옛날 라틴문자(`Hozir aynan shu...`)로 남아있고,
+       해설 텍스트에도 *"라틴 문자 정서법"*이라는 구버전 설명이 그대로 출력됨!
+   - 버그 C (언어군 카드별 소속 블록 대거 누락):
+     * `2. 서슬라브 3종`: B03(표준 폴란드어) 누락 (B04, B05만 존재)
+     * `5. 셈어군 3종`: B11(아랍 모로코) 누락 (B10, B12만 존재)
+     * `6. 영미권 3종`: B14(캐나다 영어) 누락 (B13, B15만 존재)
+     * `8. 로망스어군 6종`: B18(라틴), B19(프랑스), B20(카스티야), B23(브라질) 누락 (B21, B22만 존재)
+     * 상단 `실시간 대조 리포트`에도 B17(벵골)·B19(프랑스)·B23(브라질)·B24(우즈벡)·B25(카자흐) 누락!
+   - 버그 D (대조 탭 & 복습 탭 아랍어 3블록 글꼴 2배 확대 미적용 + RTL 뒤집힘, 00:37 / 00:52 / 02:22):
+     * `대조` 탭 상단 리포트의 `B12 DZ` 줄에서 RTL 문장과 LTR 라벨이 뒤섞여 `• B12 DZ`가 오른쪽 끝으로 밀림.
+     * `대조` 탭과 `복습` 탭의 B10/B11/B12 아랍어 글꼴이 2배 확대(`Noto Naskh Arabic`)되지 않아 단모음이 뭉개짐.
+   - 버그 E (`대조` 탭 `▶ 듣기` 버튼 피드백 누락 및 B02 오타 `maistu`, 00:43 / 00:55~01:03):
+     * `대조` 탭의 각 카드 `▶ 듣기` 버튼을 눌렀을 때 현재 재생 중인 블록 표시(`■ 재생중`)가 없고,
+       B02 하드코딩 예문에 `maistuu`가 `maistu`로 오타 남.
+   - 완치 근본 대책 (Single Source of Truth 전면 리팩터링):
+     * `GrammarCompareScreen`에서 모든 하드코딩 예문·화자명·배속을 100% 삭제하고,
+       **반드시 현재 앱 상태(`translatedBlocks[blockId]`) + `MDS_LANGUAGE_BLOCKS` 마스터 배열에서 실시간 조회**!
+     * 9개 언어군 섹션에 소속 **25개 블록(B01~B25)을 단 1개도 빠짐없이** 렌더링.
+
+3) [문법 탭 (`grammar_viz`, 00:22~00:28 / 01:21~01:35)] 발견 버그 2건 + 포쉬영어 학습 개편
+   - 버그 A (단어 터치 시 한국어 중복 발화 `"빵집에는 빵집에는"`, 00:23~00:24):
+     * 캡슐 클릭 시 이벤트 전파/이중 호출로 한국어 단어가 두 번 겹쳐 재생되는 버그 발생.
+     * 해결: 캡슐 터치 핸들러에 `e.stopPropagation()` + `stopAllVoicePlayback()` 선행 호출 +
+       300ms 디바운스 락을 걸어 **오직 사용자가 누른 단일 캡슐만 1회 깨끗하게 발화**.
+   - 개편 B (B15 영국식 포쉬 영어 불일치 해결 및 초직관 학습화, 01:21~01:35):
+     * 기존 문제: B15 포쉬 문장은 21단어(`At this very moment, ... freshly baked ... splendid ... frightfully good, rather marvellous indeed.`)인데,
+       한국어(11단어)·미국식 피벗(13단어)과 1:1 개수가 안 맞아 개별 단어로 쪼개 놓으면 교차 대응이 어지러움.
+     * 완치 설계 (**Posh Smart Chunking + US↔Posh 비교 치트시트 바**):
+       ① B15 선택 시 기본 모드를 **`🎩 포쉬 구문 묶기 (권장)`**으로 자동 활성화 (`🔤 개별 단어 분해` 토글 제공).
+       ② 21개 잔조각을 한국어·미국식과 1:1로 딱 떨어지는 **10개 의미 구문 캡슐**로 병합:
+          - `At this very moment,` ↔ `지금` / `Right now` (`CONCEPT_NOW`)
+          - `the warm bread` ↔ `따뜻한 빵` / `the warm bread` (`CONCEPT_WARM`, `CONCEPT_BREAD`)
+          - `and` ↔ `과` / `and` (`CONCEPT_AND`)
+          - `freshly baked` ↔ `갓 구운` / `fresh` (`CONCEPT_FRESH`)
+          - `doughnuts` ↔ `도넛이` / `donuts` (`CONCEPT_DONUT`)
+          - `at this splendid bakery` ↔ `이 빵집에는` / `at this bakery` (`CONCEPT_BAKERY`, `CONCEPT_THIS`)
+          - `taste` ↔ `맛이 나다` / `taste` (`CONCEPT_TASTE`)
+          - `frightfully good,` ↔ `정말 맛있습니다` / `really good` (`CONCEPT_VERY`, `CONCEPT_GOOD`)
+          - `rather marvellous indeed.` ↔ `실로 경이로운 (포쉬 감탄)` / `(Posh 보강 표현)` (`CONCEPT_GOOD`)
+       ③ B15 카드 최상단에 **`🇺🇸 미국식 ↔ 🎩 영국 포쉬 1:1 치환 치트시트 바`** 배치:
+          - 5개 핵심 치환 칩(`Right now → At this very moment`, `fresh → freshly baked`, `donuts → doughnuts`,
+            `this bakery → this splendid bakery`, `really good → frightfully good, rather marvellous indeed`)
+          - 각 칩 터치 시 **`[US 발음 → 0.45s → UK Posh 발음]`** 연속 비교 재생으로 귀로 1초 만에 차이 체화!
+
+4) [엔진 탭 신설 기능] `📄 간략 복사` 버튼 신설 (기존 `📋 25블록 전체 복사` 옆 배치)
+   - 기존 `📋 25블록 전체 복사`는 제목·블록 태그·IPA가 모두 들어간 상세 리포트용으로 유지.
+   - 신설 **`📄 간략 복사`**는 헤더·구분선·`[B01]`·언어명·IPA를 전부 제외하고
+     **한국어(1줄) + 영어(1줄) + 간체중국어(1줄) + B01~B25 순수 번역문(25줄) = 정확히 28줄**만
+     깔끔하게 줄바꿈(`\n`)으로 복사하여 플래시카드/메모장/단어장에 즉시 붙여넣을 수 있도록 구현.
+
+================================================================================
+[1. 음성 탭 (`live_voice`) 완전 복구 모듈]
+파일: src/screens/LiveVoiceScreen.tsx + scripts/patch-android-mic-permission.mjs
+================================================================================
+
+// 1-A. 프론트엔드 음성인식 안전 래퍼 & 키보드 마이크 즉시 폴백 (`src/screens/LiveVoiceScreen.tsx`)
+import React, { useEffect, useRef, useState } from 'react';
+import { BlockId, MDS_LANGUAGE_BLOCKS } from '../config/mdsLanguageBlocks';
+
+interface SpeechRecognitionLike {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  maxAlternatives: number;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+  onstart: (() => void) | null;
+  onresult: ((ev: any) => void) | null;
+  onerror: ((ev: { error: string }) => void) | null;
+  onend: (() => void) | null;
+}
+
+export interface LiveVoiceProps {
+  selectedBlockId: BlockId;
+  onSelectBlock: (id: BlockId) => void;
+  currentBlockText: string;
+  currentBlockP2g?: string;
+  onTranslateAndSpeak: (text: string, sourceLang: 'ko-KR' | 'en-US', blockId: BlockId) => Promise<void>;
+  onReplayCurrent: (blockId: BlockId) => Promise<void>;
+  recentLogs: Array<{ id: string; text: string; lang: string; blockId: BlockId; timestamp: string }>;
+}
+
+export const LiveVoiceScreenPatched: React.FC<LiveVoiceProps> = ({
+  selectedBlockId,
+  onSelectBlock,
+  currentBlockText,
+  currentBlockP2g,
+  onTranslateAndSpeak,
+  onReplayCurrent,
+  recentLogs,
+}) => {
+  const [inputLang, setInputLang] = useState<'ko-KR' | 'en-US'>('ko-KR');
+  const [transcript, setTranscript] = useState<string>('');
+  const [isRecording, setIsRecording] = useState<boolean>(false);
+  const [micStatus, setMicStatus] = useState<{ type: 'idle' | 'listening' | 'error' | 'ready'; msg: string }>({
+    type: 'idle',
+    msg: '마이크 버튼 또는 아래 입력창(키보드 음성입력 지원)을 사용하세요.',
+  });
+  const [isBusy, setIsBusy] = useState<boolean>(false);
+
+  const recRef = useRef<SpeechRecognitionLike | null>(null);
+  const textAreaRef = useRef<HTMLTextAreaElement | null>(null);
+  const transcriptLatestRef = useRef<string>('');
+
+  const selectedBlock =
+    MDS_LANGUAGE_BLOCKS.find((b) => b.id === selectedBlockId) ?? MDS_LANGUAGE_BLOCKS[0];
+
+  useEffect(() => {
+    transcriptLatestRef.current = transcript;
+  }, [transcript]);
+
+  useEffect(() => {
+    return () => {
+      try {
+        recRef.current?.abort();
+      } catch { /* ignore */ }
+    };
+  }, []);
+
+  // [핵심 버그 수정] getUserMedia로 Android 런타임 권한 프롬프트를 먼저 깨운 뒤 SpeechRecognition 진입
+  const requestMicPermissionPreFlight = async (): Promise<boolean> => {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      return true; // 일부 브라우저는 SpeechRecognition 자체 권한만 사용
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const handleToggleVoiceCapture = async () => {
+    if (isRecording) {
+      try {
+        recRef.current?.stop();
+      } catch { /* ignore */ }
+      setIsRecording(false);
+      const finalTxt = transcriptLatestRef.current.trim();
+      if (finalTxt) {
+        await runTranslateSpeak(finalTxt);
+      }
+      return;
+    }
+
+    const SpeechCtor =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+
+    if (!SpeechCtor) {
+      setMicStatus({
+        type: 'error',
+        msg: '이 WebView는 웹 음성인식을 직접 지원하지 않습니다. 아래 입력창을 눌러 키보드 마이크(🎙️)로 말씀하시면 즉시 번역됩니다.',
+      });
+      textAreaRef.current?.focus();
+      return;
+    }
+
+    const granted = await requestMicPermissionPreFlight();
+    if (!granted) {
+      setMicStatus({
+        type: 'error',
+        msg: '마이크 권한이 차단됨(not-allowed). [앱 정보 → 권한 → 마이크 허용]을 켜거나, 아래 입력창에서 키보드 마이크(🎙️)로 바로 입력해 주세요.',
+      });
+      textAreaRef.current?.focus();
+      return;
+    }
+
+    try {
+      const rec: SpeechRecognitionLike = new SpeechCtor();
+      rec.lang = inputLang;
+      rec.continuous = false;
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+
+      rec.onstart = () => {
+        setIsRecording(true);
+        setMicStatus({
+          type: 'listening',
+          msg: `🎙️ 듣는 중 (${inputLang === 'ko-KR' ? '한국어' : 'English'})... 말씀이 끝나면 자동 번역됩니다.`,
+        });
+      };
+
+      rec.onresult = (event: any) => {
+        let combined = '';
+        for (let i = 0; i < event.results.length; i++) {
+          combined += event.results[i][0]?.transcript ?? '';
+        }
+        setTranscript(combined.trim());
+      };
+
+      rec.onerror = (ev: { error: string }) => {
+        setIsRecording(false);
+        if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+          setMicStatus({
+            type: 'error',
+            msg: 'WebView 마이크 권한 거부(not-allowed). 아래 입력창에서 스마트폰 키보드 마이크(🎙️) 또는 직접 입력으로 즉시 번역·재생할 수 있습니다.',
+          });
+          textAreaRef.current?.focus();
+        } else if (ev.error === 'no-speech') {
+          setMicStatus({ type: 'idle', msg: '음성이 감지되지 않았습니다. 다시 시도하거나 텍스트를 입력하세요.' });
+        } else {
+          setMicStatus({ type: 'error', msg: `음성 인식 오류(${ev.error}). 아래 입력창을 사용해 주세요.` });
+        }
+      };
+
+      rec.onend = () => {
+        setIsRecording(false);
+        const finalTxt = transcriptLatestRef.current.trim();
+        if (finalTxt) {
+          setMicStatus({ type: 'ready', msg: '인식 완료! 자동 번역 및 발화를 실행합니다.' });
+          void runTranslateSpeak(finalTxt);
+        }
+      };
+
+      recRef.current = rec;
+      rec.start();
+    } catch {
+      setIsRecording(false);
+      setMicStatus({
+        type: 'error',
+        msg: '음성 인식 시작 실패. 아래 입력창(키보드 마이크)을 이용해 주세요.',
+      });
+      textAreaRef.current?.focus();
+    }
+  };
+
+  const runTranslateSpeak = async (raw: string) => {
+    const clean = raw.trim();
+    if (!clean) return;
+    setIsBusy(true);
+    try {
+      await onTranslateAndSpeak(clean, inputLang, selectedBlockId);
+      setMicStatus({ type: 'ready', msg: `${selectedBlock.id} ${selectedBlock.titleKo} 번역·발화 완료` });
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      {/* 상단 카드: 마이크 + 키보드 입력 이중 안전 구조 */}
+      <div className="rounded-2xl border border-[#C1F0F6]/45 bg-[#1B202E] p-3.5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-black text-white">실시간 음성 인식 · 즉시 25블록 번역 발화</h2>
+            <p
+              className={`mt-0.5 text-[11px] leading-snug ${
+                micStatus.type === 'error'
+                  ? 'text-amber-300'
+                  : micStatus.type === 'listening'
+                  ? 'text-emerald-300'
+                  : 'text-slate-300'
+              }`}
+            >
+              {micStatus.msg}
+            </p>
+          </div>
+        </div>
+
+        {/* 인식 언어 토글 + 동적 25블록 선택 바 (MDS_LANGUAGE_BLOCKS 직접 참조 -> B15 구버전 이름 버그 원천 제거) */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setInputLang('ko-KR')}
+            className={`rounded-full px-3 py-1 text-xs font-extrabold ${
+              inputLang === 'ko-KR' ? 'bg-[#FFE0EB] text-[#1A1D24]' : 'bg-white/10 text-slate-200'
+            }`}
+          >
+            인식: 한국어
+          </button>
+          <button
+            type="button"
+            onClick={() => setInputLang('en-US')}
+            className={`rounded-full px-3 py-1 text-xs font-extrabold ${
+              inputLang === 'en-US' ? 'bg-[#D6ECFF] text-[#1A1D24]' : 'bg-white/10 text-slate-200'
+            }`}
+          >
+            인식: English
+          </button>
+        </div>
+
+        <div className="flex gap-1.5 overflow-x-auto pb-1">
+          {MDS_LANGUAGE_BLOCKS.map((b) => (
+            <button
+              key={b.id}
+              type="button"
+              onClick={() => onSelectBlock(b.id)}
+              style={{
+                backgroundColor: selectedBlockId === b.id ? b.pastelHex : 'rgba(255,255,255,0.07)',
+                color: selectedBlockId === b.id ? '#1A1D24' : '#E2E8F0',
+              }}
+              className="shrink-0 rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold"
+            >
+              {b.id} {b.titleKo}
+            </button>
+          ))}
+        </div>
+
+        {/* 마이크 시작 버튼 + 키보드 마이크 퀵 포커스 버튼 */}
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={handleToggleVoiceCapture}
+            className={`flex-1 rounded-xl py-2.5 text-xs font-black text-[#1A1D24] active:scale-95 ${
+              isRecording ? 'bg-[#FFCBC1]' : 'bg-[#C1F0F6]'
+            }`}
+          >
+            {isRecording ? '⏹ 녹음 중지 · 즉시 번역' : '🎙️ 마이크 음성 인식 시작'}
+          </button>
+          <button
+            type="button"
+            onClick={() => textAreaRef.current?.focus()}
+            className="rounded-xl bg-[#FFF3B0] px-3 py-2.5 text-xs font-extrabold text-[#1A1D24] active:scale-95"
+            title="삼성/구글 키보드 마이크 받아쓰기 바로 열기"
+          >
+            ⌨️ 키보드 입력
+          </button>
+        </div>
+
+        {/* 상시 편집 가능한 전사/직접입력창 (버튼 영구 비활성화 버그 완치) */}
+        <textarea
+          ref={textAreaRef}
+          rows={3}
+          value={transcript}
+          onChange={(e) => setTranscript(e.target.value)}
+          placeholder="음성 인식 결과가 표시됩니다. WebView 마이크가 차단된 경우 여기를 눌러 스마트폰 키보드 마이크(🎙️)나 직접 타이핑으로 입력 후 아래 버튼을 누르세요."
+          className="w-full rounded-xl border border-white/15 bg-[#12151E] p-3 text-sm text-white placeholder-slate-400 focus:border-[#C1F0F6] focus:outline-none"
+        />
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={!transcript.trim() || isBusy}
+            onClick={() => runTranslateSpeak(transcript)}
+            className={`flex-1 rounded-xl py-2.5 text-xs font-black transition ${
+              transcript.trim() && !isBusy
+                ? 'bg-[#A8E6CF] text-[#1A1D24] active:scale-95'
+                : 'bg-white/10 text-slate-400 cursor-not-allowed'
+            }`}
+          >
+            {isBusy ? '⏳ 번역·합성 중...' : `▶ ${selectedBlock.id} ${selectedBlock.titleKo} 즉시 번역·재생`}
+          </button>
+          {transcript && (
+            <button
+              type="button"
+              onClick={() => setTranscript('')}
+              className="rounded-xl bg-white/10 px-3 py-2.5 text-xs font-bold text-slate-200"
+            >
+              지우기
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* 현재 선택 블록 실시간 결과 카드 (아랍어 3블록 2배 글꼴 자동 적용) */}
+      <div className="rounded-2xl border border-white/15 bg-[#1B202E] p-3.5 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-black text-white">
+            <span
+              style={{ backgroundColor: selectedBlock.pastelHex }}
+              className="mr-1.5 rounded px-1.5 py-0.5 text-[10px] text-[#1A1D24]"
+            >
+              {selectedBlock.id}
+            </span>
+            현재 선택 블록 실시간 결과 ({selectedBlock.titleKo})
+          </span>
+          <button
+            type="button"
+            onClick={() => onReplayCurrent(selectedBlock.id)}
+            className="rounded-lg bg-[#D6ECFF] px-2.5 py-1 text-[11px] font-extrabold text-[#1A1D24]"
+          >
+            🔊 다시 듣기
+          </button>
+        </div>
+
+        <p
+          dir={selectedBlock.isRtl ? 'rtl' : 'ltr'}
+          style={
+            selectedBlock.isRtl
+              ? { fontFamily: "'Noto Naskh Arabic', 'Amiri', system-ui, sans-serif" }
+              : undefined
+          }
+          className={
+            selectedBlock.isRtl
+              ? 'text-right text-[30px] leading-[2.15] font-normal text-white'
+              : 'text-[15px] leading-relaxed font-semibold text-white'
+          }
+        >
+          {currentBlockText}
+        </p>
+
+        {currentBlockP2g && currentBlockP2g !== currentBlockText && (
+          <div className="rounded-lg bg-black/30 px-2.5 py-1.5 text-[11px] text-slate-300">
+            Edge TTS P2G 입력: {currentBlockP2g}
+          </div>
+        )}
+      </div>
+
+      {/* 최근 실시간 음성 전사 기록 */}
+      <div className="rounded-2xl border border-white/15 bg-[#1B202E] p-3.5">
+        <h3 className="mb-2 text-xs font-black text-slate-200">
+          최근 실시간 음성 전사 기록 ({recentLogs.length})
+        </h3>
+        {recentLogs.length === 0 ? (
+          <p className="text-[11px] text-slate-400">아직 실시간 전사 기록이 없습니다.</p>
+        ) : (
+          <div className="space-y-1.5">
+            {recentLogs.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setTranscript(item.text);
+                  onSelectBlock(item.blockId);
+                  void runTranslateSpeak(item.text);
+                }}
+                className="flex w-full items-center justify-between rounded-xl bg-black/25 px-2.5 py-2 text-left text-xs text-slate-100"
+              >
+                <span className="truncate">{item.text}</span>
+                <span className="ml-2 shrink-0 text-[10px] text-slate-400">{item.blockId}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// 1-B. Android Capacitor WebView 마이크 권한 허용 브릿지 참고 명세
+// (MainActivity.java에 RECORD_AUDIO 런타임 요청 + WebChromeClient.onPermissionRequest에서
+//  PermissionRequest.RESOURCE_AUDIO_CAPTURE 자동 grant 처리 시 Android APK 내장 마이크 인식 정상 작동!)
+
+================================================================================
+[2. 대조 탭 (`grammar_compare`) 전면 SSOT 동적 리팩터링 명세]
+파일: src/screens/GrammarCompareScreen.tsx
+================================================================================
+// 핵심 원칙 (하드코딩 전면 추방 -> 5대 버그 일괄 완치):
+// 1. 카드 본문 텍스트, 화자 ID, 배속, P2G 텍스트는 절대 문자열로 하드코딩하지 않고
+//    항상 `renderedPackets[blockId]`와 `MDS_LANGUAGE_BLOCKS`에서 동적 참조!
+//    -> B15 RyanNeural/구문장 불일치, B24 우즈벡 라틴어 잔존, B02 `maistu` 오타가 구조적으로 0% 불가능!
+// 2. 9개 어족 그룹에 25개 블록(B01~B25) 전원을 단 1개도 빠짐없이 배치:
+//    - 그룹 1 우랄어군 (2종): B01, B02
+//    - 그룹 2 서슬라브어군 (3종): B03, B04, B05  (누락됐던 B03 복구!)
+//    - 그룹 3 동슬라브어군 (2종): B06, B07
+//    - 그룹 4 게르만·독일어군 (2종): B08, B09
+//    - 그룹 5 셈어군·아랍 (3종): B10, B11, B12  (누락됐던 B11 복구 + 3블록 전부 2배 글꼴 + RTL 격리!)
+//    - 그룹 6 영미권 3종 (3종): B13, B14, B15   (누락됐던 B14 복구 + B15 ThomasNeural 0.95x 포쉬 동기화!)
+//    - 그룹 7 인도아리아 2종 (2종): B16, B17
+//    - 그룹 8 로망스어군 6종 (6종): B18, B19, B20, B21, B22, B23  (누락됐던 B18/B19/B20/B23 전원 복구!)
+//    - 그룹 9 중앙아시아 튀르크 2종 (2종): B24(우즈벡 키릴!), B25(카자흐 키릴!)
+// 3. 상단 `현재 문장 실시간 대조 리포트 (25블록)`도 9개 그룹 전체(B01~B25)를 표시하고,
+//    아랍어 B10/B11/B12 줄은 라벨(`<span dir="ltr">B10 MSA</span>`)과 본문(`<p dir="rtl" class="text-[28px] leading-[2.0]">`)을
+//    수직 분리해 `• B12 DZ` RTL 레이아웃 뒤집힘 버그를 원천 차단!
+// 4. 모든 `▶ 듣기` 버튼에 현재 `playingBlockId === block.id` 상태를 연결해
+//    눌렀을 때 즉시 `🔊 재생중` 표시 + `stopAllVoicePlayback()` 연동으로 먹통/겹침 0% 보장!
+
+export const COMPARE_FAMILY_GROUPS = [
+  {
+    id: 'uralic',
+    num: 1,
+    title: '우랄어군 — 핀란드 표준(B01) vs 페래포흐욜라 북부 사투리(B02) ★',
+    blockIds: ['B01', 'B02'] as const,
+    bullets: [
+      'B01 표준: 15개 격 접미사(-ssa/-lla/-sta) · 모음조화 · 장단 모음/자음(leipomossa, todella)',
+      'B02 페래포흐욜라: 어중 h 음위전환(saunaan→saunhan) + d 탈락(todella→toella) + 이중모음 열림(tuoreet→tuareet) · 0.92x',
+    ],
+  },
+  {
+    id: 'west_slavic',
+    num: 2,
+    title: '서슬라브 3종 — 폴란드 표준(B03) · 비엘코폴스카(B04) · 구랄(B05) ★',
+    blockIds: ['B03', 'B04', 'B05'] as const,
+    bullets: [
+      'B03 표준: 뒤에서 2음절 강세 · 7격 굴절 완전 단어 보존 · 비모음(ą, ę)',
+      'B04 비엘코폴스카(포즈난): 포즈난 구어(Tej/tera/fest/cieplutki/świeżutkie) · 0.97x',
+      'B05 구랄 사투리: 폴란드 문자 표기 유지 + sk-SK 첫음절 강세 P2G(vejsťem, svjeze, syťko, ťeply) · 0.97x',
+    ],
+  },
+  {
+    id: 'east_slavic',
+    num: 3,
+    title: '동슬라브 — 모스크바 표준(B06) vs SPb 정통 에까니예(B07) ★',
+    blockIds: ['B06', 'B07'] as const,
+    bullets: [
+      'B06 모스크바 표준: 이까니예([ɪ]) + [ʂn](булошной) + 연음 дождь→дощь ("도쉬") · 1.00x',
+      'B07 SPb 정통 에까니예: ьэ/йэ/э([e]) + 안전 하이픈 ч-н(булоч-ной) + 2단계 щ→шч + 경음 дошть · 23세 ♀ 원음(0.98x)',
+    ],
+  },
+  {
+    id: 'germanic_de',
+    num: 4,
+    title: '독일어 2종 — 표준 Hochdeutsch(B08) vs 북독일 저지 Plattdeutsch(B09) ★',
+    blockIds: ['B08', 'B09'] as const,
+    bullets: [
+      'B08 표준 독일어: V2 동사 어순 + 4격 관사(in dieser Bäckerei) · ConradNeural 1.00x',
+      'B09 북독일 저지: Moin / jüst nu / wat / dat / Broot / bannig good + 비구개음화(St/Sp) · P2G `un→unn` 보정 · 0.96x',
+    ],
+  },
+  {
+    id: 'semitic_ar',
+    num: 5,
+    title: '셈어군 3종 — 아랍 표준 MSA(B10) · 모로코(B11) · 날카로운 알제리(B12) ★',
+    blockIds: ['B10', 'B11', 'B12'] as const,
+    bullets: [
+      'B10 아랍 표준(MSA): 3자음 어근 + Tashkeel 단모음 + 문말 جِدًّا→جِدَّنْ P2G · 2배 확대 글꼴',
+      'B11 모로코 다리자(MA): 단모음 축약 + 마그레브 어휘(دابَا / بَزّافْ / سْفَنْجْ) · 2배 확대 글꼴',
+      'B12 알제리 다르자(DZ): 두크/쿠샤(دوكْ / الْكوشَة) + 경량 고역 명료도 EQ(140Hz HP + 2.8kHz +2.5dB) · 2배 확대 글꼴',
+    ],
+  },
+  {
+    id: 'english_3',
+    num: 6,
+    title: '영미권 3종 — 뉴욕(B13) ★ · 캐나다 현지화(B14) · 영국 포쉬 RP(B15) ★',
+    blockIds: ['B13', 'B14', 'B15'] as const,
+    bullets: [
+      'B13 미국 뉴욕(NYC): Non-rhotic & aw-raising(wawm/cawfee/baykuhree) P2G · GuyNeural 0.98x',
+      'B14 캐나다 영어(CA): Canadian Raising(/ʌɪ/, /ʌʊ/) + 현지 구어(doughnuts / super good, eh — real beauty) · LiamNeural 0.99x',
+      'B15 영국 포쉬(Upper RP): ThomasNeural 0.95x · At this very moment / freshly baked / splendid / frightfully good, rather marvellous indeed',
+    ],
+  },
+  {
+    id: 'indic_2',
+    num: 7,
+    title: '인도아리아 2종 — 고전 산스크리트 8격(B16) ★ · 현대 벵골어(B17)',
+    blockIds: ['B16', 'B17'] as const,
+    bullets: [
+      'B16 산스크리트어: 8격 굴절 완전 단어 + 데바나가리→칸나다(+0x0380) 1:1 P2G로 슈와 탈락 0% · GaganNeural 0.93x',
+      'B17 벵골어: 동부 인도아리아 SOV 어순 + 산스크리트 계승어(সুস্বাদু) 및 페르시아 차용어(গরম/তাজা) · BashkarNeural 0.98x',
+    ],
+  },
+  {
+    id: 'romance_6',
+    num: 8,
+    title: '로망스어군 6종 — 라틴(B18)★·프랑스(B19)·카스티야(B20)·콜롬비아(B21)★·아르헨(B22)★·브라질(B23)',
+    blockIds: ['B18', 'B19', 'B20', 'B21', 'B22', 'B23'] as const,
+    bullets: [
+      'B18 라틴어(조상어): 6격 SOV + 고전/교회 토글 + sùnt/dùlchia 보호 it-IT P2G · DiegoNeural 0.95x',
+      'B19 프랑스어 · B20 카스티야 · B23 브라질: 라틴 pānis → pain / pan / pão, calidus → chaud / caliente / quentinho 진화 대조',
+      'B21 콜롬비아(Ahorita/calentico/buñuelos/deliciosísimos) vs B22 아르헨티나(Che/Voseo/facturas/re ricas, bárbaras)',
+    ],
+  },
+  {
+    id: 'turkic_2',
+    num: 9,
+    title: '중앙아시아 튀르크어군 2종 — 우즈벡어 키릴(B24) · 카자흐어 키릴(B25)',
+    blockIds: ['B24', 'B25'] as const,
+    bullets: [
+      'B24 우즈벡어(Ўзбек тили): UI 100% 키릴문자 표기(Ҳозир... иссиқ нон) + 무손실 키릴→라틴 Edge TTS P2G · SardorNeural 0.98x',
+      'B25 카자흐어(Қазақ тілі): 강한 전설·후설 모음조화 + 7격 교착 + 튀르크 고유어(бауырсақтар/жылы) · DauletNeural 0.98x',
+    ],
+  },
+] as const;
+
+================================================================================
+[3. 문법 탭 (`grammar_viz`) — B15 영국 포쉬영어 초직관 학습 시스템 + 중복발화 완치]
+파일: src/engines/poshLearningChunker.ts
+================================================================================
+
+// 3-A. B15 포쉬영어 21단어 → 9~10개 의미 덩어리(Chunk) 자동 병합 (미국식/한국어와 1:1 정렬!)
+export interface PoshChunkCapsule {
+  id: string;
+  row1RoleId: string;
+  row1Label: string;        // 예: "포쉬 시간구 (≈ Right now)"
+  row2Gloss: string;        // 예: "바로 이 순간에 (지금)"
+  row3Surface: string;      // 예: "At this very moment,"
+  poshTag?: string;         // 예: "🎩 Posh"
+  usEquivalent?: string;    // 예: "Right now"
+  conceptKeys: string[];    // 3탭 동시 하이라이트용 개념 키 배열
+}
+
+export interface PoshComparisonPair {
+  id: string;
+  usPhrase: string;
+  poshPhrase: string;
+  koHint: string;
+}
+
+// B15 상단 1:1 US ↔ UK Posh 치트시트 바 (터치 시 [US 발음 → 0.45s → UK Posh 발음] 자동 비교 재생!)
+export const POSH_CHEATSHEET_PAIRS: readonly PoshComparisonPair[] = [
+  { id: 'now',    usPhrase: 'Right now',    poshPhrase: 'At this very moment', koHint: '지금 → 바로 이 순간에' },
+  { id: 'fresh',  usPhrase: 'fresh donuts', poshPhrase: 'freshly baked doughnuts', koHint: '신선한 도넛 → 갓 구워낸 도넛' },
+  { id: 'bakery', usPhrase: 'this bakery',  poshPhrase: 'this splendid bakery', koHint: '이 빵집 → 이 근사한 빵집' },
+  { id: 'good',   usPhrase: 'really good',  poshPhrase: 'frightfully good', koHint: '정말 맛있는 → 지독히 훌륭한' },
+  { id: 'bonus',  usPhrase: 'amazing',      poshPhrase: 'rather marvellous indeed', koHint: '포쉬 감탄 → 실로 경이로운' },
+];
+
+export const B15_POSH_MERGED_BAKERY_CAPSULES: readonly PoshChunkCapsule[] = [
+  {
+    id: 'posh_c1',
+    row1RoleId: 'ADV',
+    row1Label: '포쉬 시간구 (≈ Right now)',
+    row2Gloss: '바로 이 순간에 (지금)',
+    row3Surface: 'At this very moment,',
+    poshTag: '🎩 Posh',
+    usEquivalent: 'Right now',
+    conceptKeys: ['CONCEPT_NOW'],
+  },
+  {
+    id: 'posh_c2',
+    row1RoleId: 'PREP',
+    row1Label: '관사+형용사',
+    row2Gloss: '그 따뜻한',
+    row3Surface: 'the warm',
+    conceptKeys: ['CONCEPT_DET', 'CONCEPT_WARM'],
+  },
+  {
+    id: 'posh_c3',
+    row1RoleId: 'NOUN2',
+    row1Label: '명사',
+    row2Gloss: '빵',
+    row3Surface: 'bread',
+    conceptKeys: ['CONCEPT_BREAD'],
+  },
+  {
+    id: 'posh_c4',
+    row1RoleId: 'JOSA_CONN',
+    row1Label: '접속사',
+    row2Gloss: '그리고/와',
+    row3Surface: 'and',
+    conceptKeys: ['CONCEPT_AND'],
+  },
+  {
+    id: 'posh_c5',
+    row1RoleId: 'EOMI_MOD',
+    row1Label: '포쉬 분사구 (≈ fresh)',
+    row2Gloss: '갓 구워낸',
+    row3Surface: 'freshly baked',
+    poshTag: '🎩 Posh',
+    usEquivalent: 'fresh',
+    conceptKeys: ['CONCEPT_FRESH'],
+  },
+  {
+    id: 'posh_c6',
+    row1RoleId: 'NOUN2',
+    row1Label: '영국 철자 명사',
+    row2Gloss: '도넛 (UK 철자)',
+    row3Surface: 'doughnuts',
+    poshTag: '🇬🇧 UK',
+    usEquivalent: 'donuts',
+    conceptKeys: ['CONCEPT_DONUT'],
+  },
+  {
+    id: 'posh_c7',
+    row1RoleId: 'JOSA_LOC',
+    row1Label: '포쉬 장소구 (≈ at this bakery)',
+    row2Gloss: '이 근사한 빵집에서',
+    row3Surface: 'at this splendid bakery',
+    poshTag: '🎩 Posh',
+    usEquivalent: 'at this bakery',
+    conceptKeys: ['CONCEPT_AT', 'CONCEPT_THIS', 'CONCEPT_BAKERY'],
+  },
+  {
+    id: 'posh_c8',
+    row1RoleId: 'VERB',
+    row1Label: '동사',
+    row2Gloss: '맛이 나다',
+    row3Surface: 'taste',
+    conceptKeys: ['CONCEPT_TASTE'],
+  },
+  {
+    id: 'posh_c9',
+    row1RoleId: 'ADV',
+    row1Label: '포쉬 강조구 (≈ really good)',
+    row2Gloss: '지독히 훌륭한 (정말 맛있는)',
+    row3Surface: 'frightfully good,',
+    poshTag: '🎩 Posh',
+    usEquivalent: 'really good',
+    conceptKeys: ['CONCEPT_VERY', 'CONCEPT_GOOD'],
+  },
+  {
+    id: 'posh_c10',
+    row1RoleId: 'FILLER',
+    row1Label: '포쉬 감탄종결',
+    row2Gloss: '실로 경이롭구나',
+    row3Surface: 'rather marvellous indeed.',
+    poshTag: '🎩 Posh',
+    usEquivalent: 'really lovely',
+    conceptKeys: ['CONCEPT_GOOD'],
+  },
+];
+
+// 3-B. 문법 시각화 캡슐 중복 발화("빵집에는 빵집에는") 완치 규칙
+// - 모든 캡슐 onClick 핸들러 맨 앞에 `e.stopPropagation()` 적용
+// - 250ms 이내 동일 `(tabId, tokenId)` 중복 클릭 무시 락
+// - 캡슐 터치 시 오직 클릭한 그 탭의 해당 캡슐 텍스트만 1회 단독 발화 (다른 탭 자동 동시 발화 절대 금지!)
+
+================================================================================
+[4. 간략 클립보드 복사(신설) + 전체 클립보드 복사 듀얼 유틸리티]
+파일: src/utils/clipboardExporter.ts
+================================================================================
+
+export interface ClipboardExportParams {
+  sourceKo: string;
+  sourceEn: string;
+  sourceZh: string;
+  blocks: Array<{
+    id: string;
+    titleKo: string;
+    subtitleNative?: string;
+    displayText: string;
+    ipaText?: string;
+  }>;
+}
+
+// 4-A. 기존 전체 복사 (`📋 25블록 전체 복사`) — 헤더 + 블록명 + 원문 + IPA 포함
+export function formatFull25BlocksForClipboard(params: ClipboardExportParams): string {
+  const lines: string[] = [
+    `[쥐룡기어 · MDSMEDICINE V1.02 — 25블록 통합 번역본]`,
+    `• 한국어: ${params.sourceKo.trim()}`,
+    `• 영어: ${params.sourceEn.trim()}`,
+    `• 중국어(간체): ${params.sourceZh.trim()}`,
+    `----------------------------------------`,
+  ];
+  for (const b of params.blocks) {
+    const sub = b.subtitleNative ? ` (${b.subtitleNative})` : '';
+    lines.push(`[${b.id}] ${b.titleKo}${sub}`);
+    lines.push(`  ${b.displayText.trim()}`);
+    if (b.ipaText) lines.push(`  IPA: ${b.ipaText.trim()}`);
+  }
+  return lines.join('\n');
+}
+
+// 4-B. [신설] 간략 클립보드 복사 (`📄 간략 복사`) — 순수 28줄 (한/영/중 + B01~B25 문장만!)
+// 헤더, 구분선, [B01], 언어명, IPA 일체 제거 -> 단어장/플래시카드/메모장 원터치 붙여넣기 최적화
+export function formatCompact28LinesForClipboard(params: ClipboardExportParams): string {
+  const lines: string[] = [
+    params.sourceKo.trim(),
+    params.sourceEn.trim(),
+    params.sourceZh.trim(),
+    ...params.blocks.map((b) => b.displayText.trim()),
+  ];
+  return lines.filter(Boolean).join('\n');
+}
+
+export async function copyTextToClipboardSafe(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch { /* fallback below */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+================================================================================
+[5. 전 7개 탭 아랍어 3블록(B10·B11·B12) 2배 글꼴 + RTL 일관성 규칙]
+================================================================================
+- 대상: `B10 (아랍 표준어 MSA)`, `B11 (아랍 모로코)`, `B12 (아랍 알제리)`
+- 적용 화면 (7개 탭 전체 예외 없음):
+  1) 엔진 탭 (`language_engine`): `text-[30px] sm:text-[34px] leading-[2.15]`
+  2) 음성 탭 (`live_voice`): `text-[30px] leading-[2.15]`
+  3) 문법 시각화 (`grammar_viz`): 캡슐 Row 3 `text-[24px] leading-[1.9] py-2`
+  4) 어휘 탭 (`vocab_etymology`): 어휘 원문 `text-[28px] leading-[2.0]`
+  5) 대조 탭 (`grammar_compare`): 상단 리포트 & 5번 셈어군 카드 본문 모두 **`text-[28px] leading-[2.05]`** + 라벨(`dir="ltr"`)과 본문(`dir="rtl"`) 수직 분리로 뒤집힘 0%
+  6) 복습 탭 (`review_history`): 아랍어 이력 문장 **`text-[26px] leading-[2.0]`** + `dir="rtl"`
+- 폰트 스택: `'Noto Naskh Arabic', 'Amiri', 'Scheherazade New', system-ui, sans-serif`
+
+================================================================================
+[6. 불변 유지 체크리스트]
+================================================================================
+1. 앱 버전 `V1.02` 유지 (버전 번호 올리거나 내리지 말 것).
+2. `.github/workflows/build-apk.yml` 및 GitHub Actions/저장소 설정은 절대 수정하지 말 것.
+3. Edge TTS 워커 규격(`https://cloudflare-edge-tts.kooy0105.workers.dev/tts`, `POST`, `mode: 'cors'`, `credentials: 'omit'`, `cache: 'no-store'`, `{ text: cleanText, voice }` ONLY) 유지.
+4. 5×5(25블록) 데크, 7개 메인 탭(`엔진·음성·문법·어휘·대조·복습·내보내기`), 새 흡연 쥐룡 앱 아이콘 + 히어로 배너, 폴리글롯 3대 체화 엔진, 25블록 화자 ID 및 P2G 엔진(B05 구랄, B07 SPb 23세 ♀ 정통 에까니예, B09 `un→unn`, B10 `جِدَّنْ`, B16 칸나다 P2G, B18 `sùnt`, B24 우즈벡 키릴→라틴 P2G) 100% 유지.
+================================================================================

@@ -52,8 +52,19 @@ export function LiveVoiceTab({
   const [speechLang, setSpeechLang] = useState<'ko-KR' | 'en-US'>('ko-KR');
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
-  const [micMessage, setMicMessage] = useState('마이크 버튼을 누르고 한국어 또는 영어로 말씀하세요.');
+  const [micFallbackWarning, setMicFallbackWarning] = useState<string | null>(null);
+  const [micMessage, setMicMessage] = useState(
+    '마이크 버튼을 누르고 말하거나, 아래 입력창에 직접(또는 키보드 🎙️) 입력 후 즉시 번역·재생하세요.',
+  );
+
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+  const textAreaRef = useRef<HTMLTextAreaElement | null>(null);
+  const transcriptLatestRef = useRef<string>('');
+  const hadMicErrorRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    transcriptLatestRef.current = transcript;
+  }, [transcript]);
 
   const speechCtor: SpeechRecognitionCtor | null =
     typeof window !== 'undefined'
@@ -79,7 +90,18 @@ export function LiveVoiceTab({
   const targetSpec = getBlockSpec(selectedBlockId);
   const targetPacket = packets[selectedBlockId];
 
-  const handleToggleMic = () => {
+  const focusKeyboardInput = (reasonMessage?: string) => {
+    setIsListening(false);
+    if (reasonMessage) {
+      setMicFallbackWarning(reasonMessage);
+      setMicMessage(reasonMessage);
+    }
+    window.setTimeout(() => {
+      textAreaRef.current?.focus();
+    }, 30);
+  };
+
+  const handleToggleMic = async () => {
     if (isListening) {
       try {
         recognitionRef.current?.stop();
@@ -91,11 +113,30 @@ export function LiveVoiceTab({
       return;
     }
 
+    setMicFallbackWarning(null);
+    hadMicErrorRef.current = false;
+
     if (!speechCtor) {
-      setMicMessage(
-        '현재 WebView/브라우저에서 Web Speech API를 지원하지 않습니다. 아래 입력창에 직접 입력 후 즉시 번역·발화를 실행하세요.',
+      focusKeyboardInput(
+        '현재 WebView/브라우저에서 Web Speech API를 지원하지 않습니다. 스마트폰 키보드 마이크(🎙️)나 직접 입력으로 즉시 번역·재생하세요!',
       );
       return;
+    }
+
+    // Step 1: Pre-flight microphone permission check via getUserMedia before webkitSpeechRecognition
+    if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        for (const track of stream.getTracks()) {
+          track.stop();
+        }
+      } catch (err) {
+        const errName = err instanceof Error ? err.name : 'NotAllowedError';
+        focusKeyboardInput(
+          `마이크 권한이 제한되었습니다(${errName}). 아래 입력창이 자동으로 열렸으니 스마트폰 키보드 마이크(🎙️) 또는 직접 입력으로 즉시 번역·재생하세요!`,
+        );
+        return;
+      }
     }
 
     const rec = new speechCtor();
@@ -112,22 +153,37 @@ export function LiveVoiceTab({
           finalText = combined;
         }
       }
-      setTranscript(combined.trim());
+      const trimmed = combined.trim();
+      transcriptLatestRef.current = trimmed;
+      setTranscript(trimmed);
     };
 
     rec.onerror = (event) => {
+      hadMicErrorRef.current = true;
       setIsListening(false);
-      setMicMessage(`음성 인식 오류(${event.error}): 마이크 권한을 확인하거나 텍스트로 입력해 주세요.`);
+      const code = event.error || 'unknown';
+      if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture') {
+        focusKeyboardInput(
+          `앱 WebView 마이크가 차단되었습니다(${code}). 아래 입력창에서 스마트폰 키보드 마이크(🎙️)나 직접 입력 후 [즉시 번역·재생]을 눌러 주세요!`,
+        );
+      } else {
+        setMicMessage(
+          `음성 인식 알림(${code}): 다시 말하거나 아래 입력창에 직접 입력 후 즉시 번역·재생하세요.`,
+        );
+      }
     };
 
     rec.onend = () => {
       setIsListening(false);
-      const spoken = (finalText || transcript).trim();
+      if (hadMicErrorRef.current) return;
+      const spoken = (finalText || transcriptLatestRef.current).trim();
       if (spoken) {
-        setMicMessage(`인식 완료: "${spoken}" → 25블록 번역 및 ${selectedBlockId} 즉시 재생 중...`);
+        setMicMessage(
+          `인식 완료: "${spoken}" → 25블록 번역 및 ${selectedBlockId} 즉시 재생 중...`,
+        );
         void onTranslateAndSpeakLive(spoken, selectedBlockId);
       } else {
-        setMicMessage('인식된 음성이 없습니다. 다시 시도해 주세요.');
+        setMicMessage('인식된 음성이 없습니다. 다시 말하거나 아래 입력창에 직접 입력해 보세요.');
       }
     };
 
@@ -135,17 +191,24 @@ export function LiveVoiceTab({
     try {
       rec.start();
       setIsListening(true);
-      setMicMessage(`🎙️ 듣는 중 (${speechLang === 'ko-KR' ? '한국어' : 'English'})... 말씀이 끝나면 자동 번역됩니다.`);
+      setMicMessage(
+        `🎙️ 듣는 중 (${speechLang === 'ko-KR' ? '한국어' : 'English'})... 말씀이 끝나면 자동 번역됩니다.`,
+      );
     } catch {
-      setIsListening(false);
-      setMicMessage('마이크 시작에 실패했습니다. 브라우저/앱 마이크 권한을 확인해 주세요.');
+      focusKeyboardInput(
+        '마이크 시작에 실패했습니다. 아래 입력창에서 스마트폰 키보드 마이크(🎙️) 또는 직접 입력으로 즉시 번역·재생하세요!',
+      );
     }
   };
 
   const handleManualTranslateSpeak = () => {
-    if (!transcript.trim()) return;
-    setMicMessage(`"${transcript.trim()}" → 25블록 번역 및 ${selectedBlockId} Edge TTS 발화 요청 중...`);
-    void onTranslateAndSpeakLive(transcript.trim(), selectedBlockId);
+    const clean = transcript.trim();
+    if (!clean || isTranslating) return;
+    setMicFallbackWarning(null);
+    setMicMessage(
+      `"${clean}" → 25블록 번역 및 ${selectedBlockId} (${targetSpec.nameKo}) Edge TTS 발화 중...`,
+    );
+    void onTranslateAndSpeakLive(clean, selectedBlockId);
   };
 
   return (
@@ -176,7 +239,7 @@ export function LiveVoiceTab({
           </div>
         </div>
 
-        {/* Target Block Selector */}
+        {/* Target Block Selector (SSOT MDS_BLOCKS — displays B15 영국식 영어 (포쉬 RP) ★) */}
         <div className="mds-chip-scroll" aria-label="즉시 발화 대상 블록 선택">
           {MDS_BLOCKS.map((spec) => {
             const active = spec.id === selectedBlockId;
@@ -194,25 +257,47 @@ export function LiveVoiceTab({
           })}
         </div>
 
-        {/* Big Mic Control + Live Transcript */}
+        {/* Big Mic Control + Quick Keyboard Input Button */}
         <div className="mds-live-mic-bar">
           <button
             type="button"
             className={`mds-mic-trigger ${isListening ? 'recording' : ''}`}
             style={{ backgroundColor: isListening ? '#FFCBC1' : '#C1F0F6' }}
-            onClick={handleToggleMic}
+            onClick={() => void handleToggleMic()}
           >
             {isListening ? '⏹ 녹음 중지 · 즉시 번역' : '🎙️ 마이크 음성 인식 시작'}
           </button>
+          <button
+            type="button"
+            className="mds-kbd-focus-btn"
+            onClick={() => {
+              setMicFallbackWarning(
+                '입력창이 활성화되었습니다. 스마트폰 키보드 마이크(🎙️) 또는 직접 타이핑 후 [즉시 번역·재생]을 누르세요.',
+              );
+              textAreaRef.current?.focus();
+            }}
+          >
+            ⌨️ 키보드 입력
+          </button>
         </div>
 
+        {micFallbackWarning && (
+          <div className="mds-mic-guide-box" role="status" aria-live="polite">
+            💡 {micFallbackWarning}
+          </div>
+        )}
+
         <textarea
+          ref={textAreaRef}
           className="mds-textarea"
           rows={2}
           value={transcript}
-          onChange={(e) => setTranscript(e.target.value)}
-          placeholder="음성 인식 결과가 여기에 실시간 표시됩니다. 직접 입력 후 즉시 번역·재생도 가능합니다."
-          aria-label="실시간 음성 전사 텍스트"
+          onChange={(e) => {
+            setTranscript(e.target.value);
+            transcriptLatestRef.current = e.target.value;
+          }}
+          placeholder="여기에 직접 입력하거나 스마트폰 키보드 마이크(🎙️)로 말한 뒤 아래 [즉시 번역·재생] 버튼을 누르세요."
+          aria-label="실시간 음성 전사 또는 직접 입력 텍스트"
         />
 
         <div className="mds-action-row">
@@ -221,12 +306,27 @@ export function LiveVoiceTab({
             className="mds-pastel-btn"
             style={{ backgroundColor: targetSpec.pastelHex }}
             onClick={handleManualTranslateSpeak}
-            disabled={isTranslating || !transcript.trim()}
+            disabled={isTranslating || transcript.trim().length === 0}
           >
             {isTranslating
               ? '⏳ 번역·합성 중...'
               : `▶ ${targetSpec.id} ${targetSpec.nameKo} 즉시 번역·재생`}
           </button>
+
+          {transcript.length > 0 && (
+            <button
+              type="button"
+              className="mds-pastel-btn"
+              style={{ backgroundColor: '#EDE0D4' }}
+              onClick={() => {
+                setTranscript('');
+                transcriptLatestRef.current = '';
+                textAreaRef.current?.focus();
+              }}
+            >
+              지우기
+            </button>
+          )}
         </div>
       </section>
 
@@ -264,11 +364,13 @@ export function LiveVoiceTab({
         </section>
       )}
 
-      {/* Recent Live Transcripts */}
+      {/* Recent Live Transcripts (2x Arabic Noto Naskh Arabic + RTL for B10/B11/B12) */}
       <section className="mds-panel" style={{ ['--card-pastel' as string]: '#E3D5F9' }}>
         <h3 className="mds-section-title">최근 실시간 음성 전사 기록 ({liveHistory.length})</h3>
         {liveHistory.length === 0 ? (
-          <p className="mds-helper-text">아직 실시간 음성 기록이 없습니다. 마이크로 말하거나 문장을 입력해 보세요.</p>
+          <p className="mds-helper-text">
+            아직 실시간 음성 기록이 없습니다. 마이크로 말하거나 문장을 입력해 보세요.
+          </p>
         ) : (
           <div className="mds-history-list">
             {liveHistory.map((item) => {
@@ -291,6 +393,7 @@ export function LiveVoiceTab({
                         style={{ backgroundColor: '#C7F2E3' }}
                         onClick={() => {
                           setTranscript(item.transcript);
+                          transcriptLatestRef.current = item.transcript;
                           void onTranslateAndSpeakLive(item.transcript, item.targetBlockId);
                         }}
                       >
@@ -307,7 +410,10 @@ export function LiveVoiceTab({
                     </div>
                   </div>
                   <div className="mds-history-source">원문: {item.transcript}</div>
-                  <div className="mds-history-target" dir={spec.isRtl ? 'rtl' : 'ltr'}>
+                  <div
+                    className={`mds-history-target ${spec.isRtl ? 'arabic-rtl' : ''}`}
+                    dir={spec.isRtl ? 'rtl' : 'ltr'}
+                  >
                     {item.translatedDisplay}
                   </div>
                 </div>

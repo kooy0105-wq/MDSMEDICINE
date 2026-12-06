@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import {
   AUX_VOICES,
   MDS_BLOCKS,
@@ -21,6 +21,10 @@ import {
   findChunkCrossTabMatches,
   type SemanticChunk,
 } from '../engines/polyglotChunker';
+import {
+  POSH_CHEATSHEET_PAIRS,
+  buildB15PoshChunkCapsules,
+} from '../engines/poshLearningChunker';
 import type {
   BlindRecallMode,
   EchoSilenceMs,
@@ -47,6 +51,7 @@ interface GrammarVizTabProps {
   onStart3StepCycle: (blockId: string) => void;
   onStopPolyglotTraining: () => void;
   onPlayPacket: (blockId: string) => void;
+  onPlayPoshComparisonPair: (usPhrase: string, poshPhrase: string) => void;
   onPlayAuxiliaryText: (
     label: string,
     text: string,
@@ -86,6 +91,7 @@ export function GrammarVizTab({
   onStart3StepCycle,
   onStopPolyglotTraining,
   onPlayPacket,
+  onPlayPoshComparisonPair,
   onPlayAuxiliaryText,
   onAddFavoriteWord,
 }: GrammarVizTabProps) {
@@ -93,14 +99,34 @@ export function GrammarVizTab({
   const [favSavedToast, setFavSavedToast] = useState<string | null>(null);
   const [blindMode, setBlindMode] = useState<BlindRecallMode>('off');
   const [revealedTokenIds, setRevealedTokenIds] = useState<Set<string>>(() => new Set());
+  const [poshChunkMode, setPoshChunkMode] = useState<boolean>(true);
+  const lastCapsuleClickRef = useRef<{ id: string; ts: number }>({ id: '', ts: 0 });
 
   const targetSpec = getBlockSpec(selectedBlockId);
   const targetPacket = packets[selectedBlockId];
 
   const viz = useMemo(() => {
     if (!targetPacket) return null;
-    return buildThreeTierGrammarViz(selectedBlockId, currentBundle, targetPacket);
-  }, [selectedBlockId, currentBundle, targetPacket]);
+    const base = buildThreeTierGrammarViz(selectedBlockId, currentBundle, targetPacket);
+    if (selectedBlockId === 'B15' && poshChunkMode) {
+      const chunked = buildB15PoshChunkCapsules(
+        targetPacket.displayText,
+        base.bottomTargetTier.tokens,
+      );
+      if (chunked) {
+        return {
+          ...base,
+          bottomTargetTier: {
+            ...base.bottomTargetTier,
+            subtitle:
+              '🎩 포쉬 구문 묶기 모드 — 미국식↔영국 포쉬 대응 구절을 의미 덩어리(10구문)로 학습 · 탭 시 단독 발음',
+            tokens: chunked,
+          },
+        };
+      }
+    }
+    return base;
+  }, [selectedBlockId, currentBundle, targetPacket, poshChunkMode]);
 
   const targetChunks = useMemo(() => {
     if (!viz) return [];
@@ -183,8 +209,22 @@ export function GrammarVizTab({
     };
   };
 
-  const handleCapsuleClick = (token: GrammarTokenCapsule) => {
-    // Stop any running shadowing/3-step cycle cleanly before solo playback
+  const handleCapsuleClick = (
+    e: MouseEvent<HTMLButtonElement>,
+    token: GrammarTokenCapsule,
+  ) => {
+    e.stopPropagation();
+    const now = Date.now();
+    // 250ms deduplication guard prevents Android WebView double-tap / bubbling duplicate speech ("빵집에는 빵집에는")
+    if (
+      lastCapsuleClickRef.current.id === token.id &&
+      now - lastCapsuleClickRef.current.ts < 250
+    ) {
+      return;
+    }
+    lastCapsuleClickRef.current = { id: token.id, ts: now };
+
+    // Immediately terminate any running shadowing/3-step/previous audio before solo playback
     onStopPolyglotTraining();
     if (blindMode !== 'off') {
       setRevealedTokenIds((prev) => {
@@ -230,6 +270,7 @@ export function GrammarVizTab({
     playLabel: string,
     extraHeaderActions?: ReactNode,
     extraFooter?: ReactNode,
+    extraTopContent?: ReactNode,
   ) => (
     <section
       className="mds-panel mds-grammar-tier-card"
@@ -253,6 +294,8 @@ export function GrammarVizTab({
         </div>
       </div>
 
+      {extraTopContent}
+
       <div
         className={`mds-capsule-wrap ${tier.isRtl ? 'rtl' : ''}`}
         dir={tier.isRtl ? 'rtl' : 'ltr'}
@@ -274,10 +317,13 @@ export function GrammarVizTab({
               type="button"
               className={`mds-grammar-capsule ${isMatch ? 'cross-highlighted' : ''} ${isDimmed ? 'cross-dimmed' : ''} ${isExact ? 'exact-selected' : ''}`}
               style={{ ['--pos-pastel' as string]: token.pos.pastelHex }}
-              onClick={() => handleCapsuleClick(token)}
+              onClick={(e) => handleCapsuleClick(e, token)}
               aria-label={`${token.row3Surface}, ${token.row1Label}, ${token.row2Gloss}`}
             >
-              <span className="mds-cap-row1">{token.row1Label}</span>
+              <span className="mds-cap-row1">
+                {token.row1Label}
+                {token.poshTag && <span className="mds-posh-tag-pill">{token.poshTag}</span>}
+              </span>
               <span className={`mds-cap-row2 ${isGlossBlurred ? 'mds-blind-blur-row2' : ''}`}>
                 {token.row2Gloss}
               </span>
@@ -491,11 +537,49 @@ export function GrammarVizTab({
           >
             라틴 모드: {latinMode === 'classical' ? '고전' : '교회'}
           </button>
+        ) : selectedBlockId === 'B15' ? (
+          <button
+            type="button"
+            className="mds-mini-btn"
+            style={{ backgroundColor: poshChunkMode ? '#FFF3B0' : '#E5D9F2' }}
+            onClick={() => {
+              setPoshChunkMode((v) => !v);
+              setSelectedCapsule(null);
+            }}
+            aria-label="B15 영국 포쉬 구문 묶기 또는 단어 분해 모드 전환"
+          >
+            {poshChunkMode ? '🎩 구문 묶기 (권장)' : '🔤 단어 분해'}
+          </button>
         ) : undefined,
         targetPacket.displayText !== targetPacket.edgeTtsInputText ? (
           <div className="mds-p2g-box">
             <span className="mds-p2g-label">{p2gCaption}</span>
             <code>{targetPacket.edgeTtsInputText}</code>
+          </div>
+        ) : undefined,
+        selectedBlockId === 'B15' ? (
+          <div className="mds-posh-cheatsheet-bar" aria-label="미국식 대 영국 포쉬 1:1 대조 치트시트">
+            <div className="mds-posh-cheatsheet-head">
+              <span>🇺🇸 미국식 ↔ 🎩 영국 포쉬 1:1 치트시트 바</span>
+              <span className="mds-muted-tag">
+                칩 터치 시 [🇺🇸 미국식 → 0.45s → 🎩 영국 포쉬(ThomasNeural 0.95x)] 연속 비교 발음
+              </span>
+            </div>
+            <div className="mds-posh-chip-row">
+              {POSH_CHEATSHEET_PAIRS.map((pair) => (
+                <button
+                  key={pair.id}
+                  type="button"
+                  className="mds-posh-chip"
+                  onClick={() => onPlayPoshComparisonPair(pair.usPhrase, pair.poshPhrase)}
+                  aria-label={`${pair.usPhrase} 대 영국 포쉬 ${pair.poshPhrase} 연속 비교 듣기`}
+                >
+                  <span>🔊 {pair.usPhrase}</span>
+                  <span className="mds-posh-chip-arrow">→</span>
+                  <span>{pair.poshPhrase}</span>
+                </button>
+              ))}
+            </div>
           </div>
         ) : undefined,
       )}
