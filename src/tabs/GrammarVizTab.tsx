@@ -104,10 +104,19 @@ export function GrammarVizTab({
   const targetSpec = getBlockSpec(selectedBlockId);
   const targetPacket = packets[selectedBlockId];
 
+  const baseViz = useMemo(() => {
+    if (!targetPacket) return null;
+    return buildThreeTierGrammarViz(selectedBlockId, currentBundle, targetPacket);
+  }, [selectedBlockId, currentBundle, targetPacket]);
+
   const royalPoshInfo = useMemo(() => {
     if (selectedBlockId !== 'B15') return null;
-    return transformToRoyalPoshEnglish(currentBundle.englishUsText);
-  }, [selectedBlockId, currentBundle.englishUsText]);
+    return transformToRoyalPoshEnglish(
+      currentBundle.englishUsText,
+      currentBundle.koreanText,
+      baseViz?.topEnglishTier.tokens,
+    );
+  }, [selectedBlockId, currentBundle.englishUsText, currentBundle.koreanText, baseViz]);
 
   const poshAlignment = useMemo(() => {
     if (selectedBlockId !== 'B15' || !royalPoshInfo) return null;
@@ -115,8 +124,8 @@ export function GrammarVizTab({
   }, [selectedBlockId, currentBundle.englishUsText, royalPoshInfo]);
 
   const viz = useMemo(() => {
-    if (!targetPacket) return null;
-    const base = buildThreeTierGrammarViz(selectedBlockId, currentBundle, targetPacket);
+    if (!baseViz) return null;
+    const base = baseViz;
     if (
       selectedBlockId === 'B15' &&
       poshChunkMode &&
@@ -174,7 +183,7 @@ export function GrammarVizTab({
       };
     }
     return base;
-  }, [selectedBlockId, currentBundle, targetPacket, poshChunkMode, poshAlignment]);
+  }, [selectedBlockId, baseViz, poshChunkMode, poshAlignment]);
 
   const targetChunks = useMemo(() => {
     if (!viz) return [];

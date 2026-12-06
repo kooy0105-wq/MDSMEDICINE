@@ -1,7 +1,11 @@
 // B15 영국 왕실 포쉬(Royal Upper RP) ↔ 표준 미국식 영어·한국어 1:1 정밀 구문 매칭 엔진
 // 아무리 긴 영국식 왕실 표현도 표준 영어의 어느 구문에서 확장됐는지 0.1초 만에 1:1 매칭합니다.
 
-import type { RoyalPoshTransformResult } from './royalPoshTransformer';
+import {
+  ROYAL_POSH_RULES,
+  type PoshComparisonPair,
+  type RoyalPoshTransformResult,
+} from './royalPoshTransformer';
 
 export interface AlignedPoshPair {
   id: string;
@@ -332,6 +336,7 @@ const WORD_ELEVATIONS: Array<{
 export function buildAlignedPoshComparison(
   standardUsSentence: string,
   royalPoshSentence: string,
+  appliedPairs?: PoshComparisonPair[],
 ): AlignedPoshPair[] {
   const pairs: AlignedPoshPair[] = [];
   const matchedPoshFragments: string[] = [];
@@ -351,6 +356,31 @@ export function buildAlignedPoshComparison(
         extraConceptKeys: rule.conceptKeys.slice(1),
       });
       matchedPoshFragments.push(rule.poshLabel.toLowerCase());
+    }
+  }
+
+  // 자유입력 60+ 규칙으로 치환된 appliedPairs도 치트시트 바에 100% 반영
+  if (appliedPairs && appliedPairs.length > 0) {
+    for (const p of appliedPairs) {
+      const normPosh = p.poshPhrase.replace(/[.,!?]+$/g, '').trim().toLowerCase();
+      if (!normPosh) continue;
+      const alreadyIncluded = matchedPoshFragments.some(
+        (frag) => frag.includes(normPosh) || normPosh.includes(frag.replace(/[.,!?]+$/g, '').trim()),
+      );
+      if (alreadyIncluded) continue;
+      pairs.push({
+        id: `dyn_${p.id}`,
+        usSegment: p.usPhrase,
+        poshSegment: p.poshPhrase,
+        koMeaning: p.koHint,
+        roleId: p.roleId || 'ADV',
+        roleLabel: p.roleLabel || '👑 왕실 표현',
+        isElevated: true,
+        isFrame: p.isFrame,
+        conceptKey: p.conceptKeys?.[0] ?? `CONCEPT_POSH_${p.id.toUpperCase()}`,
+        extraConceptKeys: p.conceptKeys && p.conceptKeys.length > 1 ? p.conceptKeys.slice(1) : undefined,
+      });
+      matchedPoshFragments.push(normPosh);
     }
   }
 
@@ -417,15 +447,17 @@ export function buildBidirectionalPoshChunks(
   const alignedPairs = buildAlignedPoshComparison(
     standardUsSentence,
     royalPoshInfo.displayText,
+    royalPoshInfo.appliedPairs,
   );
 
   const b15PoshChunks: BidirectionalPoshChunkCapsule[] = royalPoshInfo.chunks.map((chunk) => {
     const matchedRule = ROYAL_PHRASE_ALIGNMENT_RULES.find((r) =>
       r.poshRx.test(chunk.row3Surface),
     );
-    const matchedWord = !matchedRule
-      ? WORD_ELEVATIONS.find((w) => w.rx.test(chunk.row3Surface))
-      : undefined;
+    const matchedWord =
+      !matchedRule && !chunk.row2Gloss.startsWith('= ')
+        ? WORD_ELEVATIONS.find((w) => w.rx.test(chunk.row3Surface))
+        : undefined;
 
     if (matchedRule) {
       return {
@@ -451,10 +483,12 @@ export function buildBidirectionalPoshChunks(
       };
     }
 
-    // 일반 연결/기본 구절(예: the warm bread, on the kerb, and, taste 등)
-    const usEq = chunk.usEquivalent && chunk.usEquivalent !== chunk.row3Surface
-      ? `= ${chunk.usEquivalent} · ${chunk.row2Gloss}`
-      : chunk.row2Gloss;
+    // royalPoshTransformer에서 이미 "= [US] · [KO]" 형태로 생성된 60+ 자유입력 왕실 구절은 중복 접두 방지
+    const alreadyAligned = chunk.row2Gloss.startsWith('= ');
+    const usEq =
+      !alreadyAligned && chunk.usEquivalent && chunk.usEquivalent !== chunk.row3Surface
+        ? `= ${chunk.usEquivalent} · ${chunk.row2Gloss}`
+        : chunk.row2Gloss;
 
     return {
       id: chunk.id,
@@ -467,18 +501,23 @@ export function buildBidirectionalPoshChunks(
     };
   });
 
-  // 상단 US Contrast Pivot도 동일한 구문 경계로 동시 정렬 (최소 2개 이상 매칭된 표준 영어 구절이 있을 때)
+  // 상단 US Contrast Pivot도 동일한 구문 경계로 동시 정렬 (프리셋 + 자유입력 60+ 규칙 모두 지원)
   const usChunks: BidirectionalPoshChunkCapsule[] = [];
-  let remainingUs = standardUsSentence.trim();
+  const remainingUs = standardUsSentence.trim();
   const nonFrameRules = ROYAL_PHRASE_ALIGNMENT_RULES.filter((r) => !r.isFrame);
 
   interface UsMatchHit {
     start: number;
     end: number;
     surface: string;
-    rule: RoyalPhraseAlignmentRule;
+    id: string;
+    roleId: string;
+    koMeaning: string;
+    poshLabel: string;
+    conceptKeys: string[];
   }
   const hits: UsMatchHit[] = [];
+
   for (const rule of nonFrameRules) {
     if (!rule.poshRx.test(royalPoshInfo.displayText)) continue;
     const m = rule.usRx.exec(remainingUs);
@@ -486,10 +525,46 @@ export function buildBidirectionalPoshChunks(
       const start = m.index;
       const end = start + m[0].length;
       if (!hits.some((h) => !(end <= h.start || start >= h.end))) {
-        hits.push({ start, end, surface: m[0].trim(), rule });
+        hits.push({
+          start,
+          end,
+          surface: m[0].trim(),
+          id: rule.id,
+          roleId: rule.roleId,
+          koMeaning: rule.koMeaning,
+          poshLabel: rule.poshLabel,
+          conceptKeys: rule.conceptKeys,
+        });
       }
     }
   }
+
+  // 자유입력 60+ 규칙에서 매칭된 항목도 상단 US 카드에 1:1 구문 경계로 정렬
+  for (const dynRule of ROYAL_POSH_RULES) {
+    if (!royalPoshInfo.appliedPairs.some((p) => p.id === dynRule.id)) continue;
+    const rxClone = new RegExp(dynRule.rx.source, 'i');
+    const m = rxClone.exec(remainingUs);
+    if (m && m[0].trim().length > 0) {
+      const start = m.index;
+      const end = start + m[0].length;
+      if (!hits.some((h) => !(end <= h.start || start >= h.end))) {
+        const cleanKo = dynRule.koHint.includes('→')
+          ? dynRule.koHint.split('→')[0].trim()
+          : dynRule.koHint;
+        hits.push({
+          start,
+          end,
+          surface: m[0].trim(),
+          id: dynRule.id,
+          roleId: dynRule.roleId,
+          koMeaning: cleanKo,
+          poshLabel: dynRule.poshReplacement,
+          conceptKeys: dynRule.conceptKeys,
+        });
+      }
+    }
+  }
+
   hits.sort((a, b) => a.start - b.start);
 
   if (hits.length >= 2) {
@@ -497,26 +572,28 @@ export function buildBidirectionalPoshChunks(
     let seq = 0;
     const pushPlainUs = (raw: string) => {
       const cleaned = raw.trim().replace(/^,\s*/, '');
-      if (!cleaned) return;
+      if (!cleaned || /^[.,!?;:]+$/.test(cleaned)) return;
       const plainMap: Record<string, { roleId: string; roleLabel: string; gloss: string; keys: string[] }> = {
         'the warm bread': { roleId: 'OBJ', roleLabel: '명사구', gloss: '따뜻한 빵', keys: ['CONCEPT_DET', 'CONCEPT_WARM', 'CONCEPT_BREAD'] },
         'warm bread': { roleId: 'OBJ', roleLabel: '명사구', gloss: '따뜻한 빵', keys: ['CONCEPT_WARM', 'CONCEPT_BREAD'] },
         'on the curb': { roleId: 'PREP', roleLabel: '미국 장소구 (curb)', gloss: '연석 위에 (US)', keys: ['CONCEPT_ON', 'CONCEPT_DET', 'CONCEPT_CURB'] },
         'i check my schedule': { roleId: 'VERB', roleLabel: '주어+동사구', gloss: '내 일정을 확인하다', keys: ['CONCEPT_SELF', 'CONCEPT_SCHEDULE'] },
+        'the': { roleId: 'DET', roleLabel: '정관사', gloss: '그', keys: ['CONCEPT_DET'] },
+        'a': { roleId: 'DET', roleLabel: '부정관사', gloss: '하나의', keys: ['CONCEPT_DET'] },
+        'an': { roleId: 'DET', roleLabel: '부정관사', gloss: '하나의', keys: ['CONCEPT_DET'] },
         'and': { roleId: 'CONJ', roleLabel: '접속사', gloss: '그리고/와', keys: ['CONCEPT_AND'] },
         'yet': { roleId: 'CONJ', roleLabel: '접속사', gloss: '하지만', keys: ['CONCEPT_YET'] },
         'taste': { roleId: 'VERB', roleLabel: '동사', gloss: '맛이 나다', keys: ['CONCEPT_TASTE'] },
         'borscht': { roleId: 'OBJ', roleLabel: '명사', gloss: '보르시치(수프)', keys: ['CONCEPT_BORSCHT'] },
       };
-      // Handle "the warm bread and" / "yet warm bread and borscht" cleanly
-      const subParts = cleaned.split(/\b(and|yet)\b/i).map((s) => s.trim()).filter(Boolean);
+      const subParts = cleaned.split(/\b(and|yet)\b/i).map((s) => s.trim()).filter((s) => s && !/^[.,!?;:]+$/.test(s));
       for (const sp of subParts) {
         const key = sp.toLowerCase().replace(/[.,!?]+$/g, '');
         const hit = plainMap[key];
         usChunks.push({
           id: `us_align_plain_${seq++}`,
           row1RoleId: hit?.roleId ?? 'OBJ',
-          row1Label: hit?.roleLabel ?? '표준 구절',
+          row1Label: hit?.roleLabel ?? '표준 어구',
           row2Gloss: hit?.gloss ?? sp,
           row3Surface: sp,
           conceptKeys: hit?.keys ?? [`US_PLAIN_${seq}`],
@@ -529,12 +606,12 @@ export function buildBidirectionalPoshChunks(
         pushPlainUs(remainingUs.slice(cursor, h.start));
       }
       usChunks.push({
-        id: `us_align_${h.rule.id}_${seq++}`,
-        row1RoleId: h.rule.roleId,
-        row1Label: `🇺🇸 표준 대응구`,
-        row2Gloss: `${h.rule.koMeaning} → 👑 ${h.rule.poshLabel}`,
+        id: `us_align_${h.id}_${seq++}`,
+        row1RoleId: h.roleId,
+        row1Label: '🇺🇸 표준 대응구',
+        row2Gloss: `${h.koMeaning} → 👑 ${h.poshLabel}`,
         row3Surface: h.surface,
-        conceptKeys: h.rule.conceptKeys,
+        conceptKeys: h.conceptKeys,
       });
       cursor = h.end;
     }

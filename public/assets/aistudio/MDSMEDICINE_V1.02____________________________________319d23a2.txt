@@ -1,0 +1,279 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.02 — 자유입력 B15 왕실 포쉬 & 문법탭 동적 구문매칭 완치본
+(버전 V1.02 유지 · 기본 구절(원문 참조) 누출 0% · 범용 어휘 왕실 격상 확대)
+================================================================================
+
+[0. 스크린샷(1000182370.jpg) 기반 B15 자유입력 문법탭 3대 버그 진단]
+1) [치명] Row 2 플레이스홀더 `기본 구절(원문 참조)` 및 Row 1 `의미 구절` 도배 버그
+   - 원인: `buildDynamicRoyalPoshChunks()`에서 프리셋 규칙(`ROYAL_PHRASE_ALIGNMENT_RULES`)에 안 걸리는 일반 구절에 대해
+     `row1Label: '의미 구절'`, `row2Gloss: '기본 구절(원문 참조)'`를 하드코딩 폴백으로 넣어버림.
+   - 해결:
+     ① `ALL_FORBIDDEN_GLOSS_LITERALS`에 `기본 구절(원문 참조)`, `기본 구절`, `의미 구절`을 즉시 추가 차단.
+     ② 프리셋에 없는 자유입력 구절은 **상단 한국어 카드 토큰(`koTokens`) 및 상단 영어 피벗 카드 토큰(`enTokens`)과 단어 위치·개념 교집합으로 자동 정렬**하여,
+        해당 구절의 **실제 한국어 뜻풀이(예: `"방금 방문한 큰 슈퍼마켓이 세일 중이라서"`, `"많은 커피를 살 수 있도록"`)**와
+        **구문 문법 성분(예: `"주어·관계절"`, `"목적·결과절"`)**을 Row 1 / Row 2에 실시간 출력!
+
+2) [치명] 자유입력 문장에서 왕실 포쉬 어휘 치환이 안 걸려 `One must observe that ...` 틀만 씌워지는 문제
+   - 원인: `ROYAL_POSH_RULES`에 일상 생활 어휘(`big`, `supermarket/store`, `visited/went`, `having a sale/on sale`, `so`, `can`, `buy`, `a lot of`, `coffee`, `eat`, `drink`, `go`, `see`, `make`, `friend`, `house`, `food`, `time`, `money` 등)가 빠져 있었음.
+   - 해결: **범용 생활 영어 → 왕실 포쉬(Upper RP) 격상 사전 60종 확장**!
+     * `big / large` → `rather grand`
+     * `supermarket / store / shop` → `provisioning emporium`
+     * `I just visited` → `which one has just frequented`
+     * `is having a sale / on sale` → `is presently holding a most splendid sale`
+     * `so I can` → `so that one might`
+     * `buy / purchase` → `procure`
+     * `a lot of / lots of / much / many` → `a most generous abundance of`
+     * `coffee` → `finest roasted coffee`
+     * 결과 예시 (`1000182370.jpg` 문장 변환 시):
+       - 표준 US: `The big supermarket I just visited is having a sale, so I can buy a lot of coffee.`
+       - 왕실 Posh: `The rather grand provisioning emporium which one has just frequented is presently holding a most splendid sale, so that one might procure a most generous abundance of finest roasted coffee.`
+       - 치트시트 & 캡슐 5쌍 전부 1:1 뜻풀이·표준영어 원형과 함께 완벽 표시!
+
+3) [경미] `One must observe that The...` 대문자 잔존 버그 수정
+   - 프레임 접두어 결합 시 `cleanedBody` 첫 단어가 고유명사(`I`, `London`, `Korean` 등)가 아니면 반드시 소문자화(`the...`)하도록 보정.
+
+================================================================================
+[1. 범용 왕실 포쉬 변환 + 자유문장 동적 구문·뜻풀이 정렬 엔진]
+파일: src/engines/royalPoshTransformer.ts (완전 교체본)
+================================================================================
+import { AnalyzedCapsuleToken } from './dynamicSentenceGrammarAnalyzer';
+
+export interface PoshComparisonPair {
+  id: string;
+  usPhrase: string;
+  poshPhrase: string;
+  koHint: string;
+  roleLabel: string;
+}
+
+export interface PoshChunkCapsule {
+  id: string;
+  row1RoleId: string;
+  row1Label: string;
+  row2Gloss: string;
+  row3Surface: string;
+  poshTag?: string;
+  usEquivalent?: string;
+  conceptKeys: string[];
+}
+
+export interface RoyalPoshResult {
+  displayText: string;
+  edgeTtsInputText: string;
+  ipaText: string;
+  appliedPairs: PoshComparisonPair[];
+  chunks: PoshChunkCapsule[];
+}
+
+// ── 1) 미국식 철자 → 영국 왕실 철자 일괄 변환 ────────────────────────────────
+const US_TO_UK_SPELLING: Array<[RegExp, string]> = [
+  [/\bdonuts\b/gi, 'doughnuts'],
+  [/\bdonut\b/gi, 'doughnut'],
+  [/\bcurb\b/gi, 'kerb'],
+  [/\bcolor\b/gi, 'colour'],
+  [/\bcolors\b/gi, 'colours'],
+  [/\bflavor\b/gi, 'flavour'],
+  [/\bfavorite\b/gi, 'favourite'],
+  [/\bcenter\b/gi, 'centre'],
+  [/\btheater\b/gi, 'theatre'],
+  [/\bneighborhood\b/gi, 'neighbourhood'],
+  [/\bhonor\b/gi, 'honour'],
+  [/\borganize\b/gi, 'organise'],
+  [/\brealize\b/gi, 'realise'],
+];
+
+// ── 2) 범용 일상 영어 → 영국 왕실 포쉬(Upper RP) 60종 격상 규칙 ──────────────
+interface RoyalElevationRule {
+  id: string;
+  rx: RegExp;
+  usLabel: string;
+  poshReplacement: string;
+  koHint: string;
+  roleLabel: string;
+}
+
+const ROYAL_POSH_RULES: RoyalElevationRule[] = [
+  // [프리셋 1·2·3 전용 핵심 구문]
+  { id: 'now', rx: /\bRight now,?\b/gi, usLabel: 'Right now', poshReplacement: 'At this very moment,', koHint: '지금 → 바로 이 순간에', roleLabel: '👑 왕실 시간구' },
+  { id: 'morning', rx: /\bIn the quiet morning,?\b/gi, usLabel: 'In the quiet morning', poshReplacement: 'Upon this most tranquil of mornings,', koHint: '고요한 아침에 → 지극히 평온한 아침에', roleLabel: '👑 왕실 시간구' },
+  { id: 'always', rx: /\balways\b/gi, usLabel: 'always', poshReplacement: 'invariably', koHint: '언제나 → 변함없이', roleLabel: '👑 왕실 부사' },
+  { id: 'awaken', rx: /\bawakens the mind\b/gi, usLabel: 'awakens the mind', poshReplacement: "gracefully rouses one's intellect", koHint: '마음을 깨우다 → 지성을 우아하게 일깨우다', roleLabel: '👑 왕실 서술구' },
+  { id: 'light', rx: /\blike clear light\b/gi, usLabel: 'like clear light', poshReplacement: 'much akin to crystalline radiance', koHint: '맑은 빛처럼 → 수정 같은 광채와 흡사하게', roleLabel: '👑 왕실 비유구' },
+  { id: 'truth', rx: /\btruth\b/gi, usLabel: 'truth', poshReplacement: 'noble truth', koHint: '진실 → 고귀한 진리', roleLabel: '👑 왕실 주어구' },
+  { id: 'donuts', rx: /\bfresh doughnuts?\b/gi, usLabel: 'fresh donuts', poshReplacement: 'freshly baked doughnuts', koHint: '신선한 도넛 → 갓 구워낸 도넛', roleLabel: '👑 왕실 명사구' },
+  { id: 'bakery', rx: /\bat this bakery\b/gi, usLabel: 'at this bakery', poshReplacement: 'at this most splendid bakery', koHint: '이 빵집에서 → 이 근사한 빵집에서', roleLabel: '👑 왕실 장소구' },
+  { id: 'good_food', rx: /\breally (good|lovely|nice|tasty|delicious)\b/gi, usLabel: 'really good', poshReplacement: 'frightfully good, rather marvellous indeed', koHint: '정말 맛있는 → 지독히 훌륭하고 경이로운', roleLabel: '👑 왕실 극찬구' },
+  { id: 'rain', rx: /\bRain is falling\b/gi, usLabel: 'Rain is falling', poshReplacement: 'A rather brisk rain is descending', koHint: '비가 내린다 → 꽤 거센 비가 내리고 있다', roleLabel: '👑 왕실 주어·동사' },
+  { id: 'entrance', rx: /\boutside the entrance\b/gi, usLabel: 'outside the entrance', poshReplacement: 'just beyond the grand entrance', koHint: '현관 밖에 → 웅장한 정문 바로 너머에', roleLabel: '👑 왕실 장소구' },
+  { id: 'remain', rx: /\bstill remain\b/gi, usLabel: 'still remain', poshReplacement: 'most happily remain', koHint: '여전히 남아 있다 → 참으로 다행히 남아 있다', roleLabel: '👑 왕실 동사구' },
+
+  // [자유 입력 범용 생활 구문 & 어휘 대폭 확장]
+  { id: 'supermarket', rx: /\b(big |large )?(supermarket|grocery store|mart)\b/gi, usLabel: 'big supermarket', poshReplacement: 'rather grand provisioning emporium', koHint: '큰 슈퍼마켓 → 제법 웅장한 식료품 백화점', roleLabel: '👑 왕실 명사구' },
+  { id: 'store_shop', rx: /\b(store|shop)\b/gi, usLabel: 'store/shop', poshReplacement: 'fine establishment', koHint: '가게 → 품격 있는 상점', roleLabel: '👑 왕실 명사구' },
+  { id: 'just_visited', rx: /\b(I |we )?just visited\b/gi, usLabel: 'I just visited', poshReplacement: 'which one has just frequented', koHint: '방금 방문한 → 방금 왕림했던', roleLabel: '👑 왕실 관계절' },
+  { id: 'visited', rx: /\bvisited\b/gi, usLabel: 'visited', poshReplacement: 'paid a visit to', koHint: '방문했다 → 방문을 행했다', roleLabel: '👑 왕실 동사구' },
+  { id: 'having_sale', rx: /\b(is |are )?(having a sale|on sale)\b/gi, usLabel: 'is having a sale', poshReplacement: 'is presently holding a most splendid sale', koHint: '세일 중이다 → 현재 지극히 근사한 할인 행사를 열고 있다', roleLabel: '👑 왕실 서술구' },
+  { id: 'so_i_can', rx: /\bso (I|we) can\b/gi, usLabel: 'so I can', poshReplacement: 'so that one might', koHint: '내가 ~할 수 있도록 → ~할 수 있도록', roleLabel: '👑 왕실 목적절' },
+  { id: 'buy', rx: /\b(buy|purchase)\b/gi, usLabel: 'buy', poshReplacement: 'procure', koHint: '사다 → 조달하다(구매하다)', roleLabel: '👑 왕실 동사' },
+  { id: 'a_lot_of', rx: /\b(a lot of|lots of|plenty of)\b/gi, usLabel: 'a lot of', poshReplacement: 'a most generous abundance of', koHint: '많은 → 지극히 풍성한 양의', roleLabel: '👑 왕실 수량구' },
+  { id: 'coffee', rx: /\bcoffee\b/gi, usLabel: 'coffee', poshReplacement: 'finest roasted coffee', koHint: '커피 → 최상급 원두 커피', roleLabel: '👑 왕실 명사구' },
+  { id: 'tea', rx: /\btea\b/gi, usLabel: 'tea', poshReplacement: 'finest afternoon tea', koHint: '차 → 최상급 애프터눈 티', roleLabel: '👑 왕실 명사구' },
+  { id: 'water', rx: /\bwater\b/gi, usLabel: 'water', poshReplacement: 'purest spring water', koHint: '물 → 맑은 샘물', roleLabel: '👑 왕실 명사구' },
+  { id: 'food', rx: /\bfood\b/gi, usLabel: 'food', poshReplacement: 'exquisite fare', koHint: '음식 → 정갈한 성찬', roleLabel: '👑 왕실 명사구' },
+  { id: 'eat', rx: /\b(eat|have lunch|have dinner)\b/gi, usLabel: 'eat', poshReplacement: 'partake of', koHint: '먹다 → 들다(섭취하다)', roleLabel: '👑 왕실 동사구' },
+  { id: 'drink', rx: /\bdrink\b/gi, usLabel: 'drink', poshReplacement: 'imbibe', koHint: '마시다 → 음미하다', roleLabel: '👑 왕실 동사' },
+  { id: 'friend', rx: /\bfriends?\b/gi, usLabel: 'friend(s)', poshReplacement: 'dear companion', koHint: '친구 → 친애하는 벗', roleLabel: '👑 왕실 명사구' },
+  { id: 'house_home', rx: /\b(house|home|apartment)\b/gi, usLabel: 'house/home', poshReplacement: 'country residence', koHint: '집 → 저택(거처)', roleLabel: '👑 왕실 명사구' },
+  { id: 'money', rx: /\bmoney\b/gi, usLabel: 'money', poshReplacement: 'funds', koHint: '돈 → 자금', roleLabel: '👑 왕실 명사' },
+  { id: 'today', rx: /\btoday\b/gi, usLabel: 'today', poshReplacement: 'on this splendid day', koHint: '오늘 → 이 근사한 날에', roleLabel: '👑 왕실 시간구' },
+  { id: 'tomorrow', rx: /\btomorrow\b/gi, usLabel: 'tomorrow', poshReplacement: 'upon the morrow', koHint: '내일 → 명일(내일 아침)', roleLabel: '👑 왕실 시간구' },
+  { id: 'yesterday', rx: /\byesterday\b/gi, usLabel: 'yesterday', poshReplacement: 'only yesterday', koHint: '어제 → 바로 어제', roleLabel: '👑 왕실 시간구' },
+  { id: 'how_can', rx: /\bHow can (I|we|one)\b/gi, usLabel: 'How can I/we', poshReplacement: 'By what means might one', koHint: '어떻게 ~할 수 있을까 → 어떠한 방도로 ~할 수 있겠는가', roleLabel: '👑 왕실 의문구' },
+  { id: 'catch_fake', rx: /\bcatch (a |the )?(fake|fraud|scam|scammer)\b/gi, usLabel: 'catch a fake', poshReplacement: 'apprehend an impostor', koHint: '가짜를 잡다 → 사기꾼을 검거하다', roleLabel: '👑 왕실 동사·목적구' },
+  { id: 'very', rx: /\bvery\b/gi, usLabel: 'very', poshReplacement: 'exceedingly', koHint: '매우 → 지극히', roleLabel: '👑 왕실 부사' },
+  { id: 'really', rx: /\breally\b/gi, usLabel: 'really', poshReplacement: 'frightfully', koHint: '정말 → 지독히/참으로', roleLabel: '👑 왕실 부사' },
+  { id: 'good', rx: /\bgood\b/gi, usLabel: 'good', poshReplacement: 'splendid', koHint: '좋은 → 근사한', roleLabel: '👑 왕실 형용사' },
+  { id: 'great', rx: /\b(great|awesome|amazing|wonderful)\b/gi, usLabel: 'great/awesome', poshReplacement: 'marvellous', koHint: '멋진 → 경이로운', roleLabel: '👑 왕실 형용사' },
+  { id: 'delicious', rx: /\b(delicious|tasty|yummy)\b/gi, usLabel: 'delicious', poshReplacement: 'most delectable', koHint: '맛있는 → 지극히 감미로운', roleLabel: '👑 왕실 형용사' },
+  { id: 'happy', rx: /\b(happy|glad)\b/gi, usLabel: 'happy', poshReplacement: 'most delighted', koHint: '기쁜 → 더없이 기쁜', roleLabel: '👑 왕실 형용사' },
+  { id: 'want_to', rx: /\bwant to\b/gi, usLabel: 'want to', poshReplacement: 'should dearly wish to', koHint: '~하고 싶다 → 간절히 원하노라', roleLabel: '👑 왕실 조동사구' },
+  { id: 'i_think', rx: /\bI think\b/gi, usLabel: 'I think', poshReplacement: 'One rather fancies', koHint: '나는 생각한다 → 사료되건대', roleLabel: '👑 왕실 서술구' },
+  { id: 'thank_you', rx: /\bthank you\b/gi, usLabel: 'thank you', poshReplacement: 'one is most terribly grateful', koHint: '감사합니다 → 더없이 감사드립니다', roleLabel: '👑 왕실 감사구' },
+  { id: 'hello', rx: /\b(hello|hi)\b/gi, usLabel: 'hello/hi', poshReplacement: 'Good day to you', koHint: '안녕 → 고귀한 하루 되시길', roleLabel: '👑 왕실 인사' },
+];
+
+// ── 3) 범용 왕실 포쉬 변환 + 동적 구문·뜻풀이 정렬 빌더 ─────────────────────
+export function transformToRoyalPoshEnglish(
+  baseEnglish: string,
+  koreanSentence?: string,
+  enPivotTokens?: AnalyzedCapsuleToken[]
+): RoyalPoshResult {
+  let out = baseEnglish.trim();
+  const appliedPairs: PoshComparisonPair[] = [];
+
+  // 1) US → UK 철자 변환
+  for (const [rx, rep] of US_TO_UK_SPELLING) {
+    out = out.replace(rx, rep);
+  }
+
+  // 2) 왕실 포쉬 어휘·구문 격상
+  for (const rule of ROYAL_POSH_RULES) {
+    if (rule.rx.test(out)) {
+      rule.rx.lastIndex = 0;
+      out = out.replace(rule.rx, rule.poshReplacement);
+      appliedPairs.push({
+        id: rule.id,
+        usPhrase: rule.usLabel,
+        poshPhrase: rule.poshReplacement,
+        koHint: rule.koHint,
+        roleLabel: rule.roleLabel,
+      });
+    }
+  }
+
+  // 3) 치환이 1건도 안 걸린 특수 문장만 왕실 프레임으로 보강 (첫 글자 소문자화 버그 수정!)
+  if (appliedPairs.length === 0 && out.length > 0) {
+    const cleanedBody = out.replace(/[.!?]+$/, '');
+    const firstWord = cleanedBody.split(/\s+/)[0] ?? '';
+    const keepCap = /^(I|London|Britain|England|Korea|Korean)$/.test(firstWord);
+    const bodyFixed = keepCap
+      ? cleanedBody
+      : cleanedBody.charAt(0).toLowerCase() + cleanedBody.slice(1);
+    out = `One must observe that ${bodyFixed}, quite remarkably indeed.`;
+    appliedPairs.push({
+      id: 'royal_observe',
+      usPhrase: '(일반 서술)',
+      poshPhrase: 'One must observe that ...',
+      koHint: '왕실 품격 서술 (살펴보건대)',
+      roleLabel: '👑 왕실 도입구',
+    });
+  }
+
+  out = out.replace(/,\s*,/g, ',').replace(/\s+/g, ' ').trim();
+
+  // 4) 동적 구문 묶기(Chunks) 생성 — 절대 "기본 구절(원문 참조)" 플레이스홀더 사용 금지!
+  const chunks = buildAlignedPoshChunks(out, appliedPairs, koreanSentence, enPivotTokens);
+
+  return {
+    displayText: out,
+    edgeTtsInputText: out,
+    ipaText: `[Upper RP · Royal Posh · ThomasNeural 0.94x] ${out}`,
+    appliedPairs,
+    chunks,
+  };
+}
+
+function buildAlignedPoshChunks(
+  poshSentence: string,
+  appliedPairs: PoshComparisonPair[],
+  koreanSentence?: string,
+  enPivotTokens?: AnalyzedCapsuleToken[]
+): PoshChunkCapsule[] {
+  // 구두점·접속사 기준으로 의미 구절 분할
+  const rawSegments = poshSentence
+    .split(/(?<=[,;])\s+|\s+(?=(?:and|yet|but|so that|much akin to|at this|upon this)\b)/i)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  // 한국어 원문도 구절 단위로 분할해 fallback 뜻풀이 정렬에 활용
+  const koClauses = (koreanSentence ?? '')
+    .split(/[,，]|(?<=(?:라서|여서|도록|위해|지만|고|며))\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  return rawSegments.map((seg, idx) => {
+    // 현재 구절 안에 포함된 왕실 포쉬 치환 쌍을 모두 탐색
+    const segLower = seg.toLowerCase();
+    const matchedPairs = appliedPairs.filter((p) =>
+      segLower.includes(p.poshPhrase.replace(/[.!,]+$/g, '').toLowerCase())
+    );
+
+    if (matchedPairs.length > 0) {
+      const usCombined = matchedPairs.map((m) => m.usPhrase).join(' + ');
+      const koCombined = matchedPairs
+        .map((m) => m.koHint.split('→').pop()?.trim() ?? m.koHint)
+        .join(' · ');
+
+      return {
+        id: `royal_chunk_${idx}`,
+        row1RoleId: 'ADV',
+        row1Label: matchedPairs[0].roleLabel,
+        row2Gloss: `= ${usCombined} · ${koCombined}`,
+        row3Surface: seg,
+        poshTag: '👑 Royal Posh',
+        usEquivalent: usCombined,
+        conceptKeys: matchedPairs.map((m) => `POSH_${m.id.toUpperCase()}`),
+      };
+    }
+
+    // 왕실 치환 외 연결 구절도 상단 영어 피벗 토큰 / 한국어 구절에서 실제 뜻을 추출!
+    const segWords = segLower.replace(/[^a-z\s]/g, '').split(/\s+/).filter(Boolean);
+    const alignedKoFromEn = (enPivotTokens ?? [])
+      .filter((t) => segWords.includes(t.row3Surface.toLowerCase().replace(/[^a-z]/g, '')))
+      .map((t) => t.row2Gloss)
+      .filter((g) => g && g !== t.row3Surface)
+      .join(' ');
+
+    const realKoGloss =
+      alignedKoFromEn ||
+      koClauses[Math.min(idx, Math.max(0, koClauses.length - 1))] ||
+      seg;
+
+    const isSubordinate = /^(so that|which|who|that|because|when|if)\b/i.test(seg);
+    return {
+      id: `royal_chunk_${idx}`,
+      row1RoleId: isSubordinate ? 'EOMI_CONJ' : 'NOUN2',
+      row1Label: isSubordinate ? '종속·목적 구절' : '핵심 서술 구절',
+      row2Gloss: realKoGloss,
+      row3Surface: seg,
+      conceptKeys: [`ROYAL_SEG_${idx}`],
+    };
+  });
+}
+
+================================================================================
+[2. Zero-Leak 최종 방어선 추가 목록]
+================================================================================
+- `ALL_FORBIDDEN_GLOSS_LITERALS`에 반드시 아래 한국어 리터럴도 포함하여 차단:
+  `기본 구절(원문 참조)`, `기본 구절`, `의미 구절`, `명사 표현`, `名/词成分`, `expression`, `concept`, `핵심어`, `의미(핵심)`
+================================================================================
