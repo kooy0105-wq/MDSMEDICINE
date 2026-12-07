@@ -303,7 +303,7 @@ export function LiveVoiceTab({
           </div>
         </div>
 
-        {/* Target Block Selector (SSOT MDS_BLOCKS — displays B15 영국식 영어 (포쉬 RP) ★) */}
+        {/* Target Block Selector (SSOT MDS_BLOCKS — displays B15 영국식 영어 (영국 시민)) */}
         <div className="mds-chip-scroll" aria-label="즉시 발화 대상 블록 선택">
           {MDS_BLOCKS.map((spec) => {
             const active = spec.id === selectedBlockId;

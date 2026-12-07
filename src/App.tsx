@@ -587,92 +587,6 @@ export default function App() {
     ],
   );
 
-  /**
-   * Sequential US <-> UK Posh (Upper RP) comparison player for B15 cheatsheet chips:
-   * Plays [US B13 voice -> 450ms pause -> UK Posh B15 ThomasNeural 0.95x] under generation lock.
-   */
-  const handlePlayPoshComparisonPair = useCallback(
-    (usPhrase: string, poshPhrase: string) => {
-      stopPlayback();
-      const seqId = playbackSeqRef.current;
-      const usSpec = getBlockSpec('B13');
-      const ukSpec = getBlockSpec('B15');
-      const usVoice =
-        (genders.B13 ?? 'primary') === 'primary' ? usSpec.primaryVoice : usSpec.secondaryVoice;
-      const ukSlot = genders.B15 ?? 'primary';
-      const ukVoice = ukSlot === 'primary' ? ukSpec.primaryVoice : ukSpec.secondaryVoice;
-      const ukBaseRate = ukSlot === 'secondary' ? 0.95 : ukSpec.defaultRate;
-      const usRate = Math.min(
-        1.0,
-        Math.max(0.75, Number((usSpec.defaultRate * (1 + rateOffsetPercent / 100)).toFixed(2))),
-      );
-      const ukRate = Math.min(
-        1.0,
-        Math.max(0.75, Number((ukBaseRate * (1 + rateOffsetPercent / 100)).toFixed(2))),
-      );
-
-      setPlayingBlockId('B15');
-      setActivePlayingLabel(`🇺🇸 ${usPhrase} → 👑 ${poshPhrase}`);
-
-      const speakStep = async (
-        stepLabel: string,
-        text: string,
-        voice: string,
-        fallbackLang: string,
-        rate: number,
-      ) => {
-        if (playbackSeqRef.current !== seqId) return;
-        if (edgeEnabled) {
-          try {
-            setStatusNotice(`${stepLabel} 합성 중...`);
-            const entry = await getOrFetchEdgeEntry(text, voice, true);
-            if (playbackSeqRef.current !== seqId) return;
-            setStatusNotice(`${stepLabel} 재생 중 (${rate.toFixed(2)}x)`);
-            await playAudioUrl(entry.objectUrl, rate, seqId, false);
-            return;
-          } catch (err) {
-            if (
-              playbackSeqRef.current !== seqId ||
-              (err instanceof Error && err.name === 'AbortError')
-            ) {
-              return;
-            }
-          }
-        }
-        if (playbackSeqRef.current !== seqId) return;
-        await speakBrowserFallback(text, fallbackLang, rate);
-      };
-
-      void (async () => {
-        await speakStep(`🇺🇸 미국식: ${usPhrase}`, usPhrase, usVoice, usSpec.fallbackLang, usRate);
-        if (playbackSeqRef.current !== seqId) return;
-        await new Promise((r) => window.setTimeout(r, 450));
-        if (playbackSeqRef.current !== seqId) return;
-        await speakStep(
-          `🎩 영국 포쉬: ${poshPhrase}`,
-          poshPhrase,
-          ukVoice,
-          ukSpec.fallbackLang,
-          ukRate,
-        );
-      })().finally(() => {
-        if (playbackSeqRef.current === seqId) {
-          setPlayingBlockId(null);
-          setActivePlayingLabel(null);
-        }
-      });
-    },
-    [
-      edgeEnabled,
-      genders.B13,
-      genders.B15,
-      getOrFetchEdgeEntry,
-      playAudioUrl,
-      rateOffsetPercent,
-      stopPlayback,
-    ],
-  );
-
   const handleTranslateSubmit = useCallback(async () => {
     const trimmed = inputText.trim();
     if (!trimmed) return;
@@ -703,7 +617,7 @@ export default function App() {
           `25블록 중 ${result.succeededCount}블록 번역 완료 (일부 블록 영어 피벗 유지)`,
         );
       } else {
-        setStatusNotice('25블록 실시간 번역 · 방언 · 단모음 · B15 왕실 포쉬 변환 완료');
+        setStatusNotice('25블록 실시간 번역 · 방언 · 단모음 · B15 영국 시민 변환 완료');
       }
     } catch {
       setStatusNotice(SCRIPT_MISMATCH_ERROR_MESSAGE);
@@ -1272,7 +1186,6 @@ export default function App() {
               onStart3StepCycle={handleStart3StepCycle}
               onStopPolyglotTraining={stopPlayback}
               onPlayPacket={handlePlayPacket}
-              onPlayPoshComparisonPair={handlePlayPoshComparisonPair}
               onPlayAuxiliaryText={handlePlayAuxiliaryText}
               onAddFavoriteWord={handleAddFavoriteWord}
             />

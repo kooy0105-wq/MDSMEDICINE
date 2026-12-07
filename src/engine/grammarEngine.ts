@@ -14,11 +14,19 @@ import {
   classifyKoreanTokenHeuristic,
   classifyTargetBlockTokenDynamic,
 } from '../engines/dynamicSentenceGrammarAnalyzer';
-import { lookupInstantWordGloss } from '../engines/batchTokenGlossEngine';
+import {
+  getSourceLangCodeForBlock,
+  lookupInstantWordGloss,
+} from '../engines/batchTokenGlossEngine';
 import {
   applyDualLayerCapsuleGuard,
   type GuardPosRoleId,
 } from '../engines/dualLayerProtectionGuard';
+import {
+  lookupEnKoDictionaryCore,
+  lookupReversoContextGloss,
+} from '../engines/multiSourceGlossEngine';
+import { findCrossTab10xMatchedIds } from '../engines/crossTab10xSimilarityMatcher';
 
 export interface PosSpec {
   code: string;
@@ -144,11 +152,11 @@ export const EN_TO_KO_LEXICON: Record<string, TierLexEntry> = {
   taste:     { pos: POS_CATEGORIES.VERB, roleLabel: '동사',   gloss: '맛이 나다',   conceptKey: 'CONCEPT_TASTE' },
   really:    { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',   gloss: '정말',        conceptKey: 'CONCEPT_VERY' },
   super:     { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',   gloss: '엄청',        conceptKey: 'CONCEPT_VERY' },
-  frightfully: { pos: POS_CATEGORIES.ADV, roleLabel: '부사',  gloss: '대단히',      conceptKey: 'CONCEPT_VERY' },
-  rather:    { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',   gloss: '꽤/참으로',   conceptKey: 'CONCEPT_VERY' },
+  proper:    { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',   gloss: '제대로',      conceptKey: 'CONCEPT_VERY' },
+  rather:    { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',   gloss: '꽤/상당히',   conceptKey: 'CONCEPT_VERY' },
   good:      { pos: POS_CATEGORIES.ADJ,  roleLabel: '형용사', gloss: '맛있는',      conceptKey: 'CONCEPT_GOOD' },
-  lovely:    { pos: POS_CATEGORIES.ADJ,  roleLabel: '형용사', gloss: '훌륭한',      conceptKey: 'CONCEPT_GOOD' },
-  marvellous: { pos: POS_CATEGORIES.ADJ, roleLabel: '형용사', gloss: '경이로운',    conceptKey: 'CONCEPT_GOOD' },
+  lovely:    { pos: POS_CATEGORIES.ADJ,  roleLabel: '형용사', gloss: '아주 좋은',   conceptKey: 'CONCEPT_GOOD' },
+  brilliant: { pos: POS_CATEGORIES.ADJ,  roleLabel: '형용사', gloss: '훌륭한',      conceptKey: 'CONCEPT_GOOD' },
   indeed:    { pos: POS_CATEGORIES.ADV,  roleLabel: '부사',   gloss: '실로',        conceptKey: 'CONCEPT_VERY' },
   real:      { pos: POS_CATEGORIES.ADJ,  roleLabel: '형용사', gloss: '진짜',        conceptKey: 'CONCEPT_VERY' },
   beauty:    { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '최고/진품',   conceptKey: 'CONCEPT_GOOD' },
@@ -183,7 +191,7 @@ export const EN_TO_KO_LEXICON: Record<string, TierLexEntry> = {
   apartment: { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '아파트',      conceptKey: 'CONCEPT_APARTMENT' },
   flat:      { pos: POS_CATEGORIES.OBJ,  roleLabel: '명사',   gloss: '플랫(UK)',    conceptKey: 'CONCEPT_APARTMENT' },
 
-  // B15 Royal Posh (Upper RP) vocabulary — ensures 0% Row 2 leaks in '단어 분해' mode
+  // Additional literary & everyday UK English vocabulary — ensures 0% Row 2 leaks
   a:           { pos: POS_CATEGORIES.DET,  roleLabel: '부정관사', gloss: '하나의',        conceptKey: 'CONCEPT_DET' },
   upon:        { pos: POS_CATEGORIES.PREP, roleLabel: '전치사',   gloss: '~위에/즈음에',  conceptKey: 'CONCEPT_IN' },
   most:        { pos: POS_CATEGORIES.ADV,  roleLabel: '최상부사', gloss: '지극히',        conceptKey: 'CONCEPT_VERY' },
@@ -907,6 +915,16 @@ function tokenizeTier(
       : undefined;
     const instantHit = instantGlossForTier ? rawInstantHit : null;
 
+    // Priority 1.6: 영한사전 코어(EN_KO_DICTIONARY_CORE) & Reverso Context 사투리·문맥 사전 (0ms)
+    const enKoCoreGloss =
+      tierId === 'TOP_EN' || (tierId === 'BOT_TARGET' && isEnglishTargetBlock)
+        ? lookupEnKoDictionaryCore(rawWord)
+        : null;
+    const reversoBlockGloss =
+      tierId === 'BOT_TARGET' && !isEnglishTargetBlock
+        ? lookupReversoContextGloss(rawWord, getSourceLangCodeForBlock(blockId))
+        : null;
+
     // Priority 2: Cross-block semantic lexicon & full-word case inflection hints
     const crossLex = tierHit || instantHit ? null : matchCrossBlockConcept(cleanLower);
     const inflected =
@@ -945,17 +963,35 @@ function tokenizeTier(
     if (v102Hit) {
       rawRow2 = v102Hit.gloss;
     } else if (tierId === 'TOP_EN') {
-      rawRow2 = tierHit?.gloss ?? instantGlossForTier ?? crossLex?.koGloss ?? dynamicAnalyzed.row2Gloss;
+      rawRow2 =
+        tierHit?.gloss ??
+        enKoCoreGloss ??
+        instantGlossForTier ??
+        crossLex?.koGloss ??
+        dynamicAnalyzed.row2Gloss;
     } else if (tierId === 'MID_KO') {
       rawRow2 = tierHit?.gloss ?? instantGlossForTier ?? crossLex?.zhGloss ?? dynamicAnalyzed.row2Gloss;
     } else if (blockId === 'B25') {
-      rawRow2 = tierHit?.gloss ?? instantGlossForTier ?? crossLex?.enPivot ?? dynamicAnalyzed.row2Gloss;
+      rawRow2 =
+        tierHit?.gloss ??
+        reversoBlockGloss ??
+        instantGlossForTier ??
+        crossLex?.enPivot ??
+        dynamicAnalyzed.row2Gloss;
     } else if (isEnglishTargetBlock) {
-      rawRow2 = tierHit?.gloss ?? instantGlossForTier ?? crossLex?.koGloss ?? dynamicAnalyzed.row2Gloss;
+      rawRow2 =
+        tierHit?.gloss ??
+        enKoCoreGloss ??
+        instantGlossForTier ??
+        crossLex?.koGloss ??
+        dynamicAnalyzed.row2Gloss;
     } else {
       rawRow2 = inflected
         ? inflected[1]
-        : (instantGlossForTier ?? crossLex?.enPivot ?? dynamicAnalyzed.row2Gloss);
+        : (reversoBlockGloss ??
+          instantGlossForTier ??
+          crossLex?.enPivot ??
+          dynamicAnalyzed.row2Gloss);
     }
 
     let safeRow3 = rawWord;
@@ -1017,73 +1053,14 @@ function tokenizeTier(
 
 /**
  * 10x Cross-Tab Highlight Matcher:
- * Strictly forbids arbitrary positional index matching (CONCEPT_IDX_*).
- * Matches ONLY via explicit semantic conceptKey, or (for unknown free-input words)
- * via normalized non-stopword content word intersection.
+ * Delegates to crossTab10xSimilarityMatcher (stopword stripping, stemming, synonym clusters,
+ * Levenshtein >= 0.72, and 3-tier English-to-Korean bridging).
  */
-function collectExplicitConceptKeys(token: GrammarTokenCapsule): string[] {
-  const keys: string[] = [];
-  if (token.conceptKey && !token.conceptKey.startsWith('CONCEPT_IDX_')) {
-    keys.push(token.conceptKey);
-  }
-  if (token.extraConceptKeys && token.extraConceptKeys.length > 0) {
-    for (const k of token.extraConceptKeys) {
-      if (k && !k.startsWith('CONCEPT_IDX_') && !keys.includes(k)) {
-        keys.push(k);
-      }
-    }
-  }
-  return keys;
-}
-
 export function findCrossTabMatches(
   selected: GrammarTokenCapsule | null,
   allTabTokens: GrammarTokenCapsule[],
 ): Set<string> {
-  if (!selected) return new Set<string>();
-  const matchedIds = new Set<string>([selected.id]);
-
-  // Stage 1: Explicit semantic concept key match (supports multi-concept Posh chunks in both directions)
-  const selectedKeys = collectExplicitConceptKeys(selected);
-  if (selectedKeys.length > 0) {
-    const selectedKeySet = new Set(selectedKeys);
-    for (const t of allTabTokens) {
-      const targetKeys = collectExplicitConceptKeys(t);
-      if (targetKeys.some((k) => selectedKeySet.has(k))) {
-        matchedIds.add(t.id);
-      }
-    }
-    return matchedIds;
-  }
-
-  // Stage 2: Free-input fallback — content word overlap excluding stopwords
-  const STOPWORDS = new Set([
-    'the', 'a', 'an', 'of', 'to', 'in', 'on', 'at', 'is', 'are', 'be',
-    'noun', 'verb', 'adjective', 'adverb', 'preposition', 'article', 'conjunction',
-  ]);
-  const normalize = (s: string) =>
-    s
-      .toLowerCase()
-      .replace(/[\u2066-\u2069]/g, '')
-      .replace(/\([^)]*\)/g, '')
-      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-      .trim();
-
-  const srcWords = normalize(selected.row2Gloss)
-    .split(/\s+/)
-    .filter((w) => w.length >= 2 && !STOPWORDS.has(w));
-
-  if (srcWords.length === 0) return matchedIds;
-
-  for (const t of allTabTokens) {
-    const targetWords = new Set(
-      `${normalize(t.row2Gloss)} ${normalize(t.row3Surface)}`.split(/\s+/),
-    );
-    if (srcWords.some((w) => targetWords.has(w))) {
-      matchedIds.add(t.id);
-    }
-  }
-  return matchedIds;
+  return findCrossTab10xMatchedIds(selected, allTabTokens);
 }
 
 export function buildThreeTierGrammarViz(
@@ -1099,13 +1076,13 @@ export function buildThreeTierGrammarViz(
   let topBlockId = 'B13';
 
   if (selectedBlockId === 'B13' || selectedBlockId === 'B14') {
-    topTitle = '영국식 대조 피벗 (UK RP Contrast Pivot)';
-    topSubtitle = `${selectedBlockId} 북미 영어와 철자·어휘·발음(RP) 자동 대조`;
+    topTitle = '영국식 대조 피벗 (Everyday UK Contrast Pivot)';
+    topSubtitle = `${selectedBlockId} 북미 영어와 B15 영국식 영어 (영국 시민) · RyanNeural 0.98x 자동 대조`;
     topText = bundle.englishUkText;
     topBlockId = 'B15';
   } else if (selectedBlockId === 'B15') {
     topTitle = '미국식 대조 피벗 (US NYC Contrast Pivot)';
-    topSubtitle = 'B15 영국 영어와 철자·어휘·발음(NYC) 자동 대조';
+    topSubtitle = 'B15 영국식 영어 (영국 시민) · RyanNeural 0.98x와 철자·어휘·발음(NYC) 자동 대조';
     topText = bundle.englishUsText;
     topBlockId = 'B13';
   }
@@ -1216,15 +1193,15 @@ export const COMPARE_FAMILY_GROUPS: CompareFamilyGroup[] = [
   },
   {
     id: 'cmp_english_3',
-    familyTitle: '6. 영미권 3종 — 미국 뉴욕(B13) ★ · 캐나다(B14) · 영국 포쉬 RP(B15) ★',
+    familyTitle: '6. 영미권 3종 — 미국 뉴욕(B13) ★ · 캐나다(B14) · 영국 시민(B15)',
     shortTitle: '영미권 3종 (B13·B14·B15)',
-    blocksLabel: 'B13 NYC · B14 EN-CA · B15 UK Posh',
+    blocksLabel: 'B13 NYC · B14 EN-CA · B15 Everyday UK',
     pastelHex: '#B8E0F6',
     blockIds: ['B13', 'B14', 'B15'],
     structuralHighlights: [
       'B13 뉴욕 사투리: UI 표준 영어 유지 + P2G Non-rhotic & aw-raising(wawm/cawfee/baykuhree, GuyNeural)',
       'B14 캐나다 영어(LiamNeural 0.99x): Canadian Raising(/ʌɪ/, /ʌʊ/) + doughnuts · super good, eh — real beauty',
-      'B15 영국 왕실 포쉬(Royal Upper RP, en-GB-ThomasNeural 0.94x / SoniaNeural 0.95x): 모든 프리셋과 자유 입력 문장을 왕실 어휘·품격 구문으로 자동 격상',
+      'B15 영국식 영어 (영국 시민 · Everyday UK, en-GB-RyanNeural 0.98x / SoniaNeural 0.98x): 과장된 귀족체 없는 자연스러운 현대 영국 일상 어휘·철자(doughnuts·kerb·flat·lift·chemist·lovely·brilliant)',
     ],
   },
   {

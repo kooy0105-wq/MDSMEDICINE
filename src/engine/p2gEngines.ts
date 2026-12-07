@@ -29,10 +29,10 @@ import {
   buildWielkopolskaPacket,
 } from '../engines/v102DialectAccentEngines';
 import {
-  buildBritishPoshPacket,
+  buildBritishCitizenPacket,
   buildCanadianLocalizedPacket,
 } from '../engines/v102EnglishDialectEngines';
-import { transformToRoyalPoshEnglish } from '../engines/royalPoshTransformer';
+import { transformToBritishCitizenEnglish } from '../engines/britishCitizenEngine';
 import { buildUzbekCyrillicPacket } from '../engines/uzbekCyrillicP2gEngine';
 import {
   adaptArabicToAlgerianDarja,
@@ -476,7 +476,7 @@ export function convertTextForBlockP2g(
     return { primary: buildCanadianLocalizedPacket(text, Boolean(opts.isSnippet)).edgeTtsInputText };
   }
   if (resolvedId === 'B15') {
-    return { primary: buildBritishPoshPacket(text, Boolean(opts.isSnippet)).edgeTtsInputText };
+    return { primary: buildBritishCitizenPacket(text, Boolean(opts.isSnippet)).edgeTtsInputText };
   }
   if (resolvedId === 'B16') {
     return { primary: buildSanskritPacket(text).edgeTtsInputText };
@@ -576,10 +576,10 @@ export function buildAllPackets(
     } else if (spec.id === 'B15') {
       const baseEn = (bundle.englishUsText || raw).trim();
       if (baseEn && !/[가-힣]/.test(baseEn)) {
-        const royalPosh = transformToRoyalPoshEnglish(baseEn);
-        displayText = royalPosh.displayText;
-        edgeTtsInputText = royalPosh.edgeTtsInputText;
-        if (!ipaText) ipaText = royalPosh.ipaText;
+        const ukCitizen = transformToBritishCitizenEnglish(baseEn);
+        displayText = ukCitizen.displayText;
+        edgeTtsInputText = ukCitizen.edgeTtsInputText;
+        if (!ipaText) ipaText = ukCitizen.ipaText;
       }
     } else if (spec.id === 'B16') {
       const sanitizedSa = sanitizeClassicalFreeTranslation('B16', raw);
@@ -631,8 +631,8 @@ export function buildAllPackets(
     const voice = assertMonolingualEdgeVoice(
       slot === 'primary' ? spec.primaryVoice : spec.secondaryVoice,
     );
-    // B15 Royal Posh: en-GB-ThomasNeural (0.94x primary) / en-GB-SoniaNeural (0.95x secondary)
-    const slotBaseRate = spec.id === 'B15' && slot === 'secondary' ? 0.95 : spec.defaultRate;
+    // B15 영국 시민(Everyday UK): en-GB-RyanNeural (0.98x primary) / en-GB-SoniaNeural (0.98x secondary)
+    const slotBaseRate = spec.defaultRate;
     // Strict <= 1.00x upper clamp to eliminate Android WebView >1.0x mute bug across all 25 blocks
     const playbackRate = Math.min(
       1.0,

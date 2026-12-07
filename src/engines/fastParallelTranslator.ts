@@ -1,7 +1,7 @@
 // MDSMEDICINE · 쥐룡기어 V1.02 — CORS 안전 25블록 실시간 다중 병렬 자유번역 엔진
 // 1순위: Google Translate GTX (mode: 'cors', credentials: 'omit')
 // 2순위: MyMemory API 폴백 + 2단계 영어 피벗(en -> targetLang) 자동 재시도
-// 한국어 원문([가-힣]) 누출 시 방언 접두사 부착 원천 차단 + B10/B11/B12 단모음 + B15 왕실 포쉬 + B24 우즈벡 키릴화
+// 한국어 원문([가-힣]) 누출 시 방언 접두사 부착 원천 차단 + B10/B11/B12 단모음 + B15 영국 시민(Everyday UK) + B24 우즈벡 키릴화
 
 import { CATCHPHRASE_BANK, type MultilingualSentenceBundle } from '../engine/mdsSpecs';
 import {
@@ -9,7 +9,7 @@ import {
   adaptArabicToMoroccanDarija,
   enrichArabicTashkeel,
 } from './arabicTashkeelEnricher';
-import { transformToRoyalPoshEnglish } from './royalPoshTransformer';
+import { transformToBritishCitizenEnglish } from './britishCitizenEngine';
 import { uzbekLatinToCyrillicDisplay } from './uzbekCyrillicP2gEngine';
 import {
   buildArgentineEnhancedPacket,
@@ -327,15 +327,15 @@ export async function translateAll25Blocks(
     ? adaptArabicToAlgerianDarja(arRaw)
     : safeOrFail('B12', null);
 
-  // B13·B14·B15 영미 3종: B15는 모든 자유입력에서 Royal Posh 필수 통과!
+  // B13·B14·B15 영미 3종: B15는 영국 시민(Everyday UK) 일상 철자·어휘 변환
   const b13 = safeOrFail('B13', enPivot);
   const b14 = enPivot && !hasKoreanHangul(enPivot)
     ? buildCanadianLocalizedPacket(enPivot, false).displayText
     : safeOrFail('B14', null);
-  const royalPosh = enPivot && !hasKoreanHangul(enPivot)
-    ? transformToRoyalPoshEnglish(enPivot)
+  const ukCitizen = enPivot && !hasKoreanHangul(enPivot)
+    ? transformToBritishCitizenEnglish(enPivot)
     : null;
-  const b15 = royalPosh ? royalPosh.displayText : safeOrFail('B15', null);
+  const b15 = ukCitizen ? ukCitizen.displayText : safeOrFail('B15', null);
 
   const b16Safe = safeOrFail('B16', saRaw);
   const b16 = saRaw && !hasKoreanHangul(saRaw)
@@ -405,7 +405,7 @@ export async function translateAll25Blocks(
       B24: b24,
       B25: b25,
     },
-    ipaOverrides: royalPosh ? { B15: royalPosh.ipaText } : {},
+    ipaOverrides: ukCitizen ? { B15: ukCitizen.ipaText } : {},
   };
 
   return {

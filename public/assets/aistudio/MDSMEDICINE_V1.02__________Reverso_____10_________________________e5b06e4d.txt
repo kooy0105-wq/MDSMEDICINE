@@ -1,0 +1,389 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.02 — 문법시각화 2행 강화 · 10배 유사연결 · 영국시민 영어 개편본
+(버전 V1.02 유지 · 영한사전+Translate+Reverso 문맥 · EN Row3↔Block Row2 10배 매칭 · B15 영국시민 격하)
+================================================================================
+
+[0. V1.02 핵심 개편 요약 (버전 V1.02 불변 유지)]
+1) [문법시각화 Row 2 다중 소스 강화]
+   - **영어 피벗 카드 Row 2 (영어 → 한국어 뜻풀이):**
+     * 1순위: 내장 **영한사전(`EN_KO_DICTIONARY_CORE`)** 0ms 즉시 매칭 (품사별 정확한 한국어 뜻)
+     * 2순위: **Google Translate GTX 배치(`\n` 1회 호출)** + MyMemory 폴백
+     * Self-Echo(영어 원문 그대로 복사) 0% 차단.
+   - **대상 블록 카드 Row 2 (25블록 언어·사투리 → 영어 뜻풀이):**
+     * 1순위: **방언→표준어 전처리 + Reverso Context 스타일 문맥·관용구 사전(`REVERSO_CONTEXT_GLOSS_DB`)**으로
+       사투리(구랄·SPb·페래포흐욜라·비엘코폴스카·북독일 저지·모로코·알제리·콜롬비아·아르헨티나)의
+       현지 뉘앙스까지 살린 자연스러운 영어 뜻풀이 생성!
+     * 2순위: **Google Translate GTX 배치(`\n` 1회 호출, `tl=en`)** + Reverso 문맥 보정.
+     * 3순위: Zero-Leak & Self-Echo 가드 (비영어 원문이 Row 2에 그대로 복사되는 버그 0% 차단).
+
+2) [영어탭 Row 3 ↔ 블록탭 Row 2 — 10배 유사도 교차 연결 강화 (`CrossTab10xSimilarityMatcher`)]
+   - 기존에는 두 단어가 철자까지 100% 똑같거나 수동 개념 키가 있어야만 연결되어, 자유입력 문장에서
+     `eating` ↔ `to eat`, `delicious` ↔ `tasty`, `food` ↔ `dish`, `bakery` ↔ `at bakery`, `donuts` ↔ `doughnuts`처럼
+     비슷한 영어 뜻이 나와도 교차 하이라이트가 끊기는 버그가 있었음.
+   - **6단계 초강력 유사 연결 파이프라인 적용:**
+     ① 문장부호·괄호 제거 및 소문자 정규화
+     ② 기능어·전치사·관사 자동 박리 (`at bakery` → `bakery`, `to eat` → `eat`, `the bread` → `bread`)
+     ③ 경량 어간 추출기(Stemmer: `-ing`, `-ed`, `-es`, `-s`, `-ly`, 불규칙 `ate→eat`)
+     ④ 양방향 동의어·유사어 클러스터 (`delicious/tasty/lovely/good/brilliant`, `food/dish/meal`, `catch/grab/apprehend`, `fake/fraud/scammer`, `really/very/super/quite/proper`, `donuts/doughnuts/fritters/pastries`)
+     ⑤ 문자열 유사도(Levenshtein ≥ 0.72, 길이 4자 이상) 자동 연결
+     ⑥ 영어탭 Row 3 ↔ 블록탭 Row 2가 연결되는 즉시, 연결된 영어 토큰을 브리지로 삼아 **중단 한국어 카드까지 3단 동시 점등**!
+
+3) [B15 영국식 영어: 왕실 포쉬(Royal Posh) → 영국 시민(Everyday British Citizen)으로 격하]
+   - 과장된 왕실 귀족 문구(`One must observe that...`, `quite remarkably indeed`, `quite unmistakably so`,
+     `provisioning emporium`, `frightfully good, rather marvellous indeed`, `Pray tell`, `👑 Royal Posh`) 전면 삭제!
+   - **실제 런던·영국 일반 시민이 일상에서 쓰는 자연스러운 영국식 영어(Modern Standard British / Everyday UK)**로 개편:
+     * 화자 변경: **`en-GB-RyanNeural`** (1순위, `0.98x`, 친근하고 자연스러운 영국 시민 남성) / **`en-GB-SoniaNeural`** (2순위, `0.98x`, 영국 시민 여성)
+     * 타이틀 변경: `B15 영국식 영어 (영국 시민)` / `British English (Everyday UK)`
+     * 자연스러운 영국 시민 어휘·철자 적용:
+       `donuts → doughnuts`, `curb → kerb`, `apartment → flat`, `elevator → lift`, `truck → lorry`,
+       `fries → chips`, `cookies → biscuits`, `trash → rubbish`, `line → queue`, `color → colour`,
+       `flavor → flavour`, `favorite → favourite`, `really good → really lovely`, `awesome/great → brilliant`, `very → quite`
+     * 문법 시각화 탭에서도 B15가 억지 왕실 프레임 없이 **표준 영어·한국어와 1:1로 깔끔하게 대응**!
+
+================================================================================
+[1. Translate + 영한사전 + Reverso 문맥 뜻풀이 엔진]
+파일: src/engines/multiSourceGlossEngine.ts
+================================================================================
+import { BlockId } from '../config/mdsLanguageBlocks';
+
+// ── 1-A. 영한사전 핵심 코어 (English Tab Row 2 전용 0ms 매칭) ─────────────────
+export const EN_KO_DICTIONARY_CORE: Record<string, string> = {
+  // 기본·일상·음식·동사
+  'right': '바로', 'now': '지금', 'warm': '따뜻한', 'bread': '빵', 'fresh': '신선한',
+  'donuts': '도넛', 'doughnuts': '도넛', 'bakery': '빵집', 'taste': '맛이 나다',
+  'really': '정말', 'good': '좋은/맛있는', 'lovely': '아주 좋은', 'brilliant': '훌륭한',
+  'quite': '꽤/상당히', 'proper': '제대로 된', 'delicious': '맛있는', 'tasty': '맛있는',
+  'food': '음식', 'dish': '요리/음식', 'meal': '식사', 'most': '가장', 'very': '매우',
+  'super': '엄청', 'quiet': '고요한', 'morning': '아침', 'truth': '진실', 'always': '언제나',
+  'awakens': '깨우다', 'mind': '마음', 'like': '~처럼/좋아하다', 'clear': '맑은', 'light': '빛',
+  'rain': '비', 'falling': '내리고 있다', 'curb': '연석', 'kerb': '연석', 'outside': '바깥/앞',
+  'entrance': '현관', 'yet': '하지만', 'borscht': '보르시치', 'still': '아직/여전히', 'remain': '남아 있다',
+  'eat': '먹다', 'eating': '먹는 것', 'enjoy': '즐기다', 'drink': '마시다', 'buy': '사다',
+  'coffee': '커피', 'tea': '차', 'water': '물', 'miso': '미소된장', 'cheonggukjang': '청국장',
+  'japanese': '일본인', 'korean': '한국인', 'koreans': '한국인들은', 'people': '사람들',
+  'often': '자주', 'catch': '잡다', 'fake': '가짜', 'supermarket': '슈퍼마켓', 'sale': '세일',
+  'is': '~이다', 'are': '~이다', 'am': '~이다', 'the': '그', 'a': '하나의', 'an': '하나의',
+  'this': '이', 'that': '그', 'in': '~안에', 'on': '~위에', 'at': '~에서', 'to': '~로/위해',
+  'and': '그리고/와', 'but': '하지만', 'so': '그래서', 'for': '~위해', 'with': '~와 함께',
+  'of': '~의', 'from': '~로부터', 'about': '~에 대해', 'how': '어떻게', 'what': '무엇을',
+  'why': '왜', 'when': '언제', 'where': '어디서', 'who': '누가', 'can': '~할 수 있다',
+  'flat': '아파트', 'lift': '엘리베이터', 'rubbish': '쓰레기', 'queue': '줄', 'mate': '친구',
+};
+
+// ── 1-B. Reverso Context 스타일 방언·다국어 → 영어 문맥 사전 (Block Tab Row 2) ─
+// 사투리 특유의 표현이나 관용구를 Google Translate가 놓칠 때 Reverso 문맥 뜻으로 정확히 보정!
+export const REVERSO_CONTEXT_GLOSS_DB: Record<string, Record<string, string>> = {
+  // 핀란드 표준 + 페래포흐욜라 사투리
+  fi: {
+    'juuri': 'right', 'nyt': 'now', 'lämmin': 'warm', 'leipä': 'bread', 'tuoreet': 'fresh',
+    'tuareet': 'fresh', 'munkit': 'donuts', 'tässä': 'in this', 'täsä': 'in this',
+    'leipomossa': 'at bakery', 'leipomosa': 'at bakery', 'maistuvat': 'taste', 'maistuu': 'taste',
+    'todella': 'really', 'toella': 'really', 'hyviltä': 'good', 'hyvältä': 'good',
+    'on': 'is', 'herkullisinta': 'most delicious', 'ruokaa': 'food', 'syövät': 'eat',
+    'mielellään': 'enjoy/gladly', 'japonalaiset': 'Japanese',
+  },
+  // 폴란드 표준 + 비엘코폴스카 + 구랄 사투리
+  pl: {
+    'teraz': 'now', 'tera': 'now', 'teroz': 'now', 'tej': 'hey (Poznań)', 'w': 'in/at',
+    'piekarni': 'bakery', 'wszystko': 'everything', 'wszytko': 'everything', 'syćko': 'everything',
+    'jest': 'is', 'to': 'is/it is', 'bardzo': 'very', 'fest': 'really/very', 'barz': 'very',
+    'smaczne': 'delicious', 'smacne': 'delicious', 'najsmaczniejsze': 'most delicious',
+    'danie': 'dish/food', 'ciepły': 'warm', 'cieplutki': 'nice & warm', 'chleb': 'bread',
+    'chlyb': 'bread', 'świeże': 'fresh', 'świeżutkie': 'very fresh', 'świeze': 'fresh',
+    'pączki': 'donuts', 'poncki': 'donuts', 'lubią': 'enjoy/like', 'jeść': 'to eat',
+  },
+  // 러시아 표준 + 상트페테르부르크 사투리
+  ru: {
+    'сейчас': 'now', 'нынче': 'nowadays/now', 'в': 'in/at', 'этой': 'this', 'булочной': 'bakery',
+    'тёплый': 'warm', 'тёплая': 'warm', 'батон': 'bread loaf', 'булка': 'white bread',
+    'свежие': 'fresh', 'пончики': 'donuts', 'пышки': 'SPb donuts', 'очень': 'very',
+    'весьма': 'quite/very', 'вкусные': 'delicious', 'вкусное': 'delicious', 'самое': 'the most',
+    'блюдо': 'dish/food', 'парадной': 'entrance', 'поребрик': 'curb', 'дождь': 'rain',
+    'борщ': 'borscht', 'любят': 'enjoy/love', 'есть': 'to eat',
+  },
+  // 독일 표준 + 북독일 저지 방언
+  de: {
+    'moin': 'hello (North DE)', 'jüst': 'right', 'nu': 'now', 'smeckt': 'taste', 'dat': 'the/that',
+    'broot': 'bread', 'un': 'and', 'de': 'the', 'disse': 'this', 'bäckeree': 'bakery',
+    'bannig': 'really/very', 'good': 'good', 'ist': 'is', 'das': 'the', 'leckerste': 'most delicious',
+    'gericht': 'dish/food', 'essen': 'eat', 'gerne': 'enjoy/gladly',
+  },
+  // 아랍 표준 + 모로코 + 알제리
+  ar: {
+    'دابا': 'now', 'دوك': 'now', 'بزاف': 'very/a lot', 'بنين': 'delicious', 'الخبز': 'bread',
+    'السخون': 'warm', 'والسفنج': 'and donuts', 'الكوشة': 'bakery', 'المخبزة': 'bakery',
+    'هو': 'is', 'ألذ': 'most delicious', 'طعام': 'food', 'يستمتع': 'enjoys', 'بتناول': 'eating',
+  },
+  // 프랑스어 / 스페인어 / 콜롬비아 / 아르헨티나 / 브라질
+  fr: { 'le': 'the', 'la': 'the', 'les': 'the', 'est': 'is', 'plus': 'most', 'savoureux': 'delicious', 'plat': 'dish/food', 'mais': 'but', 'aiment': 'enjoy', 'manger': 'to eat' },
+  es: { 'el': 'the', 'la': 'the', 'los': 'the', 'las': 'the', 'es': 'is', 'están': 'are', 'más': 'most', 'delicioso': 'delicious', 'plato': 'dish/food', 'ahorita': 'right now', 'vea': 'look', 'calentico': 'warm', 'buñuelos': 'donuts', 'che': 'hey', 'facturas': 'pastries/donuts', 're': 'really/super', 'ricas': 'delicious', 'bárbaras': 'awesome' },
+  pt: { 'o': 'the', 'a': 'the', 'os': 'the', 'é': 'is', 'mais': 'most/more', 'mas': 'but', 'saboroso': 'delicious', 'prato': 'dish/food', 'pão': 'bread', 'sonhos': 'donuts' },
+  // 우즈벡 / 카자흐
+  uz: { 'ҳозир': 'now', 'энг': 'most', 'мазали': 'delicious', 'таомдир': 'is food', 'нон': 'bread', 'иссиқ': 'warm' },
+  kk: { 'қазір': 'now', 'ең': 'most', 'дәмді': 'delicious', 'тағам': 'food', 'нан': 'bread', 'жылы': 'warm' },
+};
+
+const glossBatchCache = new Map<string, string[]>();
+
+function stripArabicDiacritics(s: string): string {
+  return s.replace(/[\u064B-\u065F\u0670]/g, '');
+}
+
+// ── 1-C. 다중 소스 배치 뜻풀이 로더 (사전/Reverso 1차 → GTX 배치 2차 → Self-Echo 차단) ─
+export async function resolveMultiSourceRow2Glosses(params: {
+  tokens: string[];
+  sourceLang: string;      // 'en' | 'ko' | 'fi' | 'pl' | 'ru' | 'de' | 'ar' | 'fr' | 'es' | 'pt' | 'uz' | 'kk' | 'sa' | 'la' | 'bn'
+  targetLang: 'ko' | 'en' | 'zh-CN';
+}): Promise<string[]> {
+  const { tokens, sourceLang, targetLang } = params;
+  if (!tokens.length) return [];
+
+  const cacheKey = `${sourceLang}|${targetLang}|${tokens.join('\n')}`;
+  const hit = glossBatchCache.get(cacheKey);
+  if (hit) return hit;
+
+  const results: Array<string | null> = tokens.map((raw) => {
+    const clean = raw.replace(/^[¿¡"'«»]+|[.?!,;:"'،؟।॥»]+$/g, '').trim();
+    const low = clean.toLowerCase();
+    const arClean = sourceLang === 'ar' ? stripArabicDiacritics(clean) : low;
+
+    // 1순위: 영한사전 (EN → KO)
+    if (sourceLang === 'en' && targetLang === 'ko' && EN_KO_DICTIONARY_CORE[low]) {
+      return EN_KO_DICTIONARY_CORE[low];
+    }
+    // 1순위: Reverso 문맥 사전 (Block → EN)
+    if (targetLang === 'en' && REVERSO_CONTEXT_GLOSS_DB[sourceLang]?.[arClean]) {
+      return REVERSO_CONTEXT_GLOSS_DB[sourceLang][arClean];
+    }
+    return null;
+  });
+
+  // 2순위: 사전에 없는 미해결 단어만 모아 Google GTX 1회 배치(`\n`) 번역!
+  const missingIndices: number[] = [];
+  const missingWords: string[] = [];
+  results.forEach((val, idx) => {
+    if (!val) {
+      missingIndices.push(idx);
+      missingWords.push(tokens[idx].replace(/^[¿¡"'«»]+|[.?!,;:"'،؟।॥»]+$/g, '').trim());
+    }
+  });
+
+  if (missingWords.length > 0) {
+    try {
+      const joined = missingWords.join('\n');
+      const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(
+        sourceLang
+      )}&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(joined)}`;
+      const res = await fetch(url, { mode: 'cors', credentials: 'omit' });
+      if (res.ok) {
+        const data = await res.json();
+        const combined = Array.isArray(data?.[0])
+          ? data[0].map((seg: any) => seg?.[0] ?? '').join('')
+          : '';
+        const lines = combined.split('\n').map((l: string) => l.trim());
+        missingIndices.forEach((origIdx, i) => {
+          const translated = lines[i];
+          if (translated && translated.toLowerCase() !== missingWords[i].toLowerCase()) {
+            results[origIdx] = translated;
+          }
+        });
+      }
+    } catch { /* fallback below */ }
+  }
+
+  const finalArr = results.map((val, idx) => val || tokens[idx].replace(/[.?!,]+$/g, ''));
+  glossBatchCache.set(cacheKey, finalArr);
+  return finalArr;
+}
+
+================================================================================
+[2. 영어탭 Row 3 ↔ 블록탭 Row 2 — 10배 유사도 교차 연결 엔진]
+파일: src/engines/crossTab10xSimilarityMatcher.ts
+================================================================================
+// 핵심 목표:
+// 영어 탭의 Row 3(영단어)와 블록 탭의 Row 2(영어 뜻풀이)가 완전히 같지 않고
+// "비슷하기만 해도"(어형 변화, 전치사 포함, 동의어, 유의어, 철자 유사)
+// 10배 강력하게 교차 연결 및 하이라이트 점등!
+
+const ENGLISH_STOPWORDS = new Set([
+  'the', 'a', 'an', 'to', 'in', 'at', 'on', 'of', 'for', 'with', 'from', 'by', 'is', 'are', 'be', 'it', 'and',
+]);
+
+// 양방향 동의어·유의어 클러스터 (같은 클러스터에 속하면 100% 연결!)
+const SEMANTIC_SYNONYM_CLUSTERS: string[][] = [
+  ['delicious', 'tasty', 'lovely', 'good', 'brilliant', 'yummy', 'savory', 'savoury', 'scrummy', 'awesome', 'great'],
+  ['food', 'dish', 'meal', 'cuisine', 'fare'],
+  ['donut', 'donuts', 'doughnut', 'doughnuts', 'fritter', 'fritters', 'pastry', 'pastries'],
+  ['bread', 'loaf', 'bun', 'roll', 'toast'],
+  ['bakery', 'bakeshop', 'patisserie', 'oven'],
+  ['warm', 'hot', 'cozy', 'cosy', 'toasty'],
+  ['fresh', 'freshly', 'new', 'baked', 'recent'],
+  ['now', 'right now', 'presently', 'nowadays', 'moment'],
+  ['really', 'very', 'super', 'quite', 'proper', 'extremely', 'truly', 'indeed'],
+  ['enjoy', 'like', 'love', 'gladly', 'delight', 'pleases', 'fond'],
+  ['eat', 'eating', 'ate', 'consume', 'consumption', 'dining'],
+  ['most', 'more', 'best', 'supreme'],
+  ['catch', 'grab', 'nab', 'apprehend', 'capture'],
+  ['fake', 'fraud', 'fraudster', 'impostor', 'scammer', 'counterfeit'],
+  ['quiet', 'calm', 'still', 'peaceful', 'tranquil', 'silent'],
+  ['truth', 'fact', 'reality', 'verity'],
+  ['awaken', 'awakens', 'wake', 'wakes', 'rouse', 'rouses'],
+  ['mind', 'spirit', 'intellect', 'soul', 'heart'],
+  ['clear', 'bright', 'pure', 'clean'],
+  ['rain', 'raining', 'shower', 'drizzle'],
+  ['curb', 'kerb', 'sidewalk', 'pavement'],
+  ['entrance', 'door', 'doorway', 'entry', 'porch'],
+  ['remain', 'remains', 'stay', 'left', 'exist'],
+];
+
+// 경량 영어 어간 추출기 (eating -> eat, baked -> bake, donuts -> donut, wakes -> wake)
+export function stemEnglishWord(word: string): string {
+  let w = word.toLowerCase().replace(/[^a-z]/g, '');
+  if (w === 'ate' || w === 'eaten') return 'eat';
+  if (w === 'doughnuts' || w === 'doughnut') return 'donut';
+  if (w === 'kerb') return 'curb';
+  if (w === 'colour') return 'color';
+  if (w === 'flavour') return 'flavor';
+  if (w.length > 5 && w.endsWith('ing')) return w.slice(0, -3);
+  if (w.length > 4 && w.endsWith('ies')) return w.slice(0, -3) + 'y';
+  if (w.length > 4 && w.endsWith('ed')) return w.slice(0, -2);
+  if (w.length > 4 && w.endsWith('ly')) return w.slice(0, -2);
+  if (w.length > 3 && w.endsWith('es')) return w.slice(0, -2);
+  if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss')) return w.slice(0, -1);
+  return w;
+}
+
+function extractMeaningfulStems(phrase: string): string[] {
+  const cleaned = phrase
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[^a-z\s/-]/g, ' ')
+    .split(/[\s/-]+/)
+    .filter(Boolean);
+
+  const nonStop = cleaned.filter((w) => !ENGLISH_STOPWORDS.has(w));
+  const targetList = nonStop.length > 0 ? nonStop : cleaned;
+  return Array.from(new Set(targetList.map(stemEnglishWord).filter(Boolean)));
+}
+
+function levenshteinRatio(a: string, b: string): number {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  const m = a.length;
+  const n = b.length;
+  const dp: number[][] = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+    }
+  }
+  return 1 - dp[m][n] / Math.max(m, n);
+}
+
+function areStemsSemanticallySimilar(stemA: string, stemB: string): boolean {
+  if (stemA === stemB) return true;
+  // 1) 접두/포함 유사 (길이 4자 이상: e.g. "bake" <-> "bakery")
+  if (stemA.length >= 4 && stemB.length >= 4 && (stemA.includes(stemB) || stemB.includes(stemA))) {
+    return true;
+  }
+  // 2) 동의어 클러스터 매칭
+  for (const cluster of SEMANTIC_SYNONYM_CLUSTERS) {
+    const stemmedCluster = cluster.map(stemEnglishWord);
+    if (stemmedCluster.includes(stemA) && stemmedCluster.includes(stemB)) {
+      return true;
+    }
+  }
+  // 3) 편집 거리 유사도 >= 0.72 (길이 4자 이상)
+  if (stemA.length >= 4 && stemB.length >= 4 && levenshteinRatio(stemA, stemB) >= 0.72) {
+    return true;
+  }
+  return false;
+}
+
+// [핵심 API] 영어탭 Row 3 영단어 <-> 블록탭 Row 2 영어뜻 10배 유사도 매칭 판정
+export function isEnglishRow3MatchedWithBlockRow2(
+  englishTabRow3Word: string,
+  blockTabRow2Gloss: string
+): boolean {
+  const stemsEn = extractMeaningfulStems(englishTabRow3Word);
+  const stemsBlock = extractMeaningfulStems(blockTabRow2Gloss);
+  if (!stemsEn.length || !stemsBlock.length) return false;
+
+  for (const sA of stemsEn) {
+    for (const sB of stemsBlock) {
+      if (areStemsSemanticallySimilar(sA, sB)) return true;
+    }
+  }
+  return false;
+}
+
+================================================================================
+[3. B15 영국식 영어: 포쉬 왕실영어 → 영국 시민(Everyday UK)으로 격하]
+파일: src/engines/britishCitizenEngine.ts
+================================================================================
+// 변경 전 (폐기): en-GB-ThomasNeural 0.94x · 왕실 포쉬 (One must observe that... / frightfully good, rather marvellous indeed)
+// 변경 후 (확정): en-GB-RyanNeural (1순위, 0.98x) / en-GB-SoniaNeural (2순위, 0.98x)
+//                표준 영국 시민 일상 영어 (Modern Standard British / Everyday UK)
+
+export const B15_UK_CITIZEN_PROFILE = {
+  id: 'B15' as const,
+  titleKo: '영국식 영어 (영국 시민)',
+  subtitleNative: 'British English (Everyday UK)',
+  deckTitle: '영국시민',
+  deckSubtitle: 'EN-GB',
+  primaryVoice: 'en-GB-RyanNeural',
+  secondaryVoice: 'en-GB-SoniaNeural',
+  playbackRate: 0.98,
+  preservesPitch: true,
+} as const;
+
+const US_TO_UK_CITIZEN_RULES: Array<[RegExp, string]> = [
+  // 철자 영국화
+  [/\bdonuts\b/gi, 'doughnuts'],
+  [/\bdonut\b/gi, 'doughnut'],
+  [/\bcurb\b/gi, 'kerb'],
+  [/\bcolor\b/gi, 'colour'],
+  [/\bcolors\b/gi, 'colours'],
+  [/\bflavor\b/gi, 'flavour'],
+  [/\bfavorite\b/gi, 'favourite'],
+  [/\bcenter\b/gi, 'centre'],
+  [/\btheater\b/gi, 'theatre'],
+  [/\bneighborhood\b/gi, 'neighbourhood'],
+  // 일상 영국 시민 어휘 (과장된 왕실 문구 일체 금지!)
+  [/\bapartment\b/gi, 'flat'],
+  [/\belevator\b/gi, 'lift'],
+  [/\btruck\b/gi, 'lorry'],
+  [/\bfrench fries\b/gi, 'chips'],
+  [/\bcookies\b/gi, 'biscuits'],
+  [/\btrash\b/gi, 'rubbish'],
+  [/\bgarbage\b/gi, 'rubbish'],
+  [/\breally good\b/gi, 'really lovely'],
+  [/\bawesome\b/gi, 'brilliant'],
+];
+
+export function transformToBritishCitizenEnglish(baseEnglish: string): {
+  displayText: string;
+  edgeTtsInputText: string;
+  ipaText: string;
+} {
+  let out = baseEnglish.trim();
+  for (const [rx, rep] of US_TO_UK_CITIZEN_RULES) {
+    out = out.replace(rx, rep);
+  }
+  return {
+    displayText: out,
+    edgeTtsInputText: out,
+    ipaText: `[Everyday UK · British Citizen · RyanNeural 0.98x] ${out}`,
+  };
+}
+
+// 3개 대표 예문 B15 영국 시민 버전 (자연스럽고 담백한 일상 영국식)
+export const B15_UK_CITIZEN_PRESETS = {
+  bakery: 'Right now the warm bread and fresh doughnuts at this bakery taste really lovely.',
+  rain: 'Rain is falling on the kerb outside the entrance, yet warm bread and borscht still remain.',
+  wisdom: 'In the quiet morning, truth always awakens the mind like clear light.',
+};
+================================================================================

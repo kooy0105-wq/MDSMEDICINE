@@ -16,6 +16,10 @@ import {
   lookupInstantWordGloss,
   stripArabicDiacriticsForLookup,
 } from './batchTokenGlossEngine';
+import {
+  lookupEnKoDictionaryCore,
+  lookupReversoContextGloss,
+} from './multiSourceGlossEngine';
 import { uzbekLatinToCyrillicDisplay } from './uzbekCyrillicP2gEngine';
 import { STRICT_FORBIDDEN_ROW2_REGEX } from './v102GrammarLexiconPatch';
 
@@ -293,9 +297,17 @@ export function applyDualLayerCapsuleGuard<T extends ProtectedCapsule>(
     const isSelfEcho = isSelfEchoRow2(tierIdForGuard, blockId ?? '', gloss, surface);
 
     if (STRICT_FORBIDDEN_ROW2_REGEX.test(gloss) || isDuplicateNeighbor || isSelfEcho) {
+      const multiSourceDictHit =
+        targetLang === 'ko'
+          ? lookupEnKoDictionaryCore(surface)
+          : targetLang === 'en'
+            ? lookupReversoContextGloss(surface, sourceLang)
+            : null;
       const batchCached = getCachedBatchTokenGloss(surface, sourceLang, targetLang);
       const cached = batchCached ?? getCachedSingleWordGloss(surface, sourceLang, targetLang);
-      if (instantHit) {
+      if (multiSourceDictHit && (!isDuplicateNeighbor || multiSourceDictHit !== prevCap?.row2Gloss.trim())) {
+        gloss = multiSourceDictHit;
+      } else if (instantHit) {
         const instVal =
           targetLang === 'ko'
             ? instantHit.ko

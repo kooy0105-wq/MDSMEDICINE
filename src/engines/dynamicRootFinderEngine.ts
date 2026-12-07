@@ -195,12 +195,12 @@ export const MULTILINGUAL_ROOT_PATTERNS: Array<{
     explanation: '고전 아랍어 어근이 북아프리카 아마지그·로망스 기층과 만나 극단 축약·독자 분화',
   },
   {
-    pattern: /^(tej|tera|fest|wszytko|syćko|barz|teroz|moin|jüst|bannig|dat|un|vea|ahorita|che|facturas|re|bárbaras|eh|marvellous|splendid|frightfully)$/i,
+    pattern: /^(tej|tera|fest|wszytko|syćko|barz|teroz|moin|jüst|bannig|dat|un|vea|ahorita|che|facturas|re|bárbaras|eh|lovely|brilliant|kerb|flat|lift|rubbish|chemist|doughnuts)$/i,
     rootFamily: '지역 사투리·구어 상징 어휘',
     rootForm: 'Regional Dialect Marker',
     originHex: '#FFE4C4',
-    cognateLinks: ['B04 Tej/fest', 'B09 Moin/bannig', 'B14 eh', 'B15 marvellous/frightfully', 'B21 vea/ahorita', 'B22 Che/re'],
-    explanation: '표준어와 지역 사투리·계층 방언을 즉각 구분 짓는 핵심 화용·억양 표지 어휘',
+    cognateLinks: ['B04 Tej/fest', 'B09 Moin/bannig', 'B14 eh', 'B15 lovely/brilliant/kerb', 'B21 vea/ahorita', 'B22 Che/re'],
+    explanation: '표준어와 지역 사투리·일상 변이를 즉각 구분 짓는 핵심 화용·어휘 표지',
   },
   {
     pattern: /^(иссиқ|жылы|янги|жаңа|пишган|піскен|мазали|дәмді|бауырсақтар|жуда|өте)$/i,

@@ -194,12 +194,12 @@ export const BLOCK_ETYMOLOGY_DB: Record<string, BlockEtymologyProfile> = {
   },
   B15: {
     blockId: 'B15',
-    familyTree: '인도유럽어족 > 서게르만어군 > 영국 상류층 영어 (Upper RP · Posh)',
-    substrates: '앵글로색슨(고대영어) + 노르만 프랑스어 + 라틴어·고대노르드어',
+    familyTree: '인도유럽어족 > 서게르만어군 > 현대 표준 영국 영어 (Everyday UK · 영국 시민)',
+    substrates: '앵글로색슨(고대영어) + 노르만 프랑스어 + 현대 영국 일상 어휘·철자(-our/-re)',
     items: [
-      { word: 'marvellous', meaningKo: '경이로운/훌륭한', meaningEn: 'marvellous', originTag: '노르만 프랑스어 · Posh', originHex: '#E5D9F2', etymologyNote: '고대프랑스어 merveillos(라틴 mirabilis)에서 온 영국 Upper RP 상징 칭찬어' },
-      { word: 'frightfully', meaningKo: '대단히/매우', meaningEn: 'frightfully', originTag: 'Upper RP 강조부사', originHex: '#E5D9F2', etymologyNote: '영국 상류층(Posh) 회화에서 very/really 대신 쓰는 격조 있는 강조 부사' },
-      { word: 'splendid', meaningKo: '멋진/훌륭한', meaningEn: 'splendid', originTag: '라틴어 차용 · Posh', originHex: '#F4C2C2', etymologyNote: '라틴어 splendidus(빛나는)에서 유래한 영국 정통 포쉬 형용사' },
+      { word: 'doughnuts', meaningKo: '도넛', meaningEn: 'donuts', originTag: '영국 표준 철자', originHex: '#E5D9F2', etymologyNote: '미국식 donut 대신 영국 시민 일상에서 표준으로 쓰는 전통 철자 doughnuts' },
+      { word: 'lovely', meaningKo: '아주 좋은/맛있는', meaningEn: 'really good', originTag: '영국 일상 회화', originHex: '#E5D9F2', etymologyNote: '영국 시민들이 음식·날씨·경험을 칭찬할 때 가장 흔히 쓰는 자연스러운 일상 형용사' },
+      { word: 'brilliant', meaningKo: '훌륭한/멋진', meaningEn: 'awesome', originTag: '영국 일상 구어', originHex: '#F4C2C2', etymologyNote: '미국식 awesome 대신 현대 영국 시민들이 일상적으로 애용하는 칭찬 표현' },
       { word: 'kerb', meaningKo: '연석', meaningEn: 'curb', originTag: '노르만 프랑스어', originHex: '#C7CEEA', etymologyNote: '고대프랑스어 courbe(굽은 것) 유래, 영국은 도로 연석에 kerb 철자 구분' },
     ],
   },

@@ -1,4 +1,6 @@
-// B14 Canadian English Localization & B15 British Posh (Upper RP) Dialect Engines (V1.02)
+// B14 Canadian English Localization & B15 British English (Everyday UK) Engines (V1.02)
+
+import { transformToBritishCitizenEnglish } from './britishCitizenEngine';
 
 export interface EnglishDialectPacket {
   displayText: string;
@@ -41,50 +43,20 @@ export function buildCanadianLocalizedPacket(
   };
 }
 
-import { transformToRoyalPoshEnglish } from './royalPoshTransformer';
-
 /**
- * 1-B. B15 영국식 영어 — 왕실 포쉬(Royal Posh / Upper RP) 범용 엔진
- * 화자: en-GB-ThomasNeural (1순위, 0.94x) / en-GB-SoniaNeural (2순위, 0.95x)
+ * 1-B. B15 영국식 영어 (영국 시민 · Everyday UK)
+ * 화자: en-GB-RyanNeural (1순위, 0.98x) / en-GB-SoniaNeural (2순위, 0.98x)
  */
-export function buildBritishPoshPacket(
+export function buildBritishCitizenPacket(
   baseEnglish: string,
   isSnippet = false,
 ): EnglishDialectPacket {
-  const trimmed = (baseEnglish || '').trim();
+  const transformed = transformToBritishCitizenEnglish(baseEnglish);
   if (isSnippet) {
-    const snippetOut = trimmed
-      .replace(/\bdonuts\b/gi, 'doughnuts')
-      .replace(/\bdonut\b/gi, 'doughnut')
-      .replace(/\bcurb\b/gi, 'kerb')
-      .replace(/\bcolor\b/gi, 'colour')
-      .replace(/\bflavor\b/gi, 'flavour')
-      .replace(/\bpharmacy\b/gi, 'chemist')
-      .replace(/\belevator\b/gi, 'lift')
-      .replace(/\bapartment\b/gi, 'flat');
     return {
-      displayText: snippetOut,
-      edgeTtsInputText: snippetOut,
+      displayText: transformed.displayText,
+      edgeTtsInputText: transformed.edgeTtsInputText,
     };
   }
-
-  // Prevent double-wrapping if input is already Royal Posh elevated
-  if (
-    /\b(At this very moment|Upon this most tranquil|A rather brisk rain|One must observe that|Upon the morrow's morning)\b/i.test(
-      trimmed,
-    )
-  ) {
-    return {
-      displayText: trimmed,
-      edgeTtsInputText: trimmed,
-      ipaText: `[Upper RP · Royal Posh · ThomasNeural 0.94x] ${trimmed}`,
-    };
-  }
-
-  const royal = transformToRoyalPoshEnglish(trimmed);
-  return {
-    displayText: royal.displayText,
-    edgeTtsInputText: royal.edgeTtsInputText,
-    ipaText: royal.ipaText,
-  };
+  return transformed;
 }

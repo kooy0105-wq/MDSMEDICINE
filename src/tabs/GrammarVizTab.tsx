@@ -8,7 +8,6 @@ import {
   type RenderedBlockPacket,
 } from '../engine/mdsSpecs';
 import {
-  POS_CATEGORIES,
   buildThreeTierGrammarViz,
   findCrossTabMatches,
   type GrammarCardTier,
@@ -22,15 +21,13 @@ import {
   findChunkCrossTabMatches,
   type SemanticChunk,
 } from '../engines/polyglotChunker';
-import { transformToRoyalPoshEnglish } from '../engines/royalPoshTransformer';
-import { buildBidirectionalPoshChunks } from '../engines/royalPoshAligner';
 import { getSourceLangCodeForBlock } from '../engines/batchTokenGlossEngine';
 import {
   buildTokenGlossCacheKey,
   cleanPunctuation,
-  fetchBatchTokenGlosses,
   isSelfEchoRow2,
 } from '../engines/batchTokenGlossApi';
+import { resolveMultiSourceRow2Glosses } from '../engines/multiSourceGlossEngine';
 import type {
   BlindRecallMode,
   EchoSilenceMs,
@@ -57,7 +54,6 @@ interface GrammarVizTabProps {
   onStart3StepCycle: (blockId: string) => void;
   onStopPolyglotTraining: () => void;
   onPlayPacket: (blockId: string) => void;
-  onPlayPoshComparisonPair: (usPhrase: string, poshPhrase: string) => void;
   onPlayAuxiliaryText: (
     label: string,
     text: string,
@@ -97,7 +93,6 @@ export function GrammarVizTab({
   onStart3StepCycle,
   onStopPolyglotTraining,
   onPlayPacket,
-  onPlayPoshComparisonPair,
   onPlayAuxiliaryText,
   onAddFavoriteWord,
 }: GrammarVizTabProps) {
@@ -105,93 +100,16 @@ export function GrammarVizTab({
   const [favSavedToast, setFavSavedToast] = useState<string | null>(null);
   const [blindMode, setBlindMode] = useState<BlindRecallMode>('off');
   const [revealedTokenIds, setRevealedTokenIds] = useState<Set<string>>(() => new Set());
-  const [poshChunkMode, setPoshChunkMode] = useState<boolean>(true);
   const [liveTokenGlossMap, setLiveTokenGlossMap] = useState<Record<string, string>>({});
   const lastCapsuleClickRef = useRef<{ id: string; ts: number }>({ id: '', ts: 0 });
 
   const targetSpec = getBlockSpec(selectedBlockId);
   const targetPacket = packets[selectedBlockId];
 
-  const baseViz = useMemo(() => {
+  const rawViz = useMemo(() => {
     if (!targetPacket) return null;
     return buildThreeTierGrammarViz(selectedBlockId, currentBundle, targetPacket);
   }, [selectedBlockId, currentBundle, targetPacket, liveTokenGlossMap]);
-
-  const royalPoshInfo = useMemo(() => {
-    if (selectedBlockId !== 'B15') return null;
-    return transformToRoyalPoshEnglish(
-      currentBundle.englishUsText,
-      currentBundle.koreanText,
-      baseViz?.topEnglishTier.tokens,
-    );
-  }, [selectedBlockId, currentBundle.englishUsText, currentBundle.koreanText, baseViz]);
-
-  const poshAlignment = useMemo(() => {
-    if (selectedBlockId !== 'B15' || !royalPoshInfo) return null;
-    return buildBidirectionalPoshChunks(currentBundle.englishUsText, royalPoshInfo);
-  }, [selectedBlockId, currentBundle.englishUsText, royalPoshInfo]);
-
-  const rawViz = useMemo(() => {
-    if (!baseViz) return null;
-    const base = baseViz;
-    if (
-      selectedBlockId === 'B15' &&
-      poshChunkMode &&
-      poshAlignment &&
-      poshAlignment.b15PoshChunks.length > 0
-    ) {
-      const dynamicChunks: GrammarTokenCapsule[] = poshAlignment.b15PoshChunks.map((chunk) => ({
-        id: chunk.id,
-        tierId: 'BOT_TARGET',
-        pos: POS_CATEGORIES[chunk.row1RoleId] ?? POS_CATEGORIES.OBJ,
-        row1Label: chunk.row1Label,
-        row2Gloss: chunk.row2Gloss,
-        row3Surface: chunk.row3Surface,
-        conceptKey: chunk.conceptKeys[0] ?? `CONCEPT_IDX_${chunk.id}`,
-        extraConceptKeys: chunk.conceptKeys.length > 1 ? chunk.conceptKeys.slice(1) : undefined,
-        poshTag: chunk.poshTag,
-        isRtl: false,
-      }));
-      const alignedTopEnglishTier = poshAlignment.usAlignedChunks
-        ? {
-            ...base.topEnglishTier,
-            subtitle:
-              '🇺🇸 표준 미국식 1:1 대응 구문 정렬 — 하단 👑 왕실 포쉬 장문구와 동일 구문 경계로 매칭 · 탭 시 동시 하이라이트',
-            tokens: poshAlignment.usAlignedChunks.map((chunk) => ({
-              id: chunk.id,
-              tierId: 'TOP_EN' as const,
-              pos: POS_CATEGORIES[chunk.row1RoleId] ?? POS_CATEGORIES.OBJ,
-              row1Label: chunk.row1Label,
-              row2Gloss: chunk.row2Gloss,
-              row3Surface: chunk.row3Surface,
-              conceptKey: chunk.conceptKeys[0] ?? `CONCEPT_IDX_${chunk.id}`,
-              extraConceptKeys:
-                chunk.conceptKeys.length > 1 ? chunk.conceptKeys.slice(1) : undefined,
-              isRtl: false,
-            })),
-          }
-        : base.topEnglishTier;
-      return {
-        ...base,
-        topEnglishTier: alignedTopEnglishTier,
-        bottomTargetTier: {
-          ...base.bottomTargetTier,
-          subtitle: `👑 왕실 포쉬 1:1 구문 매칭 모드 — 현재 문장을 ${dynamicChunks.length}개 왕실 구절로 묶어 표준영어·한국어와 동시 정렬`,
-          tokens: dynamicChunks,
-        },
-      };
-    }
-    if (selectedBlockId === 'B15' && !poshChunkMode) {
-      return {
-        ...base,
-        bottomTargetTier: {
-          ...base.bottomTargetTier,
-          subtitle: `🔤 단어 분해 모드 — 왕실 포쉬 문장의 ${base.bottomTargetTier.tokens.length}개 개별 단어를 1:1 품사·뜻 해부`,
-        },
-      };
-    }
-    return base;
-  }, [selectedBlockId, baseViz, poshChunkMode, poshAlignment]);
 
   // Self-Echo Zero-Leak Guard: liveTokenGlossMap에 적재된 줄바꿈(\n) 배치 번역 결과를 3단 카드 및 B15 미치환 구절에 즉시 바인딩
   const viz = useMemo(() => {
@@ -243,7 +161,7 @@ export function GrammarVizTab({
     };
   }, [rawViz, selectedBlockId, liveTokenGlossMap]);
 
-  // 줄바꿈(\n) 1회 배치 단어 번역(fetchBatchTokenGlosses)으로 3종 카드 + B15 미치환 구절 Self-Echo 영구 근절
+  // 다중 소스 Row 2 뜻풀이 엔진(영한사전 + Reverso Context + Google GTX 1회 배치 + MyMemory 폴백)으로 Self-Echo 0% 근절
   useEffect(() => {
     if (!rawViz) return;
     const isEnTarget =
@@ -283,7 +201,6 @@ export function GrammarVizTab({
       targetDstLang,
     );
 
-    // 영미 블록(B13/B14/B15)은 상단+하단 미번역 영문 토큰/구절을 한 번에 배치 번역
     const enAllMissing = isEnTarget
       ? Array.from(new Set([...enTopMissing, ...targetMissing]))
       : enTopMissing;
@@ -301,10 +218,14 @@ export function GrammarVizTab({
 
       if (koMissing.length > 0) {
         jobs.push(
-          fetchBatchTokenGlosses(koMissing, 'ko', 'zh-CN').then((glosses) => {
+          resolveMultiSourceRow2Glosses({
+            tokens: koMissing,
+            sourceLang: 'ko',
+            targetLang: 'zh-CN',
+          }).then((glosses) => {
             koMissing.forEach((tok, idx) => {
               const g = (glosses[idx] || '').trim();
-              if (g && g.toLowerCase() !== tok.toLowerCase()) {
+              if (g && g.toLowerCase() !== tok.toLowerCase() && !/[가-힣]/.test(g)) {
                 updates[buildTokenGlossCacheKey('ko', 'zh-CN', tok)] = g;
               }
             });
@@ -314,7 +235,11 @@ export function GrammarVizTab({
 
       if (enAllMissing.length > 0) {
         jobs.push(
-          fetchBatchTokenGlosses(enAllMissing, 'en', 'ko').then((glosses) => {
+          resolveMultiSourceRow2Glosses({
+            tokens: enAllMissing,
+            sourceLang: 'en',
+            targetLang: 'ko',
+          }).then((glosses) => {
             enAllMissing.forEach((tok, idx) => {
               const g = (glosses[idx] || '').trim();
               if (g && g.toLowerCase() !== tok.toLowerCase()) {
@@ -327,7 +252,11 @@ export function GrammarVizTab({
 
       if (nonEnTargetMissing.length > 0) {
         jobs.push(
-          fetchBatchTokenGlosses(nonEnTargetMissing, targetSrcLang, 'en').then((glosses) => {
+          resolveMultiSourceRow2Glosses({
+            tokens: nonEnTargetMissing,
+            sourceLang: targetSrcLang,
+            targetLang: 'en',
+          }).then((glosses) => {
             nonEnTargetMissing.forEach((tok, idx) => {
               const g = (glosses[idx] || '').trim();
               if (g && g.toLowerCase() !== tok.toLowerCase()) {
@@ -348,7 +277,7 @@ export function GrammarVizTab({
     return () => {
       cancelled = true;
     };
-  }, [selectedBlockId, currentBundle.id, targetPacket?.displayText, poshChunkMode]);
+  }, [selectedBlockId, currentBundle.id, targetPacket?.displayText]);
 
   const targetChunks = useMemo(() => {
     if (!viz) return [];
@@ -544,7 +473,6 @@ export function GrammarVizTab({
             >
               <span className="mds-cap-row1">
                 {token.row1Label}
-                {token.poshTag && <span className="mds-posh-tag-pill">{token.poshTag}</span>}
               </span>
               <span className={`mds-cap-row2 ${isGlossBlurred ? 'mds-blind-blur-row2' : ''}`}>
                 {token.row2Gloss}
@@ -759,58 +687,11 @@ export function GrammarVizTab({
           >
             라틴 모드: {latinMode === 'classical' ? '고전' : '교회'}
           </button>
-        ) : selectedBlockId === 'B15' ? (
-          <button
-            type="button"
-            className="mds-mini-btn"
-            style={{ backgroundColor: poshChunkMode ? '#FFF3B0' : '#E5D9F2' }}
-            onClick={() => {
-              setPoshChunkMode((v) => !v);
-              setSelectedCapsule(null);
-            }}
-            aria-label="B15 영국 포쉬 구문 묶기 또는 단어 분해 모드 전환"
-          >
-            {poshChunkMode ? '🎩 구문 묶기 (권장)' : '🔤 단어 분해'}
-          </button>
         ) : undefined,
         targetPacket.displayText !== targetPacket.edgeTtsInputText ? (
           <div className="mds-p2g-box">
             <span className="mds-p2g-label">{p2gCaption}</span>
             <code>{targetPacket.edgeTtsInputText}</code>
-          </div>
-        ) : undefined,
-        selectedBlockId === 'B15' && poshAlignment && poshAlignment.alignedPairs.length > 0 ? (
-          <div className="mds-posh-cheatsheet-bar" aria-label="미국식 대 영국 왕실 포쉬 1:1 대조 치트시트">
-            <div className="mds-posh-cheatsheet-head">
-              <span>
-                🇺🇸 미국식 ↔ 👑 영국 왕실 포쉬 1:1 치트시트 바 ({poshAlignment.alignedPairs.length}건 실시간 1:1 매칭)
-              </span>
-              <span className="mds-muted-tag">
-                칩 터치 시 [🇺🇸 미국식 → 0.45s → 👑 영국 왕실 포쉬(ThomasNeural 0.94x)] 연속 비교 발음
-              </span>
-            </div>
-            <div className="mds-posh-chip-row">
-              {poshAlignment.alignedPairs.map((pair) => (
-                <button
-                  key={pair.id}
-                  type="button"
-                  className="mds-posh-chip"
-                  title={pair.koMeaning}
-                  onClick={() => {
-                    const usSpeech = pair.isFrame ? currentBundle.englishUsText : pair.usSegment;
-                    const ukSpeech = pair.isFrame
-                      ? (royalPoshInfo?.displayText ?? targetPacket.displayText)
-                      : pair.poshSegment;
-                    onPlayPoshComparisonPair(usSpeech, ukSpeech);
-                  }}
-                  aria-label={`${pair.usSegment} 대 영국 왕실 포쉬 ${pair.poshSegment} 연속 비교 듣기`}
-                >
-                  <span>🔊 {pair.usSegment}</span>
-                  <span className="mds-posh-chip-arrow">→</span>
-                  <span>{pair.poshSegment}</span>
-                </button>
-              ))}
-            </div>
           </div>
         ) : undefined,
       )}
