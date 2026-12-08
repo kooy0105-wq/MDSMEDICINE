@@ -1,6 +1,8 @@
 // MDSMEDICINE · 쥐룡기어 V1.02 — 문법 탭 Row 2 자가복사(Self-Echo) 영구 근절용
 // 줄바꿈(\n) 1회 배치 단어 번역 엔진 + 메모리/State 캐시 + Self-Echo 탐지 가드
 
+import { a35GlossBatchLru } from '../utils/a35StorageLruGuard';
+
 const batchResponseCache = new Map<string, string[]>();
 const singleTokenCache = new Map<string, string>();
 const inFlightBatchRequests = new Map<string, Promise<string[]>>();
@@ -197,6 +199,17 @@ export async function fetchBatchTokenGlosses(
     return cachedBatch;
   }
 
+  const persistedBatch = a35GlossBatchLru.get(batchKey);
+  if (persistedBatch && persistedBatch.length === cleanedTokens.length) {
+    batchResponseCache.set(batchKey, persistedBatch);
+    cleanedTokens.forEach((tok, idx) => {
+      if (tok && persistedBatch[idx]) {
+        setCachedBatchTokenGloss(tok, sourceLang, targetLang, persistedBatch[idx]);
+      }
+    });
+    return persistedBatch;
+  }
+
   // 모든 토큰이 이미 개별 캐시에 있으면 네트워크 호출 없이 즉시 조립
   const allSingleCached = cleanedTokens.map((t) =>
     t ? getCachedBatchTokenGloss(t, sourceLang, targetLang) : '',
@@ -240,6 +253,7 @@ export async function fetchBatchTokenGlosses(
           setCachedBatchTokenGloss(nonEmptyTokens[pos], sourceLang, targetLang, val);
         });
         batchResponseCache.set(batchKey, finalArr);
+        a35GlossBatchLru.set(batchKey, finalArr);
         return finalArr;
       }
     }
@@ -286,6 +300,7 @@ export async function fetchBatchTokenGlosses(
     }
 
     batchResponseCache.set(batchKey, chunkedOut);
+    a35GlossBatchLru.set(batchKey, chunkedOut);
     return chunkedOut;
   })();
 

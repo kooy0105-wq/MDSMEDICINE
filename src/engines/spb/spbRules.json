@@ -1,0 +1,251 @@
+{
+  "schemaVersion": "1.0.0",
+  "targetBlock": "B07",
+  "voiceProfile": {
+    "primary": "ru-RU-SvetlanaNeural",
+    "fallback": "ru-RU-DmitryNeural",
+    "playbackRate": 0.98,
+    "preservesPitch": true,
+    "maxChunkChars": 85
+  },
+  "executionOrder": [
+    "stage1_lexical",
+    "stage2_shchn_pre_rule",
+    "stage3_affricate_shch",
+    "stage4_consonant_norms",
+    "stage5_loanword_hard_e",
+    "stage6_stress_gated_ekanye",
+    "stage7_tts_safety_sanitizer"
+  ],
+  "stage1_lexical": {
+    "modeDefault": "modern_spb",
+    "optionalArchaicToggle": false,
+    "modernPairs": [
+      { "match": "\\bтёплый батон\\b", "replace": "тёплая булка" },
+      { "match": "\\bпончики\\b", "replace": "пышки" },
+      { "match": "\\bпончик\\b", "replace": "пышка" },
+      { "match": "\\bподъезд(а|у|е|ом)?\\b", "replace": "парадной", "note": "격변화 테이블 우선 참조" },
+      { "match": "\\bбордюр\\b", "replace": "поребрик" },
+      { "match": "\\bшаурма\\b", "replace": "шаверма" },
+      { "match": "\\bкурица\\b", "replace": "кура" },
+      { "match": "\\bгречка\\b", "replace": "греча" },
+      { "match": "\\bводолазка\\b", "replace": "бадлон" },
+      { "match": "\\bскучать по вам\\b", "replace": "скучать по вас" },
+      { "match": "\\bчёрное кофе\\b", "replace": "чёрный кофе" }
+    ],
+    "archaicPairs": [
+      { "match": "\\bсейчас\\b", "replace": "нынче" },
+      { "match": "\\bочень\\b", "replace": "весьма" }
+    ]
+  },
+  "stage2_shchn_pre_rule": {
+    "mustRunBefore": "stage3_affricate_shch",
+    "rules": [
+      { "pattern": "щн", "replace": "шн", "flags": "gi" }
+    ]
+  },
+  "stage3_affricate_shch": {
+    "rules": [
+      { "pattern": "(сч|зч|жч)", "replace": "шч", "flags": "gi" },
+      { "pattern": "щ", "replace": "шч", "flags": "gi" }
+    ]
+  },
+  "stage4_consonant_norms": {
+    "hardGeminateZh": [
+      { "pattern": "жжи", "replace": "жжы", "flags": "gi" },
+      { "pattern": "зж", "replace": "жж", "flags": "gi" },
+      { "pattern": "\\bсжи", "replace": "жжы", "flags": "gi" },
+      { "pattern": "\\bсвежие\\b", "replace": "свежые", "flags": "gi" }
+    ],
+    "dozhdRetention": [
+      { "pattern": "\\bдождь\\b", "replace": "дошть", "flags": "gi" }
+    ],
+    "gkAssimilation": [
+      { "pattern": "\\bлегка\\b", "replace": "лекка", "flags": "gi" },
+      { "pattern": "\\bмягка\\b", "replace": "мякка", "flags": "gi" }
+    ],
+    "chnRetention": {
+      "enabled": true,
+      "pattern": "чн",
+      "replace": "ч-н",
+      "stripOnTtsRetry": true,
+      "moscowSharedExceptions": [
+        "конечно",
+        "скучно",
+        "нарочно",
+        "пустячный",
+        "яичница",
+        "ильинична",
+        "никитична",
+        "кузьминична"
+      ]
+    },
+    "classic1920sChto": {
+      "enabledByDefault": false,
+      "rules": [
+        { "pattern": "\\bчто\\b", "replace": "ч-то", "flags": "gi" },
+        { "pattern": "\\bчтобы\\b", "replace": "ч-тобы", "flags": "gi" }
+      ]
+    }
+  },
+  "stage5_loanword_hard_e": {
+    "initialJDrop": [
+      { "match": "\\bесли\\b", "replace": "эсли" }
+    ],
+    "stemWhitelist": [
+      { "stem": "крем", "replace": "крэм" },
+      { "stem": "музей", "replace": "музэй" },
+      { "stem": "бассейн", "replace": "бассэйн" },
+      { "stem": "фанер", "replace": "фанэр" },
+      { "stem": "пионер", "replace": "пионэр" },
+      { "stem": "шинел", "replace": "шинэл" },
+      { "stem": "термин", "replace": "тэрмин" },
+      { "stem": "темп", "replace": "тэмп" },
+      { "stem": "теннис", "replace": "тэннис" },
+      { "stem": "прогресс", "replace": "прогрэсс" },
+      { "stem": "конгресс", "replace": "конгрэсс" },
+      { "stem": "пресс", "replace": "прэсс" },
+      { "stem": "энерг", "replace": "энэрг" },
+      { "stem": "декан", "replace": "дэкан" },
+      { "stem": "партер", "replace": "партэр" },
+      { "stem": "интервью", "replace": "интэрвью" },
+      { "stem": "терапи", "replace": "тэрапи" },
+      { "stem": "свитер", "replace": "свитэр" },
+      { "stem": "паштет", "replace": "паштэт" }
+    ],
+    "neverHardenExceptions": [
+      "тема",
+      "газета",
+      "текст",
+      "студент",
+      "билет",
+      "директор",
+      "секрет"
+    ]
+  },
+  "stage6_stress_gated_ekanye": {
+    "strictGuards": {
+      "requireConfirmedStress": true,
+      "skipOnUnknownStress": true,
+      "allowedDistanceToStress": [1],
+      "forbidSecondPreTonicAndEarlier": true,
+      "forbidPostTonic": true,
+      "forbidVowelI": true
+    },
+    "highConfidenceAutoStress": {
+      "yoAlwaysStressed": true,
+      "fixedSuffixes": [
+        { "suffix": "ация", "stressOffsetFromEnd": 2 },
+        { "suffix": "ение", "stressOffsetFromEnd": 2 },
+        { "suffix": "ость", "stressOffsetFromEnd": 1, "note": "어간 예외 시 사전 우선" },
+        { "suffix": "изм", "stressOffsetFromEnd": 0 }
+      ]
+    },
+    "confirmedStressDict": {
+      "сейчас": 1,
+      "этой": 0,
+      "булочной": 0,
+      "тёплая": 0,
+      "булка": 0,
+      "свежие": 0,
+      "пышки": 0,
+      "очень": 0,
+      "вкусные": 0,
+      "весьма": 1,
+      "теперь": 1,
+      "неделя": 1,
+      "леса": 1,
+      "лиса": 1,
+      "весна": 1,
+      "пятно": 1,
+      "часы": 1,
+      "ещё": 1,
+      "его": 1,
+      "едва": 1,
+      "жена": 1,
+      "цена": 1,
+      "шестой": 1,
+      "петербург": 2,
+      "перевод": 2,
+      "вечер": 0,
+      "четверг": 1,
+      "пешеход": 2,
+      "плаще": 1,
+      "свитере": 0,
+      "вышел": 0,
+      "будничный": 0,
+      "перекрёсток": 2,
+      "дворца": 1,
+      "извозчик": 1,
+      "держал": 1,
+      "вожжи": 0,
+      "объезжая": 2,
+      "лужу": 0,
+      "ветер": 0,
+      "сушил": 1,
+      "слезу": 1,
+      "щеке": 1,
+      "рядом": 0,
+      "подавали": 2,
+      "сливочный": 0,
+      "паштет": 1,
+      "мясной": 1,
+      "пирог": 1,
+      "вино": 1,
+      "беспомощный": 1,
+      "помощник": 1,
+      "жених": 1,
+      "спал": 0,
+      "сжимая": 1,
+      "янтарь": 1,
+      "берегов": 2,
+      "знаю": 0,
+      "понимаю": 2
+    },
+    "transformAtDistance1": [
+      {
+        "id": "word_initial_e_ya",
+        "condition": "syllableIndex === 0 && startsWithVowel(['е', 'я'])",
+        "replaceVowelWith": "йэ"
+      },
+      {
+        "id": "after_hard_or_soft_sign",
+        "condition": "prevChar in ['ъ', 'ь'] && vowel in ['е', 'я']",
+        "replaceVowelWith": "йэ"
+      },
+      {
+        "id": "after_ch_shch",
+        "condition": "prevChar === 'ч' && vowel in ['е', 'а']",
+        "replaceVowelWith": "э"
+      },
+      {
+        "id": "after_hard_sibilant",
+        "condition": "prevChar in ['ж', 'ш', 'ц'] && vowel === 'е'",
+        "replaceVowelWith": "э"
+      },
+      {
+        "id": "after_soft_consonant",
+        "condition": "prevChar in ['б','в','г','д','з','к','л','м','н','п','р','с','т','ф','х'] && vowel in ['е', 'я']",
+        "replaceVowelWith": "ьэ"
+      }
+    ],
+    "procliticRule": {
+      "enabled": true,
+      "condition": "nextWordHasConfirmedStressAtSyllable0",
+      "pairs": [
+        { "word": "не", "replace": "ньэ" },
+        { "word": "без", "replace": "бьэз" }
+      ]
+    }
+  },
+  "stage7_tts_safety_sanitizer": {
+    "stripCombiningAcute": true,
+    "replaceEmDashWithComma": true,
+    "allowedCharRegex": "[^А-Яа-яЁё0-9\\s.,!?;:\\-]",
+    "retryDegradationPlan": [
+      { "attempt": 1, "action": "full_p2g_chunked_85", "timeoutMs": 2500 },
+      { "attempt": 2, "action": "strip_internal_hyphens_and_retry", "backoffMs": 300 },
+      { "attempt": 3, "action": "fallback_clean_display_text_with_toast" }
+    ]
+  }
+}

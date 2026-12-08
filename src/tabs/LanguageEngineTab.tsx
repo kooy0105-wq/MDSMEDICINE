@@ -15,6 +15,8 @@ import type {
 } from '../services/polyglotTrainingRunner';
 import { MasterLed25Deck } from '../components/MasterLed25Deck';
 import { B07SpbNativeCoachCard } from '../components/B07SpbNativeCoachCard';
+import { LanguageBlockCard } from '../components/LanguageBlockCard';
+import { A35ErrorBoundary } from '../components/A35ErrorBoundary';
 import type { SpbCompilerOptions } from '../engines/spb/spbStressDrivenP2gCompiler';
 
 interface LanguageEngineTabProps {
@@ -391,166 +393,49 @@ export function LanguageEngineTab({
               packet.displayText;
             const moscowRef = packets.B06?.displayText ?? currentBundle.rawBlockTexts.B06;
             return (
-              <B07SpbNativeCoachCard
+              <A35ErrorBoundary
                 key={spec.id}
-                russianSourceText={rawSpbSource}
-                moscowReferenceText={moscowRef}
-                options={spbCompilerOptions}
-                onChangeOptions={onChangeSpbCompilerOptions}
-                genderSlot={slot}
-                activeVoice={packet.voice}
-                playbackRate={packet.playbackRate}
-                isSelected={isSelected}
-                isPlaying={isPlaying}
-                isCached={cachedBlockIds.has('B07')}
-                onToggleGender={() => onToggleGender('B07')}
-                onSpeakSpbText={onSpeakB07CustomText}
-                onCompareMoscowVsSpb={onCompareMoscowVsSpb}
-                onOpenGrammarTab={() => onOpenGrammarForBlock('B07')}
-                onRun3StepCycle={() => onStart3StepCycle('B07')}
-              />
+                sectionTitle="B07 상트페테르부르크 사투리 코치"
+                onReset={onStopPlayback}
+              >
+                <B07SpbNativeCoachCard
+                  russianSourceText={rawSpbSource}
+                  moscowReferenceText={moscowRef}
+                  options={spbCompilerOptions}
+                  onChangeOptions={onChangeSpbCompilerOptions}
+                  genderSlot={slot}
+                  activeVoice={packet.voice}
+                  playbackRate={packet.playbackRate}
+                  isSelected={isSelected}
+                  isPlaying={isPlaying}
+                  isCached={cachedBlockIds.has('B07')}
+                  onToggleGender={() => onToggleGender('B07')}
+                  onSpeakSpbText={onSpeakB07CustomText}
+                  onCompareMoscowVsSpb={onCompareMoscowVsSpb}
+                  onOpenGrammarTab={() => onOpenGrammarForBlock('B07')}
+                  onRun3StepCycle={() => onStart3StepCycle('B07')}
+                />
+              </A35ErrorBoundary>
             );
           }
 
-          const genderLabel =
-            slot === 'primary'
-              ? `1순위 ${spec.primarySymbol}`
-              : `2순위 ${spec.secondarySymbol}`;
-          const hasP2gDiff = packet.displayText !== packet.edgeTtsInputText;
-
           return (
-            <article
+            <LanguageBlockCard
               key={spec.id}
-              className={`mds-block-card ${isPlaying ? 'playing' : ''} ${isSelected ? 'selected' : ''}`}
-              style={{ ['--card-pastel' as string]: spec.pastelHex }}
-            >
-              <div className="mds-row-between mds-wrap-gap">
-                <div className="mds-card-title-group">
-                  <span className="mds-pastel-badge" style={{ backgroundColor: spec.pastelHex }}>
-                    {spec.id}
-                  </span>
-                  <strong>{spec.nameKo}</strong>
-                  <span className="mds-muted-tag">{spec.nativeSubtitle}</span>
-                  {spec.p2gBadgeText && (
-                    <span className="mds-pastel-badge" style={{ backgroundColor: '#FFF0C2' }}>
-                      {spec.p2gBadgeText}
-                    </span>
-                  )}
-                </div>
-
-                <div className="mds-card-actions">
-                  {spec.id === 'B18' && (
-                    <button
-                      type="button"
-                      className="mds-mini-btn"
-                      style={{ backgroundColor: '#F4C2C2' }}
-                      onClick={onToggleLatinMode}
-                      aria-label="라틴어 고전 또는 교회 발음 모드 전환"
-                    >
-                      {latinMode === 'classical' ? '고전→교회' : '교회→고전'}
-                    </button>
-                  )}
-                  {spec.id === 'B07' && (
-                    <>
-                      <button
-                        type="button"
-                        className="mds-mini-btn"
-                        style={{ backgroundColor: spbEkanyeEnabled ? '#A8E6CF' : '#EDE0D4' }}
-                        onClick={onToggleSpbEkanye}
-                        aria-label="SPb 정통 에까니예 P2G 토글"
-                      >
-                        정통 에까니예 {spbEkanyeEnabled ? 'ON' : 'OFF'}
-                      </button>
-                      <button
-                        type="button"
-                        className="mds-mini-btn"
-                        style={{ backgroundColor: spbEraMode === 'classic1920' ? '#A2D2FF' : '#D6E6F2' }}
-                        onClick={onToggleSpbEraMode}
-                        aria-label="SPb 1920 고전 방언과 현대 방언 전환"
-                      >
-                        {spbEraMode === 'classic1920' ? '🏛️ 1920 고전 SPb (기본)' : '🏙️ 현대 SPb'}
-                      </button>
-                      <button
-                        type="button"
-                        className="mds-mini-btn"
-                        style={{ backgroundColor: spbClassicShchEnabled ? '#A2D2FF' : '#EDE0D4' }}
-                        onClick={onToggleSpbClassicShch}
-                        aria-label="SPb 고전 щ→шч 발음 토글"
-                      >
-                        щ→шч:{spbClassicShchEnabled ? 'ON' : 'OFF'}
-                      </button>
-                    </>
-                  )}
-                  <button
-                    type="button"
-                    className="mds-mini-btn"
-                    style={{ backgroundColor: '#D6E6F2' }}
-                    onClick={() => onToggleGender(spec.id)}
-                    aria-label={`${spec.nameKo} 성별 전환`}
-                  >
-                    {genderLabel}
-                  </button>
-                  <button
-                    type="button"
-                    className="mds-mini-btn"
-                    style={{ backgroundColor: '#DFD3FF' }}
-                    onClick={() => onStart3StepCycle(spec.id)}
-                    aria-label={`${spec.nameKo} 3단 체화 사이클 재생`}
-                  >
-                    🧠 3단
-                  </button>
-                  <button
-                    type="button"
-                    className="mds-mini-btn"
-                    style={{ backgroundColor: '#F9D5E5' }}
-                    onClick={() => onOpenGrammarForBlock(spec.id)}
-                    aria-label={`${spec.nameKo} 문법 시각화 열기`}
-                  >
-                    🧩 문법
-                  </button>
-                  <button
-                    type="button"
-                    className="mds-mini-btn"
-                    style={{ backgroundColor: spec.pastelHex }}
-                    onClick={() => onPlayPacket(spec.id)}
-                    aria-label={`${spec.nameKo} 음성 재생`}
-                  >
-                    {isPlaying ? '🔊 재생중' : '▶ 듣기'}
-                  </button>
-                </div>
-              </div>
-
-              <div
-                className={`mds-block-display-text ${spec.isRtl ? 'rtl' : ''}`}
-                dir={spec.isRtl ? 'rtl' : 'ltr'}
-              >
-                {packet.displayText}
-              </div>
-
-              {packet.ipaText && <div className="mds-ipa-line">IPA: {packet.ipaText}</div>}
-
-              {(showP2gDebug || hasP2gDiff) && hasP2gDiff && (
-                <div className="mds-p2g-box">
-                  <span className="mds-p2g-label">{getP2gBoxLabel(spec.id)}</span>
-                  <code>{packet.edgeTtsInputText}</code>
-                </div>
-              )}
-
-              <div className="mds-card-meta-footer">
-                <span>화자: {packet.voice}</span>
-                <span>
-                  {spec.id === 'B07'
-                    ? `배속 ${packet.playbackRate.toFixed(2)}x · SPb 정통 에까니예 (23세 ${
-                        (genders[spec.id] ?? 'primary') === 'primary'
-                          ? spec.primarySymbol
-                          : spec.secondarySymbol
-                      } 원음)`
-                    : spec.useSharpCrispEq
-                      ? `배속 ${packet.playbackRate.toFixed(2)}x · ⚡ 날카로운 고역 EQ (+2.5dB 2.8kHz)`
-                      : `배속: ${packet.playbackRate.toFixed(2)}x · ${spec.scriptLabel}`}
-                </span>
-              </div>
-            </article>
+              spec={spec}
+              packet={packet}
+              slot={slot}
+              isPlaying={isPlaying}
+              isSelected={isSelected}
+              showP2gDebug={showP2gDebug}
+              latinMode={latinMode}
+              p2gBoxLabel={getP2gBoxLabel(spec.id)}
+              onToggleLatinMode={onToggleLatinMode}
+              onToggleGender={onToggleGender}
+              onStart3StepCycle={onStart3StepCycle}
+              onOpenGrammarForBlock={onOpenGrammarForBlock}
+              onPlayPacket={onPlayPacket}
+            />
           );
         })}
       </section>

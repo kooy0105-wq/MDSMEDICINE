@@ -69,6 +69,13 @@ import {
   formatAll25BlocksForClipboard,
   formatCompact28LinesForClipboard,
 } from './utils/clipboardExporter';
+import {
+  A35_OBJECT_URL_LRU_MAX,
+  A35ObjectUrlLruCache,
+  playStreamingTtsWithA35Guard,
+} from './engines/a35StreamingTtsGuard';
+import { safeLocalStorageSetItem } from './utils/a35StorageLruGuard';
+import { A35ErrorBoundary } from './components/A35ErrorBoundary';
 
 const HISTORY_KEY = 'mdsmedicine_review_history_v101';
 const FAVORITES_KEY = 'mdsmedicine_favorite_words_v101';
@@ -170,41 +177,27 @@ export default function App() {
   );
   const [liveHistory, setLiveHistory] = useState<LiveTranscriptEntry[]>([]);
 
-  const audioCacheRef = useRef<Map<string, CachedAudioEntry>>(new Map());
+  const audioCacheRef = useRef<A35ObjectUrlLruCache>(
+    new A35ObjectUrlLruCache(A35_OBJECT_URL_LRU_MAX),
+  );
   const [cacheVersion, setCacheVersion] = useState<number>(0);
   const playbackSeqRef = useRef<number>(0);
 
   useEffect(() => {
     document.documentElement.dataset.theme = isDarkTheme ? 'dark' : 'light';
-    try {
-      window.localStorage.setItem(THEME_KEY, isDarkTheme ? 'dark' : 'light');
-    } catch {
-      // ignore
-    }
+    safeLocalStorageSetItem(THEME_KEY, isDarkTheme ? 'dark' : 'light');
   }, [isDarkTheme]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(LATIN_MODE_KEY, latinMode);
-    } catch {
-      // ignore
-    }
+    safeLocalStorageSetItem(LATIN_MODE_KEY, latinMode);
   }, [latinMode]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(HISTORY_KEY, JSON.stringify(reviewHistory.slice(0, 40)));
-    } catch {
-      // ignore
-    }
+    safeLocalStorageSetItem(HISTORY_KEY, JSON.stringify(reviewHistory.slice(0, 40)));
   }, [reviewHistory]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(FAVORITES_KEY, JSON.stringify(favoriteWords.slice(0, 80)));
-    } catch {
-      // ignore
-    }
+    safeLocalStorageSetItem(FAVORITES_KEY, JSON.stringify(favoriteWords.slice(0, 80)));
   }, [favoriteWords]);
 
   const toastTimerRef = useRef<number | null>(null);
@@ -221,19 +214,11 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(SPB_ERA_KEY, spbEraMode);
-    } catch {
-      // ignore
-    }
+    safeLocalStorageSetItem(SPB_ERA_KEY, spbEraMode);
   }, [spbEraMode]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(SPB_EKANYE_KEY, spbEkanyeEnabled ? 'on' : 'off');
-    } catch {
-      // ignore
-    }
+    safeLocalStorageSetItem(SPB_EKANYE_KEY, spbEkanyeEnabled ? 'on' : 'off');
   }, [spbEkanyeEnabled]);
 
   const copyTimerRef = useRef<number | null>(null);
@@ -245,9 +230,7 @@ export default function App() {
       if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
       if (compactCopyTimerRef.current) window.clearTimeout(compactCopyTimerRef.current);
       stopPolyglotTraining();
-      for (const entry of audioCacheRef.current.values()) {
-        URL.revokeObjectURL(entry.objectUrl);
-      }
+      audioCacheRef.current.clear();
     };
   }, []);
 
@@ -377,11 +360,10 @@ export default function App() {
   );
 
   /**
-   * 3-stage zero-mute recovery chain (pure HTMLAudioElement, preservesPitch=true, <=1.00x):
-   * 1) Stage 1: Primary Edge TTS with full P2G (for B5: authentic Ekan'ye ьэ/йэ + ч-н + шч)
-   * 2) Stage 2: On failure, automatic Edge TTS retry with safeFallbackP2gText (ч-н/шч only, no ьэ/йэ)
-   * 3) Stage 3: On failure, automatic Edge TTS retry with raw displayText
-   * 4) Last resort: System TTS fallback + bottom toast showing real HTTP/error reason
+   * Galaxy A35 제2보호층 스트리밍 TTS + B07 무음 0% 3단계 2.5초 워치독 복구 체인:
+   * - 85자 초과 장문(B06/B07 등): 문장 분할 후 1번 문장 ~1초 즉시 재생 + 2·3번 문장 백그라운드 프리페치
+   * - B07: 1차 SPb P2G(강제 '—' 제거) → 2.5초 워치독/502 시 300ms 후 하이픈 제거 안전 P2G → 3차 원문 강제 발화 + 안전모드 토스트
+   * - 모든 단계에서 세대 토큰(seqId) 검증 + 싱글톤 HTMLAudioElement + LRU-12 ObjectURL 캐시 보호
    */
   const speakPacketInternal = useCallback(
     async (packet: RenderedBlockPacket, seqId: number, recordHistory: boolean) => {
@@ -405,77 +387,42 @@ export default function App() {
         pushReviewHistory(currentBundle, packet.spec.id, packet.displayText);
       }
 
-      if (edgeEnabled) {
-        const candidates: Array<{ label: string; text: string }> = [
-          { label: '1차 정통 P2G', text: packet.edgeTtsInputText },
-        ];
+      try {
+        await playStreamingTtsWithA35Guard({
+          blockId: packet.spec.id,
+          blockNameKo: packet.spec.nameKo,
+          voice: packet.voice,
+          fallbackLang: packet.spec.fallbackLang,
+          playbackRate: packet.playbackRate,
+          useSharpCrispEq: Boolean(packet.spec.useSharpCrispEq),
+          edgeEnabled,
+          primaryText: packet.edgeTtsInputText,
+          safeFallbackText: packet.safeFallbackP2gText,
+          displayText: packet.displayText,
+          seqId,
+          getCurrentSeqId: () => playbackSeqRef.current,
+          fetchEntry: getOrFetchEdgeEntry,
+          playUrl: playAudioUrl,
+          speakBrowser: speakBrowserFallback,
+          onStatusNotice: setStatusNotice,
+          onToast: showBottomToast,
+        });
+      } catch (err) {
         if (
-          packet.safeFallbackP2gText &&
-          packet.safeFallbackP2gText !== packet.edgeTtsInputText
+          playbackSeqRef.current !== seqId ||
+          (err instanceof Error && err.name === 'AbortError')
         ) {
-          candidates.push({ label: '2차 안전 P2G(ч-н/шч)', text: packet.safeFallbackP2gText });
+          return;
         }
-        if (
-          packet.displayText &&
-          !candidates.some((c) => c.text === packet.displayText)
-        ) {
-          candidates.push({ label: '3차 원문 Edge TTS', text: packet.displayText });
+        if (err instanceof Error && err.name === 'ScriptMismatchError') {
+          setStatusNotice(SCRIPT_MISMATCH_ERROR_MESSAGE);
+          showBottomToast(SCRIPT_MISMATCH_ERROR_MESSAGE);
+          return;
         }
-
-        let lastError = '알 수 없는 오류';
-        for (let idx = 0; idx < candidates.length; idx++) {
-          if (playbackSeqRef.current !== seqId) return;
-          const step = candidates[idx];
-          try {
-            if (idx === 0) {
-              setStatusNotice(`${packet.spec.id} Edge TTS 합성 중 (${packet.voice})...`);
-            } else {
-              const retryNote = `[${packet.spec.id}] 이전 단계 오류(${lastError}) → ${step.label} 자동 재시도`;
-              setStatusNotice(retryNote);
-              showBottomToast(retryNote);
-            }
-            const entry = await getOrFetchEdgeEntry(step.text, packet.voice, true, packet.spec.id);
-            if (playbackSeqRef.current !== seqId) return;
-            setStatusNotice(
-              `${packet.spec.id} 재생 중 (${packet.playbackRate.toFixed(2)}x · ${
-                packet.spec.useSharpCrispEq ? '⚡ 샤프 EQ' : '원음'
-              })`,
-            );
-            await playAudioUrl(
-              entry.objectUrl,
-              Math.min(packet.playbackRate, 1.0),
-              seqId,
-              Boolean(packet.spec.useSharpCrispEq),
-            );
-            return;
-          } catch (err) {
-            if (
-              playbackSeqRef.current !== seqId ||
-              (err instanceof Error && err.name === 'AbortError')
-            ) {
-              return;
-            }
-            if (err instanceof Error && err.name === 'ScriptMismatchError') {
-              setStatusNotice(SCRIPT_MISMATCH_ERROR_MESSAGE);
-              showBottomToast(SCRIPT_MISMATCH_ERROR_MESSAGE);
-              return;
-            }
-            lastError = err instanceof Error ? err.message : String(err);
-          }
-        }
-
-        const failMsg = `[${packet.spec.id}] Edge TTS ${candidates.length}단계 실패 (${lastError}) → 시스템 TTS 폴백`;
-        setStatusNotice(failMsg);
-        showBottomToast(failMsg);
+        const msg = err instanceof Error ? err.message : String(err);
+        setStatusNotice(`[${packet.spec.id}] 재생 오류(${msg}) → 안전 복구`);
+        showBottomToast(`[${packet.spec.id}] ${msg}`);
       }
-
-      if (playbackSeqRef.current !== seqId) return;
-      // Last-resort system TTS fallback
-      await speakBrowserFallback(
-        packet.displayText,
-        packet.spec.fallbackLang,
-        Math.min(packet.playbackRate, 1.0),
-      );
     },
     [
       currentBundle,
@@ -905,9 +852,6 @@ export default function App() {
   );
 
   const handleClearCache = useCallback(() => {
-    for (const entry of audioCacheRef.current.values()) {
-      URL.revokeObjectURL(entry.objectUrl);
-    }
     audioCacheRef.current.clear();
     setCacheVersion((v) => v + 1);
     setStatusNotice('로컬 MP3 오디오 캐시 비움');
@@ -1212,220 +1156,262 @@ export default function App() {
           )}
 
           {activeTab === 'language_engine' && (
-            <LanguageEngineTab
-              inputText={inputText}
-              isTranslating={isTranslating}
-              currentBundle={currentBundle}
-              packets={packets}
-              genders={genders}
-              selectedBlockId={selectedBlockId}
-              playingBlockId={playingBlockId}
-              filterMode={filterMode}
-              showP2gDebug={showP2gDebug}
-              latinMode={latinMode}
-              spbEraMode={spbEraMode}
-              spbClassicShchEnabled={spbClassicShchEnabled}
-              spbEkanyeEnabled={spbEkanyeEnabled}
-              spbCompilerOptions={spbCompilerOptions}
-              interBlockSilenceMs={interBlockSilenceMs}
-              echoSilenceMs={echoSilenceMs}
-              trainingProgress={trainingProgress}
-              cachedBlockIds={cacheStats.cachedBlocks}
-              onInputChange={setInputText}
-              onTranslateSubmit={() => void handleTranslateSubmit()}
-              onSelectCatchphrase={handleSelectCatchphrase}
-              onCycleCatchphrase={handleCycleCatchphrase}
-              onChangeFilter={setFilterMode}
-              onToggleP2gDebug={() => setShowP2gDebug((v) => !v)}
-              onToggleLatinMode={handleToggleLatinMode}
-              onToggleSpbEraMode={handleToggleSpbEraMode}
-              onToggleSpbClassicShch={() => {
-                setSpbClassicShchEnabled((v) => {
-                  const next = !v;
-                  setSpbCompilerOptions((opt) => ({ ...opt, enableShchAffricate: next }));
-                  return next;
-                });
-              }}
-              onToggleSpbEkanye={handleToggleSpbEkanye}
-              onChangeSpbCompilerOptions={handleChangeSpbCompilerOptions}
-              onSpeakB07CustomText={handleSpeakB07CustomText}
-              onCompareMoscowVsSpb={handleCompareMoscowVsSpb}
-              onSelectAndPlay={handleSelectAndPlay}
-              onPlayPacket={handlePlayPacket}
-              onStart3StepCycle={handleStart3StepCycle}
-              onToggleGender={handleToggleGender}
-              onPlayAllFiltered={handlePlayAllFiltered}
-              onStopPlayback={stopPlayback}
-              onOpenGrammarForBlock={(id) => {
-                stopPlayback();
-                setSelectedBlockId(id);
-                setActiveTab('grammar_viz');
-              }}
-              copiedAllBlocks={copiedAllBlocks}
-              onCopyAll25Blocks={handleCopyAll25Blocks}
-              copiedCompact28={copiedCompact28}
-              onCopyCompact28Lines={handleCopyCompact28Lines}
-            />
+            <A35ErrorBoundary
+              key="tab_language_engine"
+              sectionTitle="25블록 언어 엔진 탭"
+              onReset={stopPlayback}
+            >
+              <LanguageEngineTab
+                inputText={inputText}
+                isTranslating={isTranslating}
+                currentBundle={currentBundle}
+                packets={packets}
+                genders={genders}
+                selectedBlockId={selectedBlockId}
+                playingBlockId={playingBlockId}
+                filterMode={filterMode}
+                showP2gDebug={showP2gDebug}
+                latinMode={latinMode}
+                spbEraMode={spbEraMode}
+                spbClassicShchEnabled={spbClassicShchEnabled}
+                spbEkanyeEnabled={spbEkanyeEnabled}
+                spbCompilerOptions={spbCompilerOptions}
+                interBlockSilenceMs={interBlockSilenceMs}
+                echoSilenceMs={echoSilenceMs}
+                trainingProgress={trainingProgress}
+                cachedBlockIds={cacheStats.cachedBlocks}
+                onInputChange={setInputText}
+                onTranslateSubmit={() => void handleTranslateSubmit()}
+                onSelectCatchphrase={handleSelectCatchphrase}
+                onCycleCatchphrase={handleCycleCatchphrase}
+                onChangeFilter={setFilterMode}
+                onToggleP2gDebug={() => setShowP2gDebug((v) => !v)}
+                onToggleLatinMode={handleToggleLatinMode}
+                onToggleSpbEraMode={handleToggleSpbEraMode}
+                onToggleSpbClassicShch={() => {
+                  setSpbClassicShchEnabled((v) => {
+                    const next = !v;
+                    setSpbCompilerOptions((opt) => ({ ...opt, enableShchAffricate: next }));
+                    return next;
+                  });
+                }}
+                onToggleSpbEkanye={handleToggleSpbEkanye}
+                onChangeSpbCompilerOptions={handleChangeSpbCompilerOptions}
+                onSpeakB07CustomText={handleSpeakB07CustomText}
+                onCompareMoscowVsSpb={handleCompareMoscowVsSpb}
+                onSelectAndPlay={handleSelectAndPlay}
+                onPlayPacket={handlePlayPacket}
+                onStart3StepCycle={handleStart3StepCycle}
+                onToggleGender={handleToggleGender}
+                onPlayAllFiltered={handlePlayAllFiltered}
+                onStopPlayback={stopPlayback}
+                onOpenGrammarForBlock={(id) => {
+                  stopPlayback();
+                  setSelectedBlockId(id);
+                  setActiveTab('grammar_viz');
+                }}
+                copiedAllBlocks={copiedAllBlocks}
+                onCopyAll25Blocks={handleCopyAll25Blocks}
+                copiedCompact28={copiedCompact28}
+                onCopyCompact28Lines={handleCopyCompact28Lines}
+              />
+            </A35ErrorBoundary>
           )}
 
           {activeTab === 'live_voice' && (
-            <LiveVoiceTab
-              selectedBlockId={selectedBlockId}
-              packets={packets}
-              liveHistory={liveHistory}
-              isTranslating={isTranslating}
-              onSelectTargetBlock={setSelectedBlockId}
-              onTranslateAndSpeakLive={handleTranslateAndSpeakLive}
-              onPlayPacket={handlePlayPacket}
-              onDeleteLiveHistory={(id) =>
-                setLiveHistory((prev) => prev.filter((item) => item.id !== id))
-              }
-            />
+            <A35ErrorBoundary
+              key="tab_live_voice"
+              sectionTitle="실시간 음성 통역 탭"
+              onReset={stopPlayback}
+            >
+              <LiveVoiceTab
+                selectedBlockId={selectedBlockId}
+                packets={packets}
+                liveHistory={liveHistory}
+                isTranslating={isTranslating}
+                onSelectTargetBlock={setSelectedBlockId}
+                onTranslateAndSpeakLive={handleTranslateAndSpeakLive}
+                onPlayPacket={handlePlayPacket}
+                onDeleteLiveHistory={(id) =>
+                  setLiveHistory((prev) => prev.filter((item) => item.id !== id))
+                }
+              />
+            </A35ErrorBoundary>
           )}
 
           {activeTab === 'grammar_viz' && (
-            <GrammarVizTab
-              selectedBlockId={selectedBlockId}
-              currentBundle={currentBundle}
-              packets={packets}
-              genders={genders}
-              spbEraMode={spbEraMode}
-              spbClassicShchEnabled={spbClassicShchEnabled}
-              spbEkanyeEnabled={spbEkanyeEnabled}
-              latinMode={latinMode}
-              echoSilenceMs={echoSilenceMs}
-              trainingProgress={trainingProgress}
-              activeShadowChunk={activeShadowChunk}
-              onSelectBlock={setSelectedBlockId}
-              onToggleLatinMode={handleToggleLatinMode}
-              onCycleEchoSilence={handleCycleEchoSilence}
-              onStartChunkShadowing={handleStartChunkShadowing}
-              onStart3StepCycle={handleStart3StepCycle}
-              onStopPolyglotTraining={stopPlayback}
-              onPlayPacket={handlePlayPacket}
-              onPlayAuxiliaryText={handlePlayAuxiliaryText}
-              onAddFavoriteWord={handleAddFavoriteWord}
-            />
+            <A35ErrorBoundary
+              key="tab_grammar_viz"
+              sectionTitle="문법 시각화 탭"
+              onReset={stopPlayback}
+            >
+              <GrammarVizTab
+                selectedBlockId={selectedBlockId}
+                currentBundle={currentBundle}
+                packets={packets}
+                genders={genders}
+                spbEraMode={spbEraMode}
+                spbClassicShchEnabled={spbClassicShchEnabled}
+                spbEkanyeEnabled={spbEkanyeEnabled}
+                latinMode={latinMode}
+                echoSilenceMs={echoSilenceMs}
+                trainingProgress={trainingProgress}
+                activeShadowChunk={activeShadowChunk}
+                onSelectBlock={setSelectedBlockId}
+                onToggleLatinMode={handleToggleLatinMode}
+                onCycleEchoSilence={handleCycleEchoSilence}
+                onStartChunkShadowing={handleStartChunkShadowing}
+                onStart3StepCycle={handleStart3StepCycle}
+                onStopPolyglotTraining={stopPlayback}
+                onPlayPacket={handlePlayPacket}
+                onPlayAuxiliaryText={handlePlayAuxiliaryText}
+                onAddFavoriteWord={handleAddFavoriteWord}
+              />
+            </A35ErrorBoundary>
           )}
 
           {activeTab === 'vocab_etymology' && (
-            <VocabEtymologyScreen
-              selectedBlockId={selectedBlockId}
-              currentBundle={currentBundle}
-              packets={packets}
-              genders={genders}
-              favoriteWords={favoriteWords}
-              spbEraMode={spbEraMode}
-              spbClassicShchEnabled={spbClassicShchEnabled}
-              spbEkanyeEnabled={spbEkanyeEnabled}
-              latinMode={latinMode}
-              onSelectBlock={setSelectedBlockId}
-              onPlayVocabWord={handlePlayAuxiliaryText}
-              onAddFavoriteWord={handleAddFavoriteWord}
-            />
+            <A35ErrorBoundary
+              key="tab_vocab_etymology"
+              sectionTitle="어휘·어원 분석 탭"
+              onReset={stopPlayback}
+            >
+              <VocabEtymologyScreen
+                selectedBlockId={selectedBlockId}
+                currentBundle={currentBundle}
+                packets={packets}
+                genders={genders}
+                favoriteWords={favoriteWords}
+                spbEraMode={spbEraMode}
+                spbClassicShchEnabled={spbClassicShchEnabled}
+                spbEkanyeEnabled={spbEkanyeEnabled}
+                latinMode={latinMode}
+                onSelectBlock={setSelectedBlockId}
+                onPlayVocabWord={handlePlayAuxiliaryText}
+                onAddFavoriteWord={handleAddFavoriteWord}
+              />
+            </A35ErrorBoundary>
           )}
 
           {activeTab === 'grammar_compare' && (
-            <GrammarCompareTab
-              packets={packets}
-              playingBlockId={playingBlockId}
-              latinMode={latinMode}
-              onPlayPacket={handlePlayPacket}
-            />
+            <A35ErrorBoundary
+              key="tab_grammar_compare"
+              sectionTitle="문법·음운 비교 탭"
+              onReset={stopPlayback}
+            >
+              <GrammarCompareTab
+                packets={packets}
+                playingBlockId={playingBlockId}
+                latinMode={latinMode}
+                onPlayPacket={handlePlayPacket}
+              />
+            </A35ErrorBoundary>
           )}
 
           {activeTab === 'review_history' && (
-            <ReviewHistoryTab
-              reviewHistory={reviewHistory}
-              favoriteWords={favoriteWords}
-              cachedKeyCount={cacheStats.count}
-              onRestoreHistory={(entry, openGrammar) => {
-                stopPlayback();
-                const resolvedId = normalizeLegacyBlockId(entry.selectedBlockId);
-                setCurrentBundle(entry.bundle);
-                setInputText(entry.bundle.sourceInput);
-                setSelectedBlockId(resolvedId);
-                setActiveTab(openGrammar ? 'grammar_viz' : 'language_engine');
-              }}
-              onReplayHistory={(entry) => {
-                const resolvedId = normalizeLegacyBlockId(entry.selectedBlockId);
-                setCurrentBundle(entry.bundle);
-                setInputText(entry.bundle.sourceInput);
-                setSelectedBlockId(resolvedId);
-                const rebuilt = buildAllPackets(
-                  entry.bundle,
-                  genders,
-                  rateOffsetPercent,
-                  spbClassicShchEnabled,
-                  latinMode,
-                  spbEraMode,
-                  spbEkanyeEnabled,
-                  spbCompilerOptions,
-                );
-                const pkt = rebuilt[resolvedId];
-                if (pkt) {
+            <A35ErrorBoundary
+              key="tab_review_history"
+              sectionTitle="복습·기록·단어장 탭"
+              onReset={stopPlayback}
+            >
+              <ReviewHistoryTab
+                reviewHistory={reviewHistory}
+                favoriteWords={favoriteWords}
+                cachedKeyCount={cacheStats.count}
+                onRestoreHistory={(entry, openGrammar) => {
                   stopPlayback();
-                  const seqId = playbackSeqRef.current;
-                  void speakPacketInternal(pkt, seqId, false).finally(() => {
-                    if (playbackSeqRef.current === seqId) {
-                      setPlayingBlockId(null);
-                      setActivePlayingLabel(null);
-                    }
-                  });
+                  const resolvedId = normalizeLegacyBlockId(entry.selectedBlockId);
+                  setCurrentBundle(entry.bundle);
+                  setInputText(entry.bundle.sourceInput);
+                  setSelectedBlockId(resolvedId);
+                  setActiveTab(openGrammar ? 'grammar_viz' : 'language_engine');
+                }}
+                onReplayHistory={(entry) => {
+                  const resolvedId = normalizeLegacyBlockId(entry.selectedBlockId);
+                  setCurrentBundle(entry.bundle);
+                  setInputText(entry.bundle.sourceInput);
+                  setSelectedBlockId(resolvedId);
+                  const rebuilt = buildAllPackets(
+                    entry.bundle,
+                    genders,
+                    rateOffsetPercent,
+                    spbClassicShchEnabled,
+                    latinMode,
+                    spbEraMode,
+                    spbEkanyeEnabled,
+                    spbCompilerOptions,
+                  );
+                  const pkt = rebuilt[resolvedId];
+                  if (pkt) {
+                    stopPlayback();
+                    const seqId = playbackSeqRef.current;
+                    void speakPacketInternal(pkt, seqId, false).finally(() => {
+                      if (playbackSeqRef.current === seqId) {
+                        setPlayingBlockId(null);
+                        setActivePlayingLabel(null);
+                      }
+                    });
+                  }
+                }}
+                onDeleteHistory={(id) =>
+                  setReviewHistory((prev) => prev.filter((item) => item.id !== id))
                 }
-              }}
-              onDeleteHistory={(id) =>
-                setReviewHistory((prev) => prev.filter((item) => item.id !== id))
-              }
-              onPlayFavorite={(fav) => {
-                const resolvedFavId =
-                  fav.blockId === 'KO' ? 'KO' : normalizeLegacyBlockId(fav.blockId);
-                const favSpec = resolvedFavId === 'KO' ? null : getBlockSpec(resolvedFavId);
-                handlePlayAuxiliaryText(
-                  `즐겨찾기: ${fav.word}`,
-                  fav.edgeTtsText,
-                  fav.voice,
-                  favSpec ? favSpec.fallbackLang : 'ko-KR',
-                  fav.playbackRate,
-                  Boolean(favSpec?.useSharpCrispEq),
-                );
-              }}
-              onDeleteFavorite={(id) =>
-                setFavoriteWords((prev) => prev.filter((f) => f.id !== id))
-              }
-            />
+                onPlayFavorite={(fav) => {
+                  const resolvedFavId =
+                    fav.blockId === 'KO' ? 'KO' : normalizeLegacyBlockId(fav.blockId);
+                  const favSpec = resolvedFavId === 'KO' ? null : getBlockSpec(resolvedFavId);
+                  handlePlayAuxiliaryText(
+                    `즐겨찾기: ${fav.word}`,
+                    fav.edgeTtsText,
+                    fav.voice,
+                    favSpec ? favSpec.fallbackLang : 'ko-KR',
+                    fav.playbackRate,
+                    Boolean(favSpec?.useSharpCrispEq),
+                  );
+                }}
+                onDeleteFavorite={(id) =>
+                  setFavoriteWords((prev) => prev.filter((f) => f.id !== id))
+                }
+              />
+            </A35ErrorBoundary>
           )}
 
           {activeTab === 'edge_export' && (
-            <EdgeExportTab
-              workerUrl={workerUrl}
-              genders={genders}
-              packets={packets}
-              spbEraMode={spbEraMode}
-              spbClassicShchEnabled={spbClassicShchEnabled}
-              spbEkanyeEnabled={spbEkanyeEnabled}
-              latinMode={latinMode}
-              interBlockSilenceMs={interBlockSilenceMs}
-              echoSilenceMs={echoSilenceMs}
-              cacheCount={cacheStats.count}
-              cacheTotalBytes={cacheStats.totalBytes}
-              isExporting={isExporting}
-              exportProgressText={exportProgressText}
-              onSaveWorkerUrl={(url) => {
-                const normalized = saveWorkerUrl(url);
-                setWorkerUrl(normalized);
-                setStatusNotice(`워커 주소 저장됨: ${normalized}`);
-              }}
-              onToggleGender={handleToggleGender}
-              onToggleSpbEraMode={handleToggleSpbEraMode}
-              onToggleSpbClassicShch={() => setSpbClassicShchEnabled((v) => !v)}
-              onToggleSpbEkanye={handleToggleSpbEkanye}
-              onToggleLatinMode={handleToggleLatinMode}
-              onCycleEchoSilence={handleCycleEchoSilence}
-              onPlayPacket={handlePlayPacket}
-              onClearCache={handleClearCache}
-              onExportMasterAudio={handleExportMasterAudio}
-            />
+            <A35ErrorBoundary
+              key="tab_edge_export"
+              sectionTitle="Edge TTS·마스터 내보내기 탭"
+              onReset={stopPlayback}
+            >
+              <EdgeExportTab
+                workerUrl={workerUrl}
+                genders={genders}
+                packets={packets}
+                spbEraMode={spbEraMode}
+                spbClassicShchEnabled={spbClassicShchEnabled}
+                spbEkanyeEnabled={spbEkanyeEnabled}
+                latinMode={latinMode}
+                interBlockSilenceMs={interBlockSilenceMs}
+                echoSilenceMs={echoSilenceMs}
+                cacheCount={cacheStats.count}
+                cacheTotalBytes={cacheStats.totalBytes}
+                isExporting={isExporting}
+                exportProgressText={exportProgressText}
+                onSaveWorkerUrl={(url) => {
+                  const normalized = saveWorkerUrl(url);
+                  setWorkerUrl(normalized);
+                  setStatusNotice(`워커 주소 저장됨: ${normalized}`);
+                }}
+                onToggleGender={handleToggleGender}
+                onToggleSpbEraMode={handleToggleSpbEraMode}
+                onToggleSpbClassicShch={() => setSpbClassicShchEnabled((v) => !v)}
+                onToggleSpbEkanye={handleToggleSpbEkanye}
+                onToggleLatinMode={handleToggleLatinMode}
+                onCycleEchoSilence={handleCycleEchoSilence}
+                onPlayPacket={handlePlayPacket}
+                onClearCache={handleClearCache}
+                onExportMasterAudio={handleExportMasterAudio}
+              />
+            </A35ErrorBoundary>
           )}
         </main>
       </div>

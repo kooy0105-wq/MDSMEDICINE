@@ -7,7 +7,7 @@ import {
 
 const WORKER_STORAGE_KEY = 'mdsmedicine_edge_worker_url_v100';
 export const EDGE_TTS_CACHE_PREFIX = 'v102_5x5_25block_v1::';
-export const B07_AUDIO_CACHE_PREFIX = 'b07_spb_stress_v2::';
+export const B07_AUDIO_CACHE_PREFIX = 'b07_spb_a35_v3::';
 
 export interface CachedAudioEntry {
   key: string;
@@ -69,11 +69,27 @@ export function isValidMp3Buffer(bytes: Uint8Array): boolean {
 }
 
 let playbackGenerationId = 0;
+let singletonAudioEl: HTMLAudioElement | null = null;
+let singletonEqAudioEl: HTMLAudioElement | null = null;
+let singletonEqCtx: AudioContext | null = null;
 let activeAudioEl: HTMLAudioElement | null = null;
-let activeEqCtx: AudioContext | null = null;
 let activeGuardTimer: ReturnType<typeof setTimeout> | null = null;
 let activeCancelResolver: (() => void) | null = null;
 let activeAbortController: AbortController | null = null;
+
+function getOrCreateSingletonAudio(useSharpCrispEq: boolean): HTMLAudioElement {
+  if (useSharpCrispEq) {
+    if (!singletonEqAudioEl) {
+      singletonEqAudioEl = new Audio();
+      singletonEqAudioEl.crossOrigin = 'anonymous';
+    }
+    return singletonEqAudioEl;
+  }
+  if (!singletonAudioEl) {
+    singletonAudioEl = new Audio();
+  }
+  return singletonAudioEl;
+}
 
 export function getCurrentPlaybackGeneration(): number {
   return playbackGenerationId;
@@ -84,7 +100,7 @@ export function getCurrentPlaybackGeneration(): number {
  * - Increments playbackGenerationId so any in-flight fetch/playback immediately retires.
  * - Clears any pending 25s guard timer so rapid consecutive taps NEVER emit late timeout toasts.
  * - Resolves (NEVER rejects) the interrupted playback Promise cleanly.
- * - Detaches event handlers, pauses active HTMLAudioElement, aborts in-flight fetch, and cancels SpeechSynthesis.
+ * - Reuses singleton HTMLAudioElement (Galaxy A35 memory safety), pauses cleanly, aborts fetch, cancels SpeechSynthesis.
  */
 export function stopAllVoicePlayback(): number {
   playbackGenerationId += 1;
@@ -107,22 +123,11 @@ export function stopAllVoicePlayback(): number {
       audio.onended = null;
       audio.onerror = null;
       audio.onpause = null;
+      audio.onplaying = null;
       audio.pause();
       audio.currentTime = 0;
-      audio.removeAttribute('src');
-      audio.load?.();
     } catch {
       // ignore teardown errors on detached elements
-    }
-  }
-
-  if (activeEqCtx !== null) {
-    const eqCtx = activeEqCtx;
-    activeEqCtx = null;
-    try {
-      void eqCtx.close();
-    } catch {
-      // ignore AudioContext close errors
     }
   }
 
@@ -333,20 +338,25 @@ export function applyPlaybackRateWithPitchPreservation(
     pitchAware.webkitPreservesPitch = true;
   };
   apply();
-  audio.addEventListener('playing', apply, { once: true });
+  // Overwrite onplaying instead of stacking addEventListener on the reused singleton HTMLAudioElement
+  audio.onplaying = apply;
 }
 
 /**
  * B12 Algerian Sharp Darja lightweight crisp high-frequency EQ chain:
- * - Highpass 140Hz (cuts muddy low-end)
- * - Peaking 2800Hz, Q=1.3, +2.5dB (sharp Maghrebi consonant attack)
- * - Highshelf 5500Hz, +1.5dB (sibilant & plosive edge clarity)
- * Wrapped in try/catch: if WebView/CORS blocks MediaElementAudioSourceNode,
- * silently bypasses and lets pure HTMLAudioElement play with 0% mute risk.
+ * - Attached ONCE to singletonEqAudioEl (prevents WebAudio double-attach InvalidStateError).
+ * - Highpass 140Hz, Peaking 2800Hz Q=1.3 +2.5dB, Highshelf 5500Hz +1.5dB.
+ * - Wrapped in try/catch for 0% mute bypass.
  */
-function attachAlgerianSharpEqIfSupported(audio: HTMLAudioElement): AudioContext | null {
+function ensureAlgerianSharpEqAttached(audio: HTMLAudioElement): AudioContext | null {
   if (typeof window === 'undefined') return null;
   try {
+    if (singletonEqCtx) {
+      if (singletonEqCtx.state === 'suspended') {
+        void singletonEqCtx.resume().catch(() => undefined);
+      }
+      return singletonEqCtx;
+    }
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -377,18 +387,18 @@ function attachAlgerianSharpEqIfSupported(audio: HTMLAudioElement): AudioContext
     if (ctx.state === 'suspended') {
       void ctx.resume().catch(() => undefined);
     }
+    singletonEqCtx = ctx;
     return ctx;
   } catch {
-    // Zero-mute bypass: let pure HTMLAudioElement play normally
     return null;
   }
 }
 
 /**
- * Plays an audio object URL tied to a specific playbackGenerationId.
+ * Plays an audio object URL tied to a specific playbackGenerationId using a singleton HTMLAudioElement.
+ * - Eliminates per-tap `new Audio()` allocations on Galaxy A35 WebView.
  * - If superseded by stopAllVoicePlayback(), the 25s guard timer is immediately cleared
  *   and the Promise resolves cleanly (NEVER rejects with a false timeout error).
- * - Optional useSharpCrispEq (B12 Algerian Darja) boosts crispness safely with zero-mute bypass.
  */
 export function playAudioUrlWithGeneration(
   objectUrl: string,
@@ -402,16 +412,24 @@ export function playAudioUrlWithGeneration(
       return;
     }
 
-    const audio = new Audio(objectUrl);
-    if (useSharpCrispEq) {
-      audio.crossOrigin = 'anonymous';
+    const audio = getOrCreateSingletonAudio(useSharpCrispEq);
+    try {
+      audio.onended = null;
+      audio.onerror = null;
+      audio.onpause = null;
+      audio.onplaying = null;
+      audio.pause();
+      audio.currentTime = 0;
+    } catch {
+      // ignore pre-reset errors
     }
+
+    audio.src = objectUrl;
     applyPlaybackRateWithPitchPreservation(audio, rate);
     activeAudioEl = audio;
 
-    const eqCtx = useSharpCrispEq ? attachAlgerianSharpEqIfSupported(audio) : null;
-    if (eqCtx) {
-      activeEqCtx = eqCtx;
+    if (useSharpCrispEq) {
+      ensureAlgerianSharpEqAttached(audio);
     }
 
     let settled = false;
@@ -427,18 +445,9 @@ export function playAudioUrlWithGeneration(
       if (activeAudioEl === audio) {
         activeAudioEl = null;
       }
-      if (eqCtx !== null) {
-        if (activeEqCtx === eqCtx) {
-          activeEqCtx = null;
-        }
-        try {
-          void eqCtx.close();
-        } catch {
-          // ignore
-        }
-      }
       audio.onended = null;
       audio.onerror = null;
+      audio.onplaying = null;
     };
 
     const finishOk = () => {

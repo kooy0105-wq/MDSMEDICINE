@@ -26,7 +26,7 @@ export interface B07SpbNativeCoachCardProps {
   onRun3StepCycle?: (p2gText: string, displayText: string) => Promise<void> | void;
 }
 
-export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = ({
+export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React.memo(({
   russianSourceText,
   moscowReferenceText,
   options,
@@ -333,4 +333,6 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = ({
       )}
     </article>
   );
-};
+});
+
+B07SpbNativeCoachCard.displayName = 'B07SpbNativeCoachCard';
