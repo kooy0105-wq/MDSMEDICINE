@@ -8,7 +8,8 @@ import { decodeHtmlEntities } from '../utils/htmlEntityDecoder';
 
 const WORKER_STORAGE_KEY = 'mdsmedicine_edge_worker_url_v100';
 export const EDGE_TTS_CACHE_PREFIX = 'v102_5x5_25block_v1::';
-export const B07_AUDIO_CACHE_PREFIX = 'b07_spb_a35_v3::';
+export const B05_AUDIO_CACHE_PREFIX = 'b05_goral_podhale_v3::';
+export const B07_AUDIO_CACHE_PREFIX = 'b07_spb_antidrift_v4::';
 
 export interface CachedAudioEntry {
   key: string;
@@ -759,7 +760,12 @@ export function triggerBlobDownload(blob: Blob, filename: string): void {
 }
 
 export function makeEdgeCacheKey(voice: string, text: string, blockId?: string): string {
-  const prefix = blockId === 'B07' ? B07_AUDIO_CACHE_PREFIX : EDGE_TTS_CACHE_PREFIX;
+  const prefix =
+    blockId === 'B07'
+      ? B07_AUDIO_CACHE_PREFIX
+      : blockId === 'B05'
+        ? B05_AUDIO_CACHE_PREFIX
+        : EDGE_TTS_CACHE_PREFIX;
   return `${prefix}${voice}::${decodeHtmlEntities(text).replace(/\s+/g, ' ').trim()}`;
 }
 

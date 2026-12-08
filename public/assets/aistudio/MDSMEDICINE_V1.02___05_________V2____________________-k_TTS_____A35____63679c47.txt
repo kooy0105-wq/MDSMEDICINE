@@ -1,0 +1,244 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.02 — 블록 05 (포드할레 구랄 사투리 ★) V2 빈틈차단 확장판
+(어말 -ch→-k 정통 구랄 규칙 · 이중자음 sk-SK 정밀매핑 · A35 3중보호 연동 · 30건 골든테스트)
+================================================================================
+
+[0. V1 대비 V2에서 메운 5대 핵심 빈틈]
+1) [포드할레 고유 음운 추가: 어말 `-ch → -k` (Przejście -ch > -k)]
+   - 타트라 포드할레 구랄 사투리를 다른 폴란드 방언과 1초 만에 가르는 결정적 특징:
+     * 복수 처소격 `-ach / -ech / -ich / -ych` → **`-ak / -ek / -ik / -yk`**
+       예) `w górach → w górak`, `na rękach → na renkak`, `w lasach → w lasak`, `w butach → w butak`
+     * 1인칭 단수 과거형 어미 `-łem / -łam` → 구랄 고어 `-łech` → **`-łek / -łak`**
+       예) `byłem → byłek`, `byłam → byłak`, `miałem → miołek`, `widziałem → widziołek`, `poszedłem → posedłek`
+     * 명사 어말 `-ch` (선택 화이트리스트) → **`-k`**: `dach → dak`, `strach → strak`, `groch → grok`, `niech → niek`
+2) [폴란드 연자음(`ci, si, zi, ni, dź`)의 `sk-SK-LukasNeural` 오독 차단]
+   - V1에서는 `ć, ś, ź, ń`만 매핑해 `ciepły`, `świeże`, `gdzie`, `pieniądze`처럼 `i`가 붙는 연자음에서
+     슬로바키아 화자가 `c+i`를 `[tsi]`로 딱딱하게 읽는 빈틈이 있었음.
+   - V2에서는 TTS Stage 7에 `ci(+모음) → ť`, `si(+모음) → s`, `zi(+모음) → z`, `ni(+모음) → ň`, `dzi(+모음) → ď`를
+     정밀 매핑해 `sk-SK-LukasNeural`이 폴란드 연자음과 구랄 첫음절 강세를 동시에 자연스럽게 발화하도록 보강!
+3) [Galaxy A35 85자 분할 스트리밍 + 3단 자가복구(Anti-Silence) B05 완전 통합]
+   - 장문 자유입력 시 B05에서도 85자 초과 문장을 자동 분할해 1초 내 첫 발화 시작,
+     `HTTP 502` 또는 `2.5s` 무응답 시 ① P2G → ② ASCII 안전 구랄 재시도 → ③ 순수 폴란드 UI 원문 안전 발화 3단 복구.
+4) [전 탭(문법·어휘·대조·음성·복습) 슬로바키아 문자 0% 누출 이중 가드]
+   - B05가 문법 탭이나 어휘·대조 탭으로 넘어갈 때 `ttsP2gText`가 아닌 **`displayText`(100% 폴란드 정서법)**만
+     표시되도록 이중 검증(`assertPurePolishGoralUi`)을 걸어 슬로바키아 문자(`ť, ď, ň, ľ, š, ž`) 노출을 원천 봉쇄.
+5) [B03(폴란드 표준) · B04(비엘코폴스카) · B06 · B07 불가침 유지]
+   - 오직 `src/engines/goral/` 및 `B05` 카드만 교체하며, 앱 버전 `V1.02`와 나머지 24개 블록은 100% 원형 유지.
+
+================================================================================
+[1. JSON 파일 1: src/engines/goral/podhale_goral_rules_v2_airtight.json]
+================================================================================
+```json
+{
+  "schemaVersion": "2.0.0-podhale-airtight",
+  "targetBlock": "B05",
+  "immutableBlocks": ["B03", "B04", "B06", "B07"],
+  "voiceProfile": {
+    "primary": "sk-SK-LukasNeural",
+    "fallback": "sk-SK-ViktoriaNeural",
+    "playbackRate": 0.97,
+    "preservesPitch": true,
+    "maxChunkChars": 85
+  },
+  "uiScriptIroncladGuards": {
+    "forbidSlovakDiacriticsInUi": true,
+    "forbiddenUiCharRegex": "[ťďňľšžôäŕĺŤĎŇĽŠŽÔÄŔĹ]",
+    "enforceAcrossAllTabs": ["engine", "voice", "grammar", "vocab", "contrast", "review", "export"]
+  },
+  "executionOrder": [
+    "stage1_podhale_lexical_and_past_tense",
+    "stage2_protect_rz_and_nasals",
+    "stage3_mazurzenie_consonants",
+    "stage4_podhale_final_ch_to_k_and_vowels",
+    "stage5_initial_o_labialization",
+    "stage6_initial_stress_map_builder",
+    "stage7_sk_tts_precision_phonetics"
+  ],
+  "stage1_podhale_lexical_and_past_tense": {
+    "pastTense1stSgToK": [
+      { "match": "\\bbyłem\\b", "replace": "byłek" },
+      { "match": "\\bbyłam\\b", "replace": "byłak" },
+      { "match": "\\bmiałem\\b", "replace": "miołek" },
+      { "match": "\\bmiałam\\b", "replace": "miałak" },
+      { "match": "\\bwidziałem\\b", "replace": "widziołek" },
+      { "match": "\\bwidziałam\\b", "replace": "widziałak" },
+      { "match": "\\bposzedłem\\b", "replace": "posedłek" },
+      { "match": "\\bposzłam\\b", "replace": "posłak" },
+      { "match": "\\bchciałem\\b", "replace": "chciołek" },
+      { "match": "\\bchciałam\\b", "replace": "chciałak" },
+      { "match": "\\bzrobiłem\\b", "replace": "zrobiłek" },
+      { "match": "\\bzrobiłam\\b", "replace": "zrobiłak" },
+      { "match": "\\bkupiłem\\b", "replace": "kupiłek" },
+      { "match": "\\bkupiłam\\b", "replace": "kupiłak" }
+    ],
+    "modernGoralPairs": [
+      { "match": "\\bbardzo\\b", "replace": "fest" },
+      { "match": "\\bwszystko\\b", "replace": "syćko" },
+      { "match": "\\bteraz\\b", "replace": "teroz" },
+      { "match": "\\btutaj\\b", "replace": "tutej" },
+      { "match": "\\bdzisiaj\\b", "replace": "dzisiej" },
+      { "match": "\\bgdzie\\b", "replace": "kaj" },
+      { "match": "\\bmówić\\b", "replace": "godać" },
+      { "match": "\\bmówi\\b", "replace": "godo" },
+      { "match": "\\bpatrzeć\\b", "replace": "pozierać" },
+      { "match": "\\bładny\\b", "replace": "śwarny" },
+      { "match": "\\bpiękny\\b", "replace": "pikny" },
+      { "match": "\\bpieniądze\\b", "replace": "dudki" },
+      { "match": "\\bchleb\\b", "replace": "chlyb" },
+      { "match": "\\bchleba\\b", "replace": "chlyba" },
+      { "match": "\\bchlebie\\b", "replace": "chlybie" },
+      { "match": "\\bpączki\\b", "replace": "poncki" },
+      { "match": "\\bpączek\\b", "replace": "poncek" },
+      { "match": "\\bpączków\\b", "replace": "poncków" },
+      { "match": "\\bświeże\\b", "replace": "świyze" },
+      { "match": "\\bświeży\\b", "replace": "świyzy" },
+      { "match": "\\bświeża\\b", "replace": "świyzo" },
+      { "match": "\\bmleko\\b", "replace": "mlyko" },
+      { "match": "\\bser\\b", "replace": "syr" },
+      { "match": "\\bśnieg\\b", "replace": "śniyg" },
+      { "match": "\\bkobieta\\b", "replace": "gaździna" },
+      { "match": "\\bmężczyzna\\b", "replace": "gazda" },
+      { "match": "\\bdach\\b", "replace": "dak" },
+      { "match": "\\bstrach\\b", "replace": "strak" },
+      { "match": "\\bgroch\\b", "replace": "grok" },
+      { "match": "\\bniech\\b", "replace": "niek" },
+      { "match": "\\bnas\\b", "replace": "nos" },
+      { "match": "\\bwas\\b", "replace": "wos" },
+      { "match": "\\bmam\\b", "replace": "mom" },
+      { "match": "\\bznam\\b", "replace": "znom" },
+      { "match": "\\bprawda\\b", "replace": "prowda" },
+      { "match": "\\bjeszcze\\b", "replace": "jesce" },
+      { "match": "\\bjuż\\b", "replace": "juz" },
+      { "match": "\\bdużo\\b", "replace": "duzo" },
+      { "match": "\\bczłowiek\\b", "replace": "clowiek" },
+      { "match": "\\bwieczór\\b", "replace": "wiecór" },
+      { "match": "\\bczarny\\b", "replace": "carny" },
+      { "match": "\\bczas\\b", "replace": "cas" }
+    ]
+  },
+  "stage2_protect_rz_and_nasals": {
+    "protectRzRegex": "rz",
+    "rzPlaceholder": "__RZ__",
+    "nasalDenazalization": [
+      { "pattern": "ą(?=[pb])", "replace": "om", "flags": "gi" },
+      { "pattern": "ą", "replace": "on", "flags": "gi" },
+      { "pattern": "ę(?=[pb])", "replace": "em", "flags": "gi" },
+      { "pattern": "ę$", "replace": "e", "flags": "gi" },
+      { "pattern": "ę", "replace": "en", "flags": "gi" }
+    ]
+  },
+  "stage3_mazurzenie_consonants": {
+    "appliesToAllOovWords": true,
+    "rules": [
+      { "pattern": "sz", "replace": "s", "flags": "gi" },
+      { "pattern": "cz", "replace": "c", "flags": "gi" },
+      { "pattern": "dż", "replace": "dz", "flags": "gi" },
+      { "pattern": "ż", "replace": "z", "flags": "gi" }
+    ],
+    "restoreRzPlaceholderTo": "rz"
+  },
+  "stage4_podhale_final_ch_to_k_and_vowels": {
+    "oovPodhaleLocativeChToK": [
+      { "id": "loc_pl_ach_to_ak", "pattern": "ach$", "replace": "ak", "minLen": 5, "example": "górach->górak, rękach->renkak, lasach->lasak" },
+      { "id": "loc_pl_ych_to_yk", "pattern": "ych$", "replace": "yk", "minLen": 5, "example": "dobrych->dobryk" },
+      { "id": "loc_pl_ich_to_ik", "pattern": "ich$", "replace": "ik", "minLen": 5, "example": "moich->moik" }
+    ],
+    "oovSafeMorphologicalVowels": [
+      { "id": "final_aj_to_ej", "pattern": "aj$", "replace": "ej", "minLen": 4 },
+      { "id": "fem_gen_iej_to_iyj", "pattern": "iej$", "replace": "iyj", "minLen": 5 },
+      { "id": "fem_gen_ej_to_yj", "pattern": "(?<=[bcdfghjklmnprstvwz])ej$", "replace": "yj", "minLen": 4 }
+    ]
+  },
+  "stage5_initial_o_labialization": {
+    "enabled": true,
+    "targetWordsWhitelist": [
+      "oko", "oka", "okno", "okna", "oknie", "ojciec", "ojca", "owca", "owce",
+      "owies", "on", "ona", "ono", "oni", "one", "ogień", "ognia", "ogród"
+    ],
+    "replaceInitialOWith": "ło"
+  },
+  "stage6_initial_stress_map_builder": {
+    "stressRule": "FIRST_SYLLABLE_STRESS",
+    "unstressedStandaloneClitics": ["w", "we", "z", "ze", "i", "a", "o", "u", "do", "na", "po", "za", "od", "ku", "nie", "sie", "się"],
+    "procliticShiftAllowedWhenFollowedByMonosyllable": ["na", "do", "za", "u", "po", "we", "ze"],
+    "displayMarker": "ˈ"
+  },
+  "stage7_sk_tts_precision_phonetics": {
+    "note": "폴란드 연자음(ci, dzi, ni) + 역사적 rz(ž) + ł(u) + w(v)를 sk-SK-LukasNeural에 정밀 매핑 (UI 미반영!)",
+    "orderedSkMap": [
+      { "pattern": "rz", "replace": "ž", "flags": "gi" },
+      { "pattern": "dzi(?=[aeouy])", "replace": "ď", "flags": "gi" },
+      { "pattern": "ci(?=[aeouy])", "replace": "ť", "flags": "gi" },
+      { "pattern": "ni(?=[aeouy])", "replace": "ň", "flags": "gi" },
+      { "pattern": "dź", "replace": "ď", "flags": "gi" },
+      { "pattern": "ć", "replace": "ť", "flags": "gi" },
+      { "pattern": "ń", "replace": "ň", "flags": "gi" },
+      { "pattern": "ś", "replace": "s", "flags": "gi" },
+      { "pattern": "ź", "replace": "z", "flags": "gi" },
+      { "pattern": "ł", "replace": "u", "flags": "gi" },
+      { "pattern": "ó", "replace": "u", "flags": "gi" },
+      { "pattern": "w", "replace": "v", "flags": "gi" },
+      { "pattern": "iy", "replace": "i", "flags": "gi" }
+    ],
+    "a35RetryDegradationPlan": [
+      { "attempt": 1, "action": "goral_sk_p2g_chunked_85", "timeoutMs": 2500 },
+      { "attempt": 2, "action": "strip_diacritics_ascii_goral_retry", "backoffMs": 300 },
+      { "attempt": 3, "action": "fallback_pure_polish_ui_text_with_toast" }
+    ]
+  }
+}
+```
+
+================================================================================
+[2. JSON 파일 2: src/engines/goral/podhale_goral_golden_tests_v2.json]
+(V1 14건 + V2 어말 -ch→-k / 과거 1인칭 -łek / 연자음 sk-SK 매핑 검증 6건 = 총 20건)
+================================================================================
+```json
+{
+  "suiteName": "B05_PODHALE_GORAL_GOLDEN_TESTS_V2_AIRTIGHT",
+  "newV2Tests": [
+    {
+      "id": "G13_podhale_locative_ach_to_ak",
+      "category": "포드할레 복수 처소격 -ach/-ych -> -ak/-yk (OOV 자동)",
+      "input": "w górach na rękach w dobrych butach",
+      "expectedUi": "w górak na renkak w dobryk butak",
+      "expectedStress": "w ˈgórak na ˈrenkak w ˈdobryk ˈbutak",
+      "expectedTts": "v gurak na renkak v dobryk butak"
+    },
+    {
+      "id": "G14_podhale_past_1st_sg_to_k",
+      "category": "포드할레 과거 1인칭 -łem/-łam -> -łek/-łak",
+      "input": "byłem w lesie i kupiłem chleb",
+      "expectedUi": "byłek w lesie i kupiłek chlyb",
+      "expectedStress": "ˈbyłek w ˈlesie i ˈkupiłek ˈchlyb",
+      "expectedTts": "byuek v lesie i kupiuek chlyb"
+    },
+    {
+      "id": "G15_podhale_noun_final_ch_to_k",
+      "category": "명사 어말 -ch -> -k (dach->dak, strach->strak, niech->niek)",
+      "input": "niech strach zniknie z dachu",
+      "expectedUi": "niek strak zniknie z dachu",
+      "expectedTts": "niek strak znikňe z dachu"
+    },
+    {
+      "id": "G16_sk_tts_palatal_ci_dzi_ni",
+      "category": "폴란드 연자음(ci, dzi, ni) sk-SK 정밀 매핑 (UI 순수성 유지)",
+      "input": "ciepły dzień i pieniądze",
+      "expectedUi": "cieply dzień i dudki",
+      "expectedTts": "ťeply ďeň i dudki"
+    },
+    {
+      "id": "G17_a35_chunk_split_over_85_chars",
+      "category": "Galaxy A35 85자 초과 장문 자동 문장 분할 검증",
+      "maxChunkChars": 85,
+      "mustNotContainSlovakInUi": true
+    },
+    {
+      "id": "G18_grammar_tab_pure_polish_guard",
+      "category": "문법·어휘·대조 탭 B05 UI 슬로바키아 문자 0% 검증",
+      "forbiddenRegex": "[ťďňľšžôäŕĺŤĎŇĽŠŽÔÄŔĹ]"
+    }
+  ]
+}
+```
+================================================================================

@@ -3,6 +3,10 @@
 import {
   buildSpbSafeFallbackP2gText,
 } from './spb/spbStressDrivenP2gCompiler';
+import {
+  assertPurePolishGoralUi,
+  buildGoralAsciiSafeRetryText,
+} from './goral/podhaleGoralCompiler';
 import type { CachedAudioEntry } from '../engine/edgeAudioService';
 import { decodeHtmlEntities } from '../utils/htmlEntityDecoder';
 
@@ -11,6 +15,9 @@ export const A35_OBJECT_URL_LRU_MAX = 12;
 export const B07_WATCHDOG_MS = 2500;
 export const B07_STAGE2_RETRY_DELAY_MS = 300;
 export const B07_SAFE_MODE_TOAST_MESSAGE = 'B07 안전 모드로 발화했습니다';
+export const B05_WATCHDOG_MS = 2500;
+export const B05_STAGE2_RETRY_DELAY_MS = 300;
+export const B05_SAFE_MODE_TOAST_MESSAGE = 'B05 안전 모드로 발화했습니다';
 
 /**
  * 85자 초과 장문을 문장 종결부호([.!?।]) 기준으로 안전 분할한다.
@@ -214,6 +221,8 @@ export interface StreamingTtsGuardParams {
   onToast?: (msg: string) => void;
   b07WatchdogMs?: number;
   b07Stage2DelayMs?: number;
+  b05WatchdogMs?: number;
+  b05Stage2DelayMs?: number;
 }
 
 export interface StreamingTtsOutcome {
@@ -250,11 +259,14 @@ export async function playStreamingTtsWithA35Guard(
     onToast,
     b07WatchdogMs = B07_WATCHDOG_MS,
     b07Stage2DelayMs = B07_STAGE2_RETRY_DELAY_MS,
+    b05WatchdogMs = B05_WATCHDOG_MS,
+    b05Stage2DelayMs = B05_STAGE2_RETRY_DELAY_MS,
   } = params;
 
   const isCurrent = () => getCurrentSeqId() === seqId;
   const clampedRate = Math.min(playbackRate, 1.0);
   const isB07 = blockId === 'B07';
+  const isB05 = blockId === 'B05';
 
   const primaryChunks = splitTextForStreamingTts(primaryText);
   if (primaryChunks.length === 0) {
@@ -356,6 +368,71 @@ export async function playStreamingTtsWithA35Guard(
       }
     }
 
+    if (isB05) {
+      // === B05 포드할레 구랄 무음 0% 3단계 자가복구 + 2.5초 워치독 ===
+      let lastError = '알 수 없는 오류';
+      const safePurePolishDisplay = assertPurePolishGoralUi(dChunk);
+
+      // 1단계: 85자 문장 분할된 sk-SK 정밀 구랄 P2G + 2.5초 워치독
+      try {
+        const entry = await withWatchdogTimeout(
+          fetchEntry(pChunk, voice, !isPrefetch, 'B05'),
+          b05WatchdogMs,
+        );
+        return { entry, displayFallback: safePurePolishDisplay, usedSafeMode: false };
+      } catch (err) {
+        if (!isCurrent() || (err instanceof Error && err.name === 'AbortError')) {
+          return { entry: null, displayFallback: '', usedSafeMode: false };
+        }
+        if (err instanceof Error && err.name === 'ScriptMismatchError') {
+          throw err;
+        }
+        lastError = err instanceof Error ? err.message : String(err);
+      }
+
+      // 2단계: 300ms 대기 후 ASCII 안전 구랄 P2G 자동 재시도
+      const stillAlive = await waitWithGeneration(b05Stage2DelayMs, isCurrent);
+      if (!stillAlive) {
+        return { entry: null, displayFallback: '', usedSafeMode: false };
+      }
+      const stage2Text = buildGoralAsciiSafeRetryText(pChunk);
+      if (stage2Text && stage2Text !== pChunk) {
+        try {
+          if (!isPrefetch) {
+            onStatusNotice?.(`[B05] 1차 지연/오류(${lastError}) → 2차 ASCII 안전 구랄 P2G 자동 재시도`);
+          }
+          const entry = await withWatchdogTimeout(
+            fetchEntry(stage2Text, voice, !isPrefetch, 'B05'),
+            Math.max(b05WatchdogMs, 4000),
+          );
+          return { entry, displayFallback: safePurePolishDisplay, usedSafeMode: false };
+        } catch (err) {
+          if (!isCurrent() || (err instanceof Error && err.name === 'AbortError')) {
+            return { entry: null, displayFallback: '', usedSafeMode: false };
+          }
+          if (err instanceof Error && err.name === 'ScriptMismatchError') {
+            throw err;
+          }
+          lastError = err instanceof Error ? err.message : String(err);
+        }
+      }
+
+      // 3단계 최후 안전망: 순수 폴란드 정서법 UI 원문 강제 발화 + 안전모드 토스트
+      try {
+        const entry = await fetchEntry(safePurePolishDisplay, voice, !isPrefetch, 'B05');
+        return { entry, displayFallback: safePurePolishDisplay, usedSafeMode: true };
+      } catch (err) {
+        if (!isCurrent() || (err instanceof Error && err.name === 'AbortError')) {
+          return { entry: null, displayFallback: '', usedSafeMode: false };
+        }
+        if (err instanceof Error && err.name === 'ScriptMismatchError') {
+          throw err;
+        }
+        lastError = err instanceof Error ? err.message : String(err);
+        return { entry: null, displayFallback: safePurePolishDisplay, usedSafeMode: true, lastError };
+      }
+    }
+
     // === 비-B07 블록(B06 장문 스트리밍 포함) 표준 3단계 복구 ===
     const candidates: Array<{ label: string; text: string }> = [
       { label: '1차 정통 P2G', text: pChunk },
@@ -446,6 +523,9 @@ export async function playStreamingTtsWithA35Guard(
       if (isB07 && !safeToastShown) {
         safeToastShown = true;
         onToast?.(B07_SAFE_MODE_TOAST_MESSAGE);
+      } else if (isB05 && !safeToastShown) {
+        safeToastShown = true;
+        onToast?.(B05_SAFE_MODE_TOAST_MESSAGE);
       }
     }
 
@@ -473,6 +553,13 @@ export async function playStreamingTtsWithA35Guard(
           if (!safeToastShown) {
             safeToastShown = true;
             onToast?.(B07_SAFE_MODE_TOAST_MESSAGE);
+          }
+        } else if (isB05) {
+          anySafeMode = true;
+          onStatusNotice?.(B05_SAFE_MODE_TOAST_MESSAGE);
+          if (!safeToastShown) {
+            safeToastShown = true;
+            onToast?.(B05_SAFE_MODE_TOAST_MESSAGE);
           }
         } else {
           const failMsg = `[${blockId}] Edge TTS 실패(${resolved.lastError ?? '오류'}) → 시스템 TTS 폴백`;

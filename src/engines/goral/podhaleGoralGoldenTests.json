@@ -1,0 +1,159 @@
+{
+  "suiteName": "B05_PODHALE_GORAL_GOLDEN_TESTS_V2_AIRTIGHT",
+  "unitTests": [
+    {
+      "id": "G01_mazurzenie_sz_cz_zh",
+      "category": "마주제니에 기본 3종 (sz->s, cz->c, ż->z)",
+      "input": "szkoła czapka żona",
+      "expectedUi": "skola copka zona",
+      "expectedStress": "ˈskola ˈcopka ˈzona",
+      "expectedTts": "skola copka zona"
+    },
+    {
+      "id": "G02_protect_historical_rz",
+      "category": "역사적 rz 보존 (ż는 z로, rz는 유지 후 TTS에서 ž로 분리)",
+      "input": "rzeka brzeg i kałuża",
+      "expectedUi": "rzeka brzeg i kaluza",
+      "expectedStress": "ˈrzeka ˈbrzeg i ˈkaluza",
+      "expectedTts": "žeka bžeg i kaluza"
+    },
+    {
+      "id": "G03_nasal_denazalization",
+      "category": "비모음 ą/ę 구강모음화 (pączki->poncki, zęby->zemby, idę->ide)",
+      "input": "pączki zęby idę",
+      "expectedUi": "poncki zemby ide",
+      "expectedStress": "ˈponcki ˈzemby ˈide",
+      "expectedTts": "poncki zemby ide"
+    },
+    {
+      "id": "G04_goral_vowel_raising",
+      "category": "좁은 모음 e->y/iy & a->o 상승 + V2 연자음 ci->ť",
+      "input": "teraz ciepły chleb i świeże mleko",
+      "expectedUi": "teroz cieply chlyb i świyze mlyko",
+      "expectedStress": "ˈteroz ˈcieply ˈchlyb i ˈświyze ˈmlyko",
+      "expectedTts": "teroz ťeply chlyb i svize mlyko"
+    },
+    {
+      "id": "G05_podhale_lexical_core",
+      "category": "포드할레 핵심 토박이 어휘 (bardzo->fest, wszystko->syćko, gdzie->kaj)",
+      "input": "gdzie wszystko jest bardzo dobre",
+      "expectedUi": "kaj syćko jest fest dobre",
+      "expectedStress": "ˈkaj ˈsyćko ˈjest ˈfest ˈdobre",
+      "expectedTts": "kaj syťko jest fest dobre"
+    },
+    {
+      "id": "G06_fem_genitive_ej_to_yj",
+      "category": "여성 생격/처소격 -ej -> -yj",
+      "input": "w tej dobrej piekarni",
+      "expectedUi": "w tyj dobryj piekarni",
+      "expectedStress": "w tyj ˈdobryj ˈpiekarni",
+      "expectedTts": "v tyj dobryj piekarni"
+    },
+    {
+      "id": "G07_initial_o_labialization",
+      "category": "어두 o- 순음화 (ojciec->łojciec, okno->łokno) + V2 연자음 ci->ť",
+      "input": "ojciec patrzy przez okno",
+      "expectedUi": "łojciec patrzy przez łokno",
+      "expectedStress": "ˈłojciec ˈpatrzy przez ˈłokno",
+      "expectedTts": "uojťec patžy pžez uokno"
+    },
+    {
+      "id": "G08_proclitic_stress_shift",
+      "category": "전치사 + 단음절어 강세 전이 (na wieś -> ˈna wieś) + V2 연자음 dzi->ď",
+      "input": "idziemy na wieś do dom",
+      "expectedUi": "idziemy na wieś do dom",
+      "expectedStress": "ˈidziemy ˈna wieś ˈdo dom",
+      "expectedTts": "iďemy na vies do dom"
+    },
+    {
+      "id": "G09_OOV_unlisted_mazurzenie_words",
+      "category": "[미등록 OOV] 사전에 없는 sz/cz/ż 단어 자동 마주제니에",
+      "input": "szuflada czekolada żarówka",
+      "expectedUi": "suflada cekolada zarówka",
+      "expectedStress": "ˈsuflada ˈcekolada ˈzarówka",
+      "expectedTts": "suflada cekolada zaruvka"
+    },
+    {
+      "id": "G10_OOV_unlisted_aj_to_ej",
+      "category": "[미등록 OOV] 사전에 없는 -aj 명령형/부사 -> -ej",
+      "input": "czekaj słuchaj szukaj",
+      "expectedUi": "cekej sluchaj sukej",
+      "expectedStress": "ˈcekej ˈsluchaj ˈsukej",
+      "expectedTts": "cekej sluchaj sukej"
+    },
+    {
+      "id": "G11_OOV_unlisted_nasal_verbs",
+      "category": "[미등록 OOV] 사전에 없는 비모음 동사·명사 구강화",
+      "input": "piszą czytają książkę",
+      "expectedUi": "pison cytajon ksionzke",
+      "expectedStress": "ˈpison ˈcytajon ˈksionzke",
+      "expectedTts": "pison cytajon ksionzke"
+    },
+    {
+      "id": "G12_ui_zero_slovak_chars_guard",
+      "category": "UI 슬로바키아 문자(ť,ď,ň,ľ,š,ž) 0% 노출 철칙 검증",
+      "input": "syćko śwarny ludzie",
+      "expectedUi": "syćko śwarny ludzie",
+      "mustNotMatchUiRegex": "[ťďňľšžôäŕĺŤĎŇĽŠŽÔÄŔĹ]"
+    },
+    {
+      "id": "G13_podhale_locative_ach_to_ak",
+      "category": "포드할레 복수 처소격 -ach/-ych -> -ak/-yk (OOV 자동)",
+      "input": "w górach na rękach w dobrych butach",
+      "expectedUi": "w górak na renkak w dobryk butak",
+      "expectedStress": "w ˈgórak na ˈrenkak w ˈdobryk ˈbutak",
+      "expectedTts": "v gurak na renkak v dobryk butak"
+    },
+    {
+      "id": "G14_podhale_past_1st_sg_to_k",
+      "category": "포드할레 과거 1인칭 -łem/-łam -> -łek/-łak",
+      "input": "byłem w lesie i kupiłem chleb",
+      "expectedUi": "byłek w lesie i kupiłek chlyb",
+      "expectedStress": "ˈbyłek w ˈlesie i ˈkupiłek ˈchlyb",
+      "expectedTts": "byuek v lesie i kupiuek chlyb"
+    },
+    {
+      "id": "G15_podhale_noun_final_ch_to_k",
+      "category": "명사 어말 -ch -> -k (dach->dak, strach->strak, niech->niek)",
+      "input": "niech strach zniknie z dachu",
+      "expectedUi": "niek strak zniknie z dachu",
+      "expectedTts": "niek strak znikňe z dachu"
+    },
+    {
+      "id": "G16_sk_tts_palatal_ci_dzi_ni",
+      "category": "폴란드 연자음(ci, dzi, ni) sk-SK 정밀 매핑 (UI 순수성 유지)",
+      "input": "ciepły dzień i pieniądze",
+      "expectedUi": "cieply dzień i dudki",
+      "expectedTts": "ťeply ďeň i dudki"
+    },
+    {
+      "id": "G17_a35_chunk_split_over_85_chars",
+      "category": "Galaxy A35 85자 초과 장문 자동 문장 분할 검증",
+      "input": "Teraz w tej piekarni ciepły chleb i świeże pączki są bardzo smaczne. Ojciec patrzy przez okno na góry, gdzie w dobrych butach idziemy na wieś.",
+      "maxChunkChars": 85,
+      "mustNotMatchUiRegex": "[ťďňľšžôäŕĺŤĎŇĽŠŽÔÄŔĹ]"
+    },
+    {
+      "id": "G18_grammar_tab_pure_polish_guard",
+      "category": "문법·어휘·대조 탭 B05 UI 슬로바키아 문자 0% 검증",
+      "input": "ťeply ďeň žeka znikňe syťko",
+      "mustNotMatchUiRegex": "[ťďňľšžôäŕĺŤĎŇĽŠŽÔÄŔĹ]"
+    }
+  ],
+  "sentenceIntegrationTests": [
+    {
+      "id": "GS01_bakery_preset_podhale",
+      "inputPolishStandard": "Teraz w tej piekarni ciepły chleb i świeże pączki są bardzo smaczne.",
+      "expectedUi": "Teroz w tyj piekarni cieply chlyb i świyze poncki son fest smacne.",
+      "expectedStress": "ˈTeroz w tyj ˈpiekarni ˈcieply ˈchlyb i ˈświyze ˈponcki ˈson ˈfest ˈsmacne.",
+      "expectedTts": "Teroz v tyj piekarni ťeply chlyb i svize poncki son fest smacne."
+    },
+    {
+      "id": "GS02_long_street_scene_podhale",
+      "inputPolishStandard": "W czwartek pieszy w płaszczu i swetrze wyszedł na zwykłe skrzyżowanie przy pałacu, gdzie woźnica trzymał lejce, omijając kałużę.",
+      "expectedUi": "W cwartek piesy w plascu i swetrze wysedl na zwykle skrzyzowanie przy palacu, gdzie woźnica trzymol lejce, omijajonc kaluze.",
+      "expectedStress": "W ˈcwartek ˈpiesy w ˈplascu i ˈswetrze ˈwysedl na ˈzwykle ˈskrzyzowanie przy ˈpalacu, ˈgdzie ˈwoźnica ˈtrzymol ˈlejce, ˈomijajonc ˈkaluze.",
+      "expectedTts": "V cvartek piesy v plascu i svetže vysedl na zvykle skžyzovaňe pžy palacu, gďe voznica tžymol lejce, omijajonc kaluze."
+    }
+  ]
+}

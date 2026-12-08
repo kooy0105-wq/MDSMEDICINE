@@ -25,6 +25,10 @@ import {
   type SpbCompilerOptions,
 } from './engines/spb/spbStressDrivenP2gCompiler';
 import {
+  assertPurePolishGoralUi,
+  buildGoralAsciiSafeRetryText,
+} from './engines/goral/podhaleGoralCompiler';
+import {
   SCRIPT_MISMATCH_ERROR_MESSAGE,
   beginTrackedFetchAbortController,
   build3StepCycleMasterMp3Blob,
@@ -501,6 +505,57 @@ export default function App() {
       if (playbackSeqRef.current !== seqId) return;
       setStatusNotice('⚖️ 귀비교 2/2: B07 상트페테르부르크 사투리 재생 중...');
       await speakPacketInternal(spbPkt, seqId, true);
+    } finally {
+      if (playbackSeqRef.current === seqId) {
+        setPlayingBlockId(null);
+        setActivePlayingLabel(null);
+      }
+    }
+  }, [packets, speakPacketInternal, stopPlayback]);
+
+  const handleSpeakB05CustomText = useCallback(
+    async (p2gText: string, displayText: string) => {
+      const b05Pkt = packets.B05;
+      if (!b05Pkt) return;
+      const cleanP2g = p2gText.trim();
+      const cleanDisplay = assertPurePolishGoralUi(displayText.trim() || cleanP2g);
+      if (!cleanP2g) return;
+      setSelectedBlockId('B05');
+      stopPlayback();
+      const seqId = playbackSeqRef.current;
+      const customPacket: RenderedBlockPacket = {
+        ...b05Pkt,
+        displayText: cleanDisplay,
+        edgeTtsInputText: cleanP2g,
+        safeFallbackP2gText: buildGoralAsciiSafeRetryText(cleanP2g),
+      };
+      await speakPacketInternal(customPacket, seqId, cleanDisplay === b05Pkt.displayText).finally(
+        () => {
+          if (playbackSeqRef.current === seqId) {
+            setPlayingBlockId(null);
+            setActivePlayingLabel(null);
+          }
+        },
+      );
+    },
+    [packets, speakPacketInternal, stopPlayback],
+  );
+
+  const handleComparePolishVsGoral = useCallback(async () => {
+    const standardPlPkt = packets.B03;
+    const goralPkt = packets.B05;
+    if (!standardPlPkt || !goralPkt) return;
+    setSelectedBlockId('B05');
+    stopPlayback();
+    const seqId = playbackSeqRef.current;
+    try {
+      setStatusNotice('⚖️ 귀비교 1/2: B03 표준 폴란드어 재생 중...');
+      await speakPacketInternal(standardPlPkt, seqId, false);
+      if (playbackSeqRef.current !== seqId) return;
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 450));
+      if (playbackSeqRef.current !== seqId) return;
+      setStatusNotice('⚖️ 귀비교 2/2: B05 포드할레 구랄 사투리 재생 중...');
+      await speakPacketInternal(goralPkt, seqId, true);
     } finally {
       if (playbackSeqRef.current === seqId) {
         setPlayingBlockId(null);
@@ -1197,6 +1252,8 @@ export default function App() {
                 }}
                 onToggleSpbEkanye={handleToggleSpbEkanye}
                 onChangeSpbCompilerOptions={handleChangeSpbCompilerOptions}
+                onSpeakB05CustomText={handleSpeakB05CustomText}
+                onComparePolishVsGoral={handleComparePolishVsGoral}
                 onSpeakB07CustomText={handleSpeakB07CustomText}
                 onCompareMoscowVsSpb={handleCompareMoscowVsSpb}
                 onSelectAndPlay={handleSelectAndPlay}

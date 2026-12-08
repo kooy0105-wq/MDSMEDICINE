@@ -1,13 +1,16 @@
 import {
   buildSpbStage2RetryText,
   chunkSpbTextForTts,
+  compileSingleWordAntiDrift,
   compileSpbP2g,
   executeSpbTts3StageDegradation,
   resolveConfirmedSpbStressIndex,
   runSpbGoldenSelfTest,
   runStage7TtsSafetySanitizer,
   SPB_GOLDEN_TESTS_V1,
+  SPB_GOLDEN_TESTS_V2,
   SPB_RULES_V1,
+  SPB_RULES_V2,
   type Spb3StageTtsExecutionParams,
   type SpbGoldenSelfTestReport,
   type SpbGoldenTestItemResult,
@@ -20,13 +23,16 @@ import type { SpbLexicalHit } from './spbLexicalInflectionAdapter';
 export {
   buildSpbStage2RetryText,
   chunkSpbTextForTts,
+  compileSingleWordAntiDrift,
   compileSpbP2g,
   executeSpbTts3StageDegradation,
   resolveConfirmedSpbStressIndex,
   runSpbGoldenSelfTest,
   runStage7TtsSafetySanitizer,
   SPB_GOLDEN_TESTS_V1,
+  SPB_GOLDEN_TESTS_V2,
   SPB_RULES_V1,
+  SPB_RULES_V2,
   type Spb3StageTtsExecutionParams,
   type SpbGoldenSelfTestReport,
   type SpbGoldenTestItemResult,
@@ -36,11 +42,11 @@ export {
 };
 
 export interface SpbCompilerOptions {
-  enableEkanye: boolean;          // 기본 true (stage6 제1 강세전 확정 에까니예)
-  enableChnPreservation: boolean; // 기본 true (stage4 чн → ч-н [tɕn] 보존)
-  enableShchAffricate: boolean;   // 기본 true (stage3 щ/сч/зч/жч → шч [ɕtɕ])
-  enableHardForeignE: boolean;    // 기본 true (stage5 외래어 е → э 경음화)
-  enableHardZhzAndZhi: boolean;   // 기본 true (stage4 жж/зж/сж 경음 + свежие→свежые)
+  enableEkanye: boolean;          // 기본 true (stage6 Anti-Drift 강세안전 에까니예 + 코치 [eᶦ])
+  enableChnPreservation: boolean; // 기본 true (stage4 чн → ч-н [tɕn] 보존, OOV 자동 적용)
+  enableShchAffricate: boolean;   // 기본 true (stage3 щ/сч/зч/жч → шч [ɕtɕ], OOV 자동 적용)
+  enableHardForeignE: boolean;    // 기본 true (stage5 외래어 접미사/어간 е → э 경음화)
+  enableHardZhzAndZhi: boolean;   // 기본 true (stage4 зж→жж + 3음절 이상 жи→жы, 2음절 보호)
   enableClassicalChto: boolean;   // 기본 false (stage4 1920s 보수 옵션 что→ч-то)
   enableArchaicLexicon: boolean;  // 기본 false (stage1 нынче/весьма 고풍체 옵션)
   enableRhythmDash: boolean;      // 기본 false (강제 대시 '—' 삽입 전면 폐기 — Edge TTS 502 방지)
@@ -58,30 +64,30 @@ export const DEFAULT_SPB_COMPILER_OPTIONS: SpbCompilerOptions = {
 };
 
 export interface SpbTriggeredRuleBadge {
-  ruleCode: string;  // 예: "A-1 정통 에까니예", "B-③ чн 유지", "B-⑤ жж/зж/сж 경음"
-  shortTag: string;  // 칩 배지 텍스트
-  detailKo: string;  // 현지인 코치 상세 설명
-  pastelHex: string; // 다크잉크(#1A1D24) 호환 파스텔
+  ruleCode: string;
+  shortTag: string;
+  detailKo: string;
+  pastelHex: string;
 }
 
 export interface SpbWordCoachBreakdown {
   wordIndex: number;
   displayWord: string;         // 전광판 원문 (예: "Сейчас")
   stressedWord: string;        // 강세 표기 (예: "Сейча́с")
-  ttsP2gWord: string;          // P2G 출력 (예: "Сьэйчас")
+  ttsP2gWord: string;          // Anti-Drift TTS 출력 (강세이탈 0%)
   syllableCount: number;
   stressSyllableIdx: number;   // 0-based (-1: 미확정/클리틱)
-  stressPositionLabel: string; // 예: "2음절 중 2번째 강세 (확정)"
+  stressPositionLabel: string;
   rulesTriggered: SpbTriggeredRuleBadge[];
-  nativeCoachTip: string;      // 피테르 현지인 1:1 발음 코칭 문장
+  nativeCoachTip: string;      // 피테르 현지인 1:1 발음 코칭 문장 (연자음 [eᶦ] 교육 포함)
 }
 
 export interface SpbCompiledSentencePacket {
   displayText: string;         // ① 번역본 전광판
   stressedText: string;        // ② 강세문장
-  ttsP2gText: string;          // ③ TTS읽힘문장
+  ttsP2gText: string;          // ③ Anti-Drift TTS읽힘문장
   safeFallbackP2gText: string; // 2차 재시도 안전 폴백 P2G (하이픈 제거 + 정화)
-  ipaSummary: string;          // 정밀 SPb JSON 규칙 엔진 요약
+  ipaSummary: string;          // 정밀 SPb V2 Anti-Drift 요약
   lexicalHits: SpbLexicalHit[];
   wordBreakdowns: SpbWordCoachBreakdown[];
   activeRuleCount: number;
@@ -93,8 +99,16 @@ function mapStageIdToBadge(stageId: string, trace: SpbWordStageTrace): SpbTrigge
     return {
       ruleCode: 'Stage2 щн→шн',
       shortTag: 'щн→шн',
-      detailKo: '어중 щн을 stage3보다 먼저 간소화해 [шн]으로 발음합니다 (помо́шник, беспо́мошный).',
+      detailKo: '직전 음절 강세가 인접한 щн을 피테르식 [шн]으로 간소화해 발음합니다 (помо́шник).',
       pastelHex: '#FFD8BE',
+    };
+  }
+  if (stageId === 'stage2_shchn_protected') {
+    return {
+      ruleCode: 'Guard5 강세보호',
+      shortTag: 'щн 강세보호',
+      detailKo: '강세가 앞선 파생어(беспо́мощный·не́мощный)의 강세 이동을 막기 위해 원형을 보호합니다.',
+      pastelHex: '#E5D9F2',
     };
   }
   if (stageId === 'stage3_affricate_shch') {
@@ -105,11 +119,11 @@ function mapStageIdToBadge(stageId: string, trace: SpbWordStageTrace): SpbTrigge
       pastelHex: '#C7F2E3',
     };
   }
-  if (stageId === 'stage4_hard_geminate_zh') {
+  if (stageId.startsWith('stage4:medial_zzh') || stageId.startsWith('stage4:initial_szhi') || stageId.startsWith('stage4:trisyllabic')) {
     return {
-      ruleCode: 'Stage4 жж/зж/сж',
+      ruleCode: 'Stage4 경음 ж/жы',
       shortTag: '경음 [ʐː]',
-      detailKo: '모스크바 연음 [ʑː] 대신 жж/зж/сж와 свежие를 단단한 경음 [жж/жжы]로 발음합니다.',
+      detailKo: '3음절 이상 경음 ж/зж/сж를 단단한 피테르 경음 [жж/жжы/жы]로 발음합니다 (2음절 어말 보호).',
       pastelHex: '#FFE5B4',
     };
   }
@@ -133,7 +147,7 @@ function mapStageIdToBadge(stageId: string, trace: SpbWordStageTrace): SpbTrigge
     return {
       ruleCode: 'Stage4 чн 유지',
       shortTag: '[tɕn] ч-н',
-      detailKo: '모스크바처럼 [шн]으로 뭉개지 않고 철자 그대로 [чн](булоч-ной)을 선명하게 지킵니다.',
+      detailKo: '모스크바처럼 [шн]으로 뭉개지 않고 철자 그대로 [чн]을 선명하게 지킵니다 (미등록 단어 자동 적용).',
       pastelHex: '#A2D2FF',
     };
   }
@@ -153,20 +167,37 @@ function mapStageIdToBadge(stageId: string, trace: SpbWordStageTrace): SpbTrigge
       pastelHex: '#FFD1DC',
     };
   }
+  if (stageId.startsWith('stage5_oov_suffix:')) {
+    const sufId = stageId.slice('stage5_oov_suffix:'.length).replace('suffix_', '-');
+    return {
+      ruleCode: 'Stage5 OOV 외래어 э',
+      shortTag: `외래어 ${sufId}→э`,
+      detailKo: `강세 고정 외래어 접미사를 자동 인식해 경음 + [э]로 굳혀 발음합니다 (${trace.baseWord} → ${trace.finalTtsWord}).`,
+      pastelHex: '#FFD1DC',
+    };
+  }
   if (stageId.startsWith('stage5_loanword:')) {
     const stem = stageId.slice('stage5_loanword:'.length);
     return {
       ruleCode: 'Stage5 외래어 э',
       shortTag: `${stem}→э`,
-      detailKo: `외래어 화이트리스트(${stem})의 е 앞 자음을 연음화하지 않고 경음 + [э]로 발음합니다.`,
+      detailKo: `외래어 어간(${stem})의 е 앞 자음을 연음화하지 않고 경음 + [э]로 발음합니다.`,
       pastelHex: '#FFD1DC',
     };
   }
-  if (stageId === 'stage6_proclitic_ekanye') {
+  if (stageId === 'stage6_coach_ui_soft_ekanye') {
     return {
-      ruleCode: 'Stage6 전접어 에까니예',
-      shortTag: '전접어 [e]',
-      detailKo: '뒤 단어 첫음절 강세가 확정되어 전접어 не/без가 제1 강세전 [e]로 열립니다.',
+      ruleCode: '코치 [eᶦ] 에까니예',
+      shortTag: '코치 [eᶦ] · TTS 강세보호',
+      detailKo: `피테르 정통 발음은 제1 강세전 연자음 뒤를 [eᶦ]로 살짝 열되, TTS 강세이탈 방지를 위해 오디오는 원형("${trace.finalTtsWord}") 강세를 100% 보존합니다.`,
+      pastelHex: '#B8F2E6',
+    };
+  }
+  if (stageId === 'stage6_coach_ui_proclitic_ekanye') {
+    return {
+      ruleCode: '코치 전접어 [eᶦ]',
+      shortTag: '전접어 [eᶦ]',
+      detailKo: `뒤 단어 첫음절 강세 앞 전접어("${trace.baseWord}")는 피테르 코치 기준 [eᶦ]로 열되, TTS에서는 2음절 분리 방지를 위해 원형 강세를 지킵니다.`,
       pastelHex: '#B8F2E6',
     };
   }
@@ -178,27 +209,19 @@ function mapStageIdToBadge(stageId: string, trace: SpbWordStageTrace): SpbTrigge
       pastelHex: '#D6ECFF',
     };
   }
-  if (stageId === 'stage6:word_initial_e_ya' || stageId === 'stage6:after_hard_or_soft_sign') {
+  if (stageId === 'stage6:word_initial_e_or_ya') {
     return {
-      ruleCode: 'Stage6 어두/ъ 에까니예',
+      ruleCode: 'Stage6 어두 에까니예',
       shortTag: '제1강세전 йэ',
-      detailKo: `확정 강세 바로 앞 1칸 '${trace.baseWord}' → '${trace.finalTtsWord}'를 선명한 [je](йэ)로 엽니다.`,
+      detailKo: `폐음절/ё 강세 앵커가 검증된 어두 '${trace.baseWord}' → '${trace.finalTtsWord}'를 선명한 [je](йэ)로 엽니다.`,
       pastelHex: '#A8E6CF',
     };
   }
-  if (stageId === 'stage6:after_ch_shch' || stageId === 'stage6:after_hard_sibilant') {
+  if (stageId === 'stage6:hard_sibilant_or_ch_plus_e') {
     return {
-      ruleCode: 'Stage6 치찰음 에까니예',
+      ruleCode: 'Stage6 경음·ч 에까니예',
       shortTag: '제1강세전 э',
-      detailKo: `확정 강세 바로 앞 1칸 '${trace.baseWord}' → '${trace.finalTtsWord}'를 명확한 [e/ɛ̈]로 엽니다.`,
-      pastelHex: '#A8E6CF',
-    };
-  }
-  if (stageId === 'stage6:after_soft_consonant') {
-    return {
-      ruleCode: 'Stage6 정통 에까니예',
-      shortTag: '제1강세전 ьэ',
-      detailKo: `확정 강세 바로 앞 1칸 '${trace.baseWord}' → '${trace.finalTtsWord}'를 모스크바 [ɪ] 대신 정통 피테르 [e]로 엽니다.`,
+      detailKo: `폐음절/ё 강세 앵커가 검증된 '${trace.baseWord}' → '${trace.finalTtsWord}'를 강세 이탈 없이 [э]로 엽니다.`,
       pastelHex: '#A8E6CF',
     };
   }
@@ -206,8 +229,11 @@ function mapStageIdToBadge(stageId: string, trace: SpbWordStageTrace): SpbTrigge
 }
 
 function buildNativeSpbCoachTip(trace: SpbWordStageTrace, badges: SpbTriggeredRuleBadge[]): string {
+  if (trace.coachUiSoftEkanyeHint) {
+    return `"${trace.stressedWord}" — ${trace.coachUiSoftEkanyeHint}`;
+  }
   if (trace.confirmedStressSylIdx === null && badges.length === 0) {
-    return `"${trace.baseWord}" — 강세 미확정 단어이므로 억지 에까니예를 걸지 않고 안전하게 원형 통과시켰습니다.`;
+    return `"${trace.baseWord}" — 미등록(OOV) 단어 강세 이탈을 막기 위해 원형 강세를 100% 보존했습니다.`;
   }
   if (badges.length === 0) {
     return `"${trace.stressedWord}" — 강세 음절을 늘이지 말고 건조하고 또박또박하게, 어말까지 깔끔히 닫아 주세요.`;
@@ -229,7 +255,7 @@ function traceToBreakdown(trace: SpbWordStageTrace, wordIndex: number): SpbWordC
     trace.confirmedStressSylIdx === null
       ? sylCount <= 1
         ? '단음절·기능어 (원형 통과)'
-        : `${sylCount}음절 (강세 미확정 · 안전 패스)`
+        : `${sylCount}음절 (OOV 강세보호 패스)`
       : `${sylCount}음절 중 ${trace.confirmedStressSylIdx + 1}번째 강세`;
 
   return {
@@ -253,7 +279,7 @@ export function buildSpbSafeFallbackP2gText(ttsP2gText: string): string {
 }
 
 /**
- * 전체 문장 컴파일 메인 함수 — spbRules.json 7단계 순수 엔진(compileSpbP2g)에 100% 위임
+ * 전체 문장 컴파일 메인 함수 — spbRules.json V2 Anti-Drift 7단계 순수 엔진(compileSpbP2g)에 100% 위임
  */
 export function compileSpbDialectSentence(
   rawRussianInput: string,
@@ -274,13 +300,14 @@ export function compileSpbDialectSentence(
 
   const wordBreakdowns = compiled.wordTraces.map((trace, idx) => traceToBreakdown(trace, idx));
   const activeRuleCount = wordBreakdowns.reduce((acc, w) => acc + w.rulesTriggered.length, 0);
+  const softCoachCount = compiled.wordTraces.filter((t) => Boolean(t.coachUiSoftEkanyeHint)).length;
 
   return {
     displayText: compiled.displayText,
     stressedText: compiled.stressedText,
     ttsP2gText: compiled.ttsText,
     safeFallbackP2gText: compiled.safeRetryText,
-    ipaSummary: `[SPb JSON v${SPB_RULES_V1.schemaVersion} · 7단계 규칙 ${activeRuleCount}건 발동 · ${SPB_RULES_V1.voiceProfile.playbackRate}x]`,
+    ipaSummary: `[SPb Anti-Drift v${SPB_RULES_V2.schemaVersion} · 규칙 ${activeRuleCount}건 · 코치 [eᶦ] ${softCoachCount}건 · ${SPB_RULES_V2.voiceProfile.playbackRate}x]`,
     lexicalHits: compiled.lexicalHits,
     wordBreakdowns,
     activeRuleCount,

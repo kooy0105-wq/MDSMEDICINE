@@ -1,0 +1,879 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.02 — 블록 05 (포드할레 구랄 사투리 ★) 단독 대공사 마스터본
+(첫음절 산악 강세 · 마주제니에 · 비모음 구강화 · 미등록 OOV 강세이탈 0% JSON + 골든테스트)
+================================================================================
+
+[0. 대공사 절대 원칙 및 범위 잠금 (SCOPE LOCK)]
+1) 수정 대상: 오직 **블록 05 (`B05: 폴란드 구랄 사투리 ★ / Gwara podhalańska`)** 및 `src/engines/goral/` 전용 모듈만 대공사.
+2) 절대 불가침 영역 (100% 원형 보존):
+   - **블록 03 (`B03: 폴란드 표준어 Polszczyzna ogólna`)**: 절대 건드리지 말 것.
+   - **블록 04 (`B04: 비엘코폴스카 사투리 Gwara wielkopolska`)**: 절대 건드리지 말 것.
+   - 나머지 22개 블록(`B01~B02`, `B06~B25`), 5×5 25블록 데크, 7개 메인 탭, 앱 버전 **`V1.02`**.
+   - Edge TTS 워커 규격: `https://cloudflare-edge-tts.kooy0105.workers.dev/tts`, `POST`,
+     `mode: 'cors'`, `credentials: 'omit'`, `cache: 'no-store'`, `{ text: cleanText, voice }` ONLY.
+   - B05 화자: 1순위 `sk-SK-LukasNeural` (`0.97x`, `preservesPitch = true`),
+     2순위 `sk-SK-ViktoriaNeural` (`0.97x`, `preservesPitch = true`).
+   - `.github/workflows/build-apk.yml` 및 GitHub Actions 설정 변경 금지.
+
+3) B05 UI 문자계 철칙 (슬로바키아 문자 0% 노출 가드):
+   - **① 번역본 전광판 (UI Display):** 100% 폴란드 알파벳 기반 포드할레 구랄 정서법만 출력 (`Teraz w tyj piekarni cieplutki chlyb i świyze poncki fest smacne.`). 슬로바키아 문자(`ť, ď, ň, ľ, š, ž, ô, ä, ŕ, ĺ`)가 UI에 1글자라도 노출되면 즉시 실패!
+   - **② 강세·운율 전광판 (Initial Stress Map):** 포드할레 구랄 고유 특징인 **첫음절 강세(`ˈ`)**와 **단음절 전접어(`w`, `i`, `na`, `do`, `ze`)의 선행 단어 강세 흡수**를 시각화 (`ˈTeraz w tyj ˈpiekarni ˈcieplutki ˈchlyb i ˈświyze ˈponcki ˈfest ˈsmacne.`).
+   - **③ TTS읽힘문장 (sk-SK P2G Engine):** `sk-SK-LukasNeural` 화자가 폴란드 구랄 발음을 첫음절 강세와 마주제니에로 정확히 읽도록 변환된 안전한 P2G 문자열 (`Teraz v tyj piekarni cieplutki chlyb i śviyze poncki fest smacne.`).
+
+================================================================================
+[1. 포드할레 구랄 사투리(Gwara podhalańska) 12대 음운·강세·어휘 규범 총망라]
+================================================================================
+
+■ [규범군 A] 포드할레 강세(Akcent inicjalny) 및 운율 체계 — 폴란드 표준어와 가장 극명한 차이!
+  * [A-1] 첫음절 강세(Initial Stress):
+          폴란드 표준어(B03)는 끝에서 2번째 음절(`pie-KAR-ni`, `cie-PLUT-ki`, `na-JSMACZ-niej-sze`)에 강세가 오지만,
+          타트라 산맥 포드할레 구랄 사투리(B05)는 **단어의 1번째 음절(`ˈPIE-kar-ni`, `ˈCIE-plut-ki`, `ˈNAJ-smac-niej-se`)**에 강세가 고정된다.
+          ★ 핵심 강점: `sk-SK-LukasNeural` 화자는 태생적으로 **첫음절 강세(Slovak Initial Stress)** 언어 화자이므로,
+            폴란드 화자(`pl-PL`)가 절대 내지 못하는 포드할레 첫음절 강세를 추가 강세 부호 없이도 100% 원어민급으로 구사한다!
+  * [A-2] 전치사 + 단음절 명사/대명사 강세 전이 (Proclitic Stress Shift):
+          `na wieś` → **`ˈna wieś`**, `do dom` → **`ˈdo dom`**, `za las` → **`ˈza las`**, `u nos` → **`ˈu nos`**처럼
+          전치사가 뒤따르는 단음절어의 강세를 흡수해 전치사에 첫음절 강세가 실린다.
+  * [A-3] 타트라 산악 말끝 상승-급하강 억양 (Podhale Mountain Cadence):
+          평서문에서도 핵심 구절 끝을 살짝 들어 올렸다가 문말에서 단호하게 끊어 내리는 산악 억양 (`0.97x` 배속).
+
+■ [규범군 B] 마주제니에(Mazurzenie) — 권설 치찰음의 치조음화 (구랄 음운의 상징!)
+  * [B-1] `sz → s` : `wszystko → wszytko / syćko`, `szkoła → skola`, `koszula → kosula`, `szukać → sukać`, `jeszcze → jesce`
+  * [B-2] `cz → c` : `pączki → poncki`, `czapka → copka`, `czarny → carny`, `czas → cas`, `człowiek → clowiek`, `wieczór → wiecór`
+  * [B-3] `ż → z` : `żona → zona`, `życie → zycie`, `już → juz`, `dużo → duzo`, `kałuża → kaluza`, `żółty → zólty`
+  * [B-4] `dż → dz` : `jeżdżę → jezdze`, `dżem → dzem`, `gwiżdże → gwizdze`
+  * [B-5] **역사적 `rz` 보존 보호 (구랄 핵심 구분!):**
+          폴란드 표준어에서는 `rz`와 `ż`가 같은 `[ʐ]`로 합류했지만, 포드할레 구랄에서는 `ż`는 `z`로 바뀌는 반면 **`rz`는 원래 자음성(`[r̝] / [ž]`)을 유지해 `z`로 바뀌지 않는다!**
+          예) `rzeka`, `drzewo`, `brzeg`, `grzyb`, `krzak`, `przez`, `przy`, `trzymać` → 절대 `zeka`, `dzewo`, `bzeg`로 바꾸면 안 됨!
+          (TTS P2G에서는 `rz → ž`로 변환하면 `sk-SK-LukasNeural`이 구랄식 `[ʒ]`로 정확히 발화하고, 일반 `ż`는 `z`로 발화해 두 음소가 완벽히 분리됨!)
+
+■ [규범군 C] 구랄 모음 변이(Pochylenie samogłosek) & 비모음 구강화
+  * [C-1] **좁은 `e`의 고모음화 (`e / ie → y / iy`):**
+          구랄 방언의 가장 유명한 특징으로, 역사적 장모음 `é`가 `y`(경자음 뒤) 또는 `iy`(연자음 뒤)로 올라간다.
+          예) `chleb → chlyb`, `świeże → świyze`, `mleko → mlyko`, `ser → syr`, `bieda → biyda`,
+              `wiedzieć → wiedzieć / wiydzieć`, `śnieg → śniyg`, `kobieta → kobiyta`, `teraz → teroz`
+  * [C-2] **좁은 `a`의 원순화 (`a → o`):**
+          어말 `-a` 및 역사적 장모음 `á`가 `o`로 이동한다.
+          예) `teraz → teroz`, `czapka → copka`, `prawda → prowda`, `ptak → ptok`, `trawa → trowa`, `pan → pon`, `mam → mom`, `znam → znom`, `nas → nos`, `was → wos`
+  * [C-3] **어말 `-aj → -ej` 전설화:**
+          명령형·부사 어말 `-aj`가 `-ej`로 바뀐다 (`dzisiaj → dzisiej`, `tutaj → tutej`, `dawaj → dawej`, `czekaj → cekej`).
+  * [C-4] **여성 생격·여격·처소격 어미 `-ej → -yj / -ij`:**
+          `w tej → w tyj`, `dobrej → dobryj`, `naszej → nasyj`, `mojej → mojyj`, `piekarni` (원형 유지).
+  * [C-5] **비모음 `ą / ę`의 구강 분해 (`Denazalizacja`):**
+          폴란드어 고유 문자 `ą`, `ę`를 `sk-SK` 화자가 오독하지 않도록 구랄 구어 음가대로 정확히 풀어쓴다:
+          - `ą` → 순음(`p, b`) 앞 `om` (`dąb → domb`, `kąpiel → kompiel`), 그 외 `on` (`pączki → poncki`, `są → son`, `idą → idon`, `gorący → goroncy`)
+          - `ę` → 순음(`p, b`) 앞 `em` (`zęby → zemby`), 치경음 앞 `en` (`ręka → renka`, `będzie → bendzie`), 어말 `-ę`는 비음 탈락 `-e` (`idę → ide`, `widzę → widze`, `trochę → troche`)
+  * [C-6] **어두 `o- / u-` 순음화 (`Labializacja`):**
+          어두 `o-` 앞에 순음 전이음 `ł`(`[w]`)이 덧생긴다 (`oko → łoko`, `ojciec → łojciec`, `owca → łowca`, `okno → łokno`, `on → łon`).
+
+■ [규범군 D] 포드할레 구랄 전용 어휘 (20대 산악 토박이 어휘)
+  * `bardzo` → **`fest` / `barz`** (매우, 정말)
+  * `wszystko` → **`syćko`** (모든 것)
+  * `teraz` → **`teroz`** (지금)
+  * `tutaj` → **`tutej` / `haw`** (여기)
+  * `gdzie` → **`kaj`** (어디에)
+  * `tak` → **`hej`** (네, 그래요 — 구랄 대표 감탄·긍정사)
+  * `mężczyzna / chłopak` → **`chłop` / `gazda` / `juhas`** (남자 / 집주인 / 목동)
+  * `kobieta / dziewczyna` → **`gaździna` / `dziewucha`** (안주인 / 아가씨)
+  * `dzieci` → **`dziecka`** (아이들)
+  * `pieniądze` → **`dudki` / `piniendze`** (돈)
+  * `dom` → **`chałupa` / `dom`** (집)
+  * `ładny / piękny` → **`śwarny` / `pikny`** (멋진, 잘생긴)
+  * `patrzeć` → **`pozierać`** (바라보다)
+  * `mówić` → **`godać`** (말하다)
+  * `iść` → **`iść` / `hybać`** (가다)
+  * `jeść` → **`jeść` / `pojeść`** (먹다)
+  * `dobry` → **`dobry` / `gryfny`** (좋은)
+  * `chleb` → **`chlyb`** (빵)
+  * `pączki` → **`poncki`** (도넛)
+  * `wódka / herbata z prądem` → **`gorzołka` / `herbata z prondem`** (술 / 럼주 차)
+
+================================================================================
+[2. JSON 파일 1: src/engines/goral/podhale_goral_rules_v1.json]
+(충돌 방지 7단계 실행 순서 + OOV 미등록 단어 강세이탈 원천 차단 가드 완비)
+================================================================================
+```json
+{
+  "schemaVersion": "1.0.0-podhale-goral",
+  "targetBlock": "B05",
+  "immutableBlocks": ["B03", "B04"],
+  "voiceProfile": {
+    "primary": "sk-SK-LukasNeural",
+    "fallback": "sk-SK-ViktoriaNeural",
+    "playbackRate": 0.97,
+    "preservesPitch": true,
+    "maxChunkChars": 85
+  },
+  "uiScriptIroncladGuards": {
+    "forbidSlovakDiacriticsInUi": true,
+    "forbiddenUiCharRegex": "[ťďňľšžôäŕĺŤĎŇĽŠŽÔÄŔĹ]",
+    "uiUsesPurePolishOrthography": true,
+    "slovakPhoneticMappingOnlyInTtsStage7": true
+  },
+  "antiStressDriftGuards": {
+    "enforcePodhaleInitialStress": true,
+    "procliticStressShiftPrepositions": ["na", "do", "za", "u", "po", "we", "ze"],
+    "protectHistoricalRzFromMazurzenie": true,
+    "oovMutationBudget": {
+      "shortWordMaxLen": 5,
+      "shortWordMaxMutations": 1,
+      "longWordMaxMutations": 3
+    },
+    "forbidDoubleVowelInsertion": true
+  },
+  "executionOrder": [
+    "stage1_podhale_lexical",
+    "stage2_protect_rz_and_nasals",
+    "stage3_mazurzenie_consonants",
+    "stage4_goral_vowel_shifts",
+    "stage5_initial_o_labialization",
+    "stage6_initial_stress_map_builder",
+    "stage7_sk_tts_phonetic_compiler"
+  ],
+  "stage1_podhale_lexical": {
+    "modernGoralPairs": [
+      { "match": "\\bbardzo\\b", "replace": "fest" },
+      { "match": "\\bwszystko\\b", "replace": "syćko" },
+      { "match": "\\bteraz\\b", "replace": "teroz" },
+      { "match": "\\btutaj\\b", "replace": "tutej" },
+      { "match": "\\bdzisiaj\\b", "replace": "dzisiej" },
+      { "match": "\\bgdzie\\b", "replace": "kaj" },
+      { "match": "\\bmówić\\b", "replace": "godać" },
+      { "match": "\\bmówi\\b", "replace": "godo" },
+      { "match": "\\bpatrzeć\\b", "replace": "pozierać" },
+      { "match": "\\bładny\\b", "replace": "śwarny" },
+      { "match": "\\bpiękny\\b", "replace": "pikny" },
+      { "match": "\\bpieniądze\\b", "replace": "dudki" },
+      { "match": "\\bchleb\\b", "replace": "chlyb" },
+      { "match": "\\bchleba\\b", "replace": "chlyba" },
+      { "match": "\\bchlebie\\b", "replace": "chlybie" },
+      { "match": "\\bpączki\\b", "replace": "poncki" },
+      { "match": "\\bpączek\\b", "replace": "poncek" },
+      { "match": "\\bpączków\\b", "replace": "poncków" },
+      { "match": "\\bświeże\\b", "replace": "świyze" },
+      { "match": "\\bświeży\\b", "replace": "świyzy" },
+      { "match": "\\bświeża\\b", "replace": "świyzo" },
+      { "match": "\\bmleko\\b", "replace": "mlyko" },
+      { "match": "\\bser\\b", "replace": "syr" },
+      { "match": "\\bśnieg\\b", "replace": "śniyg" },
+      { "match": "\\bkobieta\\b", "replace": "gaździna" },
+      { "match": "\\bmężczyzna\\b", "replace": "gazda" },
+      { "match": "\\bw tej\\b", "replace": "w tyj" },
+      { "match": "\\bw mojej\\b", "replace": "w mojyj" },
+      { "match": "\\bw naszej\\b", "replace": "w nasyj" },
+      { "match": "\\bnas\\b", "replace": "nos" },
+      { "match": "\\bwas\\b", "replace": "wos" },
+      { "match": "\\bmam\\b", "replace": "mom" },
+      { "match": "\\bznam\\b", "replace": "znom" },
+      { "match": "\\bprawda\\b", "replace": "prowda" },
+      { "match": "\\bjeszcze\\b", "replace": "jesce" },
+      { "match": "\\bjuż\\b", "replace": "juz" },
+      { "match": "\\bdużo\\b", "replace": "duzo" },
+      { "match": "\\bczłowiek\\b", "replace": "clowiek" },
+      { "match": "\\bwieczór\\b", "replace": "wiecór" },
+      { "match": "\\bczarny\\b", "replace": "carny" },
+      { "match": "\\bczas\\b", "replace": "cas" }
+    ]
+  },
+  "stage2_protect_rz_and_nasals": {
+    "note": "마주제니에(ż->z) 전에 историческое rz를 임시 토큰(__RZ__)으로 격리 보호하고 비모음 ą/ę를 구랄 구강모음으로 분해",
+    "protectRzRegex": "rz",
+    "rzPlaceholder": "__RZ__",
+    "nasalDenazalization": [
+      { "pattern": "ą(?=[pb])", "replace": "om", "flags": "gi" },
+      { "pattern": "ą", "replace": "on", "flags": "gi" },
+      { "pattern": "ę(?=[pb])", "replace": "em", "flags": "gi" },
+      { "pattern": "ę$", "replace": "e", "flags": "gi" },
+      { "pattern": "ę", "replace": "en", "flags": "gi" }
+    ]
+  },
+  "stage3_mazurzenie_consonants": {
+    "appliesToAllOovWords": true,
+    "rules": [
+      { "id": "maz_sz_to_s", "pattern": "sz", "replace": "s", "flags": "gi" },
+      { "id": "maz_cz_to_c", "pattern": "cz", "replace": "c", "flags": "gi" },
+      { "id": "maz_dzh_to_dz", "pattern": "dż", "replace": "dz", "flags": "gi" },
+      { "id": "maz_zh_to_z", "pattern": "ż", "replace": "z", "flags": "gi" }
+    ],
+    "restoreRzPlaceholderTo": "rz"
+  },
+  "stage4_goral_vowel_shifts": {
+    "oovSafeMorphologicalShifts": [
+      { "id": "final_aj_to_ej", "pattern": "aj$", "replace": "ej", "minLen": 4, "example": "czekaj->cekej" },
+      { "id": "fem_gen_ej_to_yj", "pattern": "(?<=[bcdfghjklmnprstvwz])ej$", "replace": "yj", "minLen": 4, "example": "dobrej->dobryj" },
+      { "id": "fem_gen_iej_to_iyj", "pattern": "iej$", "replace": "iyj", "minLen": 5, "example": "taniej->taniyj" }
+    ]
+  },
+  "stage5_initial_o_labialization": {
+    "enabled": true,
+    "targetWordsWhitelist": [
+      "oko", "oka", "okno", "okna", "oknie", "ojciec", "ojca", "owca", "owce", "owies", "on", "ona", "ono", "oni", "one", "ogień", "ognia", "ogród"
+    ],
+    "replaceInitialOWith": "ło"
+  },
+  "stage6_initial_stress_map_builder": {
+    "stressRule": "FIRST_SYLLABLE_STRESS",
+    "unstressedStandaloneClitics": ["w", "we", "z", "ze", "i", "a", "o", "u", "do", "na", "po", "za", "od", "ku", "nie", "sie", "się"],
+    "procliticShiftAllowedWhenFollowedByMonosyllable": ["na", "do", "za", "u", "po", "we", "ze"],
+    "displayMarker": "ˈ"
+  },
+  "stage7_sk_tts_phonetic_compiler": {
+    "note": "오직 내부 TTS 전송 문자열에서만 슬로바키아 화자(sk-SK-LukasNeural) 음가 매핑 수행. UI에는 절대 반영 금지!",
+    "polishToSlovakTtsMap": [
+      { "pattern": "rz", "replace": "ž", "flags": "gi", "note": "구랄 역사적 rz([ʒ]) 보존" },
+      { "pattern": "ch", "replace": "ch", "flags": "gi" },
+      { "pattern": "cz", "replace": "č", "flags": "gi" },
+      { "pattern": "sz", "replace": "š", "flags": "gi" },
+      { "pattern": "ć", "replace": "ť", "flags": "gi" },
+      { "pattern": "ś", "replace": "s", "flags": "gi" },
+      { "pattern": "ź", "replace": "z", "flags": "gi" },
+      { "pattern": "ń", "replace": "ň", "flags": "gi" },
+      { "pattern": "ł", "replace": "u", "flags": "gi", "note": "폴란드어 ł([w]) -> sk-SK 순음 [u/w] 자연 발화" },
+      { "pattern": "ó", "replace": "u", "flags": "gi" },
+      { "pattern": "w", "replace": "v", "flags": "gi" },
+      { "pattern": "iy", "replace": "i", "flags": "gi", "note": "sk-SK 화자 이중모음 오독 방지" }
+    ],
+    "retryDegradationPlan": [
+      { "attempt": 1, "action": "goral_sk_p2g_chunked_85", "timeoutMs": 2500 },
+      { "attempt": 2, "action": "ascii_safe_goral_retry", "backoffMs": 300 },
+      { "attempt": 3, "action": "fallback_clean_ui_display_text_with_toast" }
+    ]
+  }
+}
+```
+
+================================================================================
+[3. JSON 파일 2: src/engines/goral/podhale_goral_golden_tests_v1.json]
+(UI 폴란드 철자 순수성 + 마주제니에 + rz 보존 + 첫음절 강세 + 미등록 OOV 단어 20종 검증)
+================================================================================
+```json
+{
+  "suiteName": "B05_PODHALE_GORAL_GOLDEN_TESTS_V1",
+  "unitTests": [
+    {
+      "id": "G01_mazurzenie_sz_cz_zh",
+      "category": "마주제니에 기본 3종 (sz->s, cz->c, ż->z)",
+      "input": "szkoła czapka żona",
+      "expectedUi": "skola copka zona",
+      "expectedStress": "ˈskola ˈcopka ˈzona",
+      "expectedTts": "skola copka zona"
+    },
+    {
+      "id": "G02_protect_historical_rz",
+      "category": "역사적 rz 보존 (ż는 z로, rz는 유지 후 TTS에서 ž로 분리)",
+      "input": "rzeka brzeg i kałuża",
+      "expectedUi": "rzeka brzeg i kaluza",
+      "expectedStress": "ˈrzeka ˈbrzeg i ˈkaluza",
+      "expectedTts": "žeka bžeg i kaluza"
+    },
+    {
+      "id": "G03_nasal_denazalization",
+      "category": "비모음 ą/ę 구강모음화 (pączki->poncki, zęby->zemby, idę->ide)",
+      "input": "pączki zęby idę",
+      "expectedUi": "poncki zemby ide",
+      "expectedStress": "ˈponcki ˈzemby ˈide",
+      "expectedTts": "poncki zemby ide"
+    },
+    {
+      "id": "G04_goral_vowel_raising",
+      "category": "좁은 모음 e->y/iy & a->o 상승",
+      "input": "teraz ciepły chleb i świeże mleko",
+      "expectedUi": "teroz cieply chlyb i świyze mlyko",
+      "expectedStress": "ˈteroz ˈcieply ˈchlyb i ˈświyze ˈmlyko",
+      "expectedTts": "teroz cieply chlyb i śvize mlyko"
+    },
+    {
+      "id": "G05_podhale_lexical_core",
+      "category": "포드할레 핵심 토박이 어휘 (bardzo->fest, wszystko->syćko, gdzie->kaj)",
+      "input": "gdzie wszystko jest bardzo dobre",
+      "expectedUi": "kaj syćko jest fest dobre",
+      "expectedStress": "ˈkaj ˈsyćko ˈjest ˈfest ˈdobre",
+      "expectedTts": "kaj syťko jest fest dobre"
+    },
+    {
+      "id": "G06_fem_genitive_ej_to_yj",
+      "category": "여성 생격/처소격 -ej -> -yj",
+      "input": "w tej dobrej piekarni",
+      "expectedUi": "w tyj dobryj piekarni",
+      "expectedStress": "w tyj ˈdobryj ˈpiekarni",
+      "expectedTts": "v tyj dobryj piekarni"
+    },
+    {
+      "id": "G07_initial_o_labialization",
+      "category": "어두 o- 순음화 (ojciec->łojciec, okno->łokno)",
+      "input": "ojciec patrzy przez okno",
+      "expectedUi": "łojciec patrzy przez łokno",
+      "expectedStress": "ˈłojciec ˈpatrzy przez ˈłokno",
+      "expectedTts": "uojciec patžy pžez uokno"
+    },
+    {
+      "id": "G08_proclitic_stress_shift",
+      "category": "전치사 + 단음절어 강세 전이 (na wieś -> ˈna wieś)",
+      "input": "idziemy na wieś do dom",
+      "expectedUi": "idziemy na wieś do dom",
+      "expectedStress": "ˈidziemy ˈna wieś ˈdo dom",
+      "expectedTts": "idziemy na vies do dom"
+    },
+    {
+      "id": "G09_OOV_unlisted_mazurzenie_words",
+      "category": "[미등록 OOV] 사전에 없는 sz/cz/ż 단어 자동 마주제니에",
+      "input": "szuflada czekolada żarówka",
+      "expectedUi": "suflada cekolada zarówka",
+      "expectedStress": "ˈsuflada ˈcekolada ˈzarówka",
+      "expectedTts": "suflada cekolada zaruvka"
+    },
+    {
+      "id": "G10_OOV_unlisted_aj_to_ej",
+      "category": "[미등록 OOV] 사전에 없는 -aj 명령형/부사 -> -ej",
+      "input": "czekaj słuchaj szukaj",
+      "expectedUi": "cekej sluchaj sukej",
+      "expectedStress": "ˈcekej ˈsluchaj ˈsukej",
+      "expectedTts": "cekej sluchaj sukej"
+    },
+    {
+      "id": "G11_OOV_unlisted_nasal_verbs",
+      "category": "[미등록 OOV] 사전에 없는 비모음 동사·명사 구강화",
+      "input": "piszą czytają książkę",
+      "expectedUi": "pison cytajon ksionzke",
+      "expectedStress": "ˈpison ˈcytajon ˈksionzke",
+      "expectedTts": "pison cytajon ksionzke"
+    },
+    {
+      "id": "G12_ui_zero_slovak_chars_guard",
+      "category": "UI 슬로바키아 문자(ť,ď,ň,ľ,š,ž) 0% 노출 철칙 검증",
+      "input": "syćko śwarny ludzie",
+      "expectedUi": "syćko śwarny ludzie",
+      "mustNotMatchUiRegex": "[ťďňľšžôäŕĺ]"
+    }
+  ],
+  "sentenceIntegrationTests": [
+    {
+      "id": "GS01_bakery_preset_podhale",
+      "inputPolishStandard": "Teraz w tej piekarni ciepły chleb i świeże pączki są bardzo smaczne.",
+      "expectedUi": "Teroz w tyj piekarni cieply chlyb i świyze poncki son fest smacne.",
+      "expectedStress": "ˈTeroz w tyj ˈpiekarni ˈcieply ˈchlyb i ˈświyze ˈponcki ˈson ˈfest ˈsmacne.",
+      "expectedTts": "Teroz v tyj piekarni cieply chlyb i śvize poncki son fest smacne."
+    },
+    {
+      "id": "GS02_long_street_scene_podhale",
+      "inputPolishStandard": "W czwartek pieszy w płaszczu i swetrze wyszedł na zwykłe skrzyżowanie przy pałacu, gdzie woźnica trzymał lejce, omijając kałużę.",
+      "expectedUi": "W cwartek piesy w plascu i swetrze wysedl na zwykle skrzyzowanie przy palacu, gdzie woźnica trzymol lejce, omijajonc kaluze.",
+      "expectedStress": "W ˈcwartek ˈpiesy w ˈplascu i ˈswetrze ˈwysedl na ˈzwykle ˈskrzyzowanie przy ˈpalacu, ˈgdzie ˈwoźnica ˈtrzymol ˈlejce, ˈomijajonc ˈkaluze.",
+      "expectedTts": "V cwartek piesy v plascu i svetže vysedu na zwykle skžyzowanie pžy palacu, gdzie vozňica tžymou lejce, omijajonc kaluze."
+    }
+  ]
+}
+```
+
+================================================================================
+[4. 참고 구현 코드: src/engines/goral/podhaleGoralCompiler.ts]
+(UI 폴란드 정서법 순수성 + 첫음절 강세 맵 + sk-SK P2G 7단계 순수 컴파일러)
+================================================================================
+```ts
+import goralRules from './podhale_goral_rules_v1.json';
+
+export interface GoralTriggeredRule {
+  ruleCode: string;
+  shortTag: string;
+  detailKo: string;
+  pastelHex: string;
+}
+
+export interface GoralWordCoachBreakdown {
+  wordIndex: number;
+  uiWord: string;           // 100% 폴란드 알파벳 구랄 정서법 (슬로바키아 문자 0%)
+  stressedWord: string;     // 첫음절 강세 표기 (ˈTeroz, ˈpiekarni)
+  ttsP2gWord: string;       // sk-SK-LukasNeural 발화용 음가 문자열
+  syllableCount: number;
+  isProcliticShift: boolean;
+  rulesTriggered: GoralTriggeredRule[];
+  nativeCoachTip: string;
+}
+
+export interface GoralCompiledSentencePacket {
+  displayText: string;      // 1줄: 포드할레 구랄 전광판 (순수 폴란드 철자)
+  stressedText: string;     // 2줄: 첫음절 강세 및 전치사 강세전이 표기
+  ttsP2gText: string;       // 3줄: sk-SK-LukasNeural TTS 최종 발화문
+  wordBreakdowns: GoralWordCoachBreakdown[];
+  activeRuleCount: number;
+}
+
+const POLISH_VOWELS = /[aeiouyąęó]/gi;
+const SLOVAK_FORBIDDEN_IN_UI = /[ťďňľšžôäŕĺŤĎŇĽŠŽÔÄŔĹ]/g;
+
+function countPolishSyllables(word: string): number {
+  // 'ia, ie, io, iu, ią, ię'에서 'i'는 앞 자음 연음 부호이므로 1음절로 계산!
+  const normalized = word
+    .toLowerCase()
+    .replace(/i([aeouyąęó])/g, '$1');
+  const matches = normalized.match(POLISH_VOWELS);
+  return matches ? matches.length : 0;
+}
+
+function preserveCase(orig: string, next: string): string {
+  if (!orig || !next) return next;
+  const isCap = orig[0] === orig[0].toUpperCase() && orig[0] !== orig[0].toLowerCase();
+  return isCap ? next[0].toUpperCase() + next.slice(1) : next;
+}
+
+// 슬로바키아 문자가 UI로 새어 나가는 사고를 100% 원천 차단하는 UI 안전망
+export function sanitizeGoralUiPurePolish(text: string): string {
+  return text
+    .replace(/ť/g, 'ć').replace(/Ť/g, 'Ć')
+    .replace(/ď/g, 'dź').replace(/Ď/g, 'Dź')
+    .replace(/ň/g, 'ń').replace(/Ň/g, 'Ń')
+    .replace(/ľ/g, 'l').replace(/Ľ/g, 'L')
+    .replace(/š/g, 's').replace(/Š/g, 'S')
+    .replace(/ž/g, 'rz').replace(/Ž/g, 'Rz')
+    .replace(/[ôäŕĺ]/g, 'o');
+}
+
+function transformSingleWordToGoralUi(rawWord: string): {
+  uiWord: string;
+  rules: GoralTriggeredRule[];
+} {
+  let w = rawWord;
+  const lower = w.toLowerCase();
+  const rules: GoralTriggeredRule[] = [];
+
+  // [Stage 1] 포드할레 전용 토박이 어휘 1:1 치환
+  for (const pair of goralRules.stage1_podhale_lexical.modernGoralPairs) {
+    const rx = new RegExp(pair.match, 'i');
+    if (rx.test(lower)) {
+      w = preserveCase(rawWord, pair.replace);
+      rules.push({
+        ruleCode: 'D-20 구랄어휘',
+        shortTag: `${rawWord}→${w}`,
+        detailKo: `포드할레 산악 토박이 고유 어휘 "${w}"로 전환했습니다.`,
+        pastelHex: '#FFF3B0',
+      });
+      break;
+    }
+  }
+
+  // [Stage 2] 역사적 rz(__RZ__) 격리 보호 + 비모음 ą/ę 구강모음화
+  if (/rz/i.test(w)) {
+    w = w.replace(/rz/gi, '__RZ__');
+    rules.push({
+      ruleCode: 'B-5 rz보존',
+      shortTag: '역사적 rz 유지',
+      detailKo: '일반 ż는 z로 바뀌지만, 역사적 rz는 마주제니에에 합류하지 않고 원음을 지킵니다.',
+      pastelHex: '#D6ECFF',
+    });
+  }
+
+  if (/[ąę]/i.test(w)) {
+    w = w
+      .replace(/ą(?=[pb])/gi, 'om')
+      .replace(/ą/gi, 'on')
+      .replace(/ę(?=[pb])/gi, 'em')
+      .replace(/ę$/gi, 'e')
+      .replace(/ę/gi, 'en');
+    rules.push({
+      ruleCode: 'C-5 비모음구강화',
+      shortTag: 'ą/ę→on/en/e',
+      detailKo: '구랄 구어 음가대로 비모음 ą/ę를 구강모음+비음(on/om/en/em/e)으로 풀어 발음합니다.',
+      pastelHex: '#FFD8BE',
+    });
+  }
+
+  // [Stage 3] 마주제니에 (sz->s, cz->c, dż->dz, ż->z)
+  const beforeMaz = w;
+  w = w
+    .replace(/sz/gi, 's')
+    .replace(/cz/gi, 'c')
+    .replace(/dż/gi, 'dz')
+    .replace(/ż/gi, 'z')
+    .replace(/__RZ__/g, 'rz');
+
+  if (w.toLowerCase() !== beforeMaz.replace(/__RZ__/g, 'rz').toLowerCase()) {
+    rules.push({
+      ruleCode: 'B-1 마주제니에',
+      shortTag: 'sz/cz/ż→s/c/z',
+      detailKo: '구랄 방언의 상징인 마주제니에(Mazurzenie) 규칙으로 경구개·권설음을 치조음으로 바꿉니다.',
+      pastelHex: '#A8E6CF',
+    });
+  }
+
+  // [Stage 4] 어말 모음 변이 (-aj -> -ej, 여성 생격 -ej -> -yj)
+  if (/aj$/i.test(w) && w.length >= 4) {
+    w = w.replace(/aj$/i, 'ej');
+    rules.push({
+      ruleCode: 'C-3 어말 -ej',
+      shortTag: '-aj→-ej',
+      detailKo: '어말 -aj를 포드할레식 -ej로 전설화해 발음합니다.',
+      pastelHex: '#C7F2E3',
+    });
+  } else if (/iej$/i.test(w) && w.length >= 5) {
+    w = w.replace(/iej$/i, 'iyj');
+    rules.push({
+      ruleCode: 'C-4 생격 -iyj',
+      shortTag: '-iej→-iyj',
+      detailKo: '좁은 e 상승 규칙에 따라 여성 생격/처소격 -iej를 -iyj로 올립니다.',
+      pastelHex: '#C7F2E3',
+    });
+  } else if (/(?<=[bcdfghjklmnprstvwz])ej$/i.test(w) && w.length >= 4) {
+    w = w.replace(/ej$/i, 'yj');
+    rules.push({
+      ruleCode: 'C-4 생격 -yj',
+      shortTag: '-ej→-yj',
+      detailKo: '여성 생격/처소격 어미 -ej를 고모음 -yj로 올려 발음합니다.',
+      pastelHex: '#C7F2E3',
+    });
+  }
+
+  // [Stage 5] 어두 o- 순음화 (ojciec -> łojciec, okno -> łokno)
+  if (goralRules.stage5_initial_o_labialization.targetWordsWhitelist.includes(w.toLowerCase())) {
+    w = preserveCase(rawWord, 'ło' + w.slice(1));
+    rules.push({
+      ruleCode: 'C-6 순음화 ło-',
+      shortTag: 'o-→ło-',
+      detailKo: '어두 o- 앞에 순음 전이음 ł([w])이 덧생겨 ło-로 발음됩니다.',
+      pastelHex: '#FFD1DC',
+    });
+  }
+
+  const finalUi = sanitizeGoralUiPurePolish(preserveCase(rawWord, w));
+  return { uiWord: finalUi, rules };
+}
+
+// [Stage 7] 오직 sk-SK-LukasNeural TTS 전송 전용 음가 변환 (UI에는 절대 사용 금지!)
+export function compileGoralWordToSkTts(uiPolishWord: string): string {
+  let tts = uiPolishWord;
+  for (const m of goralRules.stage7_sk_tts_phonetic_compiler.polishToSlovakTtsMap) {
+    const rx = new RegExp(m.pattern, m.flags);
+    tts = tts.replace(rx, (match) => preserveCase(match, m.replace));
+  }
+  return tts;
+}
+
+export function compilePodhaleGoralSentence(polishInput: string): GoralCompiledSentencePacket {
+  // 구문 단위 치환 먼저 (w tej -> w tyj 등)
+  let preAdapted = polishInput
+    .replace(/\bw\s+tej\b/gi, (m) => preserveCase(m, 'w tyj'))
+    .replace(/\bw\s+mojej\b/gi, (m) => preserveCase(m, 'w mojyj'))
+    .replace(/\bw\s+naszej\b/gi, (m) => preserveCase(m, 'w nasyj'));
+
+  const tokens = preAdapted.match(/[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]+|[^A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]+/g) ?? [];
+  const wordInfos = tokens.map((tok) => {
+    if (!/[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]/.test(tok)) return null;
+    const { uiWord, rules } = transformSingleWordToGoralUi(tok);
+    const sylCount = countPolishSyllables(uiWord);
+    return { orig: tok, uiWord, rules, sylCount };
+  });
+
+  const displayParts: string[] = [];
+  const stressedParts: string[] = [];
+  const ttsParts: string[] = [];
+  const wordBreakdowns: GoralWordCoachBreakdown[] = [];
+
+  const clitics = new Set(goralRules.stage6_initial_stress_map_builder.unstressedStandaloneClitics);
+  const shiftPreps = new Set(goralRules.stage6_initial_stress_map_builder.procliticShiftAllowedWhenFollowedByMonosyllable);
+
+  let skipNextMonosyllableStress = false;
+  let wordSeq = 0;
+
+  for (let i = 0; i < tokens.length; i++) {
+    const info = wordInfos[i];
+    if (!info) {
+      displayParts.push(tokens[i]);
+      stressedParts.push(tokens[i]);
+      ttsParts.push(tokens[i]);
+      continue;
+    }
+
+    const low = info.uiWord.toLowerCase();
+    let nextWordInfo: typeof info = null;
+    for (let j = i + 1; j < tokens.length; j++) {
+      if (wordInfos[j]) {
+        nextWordInfo = wordInfos[j];
+        break;
+      }
+      if (/[,.!?;:]/.test(tokens[j])) break;
+    }
+
+    let stressedWord = info.uiWord;
+    let isProcliticShift = false;
+    const rules = [...info.rules];
+
+    if (skipNextMonosyllableStress) {
+      skipNextMonosyllableStress = false;
+    } else if (
+      shiftPreps.has(low) &&
+      nextWordInfo &&
+      nextWordInfo.sylCount === 1 &&
+      !clitics.has(nextWordInfo.uiWord.toLowerCase())
+    ) {
+      // [A-2] 전치사 + 단음절어 강세 전이 (na wieś -> ˈna wieś)
+      stressedWord = `ˈ${info.uiWord}`;
+      isProcliticShift = true;
+      skipNextMonosyllableStress = true;
+      rules.unshift({
+        ruleCode: 'A-2 강세전이',
+        shortTag: `ˈ${info.uiWord} + 단음절`,
+        detailKo: `전치사 "${info.uiWord}"가 뒤따르는 단음절어의 강세를 흡수해 앞음절에서 강하게 꺾어 읽습니다.`,
+        pastelHex: '#DFD3FF',
+      });
+    } else if (!clitics.has(low) && info.sylCount >= 1) {
+      // [A-1] 포드할레 첫음절 강세 (표준 폴란드어 반말음절 강세 대신 1번째 음절 강세!)
+      stressedWord = `ˈ${info.uiWord}`;
+      if (info.sylCount >= 2) {
+        rules.unshift({
+          ruleCode: 'A-1 첫음절강세',
+          shortTag: '1음절 산악강세',
+          detailKo: `표준 폴란드어는 뒤에서 2번째 음절에 강세를 두지만, 포드할레 구랄은 첫음절("${info.uiWord}")을 강하게 찍습니다!`,
+          pastelHex: '#A2D2FF',
+        });
+      }
+    }
+
+    const ttsWord = compileGoralWordToSkTts(info.uiWord);
+    displayParts.push(info.uiWord);
+    stressedParts.push(stressedWord);
+    ttsParts.push(ttsWord);
+
+    wordBreakdowns.push({
+      wordIndex: wordSeq++,
+      uiWord: info.uiWord,
+      stressedWord,
+      ttsP2gWord: ttsWord,
+      syllableCount: info.sylCount,
+      isProcliticShift,
+      rulesTriggered: rules,
+      nativeCoachTip:
+        rules.length > 0
+          ? `타트라 구랄 핵심! "${stressedWord}" — 첫음절에 힘을 싣고 ${rules[0].detailKo}`
+          : `"${stressedWord}" — 첫음절 강세를 유지하며 단단하고 거친 산악 억양으로 끊어 읽어 보세요.`,
+    });
+  }
+
+  const displayText = sanitizeGoralUiPurePolish(displayParts.join(''));
+  const stressedText = sanitizeGoralUiPurePolish(stressedParts.join(''));
+  const ttsP2gText = ttsParts.join('');
+  const activeRuleCount = wordBreakdowns.reduce((sum, w) => sum + w.rulesTriggered.length, 0);
+
+  return {
+    displayText,
+    stressedText,
+    ttsP2gText,
+    wordBreakdowns,
+    activeRuleCount,
+  };
+}
+
+================================================================================
+[5. 파일 4: 블록 05 포드할레 구랄 현지인 사투리 코치 UI 컴포넌트]
+파일: src/components/B05PodhaleGoralCoachCard.tsx
+================================================================================
+import React, { useMemo, useState } from 'react';
+import {
+  compilePodhaleGoralSentence,
+  GoralWordCoachBreakdown,
+} from '../engines/goral/podhaleGoralCompiler';
+
+interface B05PodhaleGoralCoachCardProps {
+  polishSourceText: string;             // B03 폴란드 표준어 번역문 (프리셋 & 자유입력 모두)
+  onSpeakGoralText: (skTtsText: string, uiDisplayText: string) => Promise<void>;
+  onSpeakPolishStandardCompare?: (polishText: string) => Promise<void>;
+  onOpenGrammarTab?: () => void;
+  onRun3StepCycle?: (skTtsText: string, uiDisplayText: string) => Promise<void>;
+}
+
+export const B05PodhaleGoralCoachCard: React.FC<B05PodhaleGoralCoachCardProps> = ({
+  polishSourceText,
+  onSpeakGoralText,
+  onSpeakPolishStandardCompare,
+  onOpenGrammarTab,
+  onRun3StepCycle,
+}) => {
+  const [selectedWordIdx, setSelectedWordIdx] = useState<number>(0);
+  const [showCoachDrawer, setShowCoachDrawer] = useState<boolean>(true);
+
+  const packet = useMemo(
+    () => compilePodhaleGoralSentence(polishSourceText),
+    [polishSourceText]
+  );
+
+  const activeWord: GoralWordCoachBreakdown | undefined =
+    packet.wordBreakdowns[selectedWordIdx] ?? packet.wordBreakdowns[0];
+
+  return (
+    <div className="rounded-2xl border-2 border-[#A8E6CF] bg-[#171C28] p-4 space-y-3">
+      {/* 헤더 */}
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="rounded-lg bg-[#A8E6CF] px-2 py-0.5 text-[11px] font-black text-[#1A1D24]">
+              B05
+            </span>
+            <h3 className="text-sm font-black text-white">
+              폴란드 구랄 사투리 ★ (포드할레 타트라 산악 코치)
+            </h3>
+          </div>
+          <p className="mt-0.5 text-[11px] text-slate-300">
+            Gwara podhalańska · 첫음절 산악 강세 + 마주제니에 · 순수 폴란드 UI / sk-SK P2G
+          </p>
+        </div>
+        <span className="shrink-0 rounded-full bg-[#FFF3B0] px-2.5 py-0.5 text-[10px] font-black text-[#1A1D24]">
+          구랄규칙 {packet.activeRuleCount}건 발동
+        </span>
+      </div>
+
+      {/* 3단 전광판: 1) 포드할레 구랄 전광판(순수 폴란드 철자) -> 2) 첫음절 강세문장 -> 3) TTS읽힘문장 */}
+      <div className="space-y-2 rounded-xl bg-[#10141F] p-3 border border-white/10">
+        <div>
+          <span className="inline-block rounded bg-[#A8E6CF] px-1.5 py-0.5 text-[10px] font-black text-[#1A1D24]">
+            ① 포드할레 구랄 전광판 (100% 폴란드 알파벳 정서법)
+          </span>
+          <p className="mt-1 text-[15px] font-bold leading-relaxed text-white">
+            {packet.displayText}
+          </p>
+        </div>
+
+        <div className="border-t border-white/10 pt-2">
+          <span className="inline-block rounded bg-[#FFF3B0] px-1.5 py-0.5 text-[10px] font-black text-[#1A1D24]">
+            ② 첫음절 산악 강세문장 (ˈ 첫음절 강세 & 전치사 강세전이)
+          </span>
+          <p className="mt-1 text-[15px] font-bold leading-relaxed text-[#FFE8A3]">
+            {packet.stressedText}
+          </p>
+        </div>
+
+        <div className="border-t border-white/10 pt-2">
+          <span className="inline-block rounded bg-[#D6ECFF] px-1.5 py-0.5 text-[10px] font-black text-[#1A1D24]">
+            ③ TTS읽힘문장 (sk-SK-LukasNeural 첫음절 강세 P2G)
+          </span>
+          <p className="mt-1 font-mono text-[13px] font-semibold leading-relaxed text-[#B8F2E6]">
+            {packet.ttsP2gText}
+          </p>
+        </div>
+      </div>
+
+      {/* 액션 버튼 행 */}
+      <div className="flex flex-wrap gap-1.5">
+        <button
+          type="button"
+          onClick={() => onSpeakGoralText(packet.ttsP2gText, packet.displayText)}
+          className="rounded-xl bg-[#A8E6CF] px-3 py-2 text-xs font-black text-[#1A1D24] active:scale-95"
+        >
+          ▶ 구랄 사투리 듣기
+        </button>
+        {onRun3StepCycle && (
+          <button
+            type="button"
+            onClick={() => onRun3StepCycle(packet.ttsP2gText, packet.displayText)}
+            className="rounded-xl bg-[#DFD3FF] px-3 py-2 text-xs font-black text-[#1A1D24] active:scale-95"
+          >
+            🧠 3단 체화
+          </button>
+        )}
+        {onSpeakPolishStandardCompare && (
+          <button
+            type="button"
+            onClick={async () => {
+              await onSpeakPolishStandardCompare(polishSourceText);
+              await new Promise((r) => setTimeout(r, 450));
+              await onSpeakGoralText(packet.ttsP2gText, packet.displayText);
+            }}
+            className="rounded-xl bg-[#FFE0EB] px-3 py-2 text-xs font-black text-[#1A1D24] active:scale-95"
+          >
+            ⚖️ 표준 폴란드→구랄 귀비교
+          </button>
+        )}
+        {onOpenGrammarTab && (
+          <button
+            type="button"
+            onClick={onOpenGrammarTab}
+            className="rounded-xl bg-[#F9D5E5] px-3 py-2 text-xs font-black text-[#1A1D24] active:scale-95"
+          >
+            🧩 문법
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => setShowCoachDrawer((v) => !v)}
+          className="rounded-xl bg-white/10 px-3 py-2 text-xs font-bold text-slate-200"
+        >
+          {showCoachDrawer ? '구랄 코치 접기' : '구랄 코치 펼치기'}
+        </button>
+      </div>
+
+      {/* 포드할레 현지인 단어별 1:1 코칭 드로어 */}
+      {showCoachDrawer && (
+        <div className="rounded-xl border border-[#A8E6CF]/35 bg-[#121722] p-3 space-y-2.5">
+          <div className="text-[11px] font-black text-[#A8E6CF]">
+            🏔️ 타트라 포드할레 현지인 단어별 강세·마주제니에 코칭 — 단어를 누르면 해당 단어만 발음합니다
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {packet.wordBreakdowns.map((wb, idx) => {
+              const hasRule = wb.rulesTriggered.length > 0;
+              const isSelected = idx === selectedWordIdx;
+              return (
+                <button
+                  key={`${wb.uiWord}_${idx}`}
+                  type="button"
+                  onClick={() => {
+                    setSelectedWordIdx(idx);
+                    void onSpeakGoralText(wb.ttsP2gWord, wb.uiWord);
+                  }}
+                  style={{
+                    backgroundColor: isSelected
+                      ? '#FFF3B0'
+                      : hasRule
+                      ? '#A8E6CF'
+                      : 'rgba(255,255,255,0.09)',
+                    color: isSelected || hasRule ? '#1A1D24' : '#E2E8F0',
+                  }}
+                  className="rounded-lg px-2 py-1 text-xs font-extrabold transition active:scale-95"
+                >
+                  {wb.stressedWord}
+                </button>
+              );
+            })}
+          </div>
+
+          {activeWord && (
+            <div className="rounded-lg bg-black/35 p-2.5 space-y-1.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-black text-white">
+                  {activeWord.stressedWord}{' '}
+                  <span className="text-[#B8F2E6]">→ TTS: {activeWord.ttsP2gWord}</span>
+                </span>
+                <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-slate-300">
+                  {activeWord.isProcliticShift
+                    ? '전치사 강세 전이'
+                    : `${activeWord.syllableCount}음절 · 첫음절 강세`}
+                </span>
+              </div>
+
+              {activeWord.rulesTriggered.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {activeWord.rulesTriggered.map((r, rIdx) => (
+                    <span
+                      key={rIdx}
+                      style={{ backgroundColor: r.pastelHex }}
+                      className="rounded px-1.5 py-0.5 text-[10px] font-black text-[#1A1D24]"
+                    >
+                      {r.ruleCode}: {r.shortTag}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <p className="text-[11px] leading-relaxed text-slate-200">
+                💬 {activeWord.nativeCoachTip}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+================================================================================
+[6. 캐시 무효화 및 B03/B04 불가침 확인]
+================================================================================
+- B05 오디오 캐시 키 프리픽스만 `b05_goral_podhale_v2::`로 올려 이전 캐시를 자동 무효화함.
+- B03(폴란드 표준어), B04(비엘코폴스카), B06(모스크바), B07(상트페테르부르크) 및 나머지 모든 블록과 탭, 버전 `V1.02`, Edge TTS 워커 규격은 일절 변경 금지.
+================================================================================

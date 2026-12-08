@@ -1,12 +1,17 @@
-// MDSMEDICINE · 쥐룡기어 V1.02 — B07 JSON 규칙 기반 7단계 순수 음운 엔진 + 22건 골든 자가검증기
-// - 모든 음운 규칙은 src/engines/spb/spbRules.json의 executionOrder 7단계 순서대로만 실행
-// - stage6_stress_gated_ekanye는 confirmedStressDict / yoAlwaysStressed / fixedSuffixes 확정 단어의
-//   distanceToStress === 1 음절에만 적용하며, 강세 미확정 단어는 skipOnUnknownStress: true로 원형 보존
-// - stage7_tts_safety_sanitizer는 결합 강세(\u0301)와 대시(—)를 반드시 제거하고 85자 문장 분할 + 3단 복구 지원
+// MDSMEDICINE · 쥐룡기어 V1.02 — B07 미등록 단어(OOV) 강세이탈 0% 방지 V2 Anti-Drift JSON 규칙 엔진 + 26건 골든 자가검증기
+// - 모든 음운 규칙은 src/engines/spb/spbRules.json (schemaVersion: 2.0.0-antidrift)의 executionOrder 7단계 순서대로 실행
+// - 6대 강세이탈 방지 가드:
+//   1) banSoftSignE: TTS 출력에서 'ьэ' 전면 금지 (코치 UI·IPA에서는 [eᶦ] 100% 유지)
+//   2) banGlideAfterSign: ъ/ь 뒤 'йэ' 금지 (объезжая → объежжая, разъезжать → разъежжать)
+//   3) unstressedESafetyGate: 비강세 э/어두 йэ는 폐음절 어말 또는 ё 포함어만 허용, 2음절 개음절·щ→шч 중첩·이중 э 금지
+//   4) twoSyllableEndingVowelLock: 2음절 어말 -жи 보호 (вожжи/дрожжи), 3음절 이상만 жи→жы
+//   5) adjacentStressShchnGate: щн→шн 인접강세 게이트 + (бес|не)по?мощн 원형 보호
+//   6) oovMutationBudget: 미등록 OOV 자동 규칙(자음/외래어 접미사/고신뢰 강세 앵커) + 변형 상한(≤6자 1회, ≥7자 2회)
 
 import spbRulesJson from './spbRules.json';
 import spbGoldenTestsJson from './spbGoldenTests.json';
 import { adaptMoscowToSpbLexicon, type SpbLexicalHit } from './spbLexicalInflectionAdapter';
+import { decodeHtmlEntities } from '../../utils/htmlEntityDecoder';
 
 export interface SpbJsonCompileOptions {
   enableLexical?: boolean;        // stage1_lexical (기본 true)
@@ -16,8 +21,8 @@ export interface SpbJsonCompileOptions {
   enableHardZhzAndZhi?: boolean;  // stage4_consonant_norms.hardGeminateZh (기본 true)
   enableChnPreservation?: boolean;// stage4_consonant_norms.chnRetention (기본 true)
   enableClassicalChto?: boolean;  // stage4_consonant_norms.classic1920sChto (기본 false)
-  enableHardForeignE?: boolean;   // stage5_loanword_hard_e (기본 true)
-  enableEkanye?: boolean;         // stage6_stress_gated_ekanye (기본 true)
+  enableHardForeignE?: boolean;   // stage5_loanword_hard_e_oov_capable (기본 true)
+  enableEkanye?: boolean;         // stage6_antidrift_ekanye_oov_capable (기본 true)
 }
 
 export interface SpbWordStageTrace {
@@ -27,8 +32,9 @@ export interface SpbWordStageTrace {
   finalTtsWord: string;
   vowelIndices: number[];
   confirmedStressSylIdx: number | null;
-  stressSource: 'confirmed_dict' | 'yo_fixed' | 'fixed_suffix' | 'unknown';
+  stressSource: 'confirmed_dict' | 'yo_fixed' | 'final_root_anchor' | 'fixed_suffix' | 'unknown';
   triggeredStageIds: string[];
+  coachUiSoftEkanyeHint?: string; // 예: "слезу → [eᶦ] (TTS 원형 강세 보존)"
   hadGkAssimilation: boolean;
 }
 
@@ -66,24 +72,35 @@ export interface SpbGoldenSelfTestReport {
 
 const COMBINING_ACUTE = '\u0301';
 const CYRILLIC_VOWEL_SET = new Set(['а', 'е', 'ё', 'и', 'о', 'у', 'ы', 'э', 'ю', 'я']);
-const SOFT_CONSONANTS_AFTER_EKANYE = new Set([
-  'б', 'в', 'г', 'д', 'з', 'к', 'л', 'м', 'н', 'п', 'р', 'с', 'т', 'ф', 'х',
-]);
-const HARD_SIBILANTS = new Set(['ж', 'ш', 'ц']);
+const ENDS_WITH_CONSONANT_OR_SIGN = /[бвгджзйклмнпрстфхцчшщь]$/i;
+
 const CONFIRMED_STRESS_DICT: Record<string, number> =
-  spbRulesJson.stage6_stress_gated_ekanye.confirmedStressDict;
+  spbRulesJson.stage6_antidrift_ekanye_oov_capable.confirmedStressDict;
 const CHN_EXCEPTIONS = new Set(
   spbRulesJson.stage4_consonant_norms.chnRetention.moscowSharedExceptions.map((w) =>
     w.toLowerCase(),
   ),
 );
 const NEVER_HARDEN_EXCEPTIONS = new Set(
-  spbRulesJson.stage5_loanword_hard_e.neverHardenExceptions.map((w) => w.toLowerCase()),
+  spbRulesJson.stage5_loanword_hard_e_oov_capable.neverHardenExceptions.map((w) =>
+    w.toLowerCase(),
+  ),
+);
+const SHCHN_BLOCK_REGEXES = spbRulesJson.antiStressDriftGuards.shchnBlockRegexList.map(
+  (p) => new RegExp(p, 'i'),
+);
+const COACH_SOFT_CONSONANTS = new Set(
+  spbRulesJson.stage6_antidrift_ekanye_oov_capable.coachUiOnlySoftEkanyeRulesAtDistance1.prevSoftConsonants,
+);
+const COACH_SOFT_VOWELS = new Set(
+  spbRulesJson.stage6_antidrift_ekanye_oov_capable.coachUiOnlySoftEkanyeRulesAtDistance1.targetVowels,
+);
+const COACH_PROCLITICS = new Set(
+  spbRulesJson.stage6_antidrift_ekanye_oov_capable.coachUiOnlySoftEkanyeRulesAtDistance1.proclitics,
 );
 
 /**
  * JSON 정규식 패턴의 \b를 키릴 호환 단어 경계 Lookaround로 안전 변환한다.
- * (JS RegExp \b는 키릴 문자를 인식하지 못하므로 필수!)
  */
 function compileCyrillicRegex(pattern: string, flags = 'gi'): RegExp {
   let converted = pattern;
@@ -122,17 +139,20 @@ function insertCombiningAcute(word: string, vowelCharIdx: number): string {
 }
 
 /**
- * stage6_stress_gated_ekanye 전용 엄격 강세 판정기:
- * 오직 (1) confirmedStressDict, (2) yoAlwaysStressed, (3) fixedSuffixes 로 확정된 경우만 반환!
- * 미확정 신규 단어는 null을 반환해 억지 추론을 100% 금지한다(skipOnUnknownStress: true).
+ * V2 Anti-Drift 고신뢰 강세 위치 판정기:
+ * 1) confirmedStressDict (사전 확정 최우선)
+ * 2) yoAlwaysStressed ('ё' 포함어 100% 확정)
+ * 3) unambiguousFinalRoots (-ход, -вод, -род, -град, -бург 등 복합어 말미 어근)
+ * 4) unambiguousSuffixes (-ация, -ение, -ировать, -овать, -ейший, -изм, -арь, -их, -он, -евр, -ерг)
+ * 불확실한 OOV 단어는 null 반환 → 비강세 에까니예 자동 패스(강세이탈 0%)!
  */
 export function resolveConfirmedSpbStressIndex(
   cleanLower: string,
   vowelIndices: number[],
 ): { stressSylIdx: number | null; source: SpbWordStageTrace['stressSource'] } {
-  const stage6 = spbRulesJson.stage6_stress_gated_ekanye;
+  const anchors = spbRulesJson.stage6_antidrift_ekanye_oov_capable.oovAutoStressAnchors;
 
-  // 1) confirmedStressDict (사전 확정 최우선 — "어간 예외 시 사전 우선")
+  // 1) confirmedStressDict
   if (Object.prototype.hasOwnProperty.call(CONFIRMED_STRESS_DICT, cleanLower)) {
     const idx = CONFIRMED_STRESS_DICT[cleanLower];
     if (idx >= 0 && idx < vowelIndices.length) {
@@ -140,8 +160,8 @@ export function resolveConfirmedSpbStressIndex(
     }
   }
 
-  // 2) yoAlwaysStressed ('ё' 포함 단어는 100% 확정)
-  if (stage6.highConfidenceAutoStress.yoAlwaysStressed) {
+  // 2) yoAlwaysStressed ('ё'는 100% 강세)
+  if (anchors.yoAlwaysStressed) {
     const yoPos = cleanLower.indexOf('ё');
     if (yoPos >= 0) {
       const sylIdx = vowelIndices.indexOf(yoPos);
@@ -151,32 +171,48 @@ export function resolveConfirmedSpbStressIndex(
     }
   }
 
-  // 3) fixedSuffixes (고신뢰 고정 접미사 4종: ация, ение, ость, изм)
-  for (const fx of stage6.highConfidenceAutoStress.fixedSuffixes) {
-    if (cleanLower.endsWith(fx.suffix)) {
-      const targetSyl = vowelIndices.length - 1 - fx.stressOffsetFromEnd;
-      if (targetSyl >= 0 && targetSyl < vowelIndices.length) {
-        return { stressSylIdx: targetSyl, source: 'fixed_suffix' };
+  // 3) unambiguousFinalRoots (-ход, -вод, -град, -бург 등)
+  for (const root of anchors.unambiguousFinalRoots) {
+    if (cleanLower.length > root.length + 1 && cleanLower.endsWith(root)) {
+      const idx = vowelIndices.length - 1;
+      if (idx >= 0) {
+        return { stressSylIdx: idx, source: 'final_root_anchor' };
       }
     }
   }
 
-  // 4) 강세 미확정 단어 → 억지 추론 절대 금지 (skipOnUnknownStress: true)
+  // 4) unambiguousSuffixes (고신뢰 접미사 패턴)
+  for (const fx of anchors.unambiguousSuffixes) {
+    if (new RegExp(fx.pattern, 'i').test(cleanLower)) {
+      const idx = vowelIndices.length - fx.offsetFromEnd;
+      if (idx >= 0 && idx < vowelIndices.length) {
+        return { stressSylIdx: idx, source: 'fixed_suffix' };
+      }
+    }
+  }
+
   return { stressSylIdx: null, source: 'unknown' };
 }
 
 interface TokenSlot {
   isWord: boolean;
   raw: string;
-  baseWord: string;   // 결합 강세(\u0301) 제거 원형 단어
-  baseLower: string;  // 소문자 원형 (사전·예외 판정 기준)
-  text: string;       // 단계별 누적 P2G 결과
+  baseWord: string;
+  baseLower: string;
+  text: string;
   stressedWord: string;
   vowelIndices: number[];
   confirmedStressSylIdx: number | null;
   stressSource: SpbWordStageTrace['stressSource'];
   triggeredStageIds: string[];
+  coachUiSoftEkanyeHint?: string;
   hadGkAssimilation: boolean;
+  isListed: boolean;
+  budgetMax: number;
+  mutations: number;
+  hasHardE: boolean;
+  convertedShch: boolean;
+  shchnBlocked: boolean;
 }
 
 /**
@@ -186,23 +222,26 @@ function runStage1Lexical(
   inputText: string,
   opts: Required<SpbJsonCompileOptions>,
 ): { text: string; lexicalHits: SpbLexicalHit[] } {
+  const preDecoded = spbRulesJson.stage7_tts_safety_sanitizer.decodeHtmlEntitiesFirst
+    ? decodeHtmlEntities(inputText)
+    : inputText;
+
   if (!opts.enableLexical) {
-    return { text: inputText, lexicalHits: [] };
+    return { text: preDecoded, lexicalHits: [] };
   }
-  // 격변화 테이블(성·격 일치) 우선 적용 후, JSON 규칙에 정의된 누락 쌍 보완
+
   const { adaptedText, lexicalHits } = adaptMoscowToSpbLexicon(
-    inputText,
+    preDecoded,
     opts.enableArchaicLexicon,
   );
   let out = adaptedText;
   const stage1 = spbRulesJson.stage1_lexical;
-
   const pairs = [
     ...stage1.modernPairs,
     ...(opts.enableArchaicLexicon ? stage1.archaicPairs : []),
   ];
+
   for (const pair of pairs) {
-    // подъезд는 격변화 테이블(adaptMoscowToSpbLexicon)에서 이미 정밀 처리됨
     if (pair.match.includes('подъезд')) continue;
     const rx = compileCyrillicRegex(pair.match, 'gi');
     if (rx.test(out)) {
@@ -214,7 +253,9 @@ function runStage1Lexical(
 }
 
 /**
- * stage2_shchn_pre_rule: 반드시 stage3_affricate_shch보다 먼저 실행 (щн → шн)
+ * stage2_shchn_pre_rule (Guard 5):
+ * - (бес|не)по?мощн 부정·파생형은 강세 보호를 위해 원형 유지(Stage 3 щ→шч에서도 보호)
+ * - 직전 모음에 강세가 붙는 어형(помо́щник, мо́щный, су́щность 등)만 щн→шн 적용
  */
 function runStage2ShchnPreRule(
   tokens: TokenSlot[],
@@ -222,13 +263,33 @@ function runStage2ShchnPreRule(
 ): void {
   if (!opts.enableShchnPreRule) return;
   const rules = spbRulesJson.stage2_shchn_pre_rule.rules;
+
   for (const tok of tokens) {
-    if (!tok.isWord) continue;
+    if (!tok.isWord || tok.vowelIndices.length === 0) continue;
+    if (!/щн/i.test(tok.text)) continue;
+
+    const blockedByRegex = SHCHN_BLOCK_REGEXES.some((rx) => rx.test(tok.baseLower));
+    const shchnPos = tok.baseLower.indexOf('щн');
+    const prevVowelSyl = tok.vowelIndices.filter((v) => v < shchnPos).length - 1;
+    const stressAdjacentOk =
+      tok.confirmedStressSylIdx === null
+        ? tok.vowelIndices.length <= 3
+        : tok.confirmedStressSylIdx === prevVowelSyl;
+
+    if (blockedByRegex || !stressAdjacentOk) {
+      tok.shchnBlocked = true;
+      tok.triggeredStageIds.push('stage2_shchn_protected');
+      continue;
+    }
+
+    if (tok.mutations >= tok.budgetMax) continue;
+
     for (const r of rules) {
       const rx = compileCyrillicRegex(r.pattern, r.flags);
       if (rx.test(tok.text)) {
         rx.lastIndex = 0;
         tok.text = preserveInitialCase(tok.baseWord, tok.text.replace(rx, r.replace));
+        tok.mutations += 1;
         tok.triggeredStageIds.push('stage2_shchn_pre_rule');
       }
     }
@@ -236,7 +297,9 @@ function runStage2ShchnPreRule(
 }
 
 /**
- * stage3_affricate_shch: (сч|зч|жч) → шч, щ → шч
+ * stage3_affricate_shch:
+ * - OOV 강세 불변 자음 규칙: (сч|зч|жч) → шч, щ → шч
+ * - Guard 5 연동: shchnBlocked 단어(беспомощный, немощный)의 보호된 щн은 변형 금지!
  */
 function runStage3AffricateShch(
   tokens: TokenSlot[],
@@ -244,11 +307,18 @@ function runStage3AffricateShch(
 ): void {
   if (!opts.enableShchAffricate) return;
   const rules = spbRulesJson.stage3_affricate_shch.rules;
+
   for (const tok of tokens) {
-    if (!tok.isWord) continue;
+    if (!tok.isWord || tok.vowelIndices.length === 0) continue;
+    if (tok.mutations >= tok.budgetMax) continue;
+    if (!/(щ|сч|зч|жч)/i.test(tok.text)) continue;
+
     let changed = false;
     for (const r of rules) {
-      const rx = compileCyrillicRegex(r.pattern, r.flags);
+      // Guard 5 연동: 보호된 щн(беспомощный/немощный)은 Stage 3에서도 щ→шч로 깨뜨리지 않음
+      const effectivePattern =
+        tok.shchnBlocked && r.pattern === 'щ' ? 'щ(?!н)' : r.pattern;
+      const rx = compileCyrillicRegex(effectivePattern, r.flags);
       if (rx.test(tok.text)) {
         rx.lastIndex = 0;
         tok.text = preserveInitialCase(tok.baseWord, tok.text.replace(rx, r.replace));
@@ -256,18 +326,19 @@ function runStage3AffricateShch(
       }
     }
     if (changed) {
+      tok.convertedShch = true;
+      tok.mutations += 1;
       tok.triggeredStageIds.push('stage3_affricate_shch');
     }
   }
 }
 
 /**
- * stage4_consonant_norms:
- * - hardGeminateZh (жжи→жжы, зж→жж, \bсжи→жжы, \bсвежие\b→свежые)
- * - dozhdRetention (\bдождь\b→дошть)
- * - gkAssimilation (\bлегка\b→лекка, \bмягка\b→мякка)
- * - chnRetention (чн→ч-н, moscowSharedExceptions 제외)
- * - classic1920sChto (옵션: что→ч-то, чтобы→ч-тобы)
+ * stage4_consonant_norms (Guard 4 + OOV 자음 규범):
+ * - 2음절 어말 -жи 보호(вожжи, дрожжи 변형 금지), 3음절 이상만 ^сжи→жжы / жи(е|х|м|ми)$→жы$1
+ * - зж→жж (minSyllables: 2), ^дождь$→дошть, ^легка$/^мягка$→лекка/мякка
+ * - 모든 OOV 단어 포함 чн→ч-н (moscowSharedExceptions 제외)
+ * - 선택 옵션 1920s что→ч-то
  */
 function runStage4ConsonantNorms(
   tokens: TokenSlot[],
@@ -276,34 +347,40 @@ function runStage4ConsonantNorms(
   const stage4 = spbRulesJson.stage4_consonant_norms;
 
   for (const tok of tokens) {
-    if (!tok.isWord) continue;
+    if (!tok.isWord || tok.vowelIndices.length === 0) continue;
+    const sylCount = tok.vowelIndices.length;
 
     if (opts.enableHardZhzAndZhi) {
       for (const r of stage4.hardGeminateZh) {
-        const rx = compileCyrillicRegex(r.pattern, r.flags);
+        if (tok.mutations >= tok.budgetMax) break;
+        if (sylCount < r.minSyllables) continue;
+        const rx = new RegExp(r.pattern, r.flags);
         if (rx.test(tok.text)) {
           rx.lastIndex = 0;
           tok.text = preserveInitialCase(tok.baseWord, tok.text.replace(rx, r.replace));
-          tok.triggeredStageIds.push('stage4_hard_geminate_zh');
+          tok.mutations += 1;
+          tok.triggeredStageIds.push(`stage4:${r.id}`);
         }
       }
     }
 
     for (const r of stage4.dozhdRetention) {
-      const rx = compileCyrillicRegex(r.pattern, r.flags);
-      if (rx.test(tok.text)) {
+      const rx = new RegExp(r.pattern, r.flags);
+      if (rx.test(tok.baseLower)) {
         rx.lastIndex = 0;
-        tok.text = preserveInitialCase(tok.baseWord, tok.text.replace(rx, r.replace));
+        tok.text = preserveInitialCase(tok.baseWord, tok.baseLower.replace(rx, r.replace));
+        tok.mutations += 1;
         tok.triggeredStageIds.push('stage4_dozhd_retention');
       }
     }
 
     for (const r of stage4.gkAssimilation) {
-      const rx = compileCyrillicRegex(r.pattern, r.flags);
-      if (rx.test(tok.text)) {
+      const rx = new RegExp(r.pattern, r.flags);
+      if (rx.test(tok.baseLower)) {
         rx.lastIndex = 0;
-        tok.text = preserveInitialCase(tok.baseWord, tok.text.replace(rx, r.replace));
+        tok.text = preserveInitialCase(tok.baseWord, tok.baseLower.replace(rx, r.replace));
         tok.hadGkAssimilation = true;
+        tok.mutations += 1;
         tok.triggeredStageIds.push('stage4_gk_assimilation');
       }
     }
@@ -311,25 +388,28 @@ function runStage4ConsonantNorms(
     if (
       opts.enableChnPreservation &&
       stage4.chnRetention.enabled &&
-      !CHN_EXCEPTIONS.has(tok.baseLower)
+      !CHN_EXCEPTIONS.has(tok.baseLower) &&
+      tok.mutations < tok.budgetMax
     ) {
-      const chnRx = compileCyrillicRegex(stage4.chnRetention.pattern, 'gi');
+      const chnRx = new RegExp(stage4.chnRetention.pattern, 'gi');
       if (chnRx.test(tok.text)) {
         chnRx.lastIndex = 0;
         tok.text = preserveInitialCase(
           tok.baseWord,
           tok.text.replace(chnRx, stage4.chnRetention.replace),
         );
+        tok.mutations += 1;
         tok.triggeredStageIds.push('stage4_chn_retention');
       }
     }
 
-    if (opts.enableClassicalChto) {
+    if (opts.enableClassicalChto && tok.mutations < tok.budgetMax) {
       for (const r of stage4.classic1920sChto.rules) {
-        const rx = compileCyrillicRegex(r.pattern, r.flags);
-        if (rx.test(tok.text)) {
+        const rx = new RegExp(r.pattern, r.flags);
+        if (rx.test(tok.baseLower)) {
           rx.lastIndex = 0;
-          tok.text = preserveInitialCase(tok.baseWord, tok.text.replace(rx, r.replace));
+          tok.text = preserveInitialCase(tok.baseWord, tok.baseLower.replace(rx, r.replace));
+          tok.mutations += 1;
           tok.triggeredStageIds.push('stage4_classic_chto');
         }
       }
@@ -338,35 +418,62 @@ function runStage4ConsonantNorms(
 }
 
 /**
- * stage5_loanword_hard_e:
- * - initialJDrop (\bесли\b → эсли)
- * - stemWhitelist (neverHardenExceptions에 없는 외래어 어간 е → э 경음화)
+ * stage5_loanword_hard_e_oov_capable:
+ * - ^если$ → эсли
+ * - OOV 강세 고정 외래어 접미사 (-тет, -мент, -тент, -пресс, -гресс, -сейн, -зей, -тер)
+ * - stemWhitelist 어간 경음화 (neverHardenExceptions 보호 + 단어당 э 1개 상한)
  */
 function runStage5LoanwordHardE(
   tokens: TokenSlot[],
   opts: Required<SpbJsonCompileOptions>,
 ): void {
-  const stage5 = spbRulesJson.stage5_loanword_hard_e;
+  const stage5 = spbRulesJson.stage5_loanword_hard_e_oov_capable;
 
   for (const tok of tokens) {
-    if (!tok.isWord) continue;
+    if (!tok.isWord || tok.vowelIndices.length === 0) continue;
+    if (tok.hasHardE || tok.mutations >= tok.budgetMax) continue;
 
+    let appliedInitialJ = false;
     for (const r of stage5.initialJDrop) {
-      const rx = compileCyrillicRegex(r.match, 'gi');
-      if (rx.test(tok.text)) {
-        rx.lastIndex = 0;
-        tok.text = preserveInitialCase(tok.baseWord, tok.text.replace(rx, r.replace));
+      const rx = new RegExp(r.match, 'i');
+      if (rx.test(tok.baseLower)) {
+        tok.text = preserveInitialCase(tok.baseWord, r.replace);
+        tok.hasHardE = true;
+        tok.mutations += 1;
         tok.triggeredStageIds.push('stage5_initial_j_drop');
+        appliedInitialJ = true;
+        break;
       }
     }
+    if (appliedInitialJ) continue;
 
     if (!opts.enableHardForeignE) continue;
     if (NEVER_HARDEN_EXCEPTIONS.has(tok.baseLower)) continue;
 
+    // 5-A) OOV 자동 외래어 강세 고정 접미사
+    let matchedLoan = false;
+    for (const sr of stage5.oovStressedLoanwordSuffixRules) {
+      if (tok.baseLower.length >= sr.minLen) {
+        const rx = new RegExp(sr.pattern, 'i');
+        if (rx.test(tok.text)) {
+          tok.text = preserveInitialCase(tok.baseWord, tok.text.replace(rx, sr.replace));
+          tok.hasHardE = true;
+          tok.mutations += 1;
+          tok.triggeredStageIds.push(`stage5_oov_suffix:${sr.id}`);
+          matchedLoan = true;
+          break;
+        }
+      }
+    }
+    if (matchedLoan) continue;
+
+    // 5-B) 화이트리스트 어간
     for (const entry of stage5.stemWhitelist) {
       if (tok.baseLower.startsWith(entry.stem)) {
         const replaced = entry.replace + tok.text.slice(entry.stem.length);
         tok.text = preserveInitialCase(tok.baseWord, replaced);
+        tok.hasHardE = true;
+        tok.mutations += 1;
         tok.triggeredStageIds.push(`stage5_loanword:${entry.stem}`);
         break;
       }
@@ -375,106 +482,125 @@ function runStage5LoanwordHardE(
 }
 
 /**
- * stage6_stress_gated_ekanye:
- * - requireConfirmedStress: true & skipOnUnknownStress: true 엄수
- * - allowedDistanceToStress: [1] (오직 제1 강세전 음절만!)
- * - forbidSecondPreTonicAndEarlier, forbidPostTonic, forbidVowelI 엄수
- * - transformAtDistance1 5대 규칙 + procliticRule (не/без + 첫음절 강세 확정 단어)
+ * stage6_antidrift_ekanye_oov_capable:
+ * - Guard 1 (banSoftSignE): TTS에서는 'ьэ' 전면 금지! 단, 코치 UI·IPA용 [eᶦ] 교육 배지는 100% 보존!
+ * - Guard 2 (banGlideAfterSign): ъ/ь 뒤 'йэ' 전면 금지 (объезжая → объежжая)
+ * - Guard 3 (unstressedESafetyGate):
+ *   ① 폐음절 어말(자음/ь/й 종결) 또는 ё 포함어에서만 발동
+ *   ② 2음절 개음절 어말(ё 미포함: жене, цене, ядро) 차단
+ *   ③ щ→шч에서 생성된 шч 뒤 е 중첩 차단 (щеке → шчеке)
+ *   ④ 단어당 э 최대 1개 제한 (hasHardE이면 추가 금지 — цемент → цемэнт)
  */
-function runStage6StressGatedEkanye(
+function runStage6AntiDriftEkanye(
   tokens: TokenSlot[],
   opts: Required<SpbJsonCompileOptions>,
 ): void {
   if (!opts.enableEkanye) return;
-  const stage6 = spbRulesJson.stage6_stress_gated_ekanye;
-  const allowedDistances = new Set(stage6.strictGuards.allowedDistanceToStress);
+  const guards = spbRulesJson.antiStressDriftGuards;
+  const ipaSymbol =
+    spbRulesJson.stage6_antidrift_ekanye_oov_capable.coachUiOnlySoftEkanyeRulesAtDistance1.ipaSymbol;
 
   for (let i = 0; i < tokens.length; i++) {
     const tok = tokens[i];
-    if (!tok.isWord || tok.hadGkAssimilation) continue;
+    if (!tok.isWord || tok.hadGkAssimilation || tok.vowelIndices.length === 0) continue;
 
-    // 6-A) 전접어 규칙 (не → ньэ, без → бьэз): 뒤 단어가 강세 확정 + stressSyl === 0일 때만!
-    if (stage6.procliticRule.enabled) {
-      const pair = stage6.procliticRule.pairs.find((p) => p.word === tok.baseLower);
-      if (pair) {
-        let nextWord: TokenSlot | null = null;
-        for (let j = i + 1; j < tokens.length; j++) {
-          if (tokens[j].isWord) {
-            nextWord = tokens[j];
-            break;
-          }
-          if (/[,.!?;:—–]/.test(tokens[j].raw)) break;
+    // 6-A) 전접어(не/без) 코치 UI 전용 교육 배지 기록 (TTS는 강세이탈 방지를 위해 원형 보존!)
+    if (guards.keepFullEkanyeInCoachUi && COACH_PROCLITICS.has(tok.baseLower)) {
+      let nextWord: TokenSlot | null = null;
+      for (let j = i + 1; j < tokens.length; j++) {
+        if (tokens[j].isWord) {
+          nextWord = tokens[j];
+          break;
         }
-        if (nextWord && nextWord.confirmedStressSylIdx === 0) {
-          tok.text = preserveInitialCase(tok.baseWord, pair.replace);
-          tok.triggeredStageIds.push('stage6_proclitic_ekanye');
-        }
-        continue;
+        if (/[,.!?;:—–]/.test(tokens[j].raw)) break;
       }
-    }
-
-    // 6-B) 강세 미확정 단어는 억지 추론 금지 → 즉시 스킵(원형 통과)!
-    if (stage6.strictGuards.requireConfirmedStress && tok.confirmedStressSylIdx === null) {
+      if (nextWord && nextWord.confirmedStressSylIdx === 0) {
+        tok.coachUiSoftEkanyeHint = `${tok.baseWord} → ${ipaSymbol} (코치 발음 · TTS 원형 보호)`;
+        tok.triggeredStageIds.push('stage6_coach_ui_proclitic_ekanye');
+      }
       continue;
     }
+
     const stressSyl = tok.confirmedStressSylIdx;
     if (stressSyl === null || stressSyl < 1) continue;
 
-    const currentVowels = extractVowelIndices(tok.text);
-    for (let sylIdx = 0; sylIdx < currentVowels.length; sylIdx++) {
-      const distanceToStress = stressSyl - sylIdx;
+    const sylCount = tok.vowelIndices.length;
+    const preTonicSylIdx = stressSyl - 1;
+    const outVowels = extractVowelIndices(tok.text);
+    const vPos = outVowels[preTonicSylIdx];
+    if (vPos === undefined || vPos < 0 || vPos >= tok.text.length) continue;
 
-      if (stage6.strictGuards.forbidPostTonic && distanceToStress <= 0) continue;
-      if (stage6.strictGuards.forbidSecondPreTonicAndEarlier && distanceToStress >= 2) continue;
-      if (!allowedDistances.has(distanceToStress)) continue;
+    const vChar = tok.text[vPos].toLowerCase();
+    const prevChar = vPos > 0 ? tok.text[vPos - 1].toLowerCase() : '';
+    const prev2Char = vPos > 1 ? tok.text[vPos - 2].toLowerCase() : '';
 
-      const vPos = currentVowels[sylIdx];
-      const vChar = tok.text[vPos].toLowerCase();
-      const prevChar = vPos > 0 ? tok.text[vPos - 1].toLowerCase() : '';
+    // 이까니예 분리 보호: 제1 강세전 и 절대 불변
+    if (vChar === 'и') {
+      tok.triggeredStageIds.push('stage6_guard_vowel_i');
+      continue;
+    }
 
-      // 제1 강세전 и 절대 치환 금지!
-      if (stage6.strictGuards.forbidVowelI && vChar === 'и') {
-        tok.triggeredStageIds.push('stage6_guard_vowel_i');
-        continue;
-      }
+    // 코치 UI 전용 연자음 뒤 제1 강세전 [eᶦ] 교육 표기 (TTS에서는 Guard 1 banSoftSignE로 원형 유지!)
+    if (
+      guards.keepFullEkanyeInCoachUi &&
+      COACH_SOFT_CONSONANTS.has(prevChar) &&
+      COACH_SOFT_VOWELS.has(vChar)
+    ) {
+      tok.coachUiSoftEkanyeHint = `${prevChar}${vChar} → ${ipaSymbol} (제1 강세전 연자음 에까니예 · TTS 원형 강세 보존)`;
+      tok.triggeredStageIds.push('stage6_coach_ui_soft_ekanye');
+      continue;
+    }
 
-      // JSON transformAtDistance1 5대 규칙 순서대로 매칭
-      for (const rule of stage6.transformAtDistance1) {
-        let matched = false;
-        if (rule.id === 'word_initial_e_ya') {
-          matched = sylIdx === 0 && vPos === 0 && (vChar === 'е' || vChar === 'я');
-        } else if (rule.id === 'after_hard_or_soft_sign') {
-          matched = (prevChar === 'ъ' || prevChar === 'ь') && (vChar === 'е' || vChar === 'я');
-        } else if (rule.id === 'after_ch_shch') {
-          matched = prevChar === 'ч' && (vChar === 'е' || vChar === 'а');
-        } else if (rule.id === 'after_hard_sibilant') {
-          matched = HARD_SIBILANTS.has(prevChar) && vChar === 'е';
-        } else if (rule.id === 'after_soft_consonant') {
-          matched = SOFT_CONSONANTS_AFTER_EKANYE.has(prevChar) && (vChar === 'е' || vChar === 'я');
-        }
+    // Guard 2: ъ/ь 직후 йэ 금지
+    if (guards.banGlideAfterSign && (prevChar === 'ъ' || prevChar === 'ь')) {
+      continue;
+    }
 
-        if (matched) {
-          tok.text = preserveInitialCase(
-            tok.baseWord,
-            tok.text.slice(0, vPos) + rule.replaceVowelWith + tok.text.slice(vPos + 1),
-          );
-          tok.triggeredStageIds.push(`stage6:${rule.id}`);
-          break;
-        }
-      }
+    // Guard 3: 폐음절 어말 또는 ё 포함어 필수 + 2음절 개음절 어말(ё 미포함) 차단 + 단어당 э 최대 1개
+    const hasClosedOrYo =
+      ENDS_WITH_CONSONANT_OR_SIGN.test(tok.baseLower) || tok.baseLower.includes('ё');
+    const isTwoSylOpenFinalWithoutYo = sylCount === 2 && !hasClosedOrYo;
+
+    if (tok.hasHardE || tok.mutations >= tok.budgetMax) continue;
+    if (guards.requireClosedFinalOrYoForUnstressedE && !hasClosedOrYo) continue;
+    if (guards.forbidUnstressedEOnTwoSyllableOpenFinal && isTwoSylOpenFinalWithoutYo) continue;
+
+    // (A) 어두 е-/я- → йэ (vPos === 0, 폐음절 또는 ё 앵커 충족 시)
+    if (vPos === 0 && (vChar === 'е' || vChar === 'я')) {
+      tok.text = preserveInitialCase(tok.baseWord, 'йэ' + tok.text.slice(1));
+      tok.hasHardE = true;
+      tok.mutations += 1;
+      tok.triggeredStageIds.push('stage6:word_initial_e_or_ya');
+      continue;
+    }
+
+    // (B) 경음(ж/ш/ц) 또는 단독 ч + е → э (щ→шч에서 온 шч 뒤에는 절대 금지!)
+    if (
+      vChar === 'е' &&
+      (prevChar === 'ж' || prevChar === 'ш' || prevChar === 'ц' || prevChar === 'ч') &&
+      !(guards.forbidShchPlusEInSameSyllable && ((prevChar === 'ч' && prev2Char === 'ш') || tok.convertedShch))
+    ) {
+      tok.text = preserveInitialCase(
+        tok.baseWord,
+        tok.text.slice(0, vPos) + 'э' + tok.text.slice(vPos + 1),
+      );
+      tok.hasHardE = true;
+      tok.mutations += 1;
+      tok.triggeredStageIds.push('stage6:hard_sibilant_or_ch_plus_e');
     }
   }
 }
 
 /**
  * stage7_tts_safety_sanitizer:
+ * - decodeHtmlEntitiesFirst: HTML 엔티티(&#39; 등) 1순위 복원
  * - stripCombiningAcute: 결합 강세(\u0301) 무조건 제거
  * - replaceEmDashWithComma: em-dash('—') / en-dash('–')를 ', '로 안전 치환
  * - allowedCharRegex: 허용 문자 외 비정상 기호 제거 + 중복 공백 정리
  */
 export function runStage7TtsSafetySanitizer(text: string): string {
   const stage7 = spbRulesJson.stage7_tts_safety_sanitizer;
-  let out = text;
+  let out = stage7.decodeHtmlEntitiesFirst ? decodeHtmlEntities(text) : text;
   if (stage7.stripCombiningAcute) {
     out = out.replace(/\u0301/g, '');
   }
@@ -490,7 +616,7 @@ export function runStage7TtsSafetySanitizer(text: string): string {
 }
 
 /**
- * 2차 재시도용 내부 하이픈 제거 + 안전 순화 문자열 생성
+ * 2차 재시도용 내부 하이픈 제거 + stage7 정화 문자열 생성
  */
 export function buildSpbStage2RetryText(ttsText: string): string {
   return runStage7TtsSafetySanitizer(
@@ -524,10 +650,7 @@ export interface Spb3StageTtsExecutionParams {
 }
 
 /**
- * stage7_tts_safety_sanitizer.retryDegradationPlan 3단 복구 실행기:
- * 1차: 85자 문장 분할 P2G (2500ms 타임아웃)
- * 2차: 502/타임아웃 시 300ms 백오프 후 내부 하이픈 제거 재시도
- * 3차: 원문 안전 발화 + 토스트 알림
+ * stage7_tts_safety_sanitizer.retryDegradationPlan 3단 복구 실행기
  */
 export async function executeSpbTts3StageDegradation(
   params: Spb3StageTtsExecutionParams,
@@ -570,7 +693,6 @@ export async function executeSpbTts3StageDegradation(
       chunksPlayed += 1;
       continue;
     } catch {
-      // Attempt 2: strip internal hyphens after 300ms backoff
       await new Promise((r) => setTimeout(r, attempt2Backoff));
       const hyphenStripped = buildSpbStage2RetryText(chunkP2g);
       try {
@@ -578,7 +700,6 @@ export async function executeSpbTts3StageDegradation(
         chunksPlayed += 1;
         continue;
       } catch {
-        // Attempt 3: clean display text fallback + toast
         usedFallback = true;
         params.onToast?.('B07 안전 모드로 발화했습니다');
         await params.synthesizeAndPlay(chunkDisplay);
@@ -591,7 +712,17 @@ export async function executeSpbTts3StageDegradation(
 }
 
 /**
- * B07 SPb JSON 규칙 기반 7단계 순수 컴파일 함수 (executionOrder 엄격 준수)
+ * 단일 단어 Anti-Drift 컴파일 순수 함수 (6대 강세이탈 방지 가드 집행)
+ */
+export function compileSingleWordAntiDrift(rawWord: string, classicChto = false): string {
+  return compileSpbP2g(rawWord, {
+    enableLexical: false,
+    enableClassicalChto: classicChto,
+  }).ttsText;
+}
+
+/**
+ * B07 SPb V2 Anti-Drift JSON 규칙 기반 7단계 순수 컴파일 함수 (executionOrder 엄격 준수)
  */
 export function compileSpbP2g(
   text: string,
@@ -613,6 +744,7 @@ export function compileSpbP2g(
     enableEkanye: options.enableEkanye ?? true,
   };
 
+  const budgetCfg = spbRulesJson.antiStressDriftGuards.oovMutationBudget;
   let displayText = text;
   let lexicalHits: SpbLexicalHit[] = [];
   let tokens: TokenSlot[] = [];
@@ -635,6 +767,12 @@ export function compileSpbP2g(
           stressSource: 'unknown',
           triggeredStageIds: [],
           hadGkAssimilation: false,
+          isListed: false,
+          budgetMax: 0,
+          mutations: 0,
+          hasHardE: false,
+          convertedShch: false,
+          shchnBlocked: false,
         };
       }
       const baseWord = part.replace(/\u0301/g, '');
@@ -649,6 +787,13 @@ export function compileSpbP2g(
           ? insertCombiningAcute(baseWord, vowelIndices[stressSylIdx])
           : baseWord;
 
+      const isListed = Object.prototype.hasOwnProperty.call(CONFIRMED_STRESS_DICT, baseLower);
+      const budgetMax = isListed
+        ? 99
+        : baseLower.length <= budgetCfg.shortWordMaxLen
+          ? budgetCfg.shortWordMaxMutations
+          : budgetCfg.longWordMaxMutations;
+
       return {
         isWord: true,
         raw: part,
@@ -661,6 +806,12 @@ export function compileSpbP2g(
         stressSource,
         triggeredStageIds: [],
         hadGkAssimilation: false,
+        isListed,
+        budgetMax,
+        mutations: 0,
+        hasHardE: /э/i.test(baseWord),
+        convertedShch: false,
+        shchnBlocked: false,
       };
     });
   };
@@ -684,11 +835,11 @@ export function compileSpbP2g(
       case 'stage4_consonant_norms':
         runStage4ConsonantNorms(tokens, opts);
         break;
-      case 'stage5_loanword_hard_e':
+      case 'stage5_loanword_hard_e_oov_capable':
         runStage5LoanwordHardE(tokens, opts);
         break;
-      case 'stage6_stress_gated_ekanye':
-        runStage6StressGatedEkanye(tokens, opts);
+      case 'stage6_antidrift_ekanye_oov_capable':
+        runStage6AntiDriftEkanye(tokens, opts);
         break;
       case 'stage7_tts_safety_sanitizer':
         finalTtsText = runStage7TtsSafetySanitizer(tokens.map((t) => t.text).join(''));
@@ -708,6 +859,7 @@ export function compileSpbP2g(
       confirmedStressSylIdx: t.confirmedStressSylIdx,
       stressSource: t.stressSource,
       triggeredStageIds: t.triggeredStageIds,
+      coachUiSoftEkanyeHint: t.coachUiSoftEkanyeHint,
       hadGkAssimilation: t.hadGkAssimilation,
     }));
 
@@ -724,19 +876,27 @@ export function compileSpbP2g(
 }
 
 /**
- * spbGoldenTests.json의 단위 테스트 20건(T01~T20) + 문장 통합 테스트 2건(S01~S02)
- * 총 22건 전수 100% 일치 자가검증 함수
+ * spbGoldenTests.json(V2 Anti-Drift)의 단위 테스트 24건(T01~T24) + 문장 통합 테스트 2건(S01~S02)
+ * 총 26건 전수 100% 일치 자가검증 함수
  */
 export function runSpbGoldenSelfTest(): SpbGoldenSelfTestReport {
   const results: SpbGoldenTestItemResult[] = [];
 
-  for (const tc of spbGoldenTestsJson.unitTests) {
+  const unitTests: ReadonlyArray<{
+    id: string;
+    category: string;
+    input: string;
+    expectedTts: string;
+    note?: string;
+  }> = spbGoldenTestsJson.unitTests;
+
+  for (const tc of unitTests) {
     const compiled = compileSpbP2g(tc.input);
     const passed = compiled.ttsText === tc.expectedTts;
     results.push({
       id: tc.id,
       kind: 'unit',
-      rule: tc.rule,
+      rule: tc.category,
       input: tc.input,
       expectedTts: tc.expectedTts,
       actualTts: compiled.ttsText,
@@ -760,7 +920,7 @@ export function runSpbGoldenSelfTest(): SpbGoldenSelfTestReport {
     results.push({
       id: sc.id,
       kind: 'sentence',
-      rule: '문장 통합 검증',
+      rule: '문장 통합 검증 (Anti-Drift V2)',
       input: sc.displayText,
       expectedTts: sc.expectedTts,
       actualTts: compiled.ttsText,
@@ -783,4 +943,4 @@ export function runSpbGoldenSelfTest(): SpbGoldenSelfTestReport {
   };
 }
 
-export { spbRulesJson as SPB_RULES_V1, spbGoldenTestsJson as SPB_GOLDEN_TESTS_V1 };
+export { spbRulesJson as SPB_RULES_V1, spbRulesJson as SPB_RULES_V2, spbGoldenTestsJson as SPB_GOLDEN_TESTS_V1, spbGoldenTestsJson as SPB_GOLDEN_TESTS_V2 };

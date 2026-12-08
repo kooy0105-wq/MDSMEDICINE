@@ -14,6 +14,7 @@ import type {
   ShadowingProgress,
 } from '../services/polyglotTrainingRunner';
 import { MasterLed25Deck } from '../components/MasterLed25Deck';
+import { B05PodhaleGoralCoachCard } from '../components/B05PodhaleGoralCoachCard';
 import { B07SpbNativeCoachCard } from '../components/B07SpbNativeCoachCard';
 import { LanguageBlockCard } from '../components/LanguageBlockCard';
 import { A35ErrorBoundary } from '../components/A35ErrorBoundary';
@@ -49,6 +50,8 @@ interface LanguageEngineTabProps {
   onToggleSpbClassicShch: () => void;
   onToggleSpbEkanye: () => void;
   onChangeSpbCompilerOptions: (next: SpbCompilerOptions) => void;
+  onSpeakB05CustomText: (p2gText: string, displayText: string) => Promise<void>;
+  onComparePolishVsGoral: () => Promise<void>;
   onSpeakB07CustomText: (p2gText: string, displayText: string) => Promise<void>;
   onCompareMoscowVsSpb: () => Promise<void>;
   onSelectAndPlay: (blockId: string) => void;
@@ -94,6 +97,8 @@ export function LanguageEngineTab({
   onToggleSpbClassicShch,
   onToggleSpbEkanye,
   onChangeSpbCompilerOptions,
+  onSpeakB05CustomText,
+  onComparePolishVsGoral,
   onSpeakB07CustomText,
   onCompareMoscowVsSpb,
   onSelectAndPlay,
@@ -385,6 +390,37 @@ export function LanguageEngineTab({
           const isPlaying = playingBlockId === spec.id;
           const isSelected = selectedBlockId === spec.id;
           const slot = genders[spec.id] ?? 'primary';
+
+          if (spec.id === 'B05') {
+            const rawPolishSource =
+              currentBundle.rawBlockTexts.B05 ??
+              currentBundle.rawBlockTexts.B03 ??
+              packet.displayText;
+            const standardPolishRef = packets.B03?.displayText ?? currentBundle.rawBlockTexts.B03;
+            return (
+              <A35ErrorBoundary
+                key={spec.id}
+                sectionTitle="B05 포드할레 구랄 사투리 코치"
+                onReset={onStopPlayback}
+              >
+                <B05PodhaleGoralCoachCard
+                  polishSourceText={rawPolishSource}
+                  standardPolishReferenceText={standardPolishRef}
+                  genderSlot={slot}
+                  activeVoice={packet.voice}
+                  playbackRate={packet.playbackRate}
+                  isSelected={isSelected}
+                  isPlaying={isPlaying}
+                  isCached={cachedBlockIds.has('B05')}
+                  onToggleGender={() => onToggleGender('B05')}
+                  onSpeakGoralText={onSpeakB05CustomText}
+                  onComparePolishVsGoral={onComparePolishVsGoral}
+                  onOpenGrammarTab={() => onOpenGrammarForBlock('B05')}
+                  onRun3StepCycle={() => onStart3StepCycle('B05')}
+                />
+              </A35ErrorBoundary>
+            );
+          }
 
           if (spec.id === 'B07') {
             const rawSpbSource =

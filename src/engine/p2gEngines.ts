@@ -47,279 +47,23 @@ import {
   guardBlockScriptIntegrity,
   sanitizeClassicalFreeTranslation,
 } from '../engines/dualLayerProtectionGuard';
+import {
+  assertPurePolishGoralUi,
+  buildGoralAsciiSafeRetryText,
+  compileGoralTextToSkTts,
+  compilePodhaleGoralSentence,
+} from '../engines/goral/podhaleGoralCompiler';
 
 const FORBIDDEN_SLOVAK_DISPLAY_RE = /[ľĽôÔäÄŕŔťŤďĎžŽšŠňŇ]/;
 
-function preserveCase(source: string, target: string): string {
-  if (!source || !target) return target;
-  if (source === source.toUpperCase() && source !== source.toLowerCase()) {
-    return target.toUpperCase();
-  }
-  if (source[0] === source[0].toUpperCase() && source[0] !== source[0].toLowerCase()) {
-    return target[0].toUpperCase() + target.slice(1);
-  }
-  return target;
-}
-
-function unicodeWordRegex(word: string): RegExp {
-  return new RegExp(`(?<!\\p{L})${word}(?!\\p{L})`, 'giu');
-}
-
 export function sanitizeSlovakFromDisplay(text: string): string {
   if (!FORBIDDEN_SLOVAK_DISPLAY_RE.test(text)) return text;
-  return text
-    .replace(/ľ/g, 'l')
-    .replace(/Ľ/g, 'L')
-    .replace(/ô/g, 'ó')
-    .replace(/Ô/g, 'Ó')
-    .replace(/ä/g, 'a')
-    .replace(/Ä/g, 'A')
-    .replace(/ŕ/g, 'r')
-    .replace(/Ŕ/g, 'R')
-    .replace(/ť/g, 'ć')
-    .replace(/Ť/g, 'Ć')
-    .replace(/ď/g, 'dź')
-    .replace(/Ď/g, 'Dź')
-    .replace(/ž/g, 'rz')
-    .replace(/Ž/g, 'Rz')
-    .replace(/š/g, 's')
-    .replace(/Š/g, 'S')
-    .replace(/ň/g, 'ń')
-    .replace(/Ň/g, 'Ń');
-}
-
-const GORALSKI_LEXICON: Array<[RegExp, string]> = [
-  [unicodeWordRegex('nie\\s+ma'), 'nima'],
-  [unicodeWordRegex('wszystko'), 'syćko'],
-  [unicodeWordRegex('wszyscy'), 'syćcy'],
-  [unicodeWordRegex('bardzo'), 'barz'],
-  [unicodeWordRegex('teraz'), 'teroz'],
-  [unicodeWordRegex('kiedy'), 'kie'],
-  [unicodeWordRegex('tutaj'), 'tukej'],
-  [unicodeWordRegex('tu'), 'tukej'],
-  [unicodeWordRegex('jestem'), 'jestech'],
-  [unicodeWordRegex('pan'), 'pon'],
-  [unicodeWordRegex('pani'), 'poni'],
-  [unicodeWordRegex('mam'), 'mom'],
-  [unicodeWordRegex('są'), 'som'],
-  [unicodeWordRegex('chleb'), 'chlyb'],
-  [unicodeWordRegex('chleba'), 'chlyba'],
-  [unicodeWordRegex('świeże'), 'świeze'],
-  [unicodeWordRegex('świeży'), 'świezy'],
-  [unicodeWordRegex('pączki'), 'poncki'],
-  [unicodeWordRegex('pączek'), 'poncek'],
-  [unicodeWordRegex('pyszne'), 'pysne'],
-  [unicodeWordRegex('pyszny'), 'pysny'],
-  [unicodeWordRegex('smaczne'), 'smacne'],
-  [unicodeWordRegex('smaczny'), 'smacny'],
-  [unicodeWordRegex('oko'), 'łoko'],
-  [unicodeWordRegex('ojciec'), 'łojciec'],
-  [unicodeWordRegex('dom'), 'dóm'],
-  [unicodeWordRegex('dziękuję'), 'dziękujem'],
-  [unicodeWordRegex('proszę'), 'prosem'],
-  [unicodeWordRegex('tych'), 'tyk'],
-  [unicodeWordRegex('nogach'), 'nogak'],
-];
-
-function applyWordGoralskiPhonology(word: string): string {
-  let w = word;
-  w = w.replace(/Rz/g, '\uE002').replace(/RZ/g, '\uE002').replace(/rz/g, '\uE001');
-
-  w = w
-    .replace(/Dż/g, 'Dz')
-    .replace(/DŻ/g, 'DZ')
-    .replace(/dż/g, 'dz')
-    .replace(/Sz/g, 'S')
-    .replace(/SZ/g, 'S')
-    .replace(/sz/g, 's')
-    .replace(/Cz/g, 'C')
-    .replace(/CZ/g, 'C')
-    .replace(/cz/g, 'c')
-    .replace(/Ż/g, 'Z')
-    .replace(/ż/g, 'z');
-
-  w = w.replace(/\uE002/g, 'Rz').replace(/\uE001/g, 'rz');
-
-  if (w.length >= 4 && /^[oO]/.test(w) && !w.toLowerCase().startsWith('od')) {
-    w = (w[0] === 'O' ? 'Ło' : 'ło') + w.slice(1);
-  }
-
-  if (w.length >= 4 && w.toLowerCase().endsWith('ch') && w.toLowerCase() !== 'jestech') {
-    w = w.slice(0, -2) + 'k';
-  }
-
-  if (w.endsWith('ą')) w = w.slice(0, -1) + 'om';
-  else if (w.endsWith('ę')) w = w.slice(0, -1) + 'e';
-  w = w
-    .replace(/ą([bpBP])/g, 'om$1')
-    .replace(/ą/g, 'on')
-    .replace(/ę([bpBP])/g, 'em$1')
-    .replace(/ę/g, 'en');
-
-  return w;
+  return assertPurePolishGoralUi(text);
 }
 
 export function polishToGoralskiDisplay(polishInput: string): string {
   if (!polishInput.trim()) return '';
-  let text = sanitizeSlovakFromDisplay(polishInput);
-  for (const [pattern, replacement] of GORALSKI_LEXICON) {
-    text = text.replace(pattern, (m) => preserveCase(m, replacement));
-  }
-  text = text.replace(/\p{L}+/gu, (w) => applyWordGoralskiPhonology(w));
-  return sanitizeSlovakFromDisplay(text);
-}
-
-const SLOVAK_VOWELS = 'aąeęiouyóáéíú';
-
-function transliterateWordToSlovakP2g(word: string): string {
-  const lower = word.toLowerCase();
-  if (lower === 'w') return word[0] === 'W' ? 'V' : 'v';
-  if (lower === 'barz') return preserveCase(word, 'barz');
-
-  let out = '';
-  let i = 0;
-  while (i < lower.length) {
-    if (lower.startsWith('świe', i)) {
-      out += 'svje';
-      i += 4;
-      continue;
-    }
-    if (lower.startsWith('świa', i)) {
-      out += 'svja';
-      i += 4;
-      continue;
-    }
-    if (lower.startsWith('pie', i)) {
-      out += 'pje';
-      i += 3;
-      continue;
-    }
-    if (lower.startsWith('dzi', i)) {
-      const nextVowel = i + 3 < lower.length && SLOVAK_VOWELS.includes(lower[i + 3]);
-      out += nextVowel ? 'ď' : 'ďi';
-      i += 3;
-      continue;
-    }
-
-    const pair = lower.slice(i, i + 2);
-    if (pair === 'ch') {
-      out += 'ch';
-      i += 2;
-      continue;
-    }
-    if (pair === 'rz') {
-      const prev = i > 0 ? lower[i - 1] : ' ';
-      const prevTwo = i >= 2 ? lower.slice(i - 2, i) : '';
-      const voiceless = prev === 'p' || prev === 't' || prev === 'k' || prevTwo === 'ch';
-      out += voiceless ? 'š' : 'ž';
-      i += 2;
-      continue;
-    }
-    if (pair === 'sz') {
-      out += 's';
-      i += 2;
-      continue;
-    }
-    if (pair === 'cz') {
-      out += 'c';
-      i += 2;
-      continue;
-    }
-    if (pair === 'św') {
-      out += 'sv';
-      i += 2;
-      continue;
-    }
-    if (pair === 'źw') {
-      out += 'zv';
-      i += 2;
-      continue;
-    }
-    if (pair === 'dź') {
-      out += 'ď';
-      i += 2;
-      continue;
-    }
-    if (pair === 'ły') {
-      out += 'ly';
-      i += 2;
-      continue;
-    }
-    if (pair === 'ło' && i === 0) {
-      out += 'uo';
-      i += 2;
-      continue;
-    }
-    if (pair === 'ci') {
-      const nextVowel = i + 2 < lower.length && SLOVAK_VOWELS.includes(lower[i + 2]);
-      out += nextVowel ? 'ť' : 'ťi';
-      i += 2;
-      continue;
-    }
-    if (pair === 'si') {
-      const nextVowel = i + 2 < lower.length && SLOVAK_VOWELS.includes(lower[i + 2]);
-      out += nextVowel ? 'sj' : 'si';
-      i += 2;
-      continue;
-    }
-    if (pair === 'zi') {
-      const nextVowel = i + 2 < lower.length && SLOVAK_VOWELS.includes(lower[i + 2]);
-      out += nextVowel ? 'zj' : 'zi';
-      i += 2;
-      continue;
-    }
-    if (pair === 'ni') {
-      const nextVowel = i + 2 < lower.length && SLOVAK_VOWELS.includes(lower[i + 2]);
-      out += nextVowel ? 'ň' : 'ni';
-      i += 2;
-      continue;
-    }
-
-    const ch = lower[i];
-    switch (ch) {
-      case 'w':
-        out += 'v';
-        break;
-      case 'ł':
-        out += i === lower.length - 1 ? 'u' : 'l';
-        break;
-      case 'ó':
-        out += 'u';
-        break;
-      case 'ć':
-        out += 'ť';
-        break;
-      case 'ś':
-        out += 's';
-        break;
-      case 'ź':
-      case 'ż':
-        out += 'z';
-        break;
-      case 'ń':
-        out += 'ň';
-        break;
-      case 'h':
-        out += 'ch';
-        break;
-      case 'ą':
-        out += i + 1 < lower.length && (lower[i + 1] === 'b' || lower[i + 1] === 'p') ? 'om' : 'on';
-        break;
-      case 'ę':
-        out += i + 1 < lower.length && (lower[i + 1] === 'b' || lower[i + 1] === 'p') ? 'em' : 'en';
-        break;
-      default:
-        out += ch;
-        break;
-    }
-    i += 1;
-  }
-
-  out = out.replace(/jj+/g, 'j');
-  if (word && word[0] === word[0].toUpperCase() && word[0] !== word[0].toLowerCase() && out) {
-    return out[0].toUpperCase() + out.slice(1);
-  }
-  return out;
+  return compilePodhaleGoralSentence(polishInput).displayText;
 }
 
 export function patchGoralskiResidualSibilant(p2gText: string): string {
@@ -336,8 +80,7 @@ export function patchGoralskiResidualSibilant(p2gText: string): string {
 
 export function goralskiDisplayToSlovakP2g(displayText: string): string {
   if (!displayText.trim()) return '';
-  const converted = displayText.replace(/\p{L}+/gu, (w) => transliterateWordToSlovakP2g(w));
-  return patchGoralskiResidualSibilant(converted);
+  return compileGoralTextToSkTts(assertPurePolishGoralUi(displayText));
 }
 
 // --- B06 Moscow Standard & B07 Saint Petersburg Authentic Ekan'ye Engine ---
@@ -443,8 +186,19 @@ export function convertTextForBlockP2g(
     return { primary: buildWielkopolskaPacket(text, !opts.isSnippet).edgeTtsInputText };
   }
   if (resolvedId === 'B05') {
-    const display = opts.isSnippet ? text : polishToGoralskiDisplay(text);
-    return { primary: goralskiDisplayToSlovakP2g(display) };
+    if (opts.isSnippet) {
+      const uiClean = assertPurePolishGoralUi(text);
+      const tts = compileGoralTextToSkTts(uiClean);
+      return {
+        primary: tts,
+        safeFallback: buildGoralAsciiSafeRetryText(tts),
+      };
+    }
+    const compiled = compilePodhaleGoralSentence(text);
+    return {
+      primary: compiled.ttsP2gText,
+      safeFallback: compiled.safeAsciiRetryText,
+    };
   }
   if (resolvedId === 'B06') {
     return { primary: buildMoscowStandardPacket(text).edgeTtsInputText };
@@ -540,8 +294,12 @@ export function buildAllPackets(
       displayText = wlkp.displayText;
       edgeTtsInputText = wlkp.edgeTtsInputText;
     } else if (spec.id === 'B05') {
-      displayText = polishToGoralskiDisplay(raw);
-      edgeTtsInputText = goralskiDisplayToSlovakP2g(displayText);
+      const goral = compilePodhaleGoralSentence(raw);
+      displayText = goral.displayText;
+      stressedText = goral.stressedText;
+      edgeTtsInputText = goral.ttsP2gText;
+      safeFallbackP2gText = goral.safeAsciiRetryText;
+      ipaText = goral.ipaSummary;
     } else if (spec.id === 'B06') {
       const moscow = buildMoscowStandardPacket(raw);
       displayText = moscow.displayText;

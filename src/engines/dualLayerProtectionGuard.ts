@@ -22,6 +22,7 @@ import {
 } from './multiSourceGlossEngine';
 import { uzbekLatinToCyrillicDisplay } from './uzbekCyrillicP2gEngine';
 import { STRICT_FORBIDDEN_ROW2_REGEX } from './v102GrammarLexiconPatch';
+import { assertPurePolishGoralUi } from './goral/podhaleGoralCompiler';
 
 export type GuardPosRoleId =
   | 'SUBJ'
@@ -419,9 +420,11 @@ export function guardBlockScriptIntegrity(
     }
   }
 
-  // 2) B05(구랄 방언): UI 표기에 슬로바키아 문자(ť, ď, ň, š, ž 등)가 새면 즉시 폴란드 정서법으로 복구
-  if (blockId === 'B05' && SLOVAK_LEAK_RE.test(out)) {
-    out = stripSlovakCharsToPolishDisplay(out);
+  // 2) B05(포드할레 구랄 방언): UI 표기에 슬로바키아 문자(ť, ď, ň, ľ, š, ž, ô, ä, ŕ, ĺ 등) 0% 철칙 복구
+  if (blockId === 'B05') {
+    out = assertPurePolishGoralUi(
+      SLOVAK_LEAK_RE.test(out) ? stripSlovakCharsToPolishDisplay(out) : out,
+    );
   }
 
   // 3) B10~B12(아랍어 3종): 아랍 문자가 있는데 단모음(Tashkeel)이 빠졌으면 즉시 자동 보강
