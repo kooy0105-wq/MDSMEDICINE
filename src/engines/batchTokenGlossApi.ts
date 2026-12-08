@@ -2,6 +2,7 @@
 // 줄바꿈(\n) 1회 배치 단어 번역 엔진 + 메모리/State 캐시 + Self-Echo 탐지 가드
 
 import { a35GlossBatchLru } from '../utils/a35StorageLruGuard';
+import { decodeHtmlEntities } from '../utils/htmlEntityDecoder';
 
 const batchResponseCache = new Map<string, string[]>();
 const singleTokenCache = new Map<string, string>();
@@ -142,9 +143,11 @@ async function fetchGoogleGtxJoined(
     if (!res.ok) return null;
     const data = (await res.json()) as unknown[];
     const segments = Array.isArray(data?.[0]) ? (data[0] as unknown[]) : [];
-    const combined = segments
-      .map((seg) => (Array.isArray(seg) && typeof seg[0] === 'string' ? seg[0] : ''))
-      .join('');
+    const combined = decodeHtmlEntities(
+      segments
+        .map((seg) => (Array.isArray(seg) && typeof seg[0] === 'string' ? seg[0] : ''))
+        .join(''),
+    );
     return combined;
   } catch {
     return null;

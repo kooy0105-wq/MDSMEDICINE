@@ -4,6 +4,7 @@ import {
   type RenderedBlockPacket,
   assertMonolingualEdgeVoice,
 } from './mdsSpecs';
+import { decodeHtmlEntities } from '../utils/htmlEntityDecoder';
 
 const WORKER_STORAGE_KEY = 'mdsmedicine_edge_worker_url_v100';
 export const EDGE_TTS_CACHE_PREFIX = 'v102_5x5_25block_v1::';
@@ -213,7 +214,8 @@ export async function fetchEdgeTtsBytes(
   externalSignal?: AbortSignal,
 ): Promise<Uint8Array> {
   const safeVoice = assertMonolingualEdgeVoice(voice);
-  const cleanText = text.replace(/\s+/g, ' ').trim();
+  // TTS 전송 직전 HTML 엔티티(&#39;, &apos;, &quot; 등) 이중 차단 정제
+  const cleanText = decodeHtmlEntities(text).replace(/\s+/g, ' ').trim();
   if (!cleanText) throw new Error('Empty TTS text');
 
   // 문자계 불일치(Script Mismatch) 차단 가드: ko-KR 화자가 아닌데 한글([가-힣])이 들어있으면 즉시 차단 (HTTP 502 방지)
@@ -513,7 +515,7 @@ export function speakBrowserFallback(
       return;
     }
     window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(displayText);
+    const utter = new SpeechSynthesisUtterance(decodeHtmlEntities(displayText));
     utter.lang = langTag;
     utter.rate = Math.min(1.0, Math.max(0.75, rate));
     utter.onend = () => resolve();
@@ -758,7 +760,7 @@ export function triggerBlobDownload(blob: Blob, filename: string): void {
 
 export function makeEdgeCacheKey(voice: string, text: string, blockId?: string): string {
   const prefix = blockId === 'B07' ? B07_AUDIO_CACHE_PREFIX : EDGE_TTS_CACHE_PREFIX;
-  return `${prefix}${voice}::${text.replace(/\s+/g, ' ').trim()}`;
+  return `${prefix}${voice}::${decodeHtmlEntities(text).replace(/\s+/g, ' ').trim()}`;
 }
 
 export function cacheKeyForPacket(packet: RenderedBlockPacket): string {

@@ -3,6 +3,8 @@
 // - 문장 단위([.!?।]) 문자계·러시아어 원문 누출(25%+)·산스크리트 데바나가리 50% 미만 실시간 오염 검사
 // - 오염 문장만 250ms 백오프 후 ① en→targetLang Google GTX → ② MyMemory API 2·3차 자동 복구
 
+import { decodeHtmlEntities } from '../utils/htmlEntityDecoder';
+
 export const A35_TRANSLATION_CONCURRENCY = 4;
 export const A35_RECOVERY_BACKOFF_MS = 250;
 
@@ -291,10 +293,11 @@ export async function fetchGoogleGtxSingle(
     if (!res.ok) return null;
     const data = (await res.json()) as unknown;
     if (!Array.isArray(data) || !Array.isArray(data[0])) return null;
-    const joined = (data[0] as unknown[])
-      .map((seg) => (Array.isArray(seg) && typeof seg[0] === 'string' ? seg[0] : ''))
-      .join('')
-      .trim();
+    const joined = decodeHtmlEntities(
+      (data[0] as unknown[])
+        .map((seg) => (Array.isArray(seg) && typeof seg[0] === 'string' ? seg[0] : ''))
+        .join(''),
+    ).trim();
     return joined.length > 0 ? joined : null;
   } catch {
     return null;
@@ -333,7 +336,7 @@ export async function fetchMyMemorySingle(
       responseData?: { translatedText?: string };
     };
     if (data.responseStatus && data.responseStatus !== 200) return null;
-    const translated = data.responseData?.translatedText?.trim() ?? '';
+    const translated = decodeHtmlEntities(data.responseData?.translatedText ?? '').trim();
     if (!translated || translated.toUpperCase().includes('MYMEMORY WARNING')) {
       return null;
     }

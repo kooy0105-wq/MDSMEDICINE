@@ -30,6 +30,7 @@ import {
   type SourceLangCodeA35,
 } from './a35TranslationQueueGuard';
 import { a35TranslationBundleLru } from '../utils/a35StorageLruGuard';
+import { hasRawHtmlEntity } from '../utils/htmlEntityDecoder';
 
 const HANGUL_RE = /[가-힣]/;
 
@@ -76,7 +77,12 @@ export async function translateAll25Blocks(
   // LRU-15 localStorage 번역 캐시 히트 (재입력 시 즉시 반환, 네트워크 0회)
   const cacheKey = `v102_a35::${query.toLowerCase()}`;
   const cachedBundle = a35TranslationBundleLru.get(cacheKey) as MultilingualSentenceBundle | null;
-  if (cachedBundle && cachedBundle.rawBlockTexts && cachedBundle.rawBlockTexts.B06) {
+  if (
+    cachedBundle &&
+    cachedBundle.rawBlockTexts &&
+    cachedBundle.rawBlockTexts.B06 &&
+    !hasRawHtmlEntity(JSON.stringify(cachedBundle.rawBlockTexts))
+  ) {
     return {
       bundle: cachedBundle,
       failedBlockIds: [],

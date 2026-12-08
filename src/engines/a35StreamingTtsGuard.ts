@@ -4,6 +4,7 @@ import {
   buildSpbSafeFallbackP2gText,
 } from './spb/spbStressDrivenP2gCompiler';
 import type { CachedAudioEntry } from '../engine/edgeAudioService';
+import { decodeHtmlEntities } from '../utils/htmlEntityDecoder';
 
 export const A35_STREAMING_THRESHOLD_CHARS = 85;
 export const A35_OBJECT_URL_LRU_MAX = 12;
@@ -20,7 +21,7 @@ export function splitTextForStreamingTts(
   text: string,
   threshold = A35_STREAMING_THRESHOLD_CHARS,
 ): string[] {
-  const clean = text.replace(/\s+/g, ' ').trim();
+  const clean = decodeHtmlEntities(text).replace(/\s+/g, ' ').trim();
   if (!clean) return [];
   if (clean.length <= threshold) return [clean];
 

@@ -3,6 +3,7 @@
 // 2) 사전에 없는 자유입력 단어는 줄바꿈(\n) 1회 배치 API(batchTokenGlossApi) + 메모리 캐싱
 
 import { getCachedBatchTokenGloss } from './batchTokenGlossApi';
+import { decodeHtmlEntities } from '../utils/htmlEntityDecoder';
 
 export interface InstantWordGlossEntry {
   ko: string;
@@ -460,10 +461,11 @@ export async function fetchSingleWordGloss(
         if (res.ok) {
           const data = (await res.json()) as unknown[];
           const segments = Array.isArray(data?.[0]) ? (data[0] as unknown[]) : [];
-          const translated = segments
-            .map((s) => (Array.isArray(s) && typeof s[0] === 'string' ? s[0] : ''))
-            .join('')
-            .trim();
+          const translated = decodeHtmlEntities(
+            segments
+              .map((s) => (Array.isArray(s) && typeof s[0] === 'string' ? s[0] : ''))
+              .join(''),
+          ).trim();
           if (translated && translated.toLowerCase() !== clean.toLowerCase()) {
             tokenGlossMemoryCache.set(key, translated);
             return translated;

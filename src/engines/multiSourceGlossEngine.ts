@@ -10,6 +10,7 @@ import {
   getCachedBatchTokenGloss,
   setCachedBatchTokenGloss,
 } from './batchTokenGlossApi';
+import { decodeHtmlEntities } from '../utils/htmlEntityDecoder';
 
 // ── 1-A. 영한사전 핵심 코어 (English Tab Row 2 전용 0ms 매칭) ─────────────────
 export const EN_KO_DICTIONARY_CORE: Record<string, string> = {
@@ -747,7 +748,7 @@ async function fetchMyMemorySingleFallback(
     const data = (await res.json()) as {
       responseData?: { translatedText?: string };
     };
-    const translated = (data.responseData?.translatedText ?? '').trim();
+    const translated = decodeHtmlEntities(data.responseData?.translatedText ?? '').trim();
     if (
       !translated ||
       /MYMEMORY WARNING|QUERY LENGTH LIMIT|INVALID LANGUAGE PAIR|PLEASE SELECT TWO DISTINCT/i.test(
