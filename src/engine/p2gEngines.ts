@@ -14,11 +14,15 @@ import {
 import { buildMoscowStandardPacket } from './moscowStandardP2gEngine';
 import {
   applySpbEkanyeDisplay,
-  buildSpbEkanyePacket,
   toSpbEkanyeEdgeTtsVariants,
   type EkanyeIntensity,
   type SpbEraMode,
 } from './spbEkanyeP2gEngine';
+import {
+  compileSpbDialectSentence,
+  DEFAULT_SPB_COMPILER_OPTIONS,
+  type SpbCompilerOptions,
+} from '../engines/spb/spbStressDrivenP2gCompiler';
 import {
   buildAlgerianSharpPacket,
   buildArgentineEnhancedPacket,
@@ -416,6 +420,7 @@ export interface BlockP2gRuntimeOptions {
   spbEraMode: SpbEraMode;
   spbClassicShchEnabled: boolean;
   spbEkanyeEnabled: boolean;
+  spbCompilerOptions?: Partial<SpbCompilerOptions>;
   latinMode: LatinPronunciationMode;
   /** True when converting an isolated word or short chunk (avoid adding sentence-level prefixes). */
   isSnippet?: boolean;
@@ -445,16 +450,17 @@ export function convertTextForBlockP2g(
     return { primary: buildMoscowStandardPacket(text).edgeTtsInputText };
   }
   if (resolvedId === 'B07') {
-    const spbText = opts.isSnippet ? text : applySpbLexiconDisplay(text, opts.spbEraMode);
-    const variants = toSpbEkanyeEdgeTtsVariants(
-      spbText,
-      opts.spbEraMode,
-      opts.spbClassicShchEnabled,
-      opts.spbEkanyeEnabled ? 'authentic' : 'mild',
-    );
+    const spbOpts: SpbCompilerOptions = {
+      ...DEFAULT_SPB_COMPILER_OPTIONS,
+      enableEkanye: opts.spbEkanyeEnabled,
+      enableShchAffricate: opts.spbClassicShchEnabled,
+      ...(opts.spbCompilerOptions ?? {}),
+      ...(opts.isSnippet ? { enableRhythmDash: false } : {}),
+    };
+    const compiled = compileSpbDialectSentence(text, spbOpts);
     return {
-      primary: variants.edgeTtsInputText,
-      safeFallback: variants.safeFallbackP2gText,
+      primary: compiled.ttsP2gText,
+      safeFallback: compiled.safeFallbackP2gText,
     };
   }
   if (resolvedId === 'B08') {
@@ -502,18 +508,25 @@ export function buildAllPackets(
   rateOffsetPercent: number,
   spbClassicShchEnabled: boolean,
   latinMode: LatinPronunciationMode = 'classical',
-  spbEraMode: SpbEraMode = 'classic1920',
+  spbEraMode: SpbEraMode = 'modernSpb',
   spbEkanyeEnabled = true,
+  spbCompilerOptions?: Partial<SpbCompilerOptions>,
 ): Record<string, RenderedBlockPacket> {
   const result: Record<string, RenderedBlockPacket> = {};
-  const ekanyeIntensity: EkanyeIntensity = spbEkanyeEnabled ? 'authentic' : 'mild';
+  const resolvedSpbOptions: SpbCompilerOptions = {
+    ...DEFAULT_SPB_COMPILER_OPTIONS,
+    enableEkanye: spbEkanyeEnabled,
+    enableShchAffricate: spbClassicShchEnabled,
+    enableArchaicLexicon: spbEraMode === 'classic1920',
+    ...(spbCompilerOptions ?? {}),
+  };
 
   for (const spec of MDS_BLOCKS) {
     const raw = bundle.rawBlockTexts[spec.id] ?? bundle.englishUsText;
     const slot = genders[spec.id] ?? 'primary';
-    const genderSym = (slot === 'primary' ? spec.primarySymbol : spec.secondarySymbol) === '♂' ? '♂' : '♀';
 
     let displayText = raw.trim();
+    let stressedText: string | undefined;
     let edgeTtsInputText = displayText;
     let safeFallbackP2gText: string | undefined;
     let ipaText = bundle.ipaOverrides[spec.id] ?? '';
@@ -534,17 +547,12 @@ export function buildAllPackets(
       displayText = moscow.displayText;
       edgeTtsInputText = moscow.edgeTtsInputText;
     } else if (spec.id === 'B07') {
-      const spb = buildSpbEkanyePacket(
-        raw,
-        spbEraMode,
-        spbClassicShchEnabled,
-        ekanyeIntensity,
-        genderSym,
-      );
+      const spb = compileSpbDialectSentence(raw, resolvedSpbOptions);
       displayText = spb.displayText;
-      edgeTtsInputText = spb.edgeTtsInputText;
+      stressedText = spb.stressedText;
+      edgeTtsInputText = spb.ttsP2gText;
       safeFallbackP2gText = spb.safeFallbackP2gText;
-      ipaText = spb.edgeIpaText;
+      ipaText = spb.ipaSummary;
     } else if (spec.id === 'B08') {
       displayText = normalizeGermanHochdeutsch(raw);
       edgeTtsInputText = displayText;
@@ -642,6 +650,7 @@ export function buildAllPackets(
     result[spec.id] = {
       spec,
       displayText,
+      stressedText,
       edgeTtsInputText,
       safeFallbackP2gText,
       ipaText,

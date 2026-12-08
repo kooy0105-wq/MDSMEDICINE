@@ -1,0 +1,336 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  compileSpbDialectSentence,
+  DEFAULT_SPB_COMPILER_OPTIONS,
+  type SpbCompilerOptions,
+  type SpbWordCoachBreakdown,
+} from '../engines/spb/spbStressDrivenP2gCompiler';
+import type { GenderSlot } from '../engine/mdsSpecs';
+
+export interface B07SpbNativeCoachCardProps {
+  russianSourceText: string;            // 번역된 러시아어 문장 (프리셋 & 자유입력 모두)
+  moscowReferenceText?: string;         // B06 모스크바 비교 재생용 참조 (읽기 전용)
+  options?: SpbCompilerOptions;         // App 전역 동기화 옵션
+  onChangeOptions?: (next: SpbCompilerOptions) => void;
+  genderSlot?: GenderSlot;
+  activeVoice?: string;
+  playbackRate?: number;
+  isSelected?: boolean;
+  isPlaying?: boolean;
+  isCached?: boolean;
+  onToggleGender?: () => void;
+  onSpeakSpbText: (p2gText: string, displayText: string) => Promise<void> | void;
+  onSpeakMoscowCompare?: (moscowText: string) => Promise<void> | void;
+  onCompareMoscowVsSpb?: () => Promise<void> | void;
+  onOpenGrammarTab?: () => void;
+  onRun3StepCycle?: (p2gText: string, displayText: string) => Promise<void> | void;
+}
+
+export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = ({
+  russianSourceText,
+  moscowReferenceText,
+  options,
+  onChangeOptions,
+  genderSlot = 'primary',
+  activeVoice = 'ru-RU-SvetlanaNeural',
+  playbackRate = 0.98,
+  isSelected = false,
+  isPlaying = false,
+  isCached = false,
+  onToggleGender,
+  onSpeakSpbText,
+  onSpeakMoscowCompare,
+  onCompareMoscowVsSpb,
+  onOpenGrammarTab,
+  onRun3StepCycle,
+}) => {
+  const [localOpts, setLocalOpts] = useState<SpbCompilerOptions>(DEFAULT_SPB_COMPILER_OPTIONS);
+  const opts = options ?? localOpts;
+
+  const [selectedWordIdx, setSelectedWordIdx] = useState<number>(0);
+  const [showCoachDrawer, setShowCoachDrawer] = useState<boolean>(true);
+  const [isComparing, setIsComparing] = useState<boolean>(false);
+
+  useEffect(() => {
+    setSelectedWordIdx(0);
+  }, [russianSourceText]);
+
+  const packet = useMemo(
+    () => compileSpbDialectSentence(russianSourceText, opts),
+    [russianSourceText, opts],
+  );
+
+  const activeWord: SpbWordCoachBreakdown | undefined =
+    packet.wordBreakdowns[selectedWordIdx] ?? packet.wordBreakdowns[0];
+
+  const toggleOpt = (key: keyof SpbCompilerOptions) => {
+    const next: SpbCompilerOptions = { ...opts, [key]: !opts[key] };
+    if (onChangeOptions) {
+      onChangeOptions(next);
+    } else {
+      setLocalOpts(next);
+    }
+  };
+
+  const handleMoscowCompareClick = async () => {
+    if (isComparing) return;
+    setIsComparing(true);
+    try {
+      if (onCompareMoscowVsSpb) {
+        await onCompareMoscowVsSpb();
+      } else if (onSpeakMoscowCompare && moscowReferenceText) {
+        await onSpeakMoscowCompare(moscowReferenceText);
+        await new Promise((r) => window.setTimeout(r, 450));
+        await onSpeakSpbText(packet.ttsP2gText, packet.displayText);
+      }
+    } finally {
+      setIsComparing(false);
+    }
+  };
+
+  const genderLabel = genderSlot === 'primary' ? '♀ 23세 여' : '♂ 남';
+  const voiceShort = activeVoice.replace('Neural', '');
+
+  return (
+    <article
+      className={`mds-b07-card ${isSelected ? 'selected' : ''} ${isPlaying ? 'playing' : ''}`}
+      data-testid="b07_spb_native_coach_card"
+    >
+      {/* 헤더: 피테르 현지인 사투리 코치 배지 + 화자 토글 */}
+      <div className="mds-b07-header">
+        <div className="mds-b07-title-col">
+          <div className="mds-b07-title-row">
+            <span className="mds-b07-id-badge">B07</span>
+            <h3 className="mds-b07-title">
+              상트페테르부르크 사투리 ★ <span className="mds-b07-title-sub">(피테르 현지인 사투리 코치)</span>
+            </h3>
+            {isCached && <span className="mds-b07-cache-pill">⚡캐시</span>}
+          </div>
+          <p className="mds-b07-subtitle">
+            Петербургская норма · {voiceShort} ({playbackRate.toFixed(2)}x) · 강세 선행 분석 → 16대 규범 자동 컴파일
+          </p>
+        </div>
+
+        <div className="mds-b07-header-right">
+          <span className="mds-b07-rule-count-badge">
+            규칙 {packet.activeRuleCount}건 발동
+          </span>
+          {onToggleGender && (
+            <button
+              type="button"
+              className="mds-b07-gender-btn"
+              onClick={onToggleGender}
+              title="B07 화자 성별 전환 (SvetlanaNeural ♀ / DmitryNeural ♂)"
+            >
+              {genderLabel}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* 실시간 음운 규범 토글 칩 (6종) */}
+      <div className="mds-b07-toggle-row">
+        <button
+          type="button"
+          onClick={() => toggleOpt('enableEkanye')}
+          className={`mds-b07-toggle-chip ${opts.enableEkanye ? 'active-mint' : ''}`}
+        >
+          에까니예(1칸앞) {opts.enableEkanye ? 'ON' : 'OFF'}
+        </button>
+        <button
+          type="button"
+          onClick={() => toggleOpt('enableChnPreservation')}
+          className={`mds-b07-toggle-chip ${opts.enableChnPreservation ? 'active-sky' : ''}`}
+        >
+          чн [tɕn] {opts.enableChnPreservation ? 'ON' : 'OFF'}
+        </button>
+        <button
+          type="button"
+          onClick={() => toggleOpt('enableShchAffricate')}
+          className={`mds-b07-toggle-chip ${opts.enableShchAffricate ? 'active-aqua' : ''}`}
+        >
+          щ→шч {opts.enableShchAffricate ? 'ON' : 'OFF'}
+        </button>
+        <button
+          type="button"
+          onClick={() => toggleOpt('enableHardForeignE')}
+          className={`mds-b07-toggle-chip ${opts.enableHardForeignE ? 'active-pink' : ''}`}
+        >
+          외래어 е→э {opts.enableHardForeignE ? 'ON' : 'OFF'}
+        </button>
+        <button
+          type="button"
+          onClick={() => toggleOpt('enableArchaicLexicon')}
+          className={`mds-b07-toggle-chip ${opts.enableArchaicLexicon ? 'active-butter' : ''}`}
+        >
+          고풍체(нынче/весьма) {opts.enableArchaicLexicon ? 'ON' : 'OFF'}
+        </button>
+        <button
+          type="button"
+          onClick={() => toggleOpt('enableClassicalChto')}
+          className={`mds-b07-toggle-chip ${opts.enableClassicalChto ? 'active-coral' : ''}`}
+        >
+          1920s что[ч&apos;то] {opts.enableClassicalChto ? 'ON' : 'OFF'}
+        </button>
+      </div>
+
+      {/* 핵심 3단 전광판: ① 번역본 전광판 -> ② 강세문장 -> ③ TTS읽힘문장 */}
+      <div className="mds-b07-three-stage">
+        <div className="mds-b07-stage-row">
+          <span className="mds-b07-stage-pill pill-display">
+            ① 번역본 전광판 (SPb 원문)
+          </span>
+          <p className="mds-b07-stage-text text-display" lang="ru">
+            {packet.displayText}
+          </p>
+        </div>
+
+        <div className="mds-b07-stage-row stage-divider">
+          <span className="mds-b07-stage-pill pill-stressed">
+            ② 강세문장 (전 단어 강세 위치 파악)
+          </span>
+          <p className="mds-b07-stage-text text-stressed" lang="ru">
+            {packet.stressedText}
+          </p>
+        </div>
+
+        <div className="mds-b07-stage-row stage-divider">
+          <span className="mds-b07-stage-pill pill-p2g">
+            ③ TTS읽힘문장 (SPb P2G 최종 발화)
+          </span>
+          <p className="mds-b07-stage-text text-p2g" lang="ru">
+            {packet.ttsP2gText}
+          </p>
+        </div>
+      </div>
+
+      {/* 액션 버튼 행 */}
+      <div className="mds-b07-action-row">
+        <button
+          type="button"
+          onClick={() => void onSpeakSpbText(packet.ttsP2gText, packet.displayText)}
+          className="mds-b07-action-btn btn-play"
+        >
+          {isPlaying ? '🔊 피테르 재생 중...' : '▶ 피테르 현지인 듣기'}
+        </button>
+        {onRun3StepCycle && (
+          <button
+            type="button"
+            onClick={() => void onRun3StepCycle(packet.ttsP2gText, packet.displayText)}
+            className="mds-b07-action-btn btn-cycle"
+          >
+            🧠 3단 체화
+          </button>
+        )}
+        {(onCompareMoscowVsSpb || (onSpeakMoscowCompare && moscowReferenceText)) && (
+          <button
+            type="button"
+            onClick={() => void handleMoscowCompareClick()}
+            disabled={isComparing}
+            className="mds-b07-action-btn btn-compare"
+          >
+            {isComparing ? '⚖️ 비교 재생 중...' : '⚖️ 모스크바→SPb 귀비교'}
+          </button>
+        )}
+        {onOpenGrammarTab && (
+          <button
+            type="button"
+            onClick={onOpenGrammarTab}
+            className="mds-b07-action-btn btn-grammar"
+          >
+            🧩 문법
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => setShowCoachDrawer((v) => !v)}
+          className="mds-b07-action-btn btn-drawer"
+        >
+          {showCoachDrawer ? '현지인 코치 접기' : '현지인 코치 펼치기'}
+        </button>
+      </div>
+
+      {/* 피테르 현지인 1:1 단어별 강세·규칙 코칭 드로어 */}
+      {showCoachDrawer && (
+        <div className="mds-b07-coach-drawer">
+          <div className="mds-b07-coach-heading">
+            🎓 피테르 현지인(23세 ♀) 단어별 강세·사투리 1:1 레슨 — 단어를 누르면 해당 단어만 SPb 발음으로 들려줍니다
+          </div>
+
+          {/* 단어 칩 목록 */}
+          <div className="mds-b07-word-chips">
+            {packet.wordBreakdowns.map((wb, idx) => {
+              const hasRule = wb.rulesTriggered.length > 0;
+              const isChipSelected = idx === selectedWordIdx;
+              return (
+                <button
+                  key={`${wb.displayWord}_${idx}`}
+                  type="button"
+                  onClick={() => {
+                    setSelectedWordIdx(idx);
+                    void onSpeakSpbText(wb.ttsP2gWord, wb.displayWord);
+                  }}
+                  className={`mds-b07-word-chip ${
+                    isChipSelected ? 'chip-selected' : hasRule ? 'chip-rule' : 'chip-plain'
+                  }`}
+                  lang="ru"
+                >
+                  <span>{wb.stressedWord}</span>
+                  {wb.ttsP2gWord !== wb.displayWord && (
+                    <span className="mds-b07-word-arrow"> → {wb.ttsP2gWord}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* 선택된 단어의 상세 강세 & SPb 규칙 카드 */}
+          {activeWord && (
+            <div className="mds-b07-word-detail">
+              <div className="mds-b07-word-detail-top">
+                <span className="mds-b07-word-detail-title" lang="ru">
+                  {activeWord.stressedWord}{' '}
+                  <span className="mds-b07-word-detail-tts">→ TTS: {activeWord.ttsP2gWord}</span>
+                </span>
+                <span className="mds-b07-stress-pos-badge">
+                  {activeWord.stressPositionLabel}
+                </span>
+              </div>
+
+              {activeWord.rulesTriggered.length > 0 && (
+                <div className="mds-b07-rule-badges">
+                  {activeWord.rulesTriggered.map((r, rIdx) => (
+                    <span
+                      key={`${r.ruleCode}_${rIdx}`}
+                      style={{ backgroundColor: r.pastelHex }}
+                      className="mds-b07-rule-badge"
+                    >
+                      {r.ruleCode}: {r.shortTag}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <p className="mds-b07-coach-tip">💬 {activeWord.nativeCoachTip}</p>
+            </div>
+          )}
+
+          {/* SPb 어휘 치환 내역 (해당 시 표시) */}
+          {packet.lexicalHits.length > 0 && (
+            <div className="mds-b07-lexical-box">
+              <div className="mds-b07-lexical-title">
+                🏙️ 모스크바 → 피테르(SPb) 현지 어휘 교체 내역
+              </div>
+              {packet.lexicalHits.map((lh, i) => (
+                <div key={`${lh.moscowForm}_${i}`} className="mds-b07-lexical-item">
+                  • <span className="mds-b07-lexical-old">{lh.moscowForm}</span> →{' '}
+                  <strong className="mds-b07-lexical-new">{lh.spbForm}</strong> ({lh.noteKo})
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </article>
+  );
+};

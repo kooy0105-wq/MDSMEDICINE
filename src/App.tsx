@@ -20,6 +20,11 @@ import { buildAllPackets, convertTextForBlockP2g } from './engine/p2gEngines';
 import type { SpbEraMode } from './engine/spbEkanyeP2gEngine';
 import type { LatinPronunciationMode } from './engine/latinItalianP2gEngine';
 import {
+  buildSpbSafeFallbackP2gText,
+  DEFAULT_SPB_COMPILER_OPTIONS,
+  type SpbCompilerOptions,
+} from './engines/spb/spbStressDrivenP2gCompiler';
+import {
   SCRIPT_MISMATCH_ERROR_MESSAGE,
   beginTrackedFetchAbortController,
   build3StepCycleMasterMp3Blob,
@@ -103,11 +108,11 @@ export default function App() {
   const [rateOffsetPercent, setRateOffsetPercent] = useState<number>(0);
   const [spbEraMode, setSpbEraMode] = useState<SpbEraMode>(() => {
     try {
-      return window.localStorage.getItem(SPB_ERA_KEY) === 'modernSpb'
-        ? 'modernSpb'
-        : 'classic1920';
+      return window.localStorage.getItem(SPB_ERA_KEY) === 'classic1920'
+        ? 'classic1920'
+        : 'modernSpb';
     } catch {
-      return 'classic1920';
+      return 'modernSpb';
     }
   });
   const [spbClassicShchEnabled, setSpbClassicShchEnabled] = useState<boolean>(true);
@@ -118,6 +123,9 @@ export default function App() {
       return true;
     }
   });
+  const [spbCompilerOptions, setSpbCompilerOptions] = useState<SpbCompilerOptions>(() => ({
+    ...DEFAULT_SPB_COMPILER_OPTIONS,
+  }));
   const [latinMode, setLatinMode] = useState<LatinPronunciationMode>(() => {
     try {
       return window.localStorage.getItem(LATIN_MODE_KEY) === 'ecclesiastical'
@@ -253,6 +261,7 @@ export default function App() {
         latinMode,
         spbEraMode,
         spbEkanyeEnabled,
+        spbCompilerOptions,
       ),
     [
       currentBundle,
@@ -262,6 +271,7 @@ export default function App() {
       latinMode,
       spbEraMode,
       spbEkanyeEnabled,
+      spbCompilerOptions,
     ],
   );
 
@@ -318,8 +328,13 @@ export default function App() {
   );
 
   const getOrFetchEdgeEntry = useCallback(
-    async (text: string, voice: string, trackAbort = false): Promise<CachedAudioEntry> => {
-      const key = makeEdgeCacheKey(voice, text);
+    async (
+      text: string,
+      voice: string,
+      trackAbort = false,
+      blockId?: string,
+    ): Promise<CachedAudioEntry> => {
+      const key = makeEdgeCacheKey(voice, text, blockId);
       const existing = audioCacheRef.current.get(key);
       if (existing) return existing;
 
@@ -419,7 +434,7 @@ export default function App() {
               setStatusNotice(retryNote);
               showBottomToast(retryNote);
             }
-            const entry = await getOrFetchEdgeEntry(step.text, packet.voice, true);
+            const entry = await getOrFetchEdgeEntry(step.text, packet.voice, true, packet.spec.id);
             if (playbackSeqRef.current !== seqId) return;
             setStatusNotice(
               `${packet.spec.id} 재생 중 (${packet.playbackRate.toFixed(2)}x · ${
@@ -495,6 +510,57 @@ export default function App() {
     },
     [handlePlayPacket],
   );
+
+  const handleSpeakB07CustomText = useCallback(
+    async (p2gText: string, displayText: string) => {
+      const b07Pkt = packets.B07;
+      if (!b07Pkt) return;
+      const cleanP2g = p2gText.trim();
+      const cleanDisplay = displayText.trim() || cleanP2g;
+      if (!cleanP2g) return;
+      setSelectedBlockId('B07');
+      stopPlayback();
+      const seqId = playbackSeqRef.current;
+      const customPacket: RenderedBlockPacket = {
+        ...b07Pkt,
+        displayText: cleanDisplay,
+        edgeTtsInputText: cleanP2g,
+        safeFallbackP2gText: buildSpbSafeFallbackP2gText(cleanP2g),
+      };
+      await speakPacketInternal(customPacket, seqId, cleanDisplay === b07Pkt.displayText).finally(
+        () => {
+          if (playbackSeqRef.current === seqId) {
+            setPlayingBlockId(null);
+            setActivePlayingLabel(null);
+          }
+        },
+      );
+    },
+    [packets, speakPacketInternal, stopPlayback],
+  );
+
+  const handleCompareMoscowVsSpb = useCallback(async () => {
+    const moscowPkt = packets.B06;
+    const spbPkt = packets.B07;
+    if (!moscowPkt || !spbPkt) return;
+    setSelectedBlockId('B07');
+    stopPlayback();
+    const seqId = playbackSeqRef.current;
+    try {
+      setStatusNotice('⚖️ 귀비교 1/2: B06 모스크바 표준어 재생 중...');
+      await speakPacketInternal(moscowPkt, seqId, false);
+      if (playbackSeqRef.current !== seqId) return;
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 450));
+      if (playbackSeqRef.current !== seqId) return;
+      setStatusNotice('⚖️ 귀비교 2/2: B07 상트페테르부르크 사투리 재생 중...');
+      await speakPacketInternal(spbPkt, seqId, true);
+    } finally {
+      if (playbackSeqRef.current === seqId) {
+        setPlayingBlockId(null);
+        setActivePlayingLabel(null);
+      }
+    }
+  }, [packets, speakPacketInternal, stopPlayback]);
 
   const handlePlayAllFiltered = useCallback(() => {
     stopPlayback();
@@ -609,6 +675,7 @@ export default function App() {
         latinMode,
         spbEraMode,
         spbEkanyeEnabled,
+        spbCompilerOptions,
       );
       const preview = newPackets[selectedBlockId]?.displayText ?? translated.englishUsText;
       pushReviewHistory(translated, selectedBlockId, preview);
@@ -634,6 +701,7 @@ export default function App() {
     selectedBlockId,
     showBottomToast,
     spbClassicShchEnabled,
+    spbCompilerOptions,
     spbEkanyeEnabled,
     spbEraMode,
   ]);
@@ -665,6 +733,7 @@ export default function App() {
           latinMode,
           spbEraMode,
           spbEkanyeEnabled,
+          spbCompilerOptions,
         );
         const targetPkt = newPackets[resolvedTargetId];
         if (
@@ -709,6 +778,7 @@ export default function App() {
       rateOffsetPercent,
       showBottomToast,
       spbClassicShchEnabled,
+      spbCompilerOptions,
       spbEkanyeEnabled,
       spbEraMode,
       speakPacketInternal,
@@ -747,13 +817,31 @@ export default function App() {
     });
   }, []);
 
+  const handleChangeSpbCompilerOptions = useCallback((next: SpbCompilerOptions) => {
+    setSpbCompilerOptions(next);
+    setSpbEkanyeEnabled(next.enableEkanye);
+    setSpbClassicShchEnabled(next.enableShchAffricate);
+    setSpbEraMode(next.enableArchaicLexicon ? 'classic1920' : 'modernSpb');
+    setStatusNotice(
+      `B07 상트페테르부르크 규범 갱신 (에까니예 ${next.enableEkanye ? 'ON' : 'OFF'} · чн ${
+        next.enableChnPreservation ? 'ON' : 'OFF'
+      } · щ→шч ${next.enableShchAffricate ? 'ON' : 'OFF'})`,
+    );
+  }, []);
+
   const handleToggleSpbEraMode = useCallback(() => {
     setSpbEraMode((prev) => {
       const next: SpbEraMode = prev === 'classic1920' ? 'modernSpb' : 'classic1920';
+      const isClassic = next === 'classic1920';
+      setSpbCompilerOptions((opt) => ({
+        ...opt,
+        enableArchaicLexicon: isClassic,
+        enableClassicalChto: isClassic,
+      }));
       setStatusNotice(
-        next === 'classic1920'
-          ? 'B07 상트페테르부르크: 🏛️ 1920 고전 SPb 방언 (23세 ♀ 원음 · 0.98x)'
-          : 'B07 상트페테르부르크: 🏙️ 현대 SPb 방언 (23세 ♀ 원음 · 0.98x)',
+        isClassic
+          ? 'B07 상트페테르부르크: 🏛️ 1920 고전 SPb 방언 (нынче/весьма · что[ч\'то])'
+          : 'B07 상트페테르부르크: 🏙️ 현대 일상 SPb 방언 (23세 ♀ 원음 · 0.98x)',
       );
       return next;
     });
@@ -762,9 +850,10 @@ export default function App() {
   const handleToggleSpbEkanye = useCallback(() => {
     setSpbEkanyeEnabled((prev) => {
       const next = !prev;
+      setSpbCompilerOptions((opt) => ({ ...opt, enableEkanye: next }));
       setStatusNotice(
         next
-          ? 'B07 상트페테르부르크: 정통 에까니예(ьэ/йэ/э) ON · 23세 ♀ 원음'
+          ? 'B07 상트페테르부르크: 정통 에까니예(제1강세전) ON · 23세 ♀ 원음'
           : 'B07 상트페테르부르크: 정통 에까니예 OFF (안전 ч-н/шч 유지)',
       );
       return next;
@@ -893,10 +982,11 @@ export default function App() {
         spbEraMode,
         spbClassicShchEnabled,
         spbEkanyeEnabled,
+        spbCompilerOptions,
         latinMode,
         isSnippet: true,
       }),
-    [latinMode, spbClassicShchEnabled, spbEkanyeEnabled, spbEraMode],
+    [latinMode, spbClassicShchEnabled, spbCompilerOptions, spbEkanyeEnabled, spbEraMode],
   );
 
   const handleStartChunkShadowing = useCallback(
@@ -915,7 +1005,8 @@ export default function App() {
         chunks,
         echoSilenceMs,
         convertChunkToP2g: (chunkDisplay) => convertChunkForBlockP2g(blockId, chunkDisplay),
-        getOrFetchEdgeEntry,
+        getOrFetchEdgeEntry: (text, voice, trackAbort) =>
+          getOrFetchEdgeEntry(text, voice, trackAbort, blockId),
         onHighlightChunk: setActiveShadowChunk,
         onProgress: (p) => {
           setTrainingProgress(p);
@@ -957,7 +1048,13 @@ export default function App() {
         safeFallbackP2gText: pkt.safeFallbackP2gText,
         echoSilenceMs,
         edgeEnabled,
-        getOrFetchEdgeEntry,
+        getOrFetchEdgeEntry: (text, voice, trackAbort) =>
+          getOrFetchEdgeEntry(
+            text,
+            voice,
+            trackAbort,
+            voice === pkt.voice ? blockId : undefined,
+          ),
         onProgress: (p) => {
           setTrainingProgress(p);
           if (!p.active) {
@@ -998,7 +1095,12 @@ export default function App() {
             const pkt = packets[id];
             if (!pkt) continue;
             setExportProgressText(`3단 체화 ${i + 1}/${orderedIds.length} (${id} 합성 중...)`);
-            const targetEntry = await getOrFetchEdgeEntry(pkt.edgeTtsInputText, pkt.voice);
+            const targetEntry = await getOrFetchEdgeEntry(
+              pkt.edgeTtsInputText,
+              pkt.voice,
+              false,
+              pkt.spec.id,
+            );
             pairs.push({ koBytes: koEntry.bytes, targetBytes: targetEntry.bytes });
           }
 
@@ -1024,7 +1126,12 @@ export default function App() {
           const pkt = packets[id];
           if (!pkt) continue;
           setExportProgressText(`${i + 1}/${orderedIds.length} (${id} 합성 중...)`);
-          const entry = await getOrFetchEdgeEntry(pkt.edgeTtsInputText, pkt.voice);
+          const entry = await getOrFetchEdgeEntry(
+            pkt.edgeTtsInputText,
+            pkt.voice,
+            false,
+            pkt.spec.id,
+          );
           tracks.push(entry.bytes);
         }
 
@@ -1119,6 +1226,7 @@ export default function App() {
               spbEraMode={spbEraMode}
               spbClassicShchEnabled={spbClassicShchEnabled}
               spbEkanyeEnabled={spbEkanyeEnabled}
+              spbCompilerOptions={spbCompilerOptions}
               interBlockSilenceMs={interBlockSilenceMs}
               echoSilenceMs={echoSilenceMs}
               trainingProgress={trainingProgress}
@@ -1131,8 +1239,17 @@ export default function App() {
               onToggleP2gDebug={() => setShowP2gDebug((v) => !v)}
               onToggleLatinMode={handleToggleLatinMode}
               onToggleSpbEraMode={handleToggleSpbEraMode}
-              onToggleSpbClassicShch={() => setSpbClassicShchEnabled((v) => !v)}
+              onToggleSpbClassicShch={() => {
+                setSpbClassicShchEnabled((v) => {
+                  const next = !v;
+                  setSpbCompilerOptions((opt) => ({ ...opt, enableShchAffricate: next }));
+                  return next;
+                });
+              }}
               onToggleSpbEkanye={handleToggleSpbEkanye}
+              onChangeSpbCompilerOptions={handleChangeSpbCompilerOptions}
+              onSpeakB07CustomText={handleSpeakB07CustomText}
+              onCompareMoscowVsSpb={handleCompareMoscowVsSpb}
               onSelectAndPlay={handleSelectAndPlay}
               onPlayPacket={handlePlayPacket}
               onStart3StepCycle={handleStart3StepCycle}
@@ -1243,6 +1360,7 @@ export default function App() {
                   latinMode,
                   spbEraMode,
                   spbEkanyeEnabled,
+                  spbCompilerOptions,
                 );
                 const pkt = rebuilt[resolvedId];
                 if (pkt) {

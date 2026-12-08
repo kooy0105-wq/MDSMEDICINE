@@ -7,6 +7,7 @@ import {
 
 const WORKER_STORAGE_KEY = 'mdsmedicine_edge_worker_url_v100';
 export const EDGE_TTS_CACHE_PREFIX = 'v102_5x5_25block_v1::';
+export const B07_AUDIO_CACHE_PREFIX = 'b07_spb_stress_v2::';
 
 export interface CachedAudioEntry {
   key: string;
@@ -746,10 +747,11 @@ export function triggerBlobDownload(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
-export function makeEdgeCacheKey(voice: string, text: string): string {
-  return `${EDGE_TTS_CACHE_PREFIX}${voice}::${text.replace(/\s+/g, ' ').trim()}`;
+export function makeEdgeCacheKey(voice: string, text: string, blockId?: string): string {
+  const prefix = blockId === 'B07' ? B07_AUDIO_CACHE_PREFIX : EDGE_TTS_CACHE_PREFIX;
+  return `${prefix}${voice}::${text.replace(/\s+/g, ' ').trim()}`;
 }
 
 export function cacheKeyForPacket(packet: RenderedBlockPacket): string {
-  return makeEdgeCacheKey(packet.voice, packet.edgeTtsInputText);
+  return makeEdgeCacheKey(packet.voice, packet.edgeTtsInputText, packet.spec.id);
 }

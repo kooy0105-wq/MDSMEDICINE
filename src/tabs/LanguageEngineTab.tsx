@@ -14,6 +14,8 @@ import type {
   ShadowingProgress,
 } from '../services/polyglotTrainingRunner';
 import { MasterLed25Deck } from '../components/MasterLed25Deck';
+import { B07SpbNativeCoachCard } from '../components/B07SpbNativeCoachCard';
+import type { SpbCompilerOptions } from '../engines/spb/spbStressDrivenP2gCompiler';
 
 interface LanguageEngineTabProps {
   inputText: string;
@@ -29,6 +31,7 @@ interface LanguageEngineTabProps {
   spbEraMode: SpbEraMode;
   spbClassicShchEnabled: boolean;
   spbEkanyeEnabled: boolean;
+  spbCompilerOptions: SpbCompilerOptions;
   interBlockSilenceMs: number;
   echoSilenceMs: EchoSilenceMs;
   trainingProgress: ShadowingProgress;
@@ -43,6 +46,9 @@ interface LanguageEngineTabProps {
   onToggleSpbEraMode: () => void;
   onToggleSpbClassicShch: () => void;
   onToggleSpbEkanye: () => void;
+  onChangeSpbCompilerOptions: (next: SpbCompilerOptions) => void;
+  onSpeakB07CustomText: (p2gText: string, displayText: string) => Promise<void>;
+  onCompareMoscowVsSpb: () => Promise<void>;
   onSelectAndPlay: (blockId: string) => void;
   onPlayPacket: (blockId: string) => void;
   onStart3StepCycle: (blockId: string) => void;
@@ -70,6 +76,7 @@ export function LanguageEngineTab({
   spbEraMode,
   spbClassicShchEnabled,
   spbEkanyeEnabled,
+  spbCompilerOptions,
   interBlockSilenceMs,
   echoSilenceMs,
   trainingProgress,
@@ -84,6 +91,9 @@ export function LanguageEngineTab({
   onToggleSpbEraMode,
   onToggleSpbClassicShch,
   onToggleSpbEkanye,
+  onChangeSpbCompilerOptions,
+  onSpeakB07CustomText,
+  onCompareMoscowVsSpb,
   onSelectAndPlay,
   onPlayPacket,
   onStart3StepCycle,
@@ -373,6 +383,35 @@ export function LanguageEngineTab({
           const isPlaying = playingBlockId === spec.id;
           const isSelected = selectedBlockId === spec.id;
           const slot = genders[spec.id] ?? 'primary';
+
+          if (spec.id === 'B07') {
+            const rawSpbSource =
+              currentBundle.rawBlockTexts.B07 ??
+              currentBundle.rawBlockTexts.B06 ??
+              packet.displayText;
+            const moscowRef = packets.B06?.displayText ?? currentBundle.rawBlockTexts.B06;
+            return (
+              <B07SpbNativeCoachCard
+                key={spec.id}
+                russianSourceText={rawSpbSource}
+                moscowReferenceText={moscowRef}
+                options={spbCompilerOptions}
+                onChangeOptions={onChangeSpbCompilerOptions}
+                genderSlot={slot}
+                activeVoice={packet.voice}
+                playbackRate={packet.playbackRate}
+                isSelected={isSelected}
+                isPlaying={isPlaying}
+                isCached={cachedBlockIds.has('B07')}
+                onToggleGender={() => onToggleGender('B07')}
+                onSpeakSpbText={onSpeakB07CustomText}
+                onCompareMoscowVsSpb={onCompareMoscowVsSpb}
+                onOpenGrammarTab={() => onOpenGrammarForBlock('B07')}
+                onRun3StepCycle={() => onStart3StepCycle('B07')}
+              />
+            );
+          }
+
           const genderLabel =
             slot === 'primary'
               ? `1순위 ${spec.primarySymbol}`

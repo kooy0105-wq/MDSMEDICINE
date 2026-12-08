@@ -1847,6 +1847,510 @@ button {
   vertical-align: middle;
 }
 
+/* ============================================================================
+   B07 Saint Petersburg Dialect 3-Stage Display & Native Coach Card (.mds-b07-*)
+   ============================================================================ */
+.mds-b07-card {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-radius: 18px;
+  border: 2px solid #a2d2ff;
+  background: var(--mds-surface);
+  padding: 16px;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.14);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+:root[data-theme='dark'] .mds-b07-card {
+  background: #171c28;
+}
+
+.mds-b07-card.selected {
+  box-shadow: 0 0 0 2px rgba(162, 210, 255, 0.45), 0 8px 24px rgba(0, 0, 0, 0.22);
+}
+
+.mds-b07-card.playing {
+  border-color: #a8e6cf;
+  box-shadow: 0 0 0 3px rgba(168, 230, 207, 0.4), 0 8px 26px rgba(0, 0, 0, 0.24);
+}
+
+.mds-b07-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mds-b07-title-col {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.mds-b07-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mds-b07-id-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: #a2d2ff;
+  color: #1a1d24;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+.mds-b07-title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 900;
+  color: var(--mds-ink);
+  line-height: 1.3;
+}
+
+.mds-b07-title-sub {
+  font-weight: 800;
+  color: #7cc4fa;
+}
+
+:root[data-theme='light'] .mds-b07-title-sub {
+  color: #1e6091;
+}
+
+.mds-b07-cache-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: #fff3b0;
+  color: #1a1d24;
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.mds-b07-subtitle {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--mds-ink-muted);
+  line-height: 1.4;
+}
+
+.mds-b07-header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mds-b07-rule-count-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: #b8f2e6;
+  color: #1a1d24;
+  padding: 4px 10px;
+  font-size: 10.5px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.mds-b07-gender-btn {
+  border: 1px solid var(--mds-border-subtle);
+  border-radius: 999px;
+  background: var(--mds-surface-raised, rgba(255, 255, 255, 0.08));
+  color: var(--mds-ink);
+  padding: 5px 10px;
+  min-height: 32px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mds-b07-toggle-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mds-b07-toggle-chip {
+  border: 1px solid var(--mds-border-subtle);
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.14);
+  color: var(--mds-ink-muted);
+  padding: 6px 10px;
+  min-height: 32px;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.14s ease;
+}
+
+.mds-b07-toggle-chip:active {
+  transform: scale(0.97);
+}
+
+.mds-b07-toggle-chip.active-mint {
+  background: #a8e6cf;
+  color: #1a1d24;
+  border-color: rgba(26, 29, 36, 0.2);
+}
+
+.mds-b07-toggle-chip.active-sky {
+  background: #a2d2ff;
+  color: #1a1d24;
+  border-color: rgba(26, 29, 36, 0.2);
+}
+
+.mds-b07-toggle-chip.active-aqua {
+  background: #c7f2e3;
+  color: #1a1d24;
+  border-color: rgba(26, 29, 36, 0.2);
+}
+
+.mds-b07-toggle-chip.active-pink {
+  background: #ffd1dc;
+  color: #1a1d24;
+  border-color: rgba(26, 29, 36, 0.2);
+}
+
+.mds-b07-toggle-chip.active-butter {
+  background: #fff3b0;
+  color: #1a1d24;
+  border-color: rgba(26, 29, 36, 0.2);
+}
+
+.mds-b07-toggle-chip.active-coral {
+  background: #f4c2c2;
+  color: #1a1d24;
+  border-color: rgba(26, 29, 36, 0.2);
+}
+
+.mds-b07-three-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: 14px;
+  border: 1px solid var(--mds-border-subtle);
+  background: #10141f;
+  padding: 13px;
+}
+
+:root[data-theme='light'] .mds-b07-three-stage {
+  background: #f4f8ff;
+  border-color: rgba(30, 96, 145, 0.22);
+}
+
+.mds-b07-stage-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.mds-b07-stage-row.stage-divider {
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding-top: 9px;
+}
+
+:root[data-theme='light'] .mds-b07-stage-row.stage-divider {
+  border-top-color: rgba(26, 29, 36, 0.1);
+}
+
+.mds-b07-stage-pill {
+  display: inline-block;
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #1a1d24;
+}
+
+.mds-b07-stage-pill.pill-display {
+  background: #d6ecff;
+}
+
+.mds-b07-stage-pill.pill-stressed {
+  background: #fff3b0;
+}
+
+.mds-b07-stage-pill.pill-p2g {
+  background: #a8e6cf;
+}
+
+.mds-b07-stage-text {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.55;
+  word-break: break-word;
+}
+
+.mds-b07-stage-text.text-display {
+  color: #ffffff;
+}
+
+.mds-b07-stage-text.text-stressed {
+  color: #ffe8a3;
+}
+
+.mds-b07-stage-text.text-p2g {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #b8f2e6;
+}
+
+:root[data-theme='light'] .mds-b07-stage-text.text-display {
+  color: #1a1d24;
+}
+
+:root[data-theme='light'] .mds-b07-stage-text.text-stressed {
+  color: #7c4a03;
+}
+
+:root[data-theme='light'] .mds-b07-stage-text.text-p2g {
+  color: #0b5d46;
+}
+
+.mds-b07-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.mds-b07-action-btn {
+  border: none;
+  border-radius: 12px;
+  padding: 9px 13px;
+  min-height: 40px;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  color: #1a1d24;
+  transition: transform 0.12s ease, opacity 0.14s ease;
+}
+
+.mds-b07-action-btn:active {
+  transform: scale(0.97);
+}
+
+.mds-b07-action-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.mds-b07-action-btn.btn-play {
+  background: #a2d2ff;
+}
+
+.mds-b07-action-btn.btn-cycle {
+  background: #dfd3ff;
+}
+
+.mds-b07-action-btn.btn-compare {
+  background: #ffe0eb;
+}
+
+.mds-b07-action-btn.btn-grammar {
+  background: #f9d5e5;
+}
+
+.mds-b07-action-btn.btn-drawer {
+  background: rgba(148, 163, 184, 0.18);
+  color: var(--mds-ink);
+  border: 1px solid var(--mds-border-subtle);
+}
+
+.mds-b07-coach-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(162, 210, 255, 0.42);
+  background: #121722;
+  padding: 12px;
+}
+
+:root[data-theme='light'] .mds-b07-coach-drawer {
+  background: #eef5fc;
+  border-color: rgba(30, 96, 145, 0.24);
+}
+
+.mds-b07-coach-heading {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #a2d2ff;
+  line-height: 1.45;
+}
+
+:root[data-theme='light'] .mds-b07-coach-heading {
+  color: #1e4e79;
+}
+
+.mds-b07-word-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mds-b07-word-chip {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 9px;
+  padding: 6px 10px;
+  min-height: 34px;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.mds-b07-word-chip:active {
+  transform: scale(0.96);
+}
+
+.mds-b07-word-chip.chip-selected {
+  background: #fff3b0;
+  color: #1a1d24;
+  border-color: #eab308;
+}
+
+.mds-b07-word-chip.chip-rule {
+  background: #b8f2e6;
+  color: #1a1d24;
+  border-color: rgba(26, 29, 36, 0.18);
+}
+
+.mds-b07-word-chip.chip-plain {
+  background: rgba(255, 255, 255, 0.09);
+  color: #e2e8f0;
+}
+
+:root[data-theme='light'] .mds-b07-word-chip.chip-plain {
+  background: #ffffff;
+  color: #1a1d24;
+  border-color: rgba(26, 29, 36, 0.16);
+}
+
+.mds-b07-word-arrow {
+  font-size: 10.5px;
+  opacity: 0.78;
+}
+
+.mds-b07-word-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.35);
+  padding: 10px 11px;
+  font-size: 12px;
+}
+
+:root[data-theme='light'] .mds-b07-word-detail {
+  background: #ffffff;
+  border: 1px solid rgba(26, 29, 36, 0.12);
+}
+
+.mds-b07-word-detail-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mds-b07-word-detail-title {
+  font-weight: 900;
+  font-size: 13px;
+  color: var(--mds-ink);
+}
+
+.mds-b07-word-detail-tts {
+  color: #a8e6cf;
+}
+
+:root[data-theme='light'] .mds-b07-word-detail-tts {
+  color: #0b5d46;
+}
+
+.mds-b07-stress-pos-badge {
+  border-radius: 6px;
+  background: rgba(148, 163, 184, 0.18);
+  padding: 2px 7px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--mds-ink-muted);
+}
+
+.mds-b07-rule-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.mds-b07-rule-badge {
+  border-radius: 6px;
+  padding: 3px 7px;
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #1a1d24;
+}
+
+.mds-b07-coach-tip {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--mds-ink);
+}
+
+.mds-b07-lexical-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-radius: 10px;
+  background: rgba(162, 210, 255, 0.12);
+  padding: 9px 10px;
+}
+
+.mds-b07-lexical-title {
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #a2d2ff;
+}
+
+:root[data-theme='light'] .mds-b07-lexical-title {
+  color: #1e4e79;
+}
+
+.mds-b07-lexical-item {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--mds-ink);
+}
+
+.mds-b07-lexical-old {
+  text-decoration: line-through;
+  opacity: 0.65;
+}
+
+.mds-b07-lexical-new {
+  color: #ffe8a3;
+}
+
+:root[data-theme='light'] .mds-b07-lexical-new {
+  color: #8c4a00;
+}
+
 
 
 

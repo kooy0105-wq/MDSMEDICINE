@@ -951,6 +951,7 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
 export interface RenderedBlockPacket {
   spec: LanguageBlockSpec;
   displayText: string;
+  stressedText?: string;
   edgeTtsInputText: string;
   safeFallbackP2gText?: string;
   ipaText: string;
