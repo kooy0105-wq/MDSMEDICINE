@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   compileSpbDialectSentence,
   DEFAULT_SPB_COMPILER_OPTIONS,
+  type EkanyeBoostLevel,
   type SpbCompilerOptions,
   type SpbWordCoachBreakdown,
 } from '../engines/spb/spbStressDrivenP2gCompiler';
@@ -50,6 +51,7 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
   const [selectedWordIdx, setSelectedWordIdx] = useState<number>(0);
   const [showCoachDrawer, setShowCoachDrawer] = useState<boolean>(true);
   const [isComparing, setIsComparing] = useState<boolean>(false);
+  const [isDirectSpbLoading, setIsDirectSpbLoading] = useState<boolean>(false);
 
   useEffect(() => {
     setSelectedWordIdx(0);
@@ -64,11 +66,35 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
     packet.wordBreakdowns[selectedWordIdx] ?? packet.wordBreakdowns[0];
 
   const toggleOpt = (key: keyof SpbCompilerOptions) => {
+    if (key === 'ekanyeBoostLevel') return;
     const next: SpbCompilerOptions = { ...opts, [key]: !opts[key] };
     if (onChangeOptions) {
       onChangeOptions(next);
     } else {
       setLocalOpts(next);
+    }
+  };
+
+  const setBoostLevel = (level: EkanyeBoostLevel) => {
+    const next: SpbCompilerOptions = {
+      ...opts,
+      enableEkanye: true,
+      ekanyeBoostLevel: level,
+    };
+    if (onChangeOptions) {
+      onChangeOptions(next);
+    } else {
+      setLocalOpts(next);
+    }
+  };
+
+  const handleDirectSpbClick = async () => {
+    if (isComparing) return;
+    setIsDirectSpbLoading(true);
+    try {
+      await onSpeakSpbText(packet.ttsP2gText, packet.displayText);
+    } finally {
+      setIsDirectSpbLoading(false);
     }
   };
 
@@ -87,6 +113,10 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
       setIsComparing(false);
     }
   };
+
+  // 두 버튼이 동시에 '재생 중...'으로 바뀌지 않도록 재생 상태를 완전히 분리
+  const isDirectSpbPlaying = !isComparing && (isDirectSpbLoading || isPlaying);
+  const currentBoostLevel: EkanyeBoostLevel = opts.ekanyeBoostLevel ?? 'enhanced';
 
   const genderLabel = genderSlot === 'primary' ? '♀ 23세 여' : '♂ 남';
   const voiceShort = activeVoice.replace('Neural', '');
@@ -128,14 +158,48 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
         </div>
       </div>
 
-      {/* 실시간 음운 규범 토글 칩 (6종) */}
+      {/* 에까니예 강도 3단계 선택 칩 (기본: 강화 Enhanced ★) */}
+      <div className="mds-b07-toggle-row" role="group" aria-label="에까니예 강도 선택">
+        <button
+          type="button"
+          onClick={() => setBoostLevel('standard')}
+          className={`mds-b07-toggle-chip ${
+            opts.enableEkanye && currentBoostLevel === 'standard' ? 'active-sky' : ''
+          }`}
+          data-testid="b07_ekanye_level_standard"
+        >
+          에까니예: 표준(Standard)
+        </button>
+        <button
+          type="button"
+          onClick={() => setBoostLevel('enhanced')}
+          className={`mds-b07-toggle-chip ${
+            opts.enableEkanye && currentBoostLevel === 'enhanced' ? 'active-mint' : ''
+          }`}
+          data-testid="b07_ekanye_level_enhanced"
+        >
+          에까니예: 강화(Enhanced ★)
+        </button>
+        <button
+          type="button"
+          onClick={() => setBoostLevel('ultra_classic')}
+          className={`mds-b07-toggle-chip ${
+            opts.enableEkanye && currentBoostLevel === 'ultra_classic' ? 'active-coral' : ''
+          }`}
+          data-testid="b07_ekanye_level_ultra"
+        >
+          에까니예: 극강(1920s Ultra)
+        </button>
+      </div>
+
+      {/* 실시간 음운 규범 토글 칩 */}
       <div className="mds-b07-toggle-row">
         <button
           type="button"
           onClick={() => toggleOpt('enableEkanye')}
           className={`mds-b07-toggle-chip ${opts.enableEkanye ? 'active-mint' : ''}`}
         >
-          에까니예(1칸앞) {opts.enableEkanye ? 'ON' : 'OFF'}
+          에까니예 {opts.enableEkanye ? 'ON' : 'OFF'}
         </button>
         <button
           type="button"
@@ -208,10 +272,12 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
       <div className="mds-b07-action-row">
         <button
           type="button"
-          onClick={() => void onSpeakSpbText(packet.ttsP2gText, packet.displayText)}
+          onClick={() => void handleDirectSpbClick()}
+          disabled={isComparing}
           className="mds-b07-action-btn btn-play"
+          data-testid="b07_direct_play_btn"
         >
-          {isPlaying ? '🔊 피테르 재생 중...' : '▶ 피테르 현지인 듣기'}
+          {isDirectSpbPlaying ? '🔊 피테르 재생 중...' : '▶ 피테르 현지인 듣기'}
         </button>
         {onRun3StepCycle && (
           <button
@@ -228,6 +294,7 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
             onClick={() => void handleMoscowCompareClick()}
             disabled={isComparing}
             className="mds-b07-action-btn btn-compare"
+            data-testid="b07_compare_moscow_btn"
           >
             {isComparing ? '⚖️ 비교 재생 중...' : '⚖️ 모스크바→SPb 귀비교'}
           </button>

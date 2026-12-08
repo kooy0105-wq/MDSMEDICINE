@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "2.0.0-antidrift",
+  "schemaVersion": "3.0.0-ekanye-boost",
   "targetBlock": "B07",
   "immutableBlocks": ["B06"],
   "voiceProfile": {
@@ -7,25 +7,23 @@
     "fallback": "ru-RU-DmitryNeural",
     "playbackRate": 0.98,
     "preservesPitch": true,
-    "maxChunkChars": 85
+    "maxChunkChars": 85,
+    "subSplitOnCommaAboveChars": 85,
+    "watchdogTimeoutMs": 7500
   },
-  "antiStressDriftGuards": {
-    "banSoftSignE": true,
+  "ekanyeBoostConfig": {
+    "defaultBoostLevel": "enhanced",
+    "levels": ["standard", "enhanced", "ultra_classic"],
+    "useNonSplittingDirectE": true,
+    "banSoftSignBeforeE": true,
     "banGlideAfterSign": true,
     "forbidShchPlusEInSameSyllable": true,
-    "maxLetterEHardeningPerWord": 1,
-    "requireClosedFinalOrYoForUnstressedE": true,
-    "forbidUnstressedEOnTwoSyllableOpenFinal": true,
-    "forbidZhiToZhyOnTwoSyllableWordEnd": true,
-    "shchnBlockRegexList": [
-      "(бес|не)(по)?мощн"
-    ],
-    "oovMutationBudget": {
-      "shortWordMaxLen": 6,
-      "shortWordMaxMutations": 1,
-      "longWordMaxMutations": 2
+    "enableProcliticDirectE": true,
+    "procliticMap": {
+      "не": "нэ",
+      "без": "бэз"
     },
-    "keepFullEkanyeInCoachUi": true
+    "keepFullSoftConsonantNotationInCoachUi": true
   },
   "executionOrder": [
     "stage1_lexical",
@@ -33,7 +31,7 @@
     "stage3_affricate_shch",
     "stage4_consonant_norms",
     "stage5_loanword_hard_e_oov_capable",
-    "stage6_antidrift_ekanye_oov_capable",
+    "stage6_boosted_ekanye_oov_capable",
     "stage7_tts_safety_sanitizer"
   ],
   "stage1_lexical": {
@@ -64,8 +62,7 @@
   },
   "stage2_shchn_pre_rule": {
     "mustRunBefore": "stage3_affricate_shch",
-    "respectShchnBlockRegexList": true,
-    "requireAdjacentStressIfKnown": true,
+    "shchnBlockRegexList": ["(бес|не)(по)?мощн"],
     "rules": [
       { "pattern": "щн", "replace": "шн", "flags": "gi" }
     ]
@@ -78,29 +75,10 @@
     ]
   },
   "stage4_consonant_norms": {
-    "stressInvariantForOov": true,
     "hardGeminateZh": [
-      {
-        "id": "medial_zzh_to_zhzh",
-        "pattern": "зж",
-        "replace": "жж",
-        "flags": "gi",
-        "minSyllables": 2
-      },
-      {
-        "id": "initial_szhi_to_zhzhy",
-        "pattern": "^сжи",
-        "replace": "жжы",
-        "flags": "gi",
-        "minSyllables": 3
-      },
-      {
-        "id": "trisyllabic_posttonic_zhi_to_zhy",
-        "pattern": "жи(е|х|м|ми)$",
-        "replace": "жы$1",
-        "flags": "gi",
-        "minSyllables": 3
-      }
+      { "id": "medial_zzh_to_zhzh", "pattern": "зж", "replace": "жж", "flags": "gi", "minSyllables": 2 },
+      { "id": "initial_szhi_to_zhzhy", "pattern": "^сжи", "replace": "жжы", "flags": "gi", "minSyllables": 3 },
+      { "id": "trisyllabic_posttonic_zhi_to_zhy", "pattern": "жи(е|х|м|ми)$", "replace": "жы$1", "flags": "gi", "minSyllables": 3 }
     ],
     "dozhdRetention": [
       { "pattern": "^дождь$", "replace": "дошть", "flags": "gi" }
@@ -116,18 +94,8 @@
       "replace": "ч-н",
       "stripOnTtsRetry": true,
       "moscowSharedExceptions": [
-        "конечно",
-        "скучно",
-        "нарочно",
-        "пустячный",
-        "пустячная",
-        "пустячное",
-        "яичница",
-        "ильинична",
-        "никитична",
-        "кузьминична",
-        "фоминична",
-        "саввична"
+        "конечно", "скучно", "нарочно", "пустячный", "пустячная", "пустячное",
+        "яичница", "ильинична", "никитична", "кузьминична", "фоминична", "саввична"
       ]
     },
     "classic1920sChto": {
@@ -139,19 +107,18 @@
     }
   },
   "stage5_loanword_hard_e_oov_capable": {
-    "note": "강세 고정 외래어 접미사는 사전에 없는 미등록 단어(OOV)에도 자동 적용되며 강세를 오히려 고정시킴",
     "initialJDrop": [
       { "match": "^если$", "replace": "эсли" }
     ],
     "oovStressedLoanwordSuffixRules": [
-      { "id": "suffix_tet", "pattern": "(т)ет(а|у|е|ы|ом|ов|ам|ами|ах)?$", "replace": "$1эт$2", "minLen": 5, "example": "университет->университэт, паштет->паштэт" },
-      { "id": "suffix_ment", "pattern": "(м)ент(а|у|е|ы|ом|ов|ам|ами|ах)?$", "replace": "$1энт$2", "minLen": 6, "example": "цемент->цемэнт, фрагмент->фрагмэнт" },
-      { "id": "suffix_tent", "pattern": "(т)ент(а|у|е|ы|ом|ов)?$", "replace": "$1энт$2", "minLen": 6, "example": "контент->контэнт, патент->патэнт" },
-      { "id": "suffix_press", "pattern": "(пр)есс(а|у|е|ы|ом|ой)?$", "replace": "$1эсс$2", "minLen": 5, "example": "экспресс->экспрэсс, пресса->прэсса" },
-      { "id": "suffix_gress", "pattern": "(гр)есс(а|у|е|ом)?$", "replace": "$1эсс$2", "minLen": 6, "example": "прогресс->прогрэсс, конгресс->конгрэсс" },
-      { "id": "suffix_seyn", "pattern": "(сс)ейн(а|у|е|ы|ом)?$", "replace": "$1эйн$2", "minLen": 6, "example": "бассейн->бассэйн" },
-      { "id": "suffix_zey", "pattern": "(з)ей$", "replace": "$1эй", "minLen": 4, "example": "музей->музэй" },
-      { "id": "suffix_ter_loan", "pattern": "(пар|сви|кра|прин|мастер|кар)тер(а|у|е|ы|ом)?$", "replace": "$1тэр$2", "minLen": 6, "example": "свитере->свитэре, партер->партэр" }
+      { "id": "suffix_tet", "pattern": "(т)ет(а|у|е|ы|ом|ов|ам|ами|ах)?$", "replace": "$1эт$2", "minLen": 5 },
+      { "id": "suffix_ment", "pattern": "(м)ент(а|у|е|ы|ом|ов|ам|ами|ах)?$", "replace": "$1энт$2", "minLen": 6 },
+      { "id": "suffix_tent", "pattern": "(т)ент(а|у|е|ы|ом|ов)?$", "replace": "$1энт$2", "minLen": 6 },
+      { "id": "suffix_press", "pattern": "(пр)есс(а|у|е|ы|ом|ой)?$", "replace": "$1эсс$2", "minLen": 5 },
+      { "id": "suffix_gress", "pattern": "(гр)есс(а|у|е|ом)?$", "replace": "$1эсс$2", "minLen": 6 },
+      { "id": "suffix_seyn", "pattern": "(сс)ейн(а|у|е|ы|ом)?$", "replace": "$1эйн$2", "minLen": 6 },
+      { "id": "suffix_zey", "pattern": "(з)ей$", "replace": "$1эй", "minLen": 4 },
+      { "id": "suffix_ter_loan", "pattern": "(пар|сви|кра|прин|мастер|кар)тер(а|у|е|ы|ом)?$", "replace": "$1тэр$2", "minLen": 6 }
     ],
     "stemWhitelist": [
       { "stem": "крем", "replace": "крэм" },
@@ -168,22 +135,12 @@
       { "stem": "терапи", "replace": "тэрапи" }
     ],
     "neverHardenExceptions": [
-      "тема",
-      "газета",
-      "текст",
-      "студент",
-      "билет",
-      "директор",
-      "секрет",
-      "комитетская",
-      "момент",
-      "документ",
-      "элемент",
-      "президент"
+      "тема", "газета", "текст", "студент", "билет", "директор", "секрет",
+      "комитетская", "момент", "документ", "элемент", "президент"
     ]
   },
-  "stage6_antidrift_ekanye_oov_capable": {
-    "note": "TTS 음향 안전 에까니예: ьэ 전면 금지 + 경음(ж/ш/ц)·ч·어두(е/я)만 강세안전 조건(폐음절 어말 또는 ё) 충족 시 OOV 포함 자동 적용",
+  "stage6_boosted_ekanye_oov_capable": {
+    "note": "에까니예 강화(enhanced 기본 활성): ьэ(음절분리) 대신 직결 э(Сэйчас, вэсьма, тэперь, нэделя, Петэрбург, перэвод, слэзу, мэсной, берэгов, нэ спал)로 음절 응집 + 열린 [e] 음색 강화",
     "oovAutoStressAnchors": {
       "yoAlwaysStressed": true,
       "unambiguousFinalRoots": [
@@ -204,40 +161,46 @@
       "свежие": 0, "пышки": 0, "очень": 0, "вкусные": 0, "весьма": 1,
       "теперь": 1, "неделя": 1, "леса": 1, "лиса": 1, "весна": 1,
       "пятно": 1, "часы": 1, "ещё": 1, "его": 1, "едва": 1,
-      "жена": 1, "цена": 1, "шестой": 1, "петербург": 2, "перевод": 2,
-      "вечер": 0, "четверг": 1, "пешеход": 2, "плаще": 1, "свитере": 0,
-      "вышел": 0, "будничный": 0, "перекрёсток": 2, "дворца": 1, "извозчик": 1,
-      "держал": 1, "вожжи": 0, "объезжая": 2, "лужу": 0, "ветер": 0,
-      "сушил": 1, "слезу": 1, "щеке": 1, "рядом": 0, "подавали": 2,
-      "сливочный": 0, "паштет": 1, "мясной": 1, "пирог": 1, "вино": 1,
-      "беспомощный": 1, "помощник": 1, "жених": 1, "спал": 0, "сжимая": 1,
-      "янтарь": 1, "берегов": 2, "знаю": 0, "понимаю": 2
+      "жена": 1, "жене": 1, "цена": 1, "цене": 1, "шестой": 1,
+      "петербург": 2, "перевод": 2, "переулок": 2, "деревянный": 2,
+      "телефон": 2, "генерал": 2, "вечер": 0, "четверг": 1, "пешеход": 2,
+      "плаще": 1, "свитере": 0, "вышел": 0, "будничный": 0, "перекрёсток": 2,
+      "дворца": 1, "извозчик": 1, "держал": 1, "вожжи": 0, "дрожжи": 0,
+      "объезжая": 2, "разъезжать": 2, "лужу": 0, "ветер": 0, "сушил": 1,
+      "слезу": 1, "щеке": 1, "рядом": 0, "подавали": 2, "сливочный": 0,
+      "паштет": 1, "мясной": 1, "пирог": 1, "вино": 1, "беспомощный": 1,
+      "помощник": 1, "жених": 1, "спал": 0, "сжимая": 1, "янтарь": 1,
+      "берегов": 2, "знаю": 0, "понимаю": 2, "дела": 0, "мог": 0, "был": 0,
+      "соли": 0, "река": 1, "село": 1, "тепло": 1, "стена": 1, "земля": 1,
+      "звезда": 1, "сестра": 1, "несу": 1, "летит": 1, "ряды": 1, "вязать": 1,
+      "глядеть": 1, "шедевр": 1, "жетон": 1
     },
-    "ttsSafeEkanyeRulesAtDistance1": [
-      {
-        "id": "hard_sibilant_or_ch_plus_e",
-        "prevChars": ["ж", "ш", "ц", "ч"],
-        "targetVowel": "е",
-        "replaceWith": "э",
-        "forbidIfPrecededBySh": true,
-        "requireClosedFinalOrYo": true,
-        "skipIfWordAlreadyHasHardE": true
-      },
-      {
-        "id": "word_initial_e_or_ya",
-        "mustBeCharIndex0": true,
+    "boostedDirectEkanyeRulesAtDistance1": {
+      "wordInitialRules": [
+        { "id": "init_e_ya_to_ye", "vowels": ["е", "я"], "replace": "йэ", "requireClosedOrTrisyllabicOrYo": true }
+      ],
+      "hardAndChRules": [
+        { "id": "sibilant_ch_e_to_e", "prevChars": ["ж", "ш", "ц", "ч"], "vowel": "е", "replace": "э", "forbidAfterShch": true }
+      ],
+      "softConsonantDirectERules": {
+        "enabledInEnhancedAndUltra": true,
+        "prevSoftConsonants": ["б", "в", "г", "д", "з", "к", "л", "м", "н", "п", "р", "с", "т", "ф", "х"],
         "targetVowels": ["е", "я"],
-        "replaceWith": "йэ",
-        "requireClosedFinalOrYo": true,
-        "skipIfWordAlreadyHasHardE": true
+        "replaceWith": "э",
+        "noSoftSignInserted": true,
+        "enhancedModeGate": "syllableCount >= 3 || containsYo || isConfirmedBoostSafeTwoSyllable",
+        "confirmedBoostSafeTwoSyllables": [
+          "сейчас", "слезу", "мясной", "весна", "леса", "пятно", "ряды", "весьма", "теперь", "летит", "несу"
+        ]
+      },
+      "procliticDirectE": {
+        "enabledInEnhancedAndUltra": true,
+        "condition": "nextWordConfirmedMonosyllabicStress",
+        "map": {
+          "не": "нэ",
+          "без": "бэз"
+        }
       }
-    ],
-    "coachUiOnlySoftEkanyeRulesAtDistance1": {
-      "note": "아래 규칙은 TTS 강세이탈 방지를 위해 오디오에서는 원형 유지하고, 피테르 현지인 코치 UI와 IPA에만 [e]로 표시",
-      "prevSoftConsonants": ["б","в","г","д","з","к","л","м","н","п","р","с","т","ф","х"],
-      "targetVowels": ["е", "я"],
-      "ipaSymbol": "[eᶦ]",
-      "proclitics": ["не", "без"]
     }
   },
   "stage7_tts_safety_sanitizer": {
@@ -246,8 +209,8 @@
     "decodeHtmlEntitiesFirst": true,
     "allowedCharRegex": "[^А-Яа-яЁё0-9\\s.,!?;:\\-]",
     "retryDegradationPlan": [
-      { "attempt": 1, "action": "antidrift_p2g_chunked_85", "timeoutMs": 2500 },
-      { "attempt": 2, "action": "strip_internal_hyphens_and_retry", "backoffMs": 300 },
+      { "attempt": 1, "action": "boosted_ekanye_p2g_subchunked_85", "timeoutMs": 7500 },
+      { "attempt": 2, "action": "strip_internal_hyphens_and_retry", "timeoutMs": 7500, "backoffMs": 250 },
       { "attempt": 3, "action": "fallback_clean_display_text_with_toast" }
     ]
   }

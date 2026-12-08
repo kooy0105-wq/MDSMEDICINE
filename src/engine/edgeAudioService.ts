@@ -9,7 +9,7 @@ import { decodeHtmlEntities } from '../utils/htmlEntityDecoder';
 const WORKER_STORAGE_KEY = 'mdsmedicine_edge_worker_url_v100';
 export const EDGE_TTS_CACHE_PREFIX = 'v102_5x5_25block_v1::';
 export const B05_AUDIO_CACHE_PREFIX = 'b05_goral_podhale_v3::';
-export const B07_AUDIO_CACHE_PREFIX = 'b07_spb_antidrift_v4::';
+export const B07_AUDIO_CACHE_PREFIX = 'b07_spb_ekanye_v5::';
 
 export interface CachedAudioEntry {
   key: string;

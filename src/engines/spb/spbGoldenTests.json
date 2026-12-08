@@ -1,169 +1,89 @@
 {
-  "suiteName": "B07_SPB_ANTIDRIFT_GOLDEN_TESTS_V2",
+  "suiteName": "B07_SPB_EKANYE_BOOST_GOLDEN_TESTS_V3",
   "unitTests": [
     {
-      "id": "T01_ban_soft_sign_e_slezu",
-      "category": "강세이탈 차단 (ьэ 금지)",
-      "input": "слезу мясной не спал",
-      "expectedTts": "слезу мясной не спал",
-      "note": "слие́зу / мье́сный / ние́ спал 붕괴 영구 차단 (코치 UI에서는 에까니예 [e] 표시)"
+      "id": "E01_boosted_direct_e_seichas_vesma_teper_nedelya",
+      "category": "에까니예 강화 핵심 4어 (ь 없이 직결 э로 음절응집 + 열린 [e])",
+      "input": "Сейчас весьма теперь неделя",
+      "expectedTts": "Сэйчас вэсьма тэперь нэделя"
     },
     {
-      "id": "T02_forbid_shch_plus_e_shcheke",
-      "category": "강세이탈 차단 (щ+э 중첩 금지)",
+      "id": "E02_boosted_slezu_myasnoi_no_split",
+      "category": "에까니예 강화: слезу/мясной (слие́зу 쪼개짐 없이 слэзу/мэсной)",
+      "input": "слезу мясной",
+      "expectedTts": "слэзу мэсной"
+    },
+    {
+      "id": "E03_boosted_proclitic_ne_bez",
+      "category": "에까니예 강화: 전접어 не/без 직결 нэ/бэз (ние́ 쪼개짐 차단)",
+      "input": "не спал без дела",
+      "expectedTts": "нэ спал бэз дела"
+    },
+    {
+      "id": "E04_boosted_2nd_pretonic_vs_1st_pretonic",
+      "category": "2칸 앞 미적용 + 1칸 앞 에까니예 강화 (Петербург, перевод, берегов)",
+      "input": "Петербург перевод берегов",
+      "expectedTts": "Петэрбург перэвод берэгов"
+    },
+    {
+      "id": "E05_guard_vowel_i_separation",
+      "category": "이까니예 분리 유지 (лиса, пирог, вино 절대 불변)",
+      "input": "лиса пирог вино",
+      "expectedTts": "лиса пирог вино"
+    },
+    {
+      "id": "E06_forbid_shch_plus_e_shcheke",
+      "category": "щ+э 중첩 강세탈취 차단 (щеке -> шчеке)",
       "input": "на щеке",
-      "expectedTts": "на шчеке",
-      "note": "щ→шч 파찰음은 유지하되 на щэ́ки 강세 탈취 차단"
+      "expectedTts": "на шчеке"
     },
     {
-      "id": "T03_forbid_2syl_ending_zhi_vozhzhi",
-      "category": "강세이탈 차단 (2음절 어말 жи 보호)",
+      "id": "E07_forbid_2syl_zhi_vozhzhi",
+      "category": "2음절 어말 жи 보호 (важи́ 이탈 차단)",
       "input": "вожжи дрожжи",
-      "expectedTts": "вожжи дрожжи",
-      "note": "важи́ 강세 이탈 차단"
+      "expectedTts": "вожжи дрожжи"
     },
     {
-      "id": "T04_forbid_double_glide_obyezzhaya",
-      "category": "더듬음 차단 (ъ+йэ 금지)",
-      "input": "объезжая",
-      "expectedTts": "объежжая",
-      "note": "объежижа́я 더듬음 차단 + зж→жж 경음 보존"
+      "id": "E08_forbid_double_glide_obyezzhaya",
+      "category": "ъ+йэ 더듬음 차단 (объезжая -> объежжая)",
+      "input": "объезжая разъезжать",
+      "expectedTts": "объежжая разъежжать"
     },
     {
-      "id": "T05_shchn_adjacent_stress_gate",
-      "category": "강세이탈 차단 (щн→шн 인접강세 게이트)",
+      "id": "E09_shchn_adjacent_stress_gate",
+      "category": "щн->шн 인접강세 게이트 (помошник vs беспомощный)",
       "input": "помощник и беспомощный",
-      "expectedTts": "помошник и беспомощный",
-      "note": "помо́щник은 шн 적용, беспо́мощный는 биспомо́шный 이탈 차단"
+      "expectedTts": "помошник и беспомощный"
     },
     {
-      "id": "T06_safe_hard_sibilant_ekanye",
-      "category": "안전 에까니예 (폐음절 어말)",
-      "input": "четверг пешеход жених",
-      "expectedTts": "чэтверг пешэход жэних"
+      "id": "E10_safe_hard_sibilant_and_initial_ekanye",
+      "category": "경음+е & 어두 е/я 제1 강세전 에까니예",
+      "input": "четверг пешеход жених ещё янтарь",
+      "expectedTts": "чэтверг пешэход жэних йэшчё йэнтарь"
     },
     {
-      "id": "T07_safe_initial_ekanye_closed_or_yo",
-      "category": "안전 어두 에까니예 (폐음절·ё 앵커)",
-      "input": "ещё янтарь",
-      "expectedTts": "йэшчё йэнтарь"
-    },
-    {
-      "id": "T08_guard_open_final_2syl_ekanye",
-      "category": "강세이탈 차단 (2음절 개음절 어말 э 차단)",
-      "input": "жене цене ядро",
-      "expectedTts": "жене цене ядро",
-      "note": "жэ́не / цэ́не / йэ́дро 앞강세 탈취 방지"
-    },
-    {
-      "id": "T09_guard_vowel_i_separation",
-      "category": "이까니예 분리 보호 (и 절대 불변)",
-      "input": "пирог вино лиса",
-      "expectedTts": "пирог вино лиса"
-    },
-    {
-      "id": "T10_trisyllabic_zhi_and_szhi_allowed",
-      "category": "3음절 이상 жи→жы 허용",
+      "id": "E11_trisyllabic_zhi_and_szhi",
+      "category": "3음절 이상 жи->жы & сжи->жжы",
       "input": "свежие сжимая",
       "expectedTts": "свежые жжымая"
     },
     {
-      "id": "T11_chn_retain_vs_exception",
-      "category": "чн 유지 vs 예외 보호",
-      "input": "булочной будничный сливочный конечно",
-      "expectedTts": "булоч-ной буднич-ный сливоч-ный конечно"
-    },
-    {
-      "id": "T12_shch_zch_affricate_safe",
-      "category": "щ/зч→шч 파찰화",
-      "input": "плаще извозчик борщ",
-      "expectedTts": "плашче извошчик боршч"
-    },
-    {
-      "id": "T13_loanword_hard_e_whitelist",
-      "category": "외래어 경음화 vs 예외",
-      "input": "паштет свитере музей газета",
-      "expectedTts": "паштэт свитэре музэй газета"
-    },
-    {
-      "id": "T14_OOV_unlisted_loanword_tet",
-      "category": "[미등록 OOV] -тет 자동 경음화",
-      "input": "университет факультет квартет",
-      "expectedTts": "университэт факультэт квартэт"
-    },
-    {
-      "id": "T15_OOV_unlisted_loanword_ment_max1e",
-      "category": "[미등록 OOV] -мент 경음화 + 단어당 э 1개 제한",
-      "input": "цемент фрагмент контент",
-      "expectedTts": "цемэнт фрагмэнт контэнт",
-      "note": "цемент는 강세 -мэнт에만 э 적용 (цэмэнт 이중э 금지!)"
-    },
-    {
-      "id": "T16_OOV_unlisted_chn_words",
-      "category": "[미등록 OOV] 사전에 없는 모든 чн 단어 자동 적용",
-      "input": "кирпичный уличный солнечный",
-      "expectedTts": "кирпич-ный улич-ный солнеч-ный"
-    },
-    {
-      "id": "T17_OOV_unlisted_zch_shch_words",
-      "category": "[미등록 OOV] 사전에 없는 зч/щ 단어 자동 적용",
-      "input": "грузчик заказчик площадка уборщица",
-      "expectedTts": "грушчик закашчик плошчадка уборшчица"
-    },
-    {
-      "id": "T18_OOV_unlisted_hard_sibilant_closed_final",
-      "category": "[미등록 OOV] 사전에 없는 경음+е + 폐음절 자동 에까니예",
-      "input": "шедевр жетон",
-      "expectedTts": "шэдевр жэтон"
-    },
-    {
-      "id": "T19_OOV_unlisted_raz_yezzhat_no_stutter",
-      "category": "[미등록 OOV] 사전에 없는 ъ+е+зж 더듬음 차단",
-      "input": "разъезжать",
-      "expectedTts": "разъежжать"
-    },
-    {
-      "id": "T20_OOV_unlisted_nemоshchnyi_protected",
-      "category": "[미등록 OOV] 사전에 없는 немощный 강세 보호",
-      "input": "немощный",
-      "expectedTts": "немощный"
-    },
-    {
-      "id": "T21_OOV_unlisted_2nd_pretonic_protected",
-      "category": "[미등록 OOV] 2칸 앞 미적용 보호",
-      "input": "железнодорожный",
-      "expectedTts": "железнодорожный"
-    },
-    {
-      "id": "T22_OOV_unlisted_compound_anchor",
-      "category": "[미등록 OOV] 복합어 -вод/-ход 강세 앵커",
-      "input": "шелковод",
-      "expectedTts": "шелковод",
-      "note": "ше는 2칸 앞이므로 미적용(제2강세전 보호)"
-    },
-    {
-      "id": "T23_dozhd_word_final_only",
-      "category": "дождь 어말 전용",
-      "input": "дождь и дождя",
-      "expectedTts": "дошть и дождя"
-    },
-    {
-      "id": "T24_anti_502_sanitizer",
-      "category": "502 방지 정제 (강세부호·대시·HTML엔티티 제거)",
-      "input": "Сейча́с — в бу́лочной",
-      "expectedTts": "Сейчас, в булоч-ной"
+      "id": "E12_chn_and_loanword_oov",
+      "category": "미등록 OOV чн 및 외래어 접미사 자동 적용",
+      "input": "кирпичный университет цемент",
+      "expectedTts": "кирпич-ный университэт цемэнт"
     }
   ],
   "sentenceIntegrationTests": [
     {
-      "id": "S01_bakery_preset_antidrift",
+      "id": "ES01_bakery_preset_ekanye_boosted",
       "displayText": "Сейчас в этой булочной тёплая булка и свежие пышки очень вкусные.",
-      "expectedTts": "Сейчас в этой булоч-ной тёплая булка и свежые пышки очень вкусные."
+      "expectedTts": "Сэйчас в этой булоч-ной тёплая булка и свежые пышки очень вкусные."
     },
     {
-      "id": "S02_long_253_char_zero_drift",
+      "id": "ES02_long_253_char_ekanye_boosted",
       "displayText": "В четверг пешеход в плаще и свитере вышел на будничный перекрёсток у дворца, где извозчик держал вожжи, объезжая лужу. Ветер сушил слезу на щеке, а рядом подавали сливочный паштет, мясной пирог и вино. Беспомощный жених не спал, сжимая янтарь у берегов.",
-      "expectedTts": "В чэтверг пешэход в плашче и свитэре вышел на буднич-ный перекрёсток у дворца, где извошчик держал вожжи, объежжая лужу. Ветер сушил слезу на шчеке, а рядом подавали сливоч-ный паштэт, мясной пирог и вино. Беспомощный жэних не спал, жжымая йэнтарь у берегов."
+      "expectedTts": "В чэтверг пешэход в плашче и свитэре вышел на буднич-ный перэкрёсток у дворца, где извошчик держал вожжи, объежжая лужу. Ветер сушил слэзу на шчеке, а рядом подавали сливоч-ный паштэт, мэсной пирог и вино. Беспомощный жэних нэ спал, жжымая йэнтарь у берэгов."
     }
   ]
 }

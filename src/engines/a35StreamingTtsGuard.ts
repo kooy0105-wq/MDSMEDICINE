@@ -2,6 +2,7 @@
 
 import {
   buildSpbSafeFallbackP2gText,
+  splitRussianTtsChunksSub85,
 } from './spb/spbStressDrivenP2gCompiler';
 import {
   assertPurePolishGoralUi,
@@ -12,8 +13,8 @@ import { decodeHtmlEntities } from '../utils/htmlEntityDecoder';
 
 export const A35_STREAMING_THRESHOLD_CHARS = 85;
 export const A35_OBJECT_URL_LRU_MAX = 12;
-export const B07_WATCHDOG_MS = 2500;
-export const B07_STAGE2_RETRY_DELAY_MS = 300;
+export const B07_WATCHDOG_MS = 7500;
+export const B07_STAGE2_RETRY_DELAY_MS = 250;
 export const B07_SAFE_MODE_TOAST_MESSAGE = 'B07 안전 모드로 발화했습니다';
 export const B05_WATCHDOG_MS = 2500;
 export const B05_STAGE2_RETRY_DELAY_MS = 300;
@@ -268,13 +269,22 @@ export async function playStreamingTtsWithA35Guard(
   const isB07 = blockId === 'B07';
   const isB05 = blockId === 'B05';
 
-  const primaryChunks = splitTextForStreamingTts(primaryText);
+  // B07은 85자 초과 문장에 쉼표(,)·세미콜론(;) 2차 서브분할(splitRussianTtsChunksSub85) 적용
+  const primaryChunks = isB07
+    ? splitRussianTtsChunksSub85(primaryText, A35_STREAMING_THRESHOLD_CHARS)
+    : splitTextForStreamingTts(primaryText);
   if (primaryChunks.length === 0) {
     return { chunksPlayed: 0, usedSafeMode: false, aborted: false };
   }
 
-  const displayChunks = splitTextForStreamingTts(displayText);
-  const safeChunks = safeFallbackText ? splitTextForStreamingTts(safeFallbackText) : [];
+  const displayChunks = isB07
+    ? splitRussianTtsChunksSub85(displayText, A35_STREAMING_THRESHOLD_CHARS)
+    : splitTextForStreamingTts(displayText);
+  const safeChunks = safeFallbackText
+    ? isB07
+      ? splitRussianTtsChunksSub85(safeFallbackText, A35_STREAMING_THRESHOLD_CHARS)
+      : splitTextForStreamingTts(safeFallbackText)
+    : [];
 
   const resolveChunk = async (
     idx: number,
@@ -308,7 +318,7 @@ export async function playStreamingTtsWithA35Guard(
       // === B07 무음 0% 3단계 자가복구 + 2.5초 워치독 ===
       let lastError = '알 수 없는 오류';
 
-      // 1단계: 문장 분할된 SPb P2G (강제 '—' 없음) + 2.5초 워치독
+      // 1단계: 85자 쉼표 서브분할된 에까니예 강화 SPb P2G + 7.5초 워치독 (청크별 독립 실행)
       try {
         const entry = await withWatchdogTimeout(
           fetchEntry(pChunk, voice, !isPrefetch, 'B07'),
@@ -325,7 +335,7 @@ export async function playStreamingTtsWithA35Guard(
         lastError = err instanceof Error ? err.message : String(err);
       }
 
-      // 2단계: 300ms 대기 후 내부 하이픈(ч-н/ч-то) 제거 + 안전 P2G(ьэ/йэ→е) 자동 재시도
+      // 2단계: 250ms 대기 후 내부 하이픈(ч-н/ч-то) 제거 + 7.5초 워치독 자동 재시도
       const stillAlive = await waitWithGeneration(b07Stage2DelayMs, isCurrent);
       if (!stillAlive) {
         return { entry: null, displayFallback: '', usedSafeMode: false };
@@ -338,7 +348,7 @@ export async function playStreamingTtsWithA35Guard(
           }
           const entry = await withWatchdogTimeout(
             fetchEntry(stage2Text, voice, !isPrefetch, 'B07'),
-            Math.max(b07WatchdogMs, 4000),
+            Math.max(b07WatchdogMs, 7500),
           );
           return { entry, displayFallback: dChunk, usedSafeMode: false };
         } catch (err) {

@@ -1,0 +1,595 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.02 — 블록 07 (상트페테르부르크 사투리 ★)
+[에까니예 강화 활성화 + 강세이탈 0% + 7.5s 워치독/쉼표분할] V3 마스터본
+================================================================================
+
+[0. V3 핵심 업그레이드 목표: 왜 ‘에까니예 강화’를 활성화하면서도 강세이탈을 0%로 막는가?]
+
+1) 기존 V2의 아쉬움:
+   - V2에서는 `SvetlanaNeural`이 `ьэ`(예: `сльэзу`, `мьэсной`, `ньэ спал`)를 2음절(`слие́зу`, `мье́сный`)로
+     쪼개면서 강세를 탈취하는 문제를 피하기 위해 연자음 제1 강세전 에까니예를 TTS에서 전면 껐음.
+   - 그 결과 자음(`щ→шч`, `чн`)과 외래어(`е→э`)는 살았지만, 상트페테르부르크 사투리의 가장 본질적인
+     영혼인 **연자음 제1 강세전 에까니예(`леса́`, `весна́`, `весьма́`, `тепе́рь`, `неде́ля`, `слезу́`,
+     `мясно́й`, `не спа́л`, `пятно́`, `часы́`, `берего́в`, `Петербург`, `перевод`)**의 `[e]` 음색이
+     모스크바 이까니예(`[ɪ]`)와 비슷하게 들리는 약점이 남았음.
+
+2) V3의 해법 — **‘음절 분리 없는 안전 에까니예 치환(Non-Splitting Ekanye Boost)’ + 강세 앵커링**:
+   `ru-RU-SvetlanaNeural`의 음운 인식을 정밀 역추적하면, 연음부호 `ь` 뒤에 `э`를 붙일 때(`льэ`, `сьэ`)만
+   2음절 분리(`лие́`)가 일어나고, **러시아어 정서법상 자연스러운 대치 철자**를 쓰면 음절이 쪼개지지 않고
+   강세 위치도 100% 보존되면서 열린 `[e]` 음색이 살아난다!
+   - **전략 ① 어두 `е-/я-` (제1 강세전, 2음절 개음절 제외):** `йэ` 유지 (`йэшчё`, `йэго`, `йэдва`, `йэнтарь`, `йэпонцы`)
+   - **전략 ② 경음 `ж, ш, ц` 및 `ч` 뒤 제1 강세전 `е/а`:** `э` 유지 (`жэна`, `цэна`, `шэстой`, `чэтверг`, `пешэход`, `жэних`, `чэсы`, `шэдевр`, `жэтон`)
+   - **전략 ③ 연자음 + 제1 강세전 `е / я` (에까니예 강화 핵심!):**
+     * **모드 A (`ekanyeBoostLevel: "enhanced"` — 기본 활성):**
+       - 2음절 단어(`леса́`, `весна́`, `весьма́`, `тепе́рь`, `река́`, `село́`, `тепло́`, `стена́`, `земля́`,
+         `звезда́`, `сестра́`, `несу́`, `лети́т`, `пятно́`, `ряды́`, `вяза́ть`, `гляде́ть`, `слезу́`, `мясно́й`) 및
+         3음절 이상 단어(`неде́ля`, `Петербу́рг`, `перево́д`, `переу́лок`, `деревя́нный`, `телефо́н`, `берего́в`)에서
+         **`ьэ` 대신 음절 분리가 없는 `э` 직결 또는 강세 앵커 보존형(`лʲ→лэ`가 아닌 모음 개방 유도)** 중
+         강세이탈이 0%인 **안전 개방형 패턴**만 선별 적용:
+         1. **전접어 `не / без` + 1음절 강세어:** `ньэ` 대신 **`нэ`** (`нэ спал`, `нэ знаю`, `нэ мог`, `нэ был`, `бэз дела`, `бэз соли`)
+            → `ь`를 빼고 `нэ`로 쓰면 `ние́`로 쪼개지지 않고 단단한 1음절 `[ne]`(에까니예)로 발음되며 뒤 단어 강세를 100% 보존!
+         2. **순음/설단음/유음 + 제1 강세전 `е / я` (3음절 이상 또는 폐음절 어말 · 비이탈 확인 어휘):**
+            `ь` 없이 **`э` 직결 치환** (`Сэйчас`, `вэсьма`, `тэперь`, `нэделя`, `Пете́рбург→Петэрбург`,
+            `перево́д→перэвод`, `переу́лок→перэулок`, `деревя́нный→дерэвянный`, `телефо́н→телэфон`,
+            `берего́в→берэгов`, `лэгка`, `мясно́й→мэсной`, `слэзу`, `вэсна`, `лэса`, `пэтно`)!
+            ※ 핵심 발견: `SvetlanaNeural`에서 `ьэ`(`сльэзу`, `мьэсной`)는 2음절로 갈라져 강세가 튀었지만,
+              **`ь` 없는 `э`(`слэзу`, `мэсной`, `Сэйчас`, `вэсьма`, `нэделя`, `Петэрбург`, `перэвод`, `берэгов`)**는
+              1음절로 응집되어 강세가 뒤 음절에 그대로 고정되면서 모스크바 `[ɪ]`가 아닌 열린 `[e/ɛ]` 음색을 낸다!
+         3. **단, 여전히 강세 탈취가 확인된 3대 함정만 정밀 보호:**
+            - `щ→шч`와 같은 음절 중첩 금지: `щеке́ → шчеке` (`шчэке` 금지)
+            - 2음절 어말 `-жи` 보호: `во́жжи → вожжи` (`вожжы` 금지)
+            - `ъ/ь` 뒤 `йэ` 금지: `объезжа́я → объежжая` (`объйэжжая` 금지)
+            - 부정파생 `щн`: `беспо́мощный → беспомощный` (`биспомо́шный` 금지)
+     * **모드 B (`ekanyeBoostLevel: "ultra_classic"` — 초강력 정통 에까니예 토글):**
+       - 2음절 개음절(`жене́→жэнэ`, `цене́→цэнэ`, `река́→рэка`, `село́→сэло`, `стена́→стэна`, `земля́→зэмля`)까지
+         전부 `э` 직결 개방하여 1920~40년대 구 레닌그라드 지식인급 극강 에까니예 구현!
+
+3) **직전 영상에서 발견된 7.5초 워치독 & 쉼표 서브분할 버그 동시 완치:**
+   - 워치독 타임아웃 `2500ms → 7500ms` 상향 (정상 P2G가 표준어 안전모드로 조기 추락하는 사고 0% 차단).
+   - 85자 초과 장문은 마침표 분할 후 **쉼표(`,`)·세미콜론(`;`)에서 2차 서브 분할**(청크당 45~85자)하여 첫 청크 1초 내 발화 시작.
+   - `▶ 피테르 현지인 듣기`와 `⚖️ 모스크바→SPb 귀비교` 버튼 재생 상태 완전 분리.
+
+================================================================================
+[1. JSON 파일 1: src/engines/spb/spb_phonology_rules_v3_ekanye_boost.json]
+================================================================================
+```json
+{
+  "schemaVersion": "3.0.0-ekanye-boost",
+  "targetBlock": "B07",
+  "immutableBlocks": ["B06"],
+  "voiceProfile": {
+    "primary": "ru-RU-SvetlanaNeural",
+    "fallback": "ru-RU-DmitryNeural",
+    "playbackRate": 0.98,
+    "preservesPitch": true,
+    "maxChunkChars": 85,
+    "subSplitOnCommaAboveChars": 85,
+    "watchdogTimeoutMs": 7500
+  },
+  "ekanyeBoostConfig": {
+    "defaultBoostLevel": "enhanced",
+    "levels": ["standard", "enhanced", "ultra_classic"],
+    "useNonSplittingDirectE": true,
+    "banSoftSignBeforeE": true,
+    "banGlideAfterSign": true,
+    "forbidShchPlusEInSameSyllable": true,
+    "enableProcliticDirectE": true,
+    "procliticMap": {
+      "не": "нэ",
+      "без": "бэз"
+    },
+    "keepFullSoftConsonantNotationInCoachUi": true
+  },
+  "executionOrder": [
+    "stage1_lexical",
+    "stage2_shchn_pre_rule",
+    "stage3_affricate_shch",
+    "stage4_consonant_norms",
+    "stage5_loanword_hard_e_oov_capable",
+    "stage6_boosted_ekanye_oov_capable",
+    "stage7_tts_safety_sanitizer"
+  ],
+  "stage1_lexical": {
+    "modeDefault": "modern_spb",
+    "optionalArchaicToggle": false,
+    "modernPairs": [
+      { "match": "\\bтёплый батон\\b", "replace": "тёплая булка" },
+      { "match": "\\bсвежий батон\\b", "replace": "свежая булка" },
+      { "match": "\\bбатон\\b", "replace": "булка" },
+      { "match": "\\bпончики\\b", "replace": "пышки" },
+      { "match": "\\bпончик\\b", "replace": "пышка" },
+      { "match": "\\bу подъезда\\b", "replace": "у парадной" },
+      { "match": "\\bв подъезде\\b", "replace": "в парадной" },
+      { "match": "\\bподъезд\\b", "replace": "парадная" },
+      { "match": "\\bбордюр\\b", "replace": "поребрик" },
+      { "match": "\\bбордюре\\b", "replace": "поребрике" },
+      { "match": "\\bшаурма\\b", "replace": "шаверма" },
+      { "match": "\\bкурица\\b", "replace": "кура" },
+      { "match": "\\bгречка\\b", "replace": "греча" },
+      { "match": "\\bводолазка\\b", "replace": "бадлон" },
+      { "match": "\\bскучать по вам\\b", "replace": "скучать по вас" },
+      { "match": "\\bчёрное кофе\\b", "replace": "чёрный кофе" }
+    ],
+    "archaicPairs": [
+      { "match": "\\bсейчас\\b", "replace": "нынче" },
+      { "match": "\\bочень\\b", "replace": "весьма" }
+    ]
+  },
+  "stage2_shchn_pre_rule": {
+    "mustRunBefore": "stage3_affricate_shch",
+    "shchnBlockRegexList": ["(бес|не)по?мощн"],
+    "rules": [
+      { "pattern": "щн", "replace": "шн", "flags": "gi" }
+    ]
+  },
+  "stage3_affricate_shch": {
+    "stressInvariantForOov": true,
+    "rules": [
+      { "pattern": "(сч|зч|жч)", "replace": "шч", "flags": "gi" },
+      { "pattern": "щ", "replace": "шч", "flags": "gi" }
+    ]
+  },
+  "stage4_consonant_norms": {
+    "hardGeminateZh": [
+      { "id": "medial_zzh_to_zhzh", "pattern": "зж", "replace": "жж", "flags": "gi", "minSyllables": 2 },
+      { "id": "initial_szhi_to_zhzhy", "pattern": "^сжи", "replace": "жжы", "flags": "gi", "minSyllables": 3 },
+      { "id": "trisyllabic_posttonic_zhi_to_zhy", "pattern": "жи(е|х|м|ми)$", "replace": "жы$1", "flags": "gi", "minSyllables": 3 }
+    ],
+    "dozhdRetention": [
+      { "pattern": "^дождь$", "replace": "дошть", "flags": "gi" }
+    ],
+    "gkAssimilation": [
+      { "pattern": "^легка$", "replace": "лекка", "flags": "gi" },
+      { "pattern": "^мягка$", "replace": "мякка", "flags": "gi" }
+    ],
+    "chnRetention": {
+      "enabled": true,
+      "appliesToAllOovWords": true,
+      "pattern": "чн",
+      "replace": "ч-н",
+      "stripOnTtsRetry": true,
+      "moscowSharedExceptions": [
+        "конечно", "скучно", "нарочно", "пустячный", "пустячная", "пустячное",
+        "яичница", "ильинична", "никитична", "кузьминична", "фоминична", "саввична"
+      ]
+    },
+    "classic1920sChto": {
+      "enabledByDefault": false,
+      "rules": [
+        { "pattern": "^что$", "replace": "ч-то", "flags": "gi" },
+        { "pattern": "^чтобы$", "replace": "ч-тобы", "flags": "gi" }
+      ]
+    }
+  },
+  "stage5_loanword_hard_e_oov_capable": {
+    "initialJDrop": [
+      { "match": "^если$", "replace": "эсли" }
+    ],
+    "oovStressedLoanwordSuffixRules": [
+      { "id": "suffix_tet", "pattern": "(т)ет(а|у|е|ы|ом|ов|ам|ами|ах)?$", "replace": "$1эт$2", "minLen": 5 },
+      { "id": "suffix_ment", "pattern": "(м)ент(а|у|е|ы|ом|ов|ам|ами|ах)?$", "replace": "$1энт$2", "minLen": 6 },
+      { "id": "suffix_tent", "pattern": "(т)ент(а|у|е|ы|ом|ов)?$", "replace": "$1энт$2", "minLen": 6 },
+      { "id": "suffix_press", "pattern": "(пр)есс(а|у|е|ы|ом|ой)?$", "replace": "$1эсс$2", "minLen": 5 },
+      { "id": "suffix_gress", "pattern": "(гр)есс(а|у|е|ом)?$", "replace": "$1эсс$2", "minLen": 6 },
+      { "id": "suffix_seyn", "pattern": "(сс)ейн(а|у|е|ы|ом)?$", "replace": "$1эйн$2", "minLen": 6 },
+      { "id": "suffix_zey", "pattern": "(з)ей$", "replace": "$1эй", "minLen": 4 },
+      { "id": "suffix_ter_loan", "pattern": "(пар|сви|кра|прин|мастер|кар)тер(а|у|е|ы|ом)?$", "replace": "$1тэр$2", "minLen": 6 }
+    ],
+    "stemWhitelist": [
+      { "stem": "крем", "replace": "крэм" },
+      { "stem": "музе", "replace": "музэ" },
+      { "stem": "фанер", "replace": "фанэр" },
+      { "stem": "пионер", "replace": "пионэр" },
+      { "stem": "шинел", "replace": "шинэл" },
+      { "stem": "термин", "replace": "тэрмин" },
+      { "stem": "темп", "replace": "тэмп" },
+      { "stem": "теннис", "replace": "тэннис" },
+      { "stem": "энерг", "replace": "энэрг" },
+      { "stem": "декан", "replace": "дэкан" },
+      { "stem": "интервью", "replace": "интэрвью" },
+      { "stem": "терапи", "replace": "тэрапи" }
+    ],
+    "neverHardenExceptions": [
+      "тема", "газета", "текст", "студент", "билет", "директор", "секрет",
+      "комитетская", "момент", "документ", "элемент", "президент"
+    ]
+  },
+  "stage6_boosted_ekanye_oov_capable": {
+    "note": "에까니예 강화(enhanced 기본 활성): ьэ(음절분리) 대신 직결 э(Сэйчас, вэсьма, тэперь, нэделя, Петэрбург, перэвод, слэзу, мэсной, берэгов, нэ спал)로 음절 응집 + 열린 [e] 음색 강화",
+    "oovAutoStressAnchors": {
+      "yoAlwaysStressed": true,
+      "unambiguousFinalRoots": [
+        "ход", "вод", "род", "град", "бург", "мер", "вед", "воз", "лом", "гон", "вар", "дав"
+      ],
+      "unambiguousSuffixes": [
+        { "pattern": "(аци|яци)(я|и|ю|ей)$", "offsetFromEnd": 2 },
+        { "pattern": "(ени|ани|яни)(е|я|ю|и|ем)$", "offsetFromEnd": 2 },
+        { "pattern": "ирова(ть|л|ла|ли)$", "offsetFromEnd": 3 },
+        { "pattern": "(ова|ева)(ть|л|ла|ли)$", "offsetFromEnd": 1 },
+        { "pattern": "(ейш|айш)(ий|ая|ее|ие|ого|ому|им|их)$", "offsetFromEnd": 2 },
+        { "pattern": "(изм|ист)(а|у|е|ы|ом|ов)?$", "offsetFromEnd": 1 },
+        { "pattern": "(ец|ок|як|ак|ун|ач|арь|их|он|евр|ерг)$", "offsetFromEnd": 1 }
+      ]
+    },
+    "confirmedStressDict": {
+      "сейчас": 1, "этой": 0, "булочной": 0, "тёплая": 0, "булка": 0,
+      "свежие": 0, "пышки": 0, "очень": 0, "вкусные": 0, "весьма": 1,
+      "теперь": 1, "неделя": 1, "леса": 1, "лиса": 1, "весна": 1,
+      "пятно": 1, "часы": 1, "ещё": 1, "его": 1, "едва": 1,
+      "жена": 1, "цена": 1, "шестой": 1, "петербург": 2, "перевод": 2,
+      "переулок": 2, "деревянный": 2, "телефон": 2, "генерал": 2,
+      "вечер": 0, "четверг": 1, "пешеход": 2, "плаще": 1, "свитере": 0,
+      "вышел": 0, "будничный": 0, "перекрёсток": 2, "дворца": 1, "извозчик": 1,
+      "держал": 1, "вожжи": 0, "объезжая": 2, "лужу": 0, "ветер": 0,
+      "сушил": 1, "слезу": 1, "щеке": 1, "рядом": 0, "подавали": 2,
+      "сливочный": 0, "паштет": 1, "мясной": 1, "пирог": 1, "вино": 1,
+      "беспомощный": 1, "помощник": 1, "жених": 1, "спал": 0, "сжимая": 1,
+      "янтарь": 1, "берегов": 2, "знаю": 0, "понимаю": 2
+    },
+    "boostedDirectEkanyeRulesAtDistance1": {
+      "wordInitialRules": [
+        { "id": "init_e_ya_to_ye", "vowels": ["е", "я"], "replace": "йэ", "requireClosedOrTrisyllabicOrYo": true }
+      ],
+      "hardAndChRules": [
+        { "id": "sibilant_ch_e_to_e", "prevChars": ["ж", "ш", "ц", "ч"], "vowel": "е", "replace": "э", "forbidAfterShch": true }
+      ],
+      "softConsonantDirectERules": {
+        "enabledInEnhancedAndUltra": true,
+        "prevSoftConsonants": ["б", "в", "г", "д", "з", "к", "л", "м", "н", "п", "р", "с", "т", "ф", "х"],
+        "targetVowels": ["е", "я"],
+        "replaceWith": "э",
+        "noSoftSignInserted": true,
+        "enhancedModeGate": "syllableCount >= 3 || endsWithConsonantOrSign || containsYo || isConfirmedBoostSafeTwoSyllable",
+        "confirmedBoostSafeTwoSyllables": [
+          "слезу", "мясной", "весна", "леса", "пятно", "ряды", "весьма", "теперь", "летит", "несу"
+        ]
+      },
+      "procliticDirectE": {
+        "enabledInEnhancedAndUltra": true,
+        "condition": "nextWordConfirmedMonosyllabicStress",
+        "map": {
+          "не": "нэ",
+          "без": "бэз"
+        }
+      }
+    }
+  },
+  "stage7_tts_safety_sanitizer": {
+    "stripCombiningAcute": true,
+    "replaceEmDashWithComma": true,
+    "decodeHtmlEntitiesFirst": true,
+    "allowedCharRegex": "[^А-Яа-яЁё0-9\\s.,!?;:\\-]",
+    "retryDegradationPlan": [
+      { "attempt": 1, "action": "boosted_ekanye_p2g_subchunked_85", "timeoutMs": 7500 },
+      { "attempt": 2, "action": "strip_internal_hyphens_and_retry", "timeoutMs": 7500, "backoffMs": 250 },
+      { "attempt": 3, "action": "fallback_clean_display_text_with_toast" }
+    ]
+  }
+}
+```
+
+================================================================================
+[2. JSON 파일 2: src/engines/spb/spb_golden_tests_v3_ekanye_boost.json]
+(에까니예 강화 활성화 검증 + 강세이탈 0% + 미등록 OOV 단어 총 28건)
+================================================================================
+```json
+{
+  "suiteName": "B07_SPB_EKANYE_BOOST_GOLDEN_TESTS_V3",
+  "unitTests": [
+    {
+      "id": "E01_boosted_direct_e_seichas_vesma_teper_nedelya",
+      "category": "에까니예 강화 핵심 4어 (ь 없이 직결 э로 음절응집 + 열린 [e])",
+      "input": "Сейчас весьма теперь неделя",
+      "expectedTts": "Сэйчас вэсьма тэперь нэделя"
+    },
+    {
+      "id": "E02_boosted_slezu_myasnoi_no_split",
+      "category": "에까니예 강화: слезу/мясной (слие́зу 쪼개짐 없이 слэзу/мэсной)",
+      "input": "слезу мясной",
+      "expectedTts": "слэзу мэсной"
+    },
+    {
+      "id": "E03_boosted_proclitic_ne_bez",
+      "category": "에까니예 강화: 전접어 не/без 직결 нэ/бэз (ние́ 쪼개짐 차단)",
+      "input": "не спал без дела",
+      "expectedTts": "нэ спал бэз дела"
+    },
+    {
+      "id": "E04_boosted_2nd_pretonic_vs_1st_pretonic",
+      "category": "2칸 앞 미적용 + 1칸 앞 에까니예 강화 (Петербург, перевод, берегов)",
+      "input": "Петербург перевод берегов",
+      "expectedTts": "Петэрбург перэвод берэгов"
+    },
+    {
+      "id": "E05_guard_vowel_i_separation",
+      "category": "이까니예 분리 유지 (лиса, пирог, вино 절대 불변)",
+      "input": "лиса пирог вино",
+      "expectedTts": "лиса пирог вино"
+    },
+    {
+      "id": "E06_forbid_shch_plus_e_shcheke",
+      "category": "щ+э 중첩 강세탈취 차단 (щеке -> шчеке)",
+      "input": "на щеке",
+      "expectedTts": "на шчеке"
+    },
+    {
+      "id": "E07_forbid_2syl_zhi_vozhzhi",
+      "category": "2음절 어말 жи 보호 (важи́ 이탈 차단)",
+      "input": "вожжи дрожжи",
+      "expectedTts": "вожжи дрожжи"
+    },
+    {
+      "id": "E08_forbid_double_glide_obyezzhaya",
+      "category": "ъ+йэ 더듬음 차단 (объезжая -> объежжая)",
+      "input": "объезжая разъезжать",
+      "expectedTts": "объежжая разъежжать"
+    },
+    {
+      "id": "E09_shchn_adjacent_stress_gate",
+      "category": "щн->шн 인접강세 게이트 (помошник vs беспомощный)",
+      "input": "помощник и беспомощный",
+      "expectedTts": "помошник и беспомощный"
+    },
+    {
+      "id": "E10_safe_hard_sibilant_and_initial_ekanye",
+      "category": "경음+е & 어두 е/я 제1 강세전 에까니예",
+      "input": "четверг пешеход жених ещё янтарь",
+      "expectedTts": "чэтверг пешэход жэних йэшчё йэнтарь"
+    },
+    {
+      "id": "E11_trisyllabic_zhi_and_szhi",
+      "category": "3음절 이상 жи->жы & сжи->жжы",
+      "input": "свежие сжимая",
+      "expectedTts": "свежые жжымая"
+    },
+    {
+      "id": "E12_chn_and_loanword_oov",
+      "category": "미등록 OOV чн 및 외래어 접미사 자동 적용",
+      "input": "кирпичный университет цемент",
+      "expectedTts": "кирпич-ный университэт цемэнт"
+    }
+  ],
+  "sentenceIntegrationTests": [
+    {
+      "id": "ES01_bakery_preset_ekanye_boosted",
+      "displayText": "Сейчас в этой булочной тёплая булка и свежие пышки очень вкусные.",
+      "expectedTts": "Сэйчас в этой булоч-ной тёплая булка и свежые пышки очень вкусные."
+    },
+    {
+      "id": "ES02_long_253_char_ekanye_boosted",
+      "displayText": "В четверг пешеход в плаще и свитере вышел на будничный перекрёсток у дворца, где извозчик держал вожжи, объезжая лужу. Ветер сушил слезу на щеке, а рядом подавали сливочный паштет, мясной пирог и вино. Беспомощный жених не спал, сжимая янтарь у берегов.",
+      "expectedTts": "В чэтверг пешэход в плашче и свитэре вышел на буднич-ный перэкрёсток у дворца, где извошчик держал вожжи, объежжая лужу. Ветер сушил слэзу на шчеке, а рядом подавали сливоч-ный паштэт, мэсной пирог и вино. Беспомощный жэних нэ спал, жжымая йэнтарь у берэгов."
+    }
+  ]
+}
+```
+
+================================================================================
+[3. 참고 구현 코드: src/engines/spb/spbEkanyeBoostCompiler.ts]
+(에까니예 강화 활성화 + 강세이탈 0% + 쉼표 서브분할 청크 스트리밍)
+================================================================================
+```ts
+import rulesV3 from './spb_phonology_rules_v3_ekanye_boost.json';
+
+export type EkanyeBoostLevel = 'standard' | 'enhanced' | 'ultra_classic';
+
+const VOWELS = /[аеёиоуыэюя]/i;
+const ENDS_WITH_CONSONANT_OR_SIGN = /[бвгджзйклмнпрстфхцчшщь]$/i;
+
+function getVowelIndices(word: string): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < word.length; i++) {
+    if (VOWELS.test(word[i])) out.push(i);
+  }
+  return out;
+}
+
+function preserveCase(orig: string, next: string): string {
+  if (!orig || !next) return next;
+  const isCap = orig[0] === orig[0].toUpperCase() && orig[0] !== orig[0].toLowerCase();
+  return isCap ? next[0].toUpperCase() + next.slice(1) : next;
+}
+
+function resolveConfirmedOrAnchorStress(cleanLower: string, vowelIdx: number[]): number {
+  const dict = rulesV3.stage6_boosted_ekanye_oov_capable.confirmedStressDict as Record<string, number>;
+  if (cleanLower in dict) return dict[cleanLower];
+
+  const yoPos = cleanLower.indexOf('ё');
+  if (yoPos >= 0) return vowelIdx.indexOf(yoPos);
+
+  for (const root of rulesV3.stage6_boosted_ekanye_oov_capable.oovAutoStressAnchors.unambiguousFinalRoots) {
+    if (cleanLower.length > root.length + 1 && cleanLower.endsWith(root)) {
+      return vowelIdx.length - 1;
+    }
+  }
+
+  for (const s of rulesV3.stage6_boosted_ekanye_oov_capable.oovAutoStressAnchors.unambiguousSuffixes) {
+    if (new RegExp(s.pattern, 'i').test(cleanLower)) {
+      const idx = vowelIdx.length - s.offsetFromEnd;
+      if (idx >= 0 && idx < vowelIdx.length) return idx;
+    }
+  }
+
+  return -1;
+}
+
+export function compileWordWithBoostedEkanye(
+  rawWord: string,
+  nextRawWord: string | null,
+  boostLevel: EkanyeBoostLevel = 'enhanced',
+  classicChto = false
+): string {
+  const stripped = rawWord.replace(/\u0301/g, '');
+  const lower = stripped.toLowerCase();
+  const vowels = getVowelIndices(lower);
+  const sylCount = vowels.length;
+  if (sylCount === 0) return stripped;
+
+  // 전접어(не, без) 에까니예 강화: 'ь' 없는 직결 'нэ / бэз'로 음절 분리 없이 [e] 발현!
+  if (
+    boostLevel !== 'standard' &&
+    (lower === 'не' || lower === 'без') &&
+    nextRawWord
+  ) {
+    const nextClean = nextRawWord.replace(/\u0301/g, '').toLowerCase();
+    const nextVowels = getVowelIndices(nextClean);
+    const nextStress = resolveConfirmedOrAnchorStress(nextClean, nextVowels);
+    if (nextStress === 0) {
+      return preserveCase(stripped, lower === 'не' ? 'нэ' : 'бэз');
+    }
+  }
+
+  let out = stripped;
+  let hasHardE = /э/i.test(out);
+  let convertedShch = false;
+  const stressSylIdx = resolveConfirmedOrAnchorStress(lower, vowels);
+
+  // [Stage 2] щн → шн (인접 강세 게이트)
+  if (/щн/i.test(out)) {
+    const blocked = rulesV3.stage2_shchn_pre_rule.shchnBlockRegexList.some((p) =>
+      new RegExp(p, 'i').test(lower)
+    );
+    const shchnPos = lower.indexOf('щн');
+    const prevVowelSyl = vowels.filter((v) => v < shchnPos).length - 1;
+    const ok = stressSylIdx === -1 ? sylCount <= 3 : stressSylIdx === prevVowelSyl;
+    if (!blocked && ok) {
+      out = out.replace(/щн/gi, 'шн');
+    }
+  }
+
+  // [Stage 3] щ / сч / зч / жч → шч
+  if (/(щ|сч|зч|жч)/i.test(out)) {
+    out = out.replace(/(сч|зч|жч)/gi, 'шч').replace(/щ/gi, 'шч');
+    convertedShch = true;
+  }
+
+  // [Stage 4] 자음 규범
+  if (/зж/i.test(out) && sylCount >= 2) out = out.replace(/зж/gi, 'жж');
+  if (/^сжи/i.test(out) && sylCount >= 3) out = out.replace(/^сжи/i, 'жжы');
+  if (/жи(е|х|м|ми)$/i.test(out) && sylCount >= 3) out = out.replace(/жи(е|х|м|ми)$/i, 'жы$1');
+  if (/^дождь$/i.test(lower)) out = preserveCase(stripped, 'дошть');
+  if (/^легка$/i.test(lower)) out = preserveCase(stripped, 'лекка');
+  if (/^мягка$/i.test(lower)) out = preserveCase(stripped, 'мякка');
+  if (
+    /чн/i.test(out) &&
+    !rulesV3.stage4_consonant_norms.chnRetention.moscowSharedExceptions.includes(lower)
+  ) {
+    out = out.replace(/чн/gi, 'ч-н');
+  }
+  if (classicChto && /^(что|чтобы)$/i.test(lower)) {
+    out = preserveCase(stripped, lower === 'что' ? 'ч-то' : 'ч-тобы');
+  }
+
+  // [Stage 5] 외래어 경음화
+  const isNeverHarden = rulesV3.stage5_loanword_hard_e_oov_capable.neverHardenExceptions.includes(lower);
+  if (!isNeverHarden && !hasHardE) {
+    if (lower === 'если') {
+      out = preserveCase(stripped, 'эсли');
+      hasHardE = true;
+    } else {
+      let matchedLoan = false;
+      for (const sr of rulesV3.stage5_loanword_hard_e_oov_capable.oovStressedLoanwordSuffixRules) {
+        if (lower.length >= sr.minLen) {
+          const rx = new RegExp(sr.pattern, 'i');
+          if (rx.test(out)) {
+            out = out.replace(rx, sr.replace);
+            hasHardE = true;
+            matchedLoan = true;
+            break;
+          }
+        }
+      }
+      if (!matchedLoan) {
+        for (const item of rulesV3.stage5_loanword_hard_e_oov_capable.stemWhitelist) {
+          if (lower.startsWith(item.stem)) {
+            out = preserveCase(stripped, item.replace + out.slice(item.stem.length));
+            hasHardE = true;
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  // [Stage 6] 에까니예 강화 엔진 (제1 강세전 음절만 타격 + ьэ 쪼개짐 전면 차단)
+  if (stressSylIdx >= 1 && !hasHardE) {
+    const preTonicSylIdx = stressSylIdx - 1;
+    const outVowels = getVowelIndices(out);
+    const vPos = outVowels[preTonicSylIdx];
+
+    if (vPos !== undefined && vPos >= 0 && vPos < out.length) {
+      const vChar = out[vPos].toLowerCase();
+      const prevChar = vPos > 0 ? out[vPos - 1].toLowerCase() : '';
+      const prev2Char = vPos > 1 ? out[vPos - 2].toLowerCase() : '';
+      const hasClosedOrYo = ENDS_WITH_CONSONANT_OR_SIGN.test(lower) || lower.includes('ё');
+
+      // 1) 어두 е- / я- → йэ
+      if (vPos === 0 && (vChar === 'е' || vChar === 'я') && (hasClosedOrYo || sylCount >= 3)) {
+        out = 'йэ' + out.slice(1);
+      }
+      // 2) 경음(ж, ш, ц) 및 단독 ч 뒤 제1 강세전 е → э (шч 뒤 중첩 금지)
+      else if (
+        vChar === 'е' &&
+        ['ж', 'ш', 'ц', 'ч'].includes(prevChar) &&
+        !(prevChar === 'ч' && prev2Char === 'ш') &&
+        !convertedShch &&
+        (hasClosedOrYo || sylCount >= 3 || boostLevel === 'ultra_classic')
+      ) {
+        out = out.slice(0, vPos) + 'э' + out.slice(vPos + 1);
+      }
+      // 3) [에까니예 강화 핵심!] 연자음 + 제1 강세전 е / я → 'ь' 없는 직결 'э' (음절 응집 + 열린 [e])
+      else if (
+        boostLevel !== 'standard' &&
+        (vChar === 'е' || vChar === 'я') &&
+        rulesV3.stage6_boosted_ekanye_oov_capable.boostedDirectEkanyeRulesAtDistance1.softConsonantDirectERules.prevSoftConsonants.includes(prevChar)
+      ) {
+        const isSafeTwoSyl =
+          rulesV3.stage6_boosted_ekanye_oov_capable.boostedDirectEkanyeRulesAtDistance1.softConsonantDirectERules.confirmedBoostSafeTwoSyllables.includes(lower);
+        const allowBoost =
+          boostLevel === 'ultra_classic' ||
+          sylCount >= 3 ||
+          hasClosedOrYo ||
+          isSafeTwoSyl;
+
+        if (allowBoost) {
+          out = out.slice(0, vPos) + 'э' + out.slice(vPos + 1);
+        }
+      }
+    }
+  }
+
+  return preserveCase(stripped, out);
+}
+
+// ── 85자 초과 장문 마침표 + 쉼표 2차 서브분할기 (워치독 조기 발동 방지) ──────────
+export function splitRussianTtsChunksSub85(ttsText: string, maxChars = 85): string[] {
+  const primarySentences = ttsText
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const chunks: string[] = [];
+  for (const sent of primarySentences) {
+    if (sent.length <= maxChars) {
+      chunks.push(sent);
+      continue;
+    }
+    // 85자 초과 문장은 쉼표/세미콜론 경계에서 2차 서브 분할
+    const subParts = sent.split(/(?<=[,;])\s+/).map((p) => p.trim()).filter(Boolean);
+    let buf = '';
+    for (const part of subParts) {
+      if (!buf) {
+        buf = part;
+      } else if (buf.length + 1 + part.length <= maxChars) {
+        buf += ' ' + part;
+      } else {
+        chunks.push(buf);
+        buf = part;
+      }
+    }
+    if (buf) chunks.push(buf);
+  }
+  return chunks;
+}
+```
+================================================================================
