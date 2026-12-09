@@ -2,12 +2,18 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   compileSpbDialectSentence,
   DEFAULT_SPB_COMPILER_OPTIONS,
+  SPB_3500_DICT_COUNT,
+  SPB_ERA_META,
   type EkanyeBoostLevel,
   type SpbCompilerOptions,
+  type SpbDialectEra,
   type SpbWordCoachBreakdown,
 } from '../engines/spb/spbStressDrivenP2gCompiler';
 import type { GenderSlot } from '../engine/mdsSpecs';
-import { setActiveB07BoostLevelForCache } from '../engine/edgeAudioService';
+import {
+  setActiveB07BoostLevelForCache,
+  setActiveB07EraModeForCache,
+} from '../engine/edgeAudioService';
 
 export interface B07SpbNativeCoachCardProps {
   russianSourceText: string;            // 번역된 러시아어 문장 (프리셋 & 자유입력 모두)
@@ -54,9 +60,17 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
   const [isComparing, setIsComparing] = useState<boolean>(false);
   const [isDirectSpbLoading, setIsDirectSpbLoading] = useState<boolean>(false);
 
+  const currentEraMode: SpbDialectEra = opts.eraMode ?? 'era_2026';
+  const currentBoostLevel: EkanyeBoostLevel = opts.ekanyeBoostLevel ?? 'enhanced';
+
   useEffect(() => {
     setSelectedWordIdx(0);
-  }, [russianSourceText]);
+  }, [russianSourceText, currentEraMode]);
+
+  useEffect(() => {
+    setActiveB07EraModeForCache(currentEraMode);
+    setActiveB07BoostLevelForCache(currentBoostLevel);
+  }, [currentEraMode, currentBoostLevel]);
 
   const packet = useMemo(
     () => compileSpbDialectSentence(russianSourceText, opts),
@@ -67,7 +81,7 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
     packet.wordBreakdowns[selectedWordIdx] ?? packet.wordBreakdowns[0];
 
   const toggleOpt = (key: keyof SpbCompilerOptions) => {
-    if (key === 'ekanyeBoostLevel') return;
+    if (key === 'ekanyeBoostLevel' || key === 'eraMode') return;
     const next: SpbCompilerOptions = { ...opts, [key]: !opts[key] };
     if (onChangeOptions) {
       onChangeOptions(next);
@@ -76,7 +90,24 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
     }
   };
 
+  const setEraMode = (era: SpbDialectEra) => {
+    setActiveB07EraModeForCache(era);
+    setActiveB07BoostLevelForCache(currentBoostLevel);
+    const next: SpbCompilerOptions = {
+      ...opts,
+      eraMode: era,
+      enableClassicalChto: era === 'era_1920',
+      enableArchaicLexicon: era === 'era_1841',
+    };
+    if (onChangeOptions) {
+      onChangeOptions(next);
+    } else {
+      setLocalOpts(next);
+    }
+  };
+
   const setBoostLevel = (level: EkanyeBoostLevel) => {
+    setActiveB07EraModeForCache(currentEraMode);
     setActiveB07BoostLevelForCache(level);
     const next: SpbCompilerOptions = {
       ...opts,
@@ -92,7 +123,8 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
 
   const handleDirectSpbClick = async () => {
     if (isComparing) return;
-    setActiveB07BoostLevelForCache(opts.ekanyeBoostLevel ?? 'enhanced');
+    setActiveB07EraModeForCache(currentEraMode);
+    setActiveB07BoostLevelForCache(currentBoostLevel);
     setIsDirectSpbLoading(true);
     try {
       await onSpeakSpbText(packet.ttsP2gText, packet.displayText);
@@ -103,7 +135,8 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
 
   const handleMoscowCompareClick = async () => {
     if (isComparing) return;
-    setActiveB07BoostLevelForCache(opts.ekanyeBoostLevel ?? 'enhanced');
+    setActiveB07EraModeForCache(currentEraMode);
+    setActiveB07BoostLevelForCache(currentBoostLevel);
     setIsComparing(true);
     try {
       if (onCompareMoscowVsSpb) {
@@ -120,14 +153,16 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
 
   // 두 버튼이 동시에 '재생 중...'으로 바뀌지 않도록 재생 상태를 완전히 분리
   const isDirectSpbPlaying = !isComparing && (isDirectSpbLoading || isPlaying);
-  const currentBoostLevel: EkanyeBoostLevel = opts.ekanyeBoostLevel ?? 'enhanced';
-
-  useEffect(() => {
-    setActiveB07BoostLevelForCache(currentBoostLevel);
-  }, [currentBoostLevel]);
 
   const genderLabel = genderSlot === 'primary' ? '♀ 23세 여' : '♂ 남';
   const voiceShort = activeVoice.replace('Neural', '');
+  const eraMeta = SPB_ERA_META[currentEraMode];
+  const displayStageLabel =
+    currentEraMode === 'era_1841'
+      ? '① 번역본 전광판 (1841 고어 · 구정서법 ѣ/ъ/і/ѳ)'
+      : currentEraMode === 'era_1920'
+        ? '① 번역본 전광판 (1920 근대체 · 페트로그라드)'
+        : '① 번역본 전광판 (2026 현대체 · SPb 원문)';
 
   return (
     <article
@@ -140,18 +175,18 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
           <div className="mds-b07-title-row">
             <span className="mds-b07-id-badge">B07</span>
             <h3 className="mds-b07-title">
-              상트페테르부르크 사투리 ★ <span className="mds-b07-title-sub">(피테르 현지인 사투리 코치)</span>
+              상트페테르부르크 사투리 ★ <span className="mds-b07-title-sub">(3대 시대 · {SPB_3500_DICT_COUNT.toLocaleString()}어휘 코치)</span>
             </h3>
             {isCached && <span className="mds-b07-cache-pill">⚡캐시</span>}
           </div>
           <p className="mds-b07-subtitle">
-            Петербургская норма · {voiceShort} ({playbackRate.toFixed(2)}x) · 강세 선행 분석 → 16대 규범 자동 컴파일
+            {eraMeta.subtitle} · {voiceShort} ({playbackRate.toFixed(2)}x)
           </p>
         </div>
 
         <div className="mds-b07-header-right">
           <span className="mds-b07-rule-count-badge">
-            규칙 {packet.activeRuleCount}건 발동
+            {eraMeta.shortLabel} · 규칙 {packet.activeRuleCount}건
           </span>
           {onToggleGender && (
             <button
@@ -166,7 +201,71 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
         </div>
       </div>
 
-      {/* 에까니예 강도 4단계 선택 칩 (표준 / 강화★ 기본 / 극강 / 모든 ьэ 귀족극강 👑) */}
+      {/* V1.03 신설: 3대 시대 상호 배타 토글 (1841고어체 ON / 1920근대체 ON / 2026현대체 ON — 에까니예 4단계와 독립 조합) */}
+      <div className="mds-b07-toggle-row" role="group" aria-label="B07 3대 시대 선택 (상호 배타)">
+        <button
+          type="button"
+          onClick={() => setEraMode('era_1841')}
+          aria-pressed={currentEraMode === 'era_1841'}
+          className="mds-b07-toggle-chip"
+          style={
+            currentEraMode === 'era_1841'
+              ? {
+                  background: 'linear-gradient(135deg, #F8E3B4 0%, #ECCB8C 100%)',
+                  color: '#2B1B10',
+                  borderColor: '#B58938',
+                  boxShadow: '0 0 0 1px rgba(181, 137, 56, 0.35)',
+                  fontWeight: 800,
+                }
+              : { borderColor: 'rgba(181, 137, 56, 0.35)' }
+          }
+          data-testid="b07_era_1841"
+        >
+          🏛️ {currentEraMode === 'era_1841' ? '1841고어체 ON' : '1841고어체'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setEraMode('era_1920')}
+          aria-pressed={currentEraMode === 'era_1920'}
+          className="mds-b07-toggle-chip"
+          style={
+            currentEraMode === 'era_1920'
+              ? {
+                  background: 'linear-gradient(135deg, #FFD2C2 0%, #FFB8A3 100%)',
+                  color: '#2E1612',
+                  borderColor: '#C96A4B',
+                  boxShadow: '0 0 0 1px rgba(201, 106, 75, 0.35)',
+                  fontWeight: 800,
+                }
+              : { borderColor: 'rgba(201, 106, 75, 0.35)' }
+          }
+          data-testid="b07_era_1920"
+        >
+          🕰️ {currentEraMode === 'era_1920' ? '1920근대체 ON' : '1920근대체'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setEraMode('era_2026')}
+          aria-pressed={currentEraMode === 'era_2026'}
+          className="mds-b07-toggle-chip"
+          style={
+            currentEraMode === 'era_2026'
+              ? {
+                  background: 'linear-gradient(135deg, #C7F2E3 0%, #A9E4F7 100%)',
+                  color: '#112A36',
+                  borderColor: '#3B95B5',
+                  boxShadow: '0 0 0 1px rgba(59, 149, 181, 0.35)',
+                  fontWeight: 800,
+                }
+              : { borderColor: 'rgba(59, 149, 181, 0.35)' }
+          }
+          data-testid="b07_era_2026"
+        >
+          🏙️ {currentEraMode === 'era_2026' ? '2026현대체 ON' : '2026현대체'}
+        </button>
+      </div>
+
+      {/* 에까니예 강도 4단계 선택 칩 (표준 / 강화★ 기본 / 극강 / 모든 ьэ 귀족극강 👑 — 시대 버튼과 독립 작동) */}
       <div className="mds-b07-toggle-row" role="group" aria-label="에까니예 4단계 강도 선택">
         <button
           type="button"
@@ -250,27 +349,13 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
         >
           외래어 е→э {opts.enableHardForeignE ? 'ON' : 'OFF'}
         </button>
-        <button
-          type="button"
-          onClick={() => toggleOpt('enableArchaicLexicon')}
-          className={`mds-b07-toggle-chip ${opts.enableArchaicLexicon ? 'active-butter' : ''}`}
-        >
-          고풍체(нынче/весьма) {opts.enableArchaicLexicon ? 'ON' : 'OFF'}
-        </button>
-        <button
-          type="button"
-          onClick={() => toggleOpt('enableClassicalChto')}
-          className={`mds-b07-toggle-chip ${opts.enableClassicalChto ? 'active-coral' : ''}`}
-        >
-          1920s что[ч&apos;то] {opts.enableClassicalChto ? 'ON' : 'OFF'}
-        </button>
       </div>
 
       {/* 핵심 3단 전광판: ① 번역본 전광판 -> ② 강세문장 -> ③ TTS읽힘문장 */}
       <div className="mds-b07-three-stage">
         <div className="mds-b07-stage-row">
           <span className="mds-b07-stage-pill pill-display">
-            ① 번역본 전광판 (SPb 원문)
+            {displayStageLabel}
           </span>
           <p className="mds-b07-stage-text text-display" lang="ru">
             {packet.displayText}
@@ -288,7 +373,7 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
 
         <div className="mds-b07-stage-row stage-divider">
           <span className="mds-b07-stage-pill pill-p2g">
-            ③ TTS읽힘문장 (SPb P2G 최종 발화)
+            ③ TTS읽힘문장 (SPb P2G 최종 발화{currentEraMode === 'era_1841' ? ' · 502방지 현대정규화' : ''})
           </span>
           <p className="mds-b07-stage-text text-p2g" lang="ru">
             {packet.ttsP2gText}

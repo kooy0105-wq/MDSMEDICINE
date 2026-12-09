@@ -1,5 +1,5 @@
-export const APP_VERSION = 'V1.02';
-export const APP_VERSION_CODE = 102;
+export const APP_VERSION = 'V1.03';
+export const APP_VERSION_CODE = 103;
 
 export const DEFAULT_EDGE_TTS_WORKER_URL =
   'https://cloudflare-edge-tts.kooy0105.workers.dev/tts';

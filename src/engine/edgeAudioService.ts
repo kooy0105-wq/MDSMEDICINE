@@ -5,13 +5,25 @@ import {
   assertMonolingualEdgeVoice,
 } from './mdsSpecs';
 import { decodeHtmlEntities } from '../utils/htmlEntityDecoder';
+import { normalize1841OrthographyForTts } from '../engines/spb/spbEraDialectEngine';
 
 const WORKER_STORAGE_KEY = 'mdsmedicine_edge_worker_url_v100';
 export const EDGE_TTS_CACHE_PREFIX = 'v102_5x5_25block_v1::';
 export const B05_AUDIO_CACHE_PREFIX = 'b05_goral_podhale_v3::';
-export const B07_AUDIO_CACHE_PREFIX = 'b07_spb_ekanye_v5::';
+export const B07_AUDIO_CACHE_PREFIX = 'b07_spb_v103::';
 
+let activeB07EraModeForCache = 'era_2026';
 let activeB07BoostLevelForCache = 'enhanced';
+
+export function setActiveB07EraModeForCache(eraMode: string): void {
+  if (eraMode) {
+    activeB07EraModeForCache = eraMode;
+  }
+}
+
+export function getActiveB07EraModeForCache(): string {
+  return activeB07EraModeForCache;
+}
 
 export function setActiveB07BoostLevelForCache(boostLevel: string): void {
   if (boostLevel) {
@@ -227,8 +239,10 @@ export async function fetchEdgeTtsBytes(
   externalSignal?: AbortSignal,
 ): Promise<Uint8Array> {
   const safeVoice = assertMonolingualEdgeVoice(voice);
-  // TTS 전송 직전 HTML 엔티티(&#39;, &apos;, &quot; 등) 이중 차단 정제
-  const cleanText = decodeHtmlEntities(text).replace(/\s+/g, ' ').trim();
+  // TTS 전송 직전 HTML 엔티티(&#39;, &apos;, &quot; 등) + 1841 구정서법(ѣ, і, ѳ, ѵ, 어말 ъ) 이중 차단 정제 (HTTP 502 원천 방지)
+  const cleanText = normalize1841OrthographyForTts(decodeHtmlEntities(text))
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!cleanText) throw new Error('Empty TTS text');
 
   // 문자계 불일치(Script Mismatch) 차단 가드: ko-KR 화자가 아닌데 한글([가-힣])이 들어있으면 즉시 차단 (HTTP 502 방지)
@@ -776,11 +790,15 @@ export function makeEdgeCacheKey(
   text: string,
   blockId?: string,
   b07BoostLevel?: string,
+  b07EraMode?: string,
 ): string {
-  const cleanText = decodeHtmlEntities(text).replace(/\s+/g, ' ').trim();
+  const cleanText = normalize1841OrthographyForTts(decodeHtmlEntities(text))
+    .replace(/\s+/g, ' ')
+    .trim();
   if (blockId === 'B07') {
+    const eraTag = b07EraMode || activeB07EraModeForCache || 'era_2026';
     const levelTag = b07BoostLevel || activeB07BoostLevelForCache || 'enhanced';
-    return `${B07_AUDIO_CACHE_PREFIX}${levelTag}::${voice}::${cleanText}`;
+    return `${B07_AUDIO_CACHE_PREFIX}${eraTag}::${levelTag}::${voice}::${cleanText}`;
   }
   const prefix = blockId === 'B05' ? B05_AUDIO_CACHE_PREFIX : EDGE_TTS_CACHE_PREFIX;
   return `${prefix}${voice}::${cleanText}`;

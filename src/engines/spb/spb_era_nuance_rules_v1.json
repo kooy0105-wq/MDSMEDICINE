@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "1.0.3-era-nuance",
+  "eras": {
+    "era_1841": {
+      "id": "era_1841",
+      "buttonLabel": "1841고어체 ON",
+      "subtitle": "1841년 제정 페테르부르크 고어 · 구정서법(ѣ, ъ, і, ѳ) · 문어·귀족 뉘앙스",
+      "discourseEnhancements": [
+        { "match": "\\bсейчас\\b", "replace": "нынче", "note": "1841 고어 시간부사" },
+        { "match": "\\bочень\\b", "replace": "весьма", "note": "1841 문어 강조부사" },
+        { "match": "\\bпожалуйста\\b", "replace": "извольте", "note": "1841 정중 청유" },
+        { "match": "\\bспасибо\\b", "replace": "премного благодаренъ", "note": "1841 귀족 감사" },
+        { "match": "\\bизвините\\b", "replace": "простите великодушно", "note": "1841 사교 사과" },
+        { "match": "\\bпривет\\b", "replace": "мое почтеніе", "note": "1841 인사" },
+        { "match": "\\bпока\\b", "replace": "честь имѣю откланяться", "note": "1841 작별" },
+        { "match": "\\bпотому что\\b", "replace": "ибо", "note": "1841 고전 접속사" },
+        { "match": "\\bесли\\b", "replace": "ежели", "note": "1841 고전 조건접속사" },
+        { "match": "\\bтолько\\b", "replace": "лишь", "note": "1841 문어 한정사" },
+        { "match": "\\bздесь\\b", "replace": "здѣсь", "note": "1841 야트 정서법" },
+        { "match": "\\bгде\\b", "replace": "гдѣ", "note": "1841 야트 정서법" },
+        { "match": "\\bесть\\b", "replace": "имѣется", "note": "1841 문어 존재표현" },
+        { "match": "\\bскучать по вам\\b", "replace": "скучать по васъ", "note": "1841 페테르부르크 전치격" }
+      ],
+      "uiPreReformOrthography": {
+        "applyFinalHardSignOnHardConsonants": true,
+        "hardConsonantsRegex": "([бвгджзклмнпрстфхцчшщ])(?=$|[\\s.,!?;:»”)])",
+        "protectParticlesFromFinalHardSign": ["в", "с", "к", "из", "от", "под", "над", "пред", "без", "об"],
+        "uiOnlyNote": "구정서법(ѣ, і, ѳ, ѵ, 어말 ъ)은 오직 UI 전광판(①번역본/②강세)에만 표시하고, TTS 전송 전에는 반드시 현대 키릴로 정규화하여 502 방지!"
+      }
+    },
+    "era_1920": {
+      "id": "era_1920",
+      "buttonLabel": "1920근대체 ON",
+      "subtitle": "1920년대 페트로그라드·초기 레닌그라드 근대어 · [ч'т]о 발음 · NEP/도시 뉘앙스",
+      "discourseEnhancements": [
+        { "match": "\\bочень\\b", "replace": "больно", "note": "1920년대 페트로그라드 구어 강조" },
+        { "match": "\\bсейчас\\b", "replace": "сию минуту", "note": "1920년대 근대 시간표현" },
+        { "match": "\\bпожалуйста\\b", "replace": "будьте любезны", "note": "1920년대 레닌그라드 정중어" },
+        { "match": "\\bспасибо\\b", "replace": "благодарствую", "note": "1920년대 구어 감사" },
+        { "match": "\\bпривет\\b", "replace": "здравствуйте, товарищ", "note": "1920년대 페트로그라드 인사" },
+        { "match": "\\bпока\\b", "replace": "бывайте здоровы", "note": "1920년대 작별" },
+        { "match": "\\bотлично\\b", "replace": "мировой", "note": "1920년대 NEP 유행어" },
+        { "match": "\\bплохо\\b", "replace": "швах", "note": "1920년대 레닌그라드 유행어" },
+        { "match": "\\bбыстро\\b", "replace": "живо", "note": "1920년대 구어 부사" },
+        { "match": "\\bочередь\\b", "replace": "хвост", "note": "1920년대 배급소 대기열" },
+        { "match": "\\bподделка\\b", "replace": "липа", "note": "1920년대 페트로그라드 은어" }
+      ],
+      "enable1920sChtoPronunciation": true,
+      "chtoTtsRules": [
+        { "pattern": "\\bчто\\b", "replace": "ч-то" },
+        { "pattern": "\\bчтобы\\b", "replace": "ч-тобы" }
+      ]
+    },
+    "era_2026": {
+      "id": "era_2026",
+      "buttonLabel": "2026현대체 ON",
+      "subtitle": "2026 현대 상트페테르부르크 사투리 · 피테르 고유어(парадная, поребрик, шаверма, бадлон)",
+      "discourseEnhancements": [
+        { "match": "\\bпожалуйста\\b", "replace": "будьте добры", "note": "현대 피테르 인텔리겐치야 표현" },
+        { "match": "\\bскучать по вам\\b", "replace": "скучать по вас", "note": "현대 피테르 전치격 유지" },
+        { "match": "\\bчёрное кофе\\b", "replace": "чёрный кофе", "note": "현대 피테르 남성명사 고수" }
+      ]
+    }
+  }
+}

@@ -22,6 +22,7 @@ import type { LatinPronunciationMode } from './engine/latinItalianP2gEngine';
 import {
   buildSpbSafeFallbackP2gText,
   DEFAULT_SPB_COMPILER_OPTIONS,
+  SPB_ERA_META,
   type SpbCompilerOptions,
 } from './engines/spb/spbStressDrivenP2gCompiler';
 import {
@@ -43,6 +44,8 @@ import {
   playAudioUrlWithGeneration,
   resolveWorkerUrl,
   saveWorkerUrl,
+  setActiveB07BoostLevelForCache,
+  setActiveB07EraModeForCache,
   speakBrowserFallback,
   triggerBlobDownload,
   type CachedAudioEntry,
@@ -840,14 +843,29 @@ export default function App() {
   }, []);
 
   const handleChangeSpbCompilerOptions = useCallback((next: SpbCompilerOptions) => {
+    const era = next.eraMode ?? 'era_2026';
+    const boost = next.ekanyeBoostLevel ?? 'enhanced';
+    setActiveB07EraModeForCache(era);
+    setActiveB07BoostLevelForCache(boost);
     setSpbCompilerOptions(next);
     setSpbEkanyeEnabled(next.enableEkanye);
     setSpbClassicShchEnabled(next.enableShchAffricate);
-    setSpbEraMode(next.enableArchaicLexicon ? 'classic1920' : 'modernSpb');
+    setSpbEraMode(era === 'era_2026' ? 'modernSpb' : 'classic1920');
+    const eraLabel = SPB_ERA_META[era].shortLabel;
+    const boostLabel =
+      boost === 'aristocrat_soft_e'
+        ? '모든 ьэ 귀족극강 👑'
+        : boost === 'ultra_classic'
+          ? '극강'
+          : boost === 'enhanced'
+            ? '강화 ★'
+            : '표준';
     setStatusNotice(
-      `B07 상트페테르부르크 규범 갱신 (에까니예 ${next.enableEkanye ? 'ON' : 'OFF'} · чн ${
-        next.enableChnPreservation ? 'ON' : 'OFF'
-      } · щ→шч ${next.enableShchAffricate ? 'ON' : 'OFF'})`,
+      `B07 상트페테르부르크 V1.03: ${eraLabel} · 에까니예 ${
+        next.enableEkanye ? boostLabel : 'OFF'
+      } · чн ${next.enableChnPreservation ? 'ON' : 'OFF'} · щ→шч ${
+        next.enableShchAffricate ? 'ON' : 'OFF'
+      }`,
     );
   }, []);
 
@@ -855,15 +873,18 @@ export default function App() {
     setSpbEraMode((prev) => {
       const next: SpbEraMode = prev === 'classic1920' ? 'modernSpb' : 'classic1920';
       const isClassic = next === 'classic1920';
+      const nextEra = isClassic ? 'era_1920' : 'era_2026';
+      setActiveB07EraModeForCache(nextEra);
       setSpbCompilerOptions((opt) => ({
         ...opt,
-        enableArchaicLexicon: isClassic,
+        eraMode: nextEra,
+        enableArchaicLexicon: false,
         enableClassicalChto: isClassic,
       }));
       setStatusNotice(
         isClassic
-          ? 'B07 상트페테르부르크: 🏛️ 1920 고전 SPb 방언 (нынче/весьма · что[ч\'то])'
-          : 'B07 상트페테르부르크: 🏙️ 현대 일상 SPb 방언 (23세 ♀ 원음 · 0.98x)',
+          ? 'B07 상트페테르부르크: 🕰️ 1920근대체 ON (페트로그라드 근대어 · что[ч\'то])'
+          : 'B07 상트페테르부르크: 🏙️ 2026현대체 ON (23세 ♀ 원음 · 0.98x)',
       );
       return next;
     });

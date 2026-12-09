@@ -27,9 +27,22 @@ import {
   type SpbJsonCompileResult,
   type SpbWordStageTrace,
 } from './spbJsonRuleEngine';
+import {
+  applySpbEraDialect,
+  normalize1841OrthographyForTts,
+  resolveNullWithEraGloss,
+  SPB_3500_DICT_COUNT,
+  SPB_ERA_META,
+  type SpbEraMode,
+  type SpbEraSubstitution,
+  type SpbEraTransformResult,
+} from './spbEraDialectEngine';
 import type { SpbLexicalHit } from './spbLexicalInflectionAdapter';
 
+export type SpbDialectEra = SpbEraMode;
+
 export {
+  applySpbEraDialect,
   buildSpbStage2RetryText,
   chunkSpbTextForTts,
   compileSingleWordAntiDrift,
@@ -37,11 +50,15 @@ export {
   compileWordFourTierEkanye,
   compileWordWithBoostedEkanye,
   executeSpbTts3StageDegradation,
+  normalize1841OrthographyForTts,
   resolveConfirmedSpbStressIndex,
+  resolveNullWithEraGloss,
   runSpbAristocratGoldenSelfTest,
   runSpbGoldenSelfTest,
   runStage7TtsSafetySanitizer,
   splitRussianTtsChunksSub85,
+  SPB_3500_DICT_COUNT,
+  SPB_ERA_META,
   SPB_GOLDEN_TESTS_V1,
   SPB_GOLDEN_TESTS_V2,
   SPB_GOLDEN_TESTS_V3,
@@ -52,6 +69,9 @@ export {
   SPB_RULES_V4,
   type EkanyeBoostLevel,
   type Spb3StageTtsExecutionParams,
+  type SpbEraMode,
+  type SpbEraSubstitution,
+  type SpbEraTransformResult,
   type SpbGoldenSelfTestReport,
   type SpbGoldenTestItemResult,
   type SpbJsonCompileOptions,
@@ -60,18 +80,20 @@ export {
 };
 
 export interface SpbCompilerOptions {
+  eraMode: SpbDialectEra;               // V1.03 3대 시대 상호배타 토글 ('era_1841' | 'era_1920' | 'era_2026', 기본 'era_2026')
   enableEkanye: boolean;                // 기본 true (stage6 에까니예 활성화)
   ekanyeBoostLevel: EkanyeBoostLevel;   // 기본 'enhanced' (표준 / 강화★ / 극강 / 모든 ьэ 귀족극강👑)
   enableChnPreservation: boolean;       // 기본 true (stage4 чн → ч-н [tɕn] 보존, OOV 자동 적용)
   enableShchAffricate: boolean;         // 기본 true (stage3 щ/сч/зч/жч → шч [ɕtɕ], OOV 자동 적용)
   enableHardForeignE: boolean;          // 기본 true (stage5 외래어 접미사/어간 е → э 경음화)
   enableHardZhzAndZhi: boolean;         // 기본 true (stage4 зж→жж + 3음절 이상 жи→жы, 2음절 보호)
-  enableClassicalChto: boolean;         // 기본 false (stage4 1920s 보수 옵션 что→ч-то)
-  enableArchaicLexicon: boolean;        // 기본 false (stage1 нынче/весьма 고풍체 옵션)
+  enableClassicalChto: boolean;         // 기본 false (era_1920 활성화 시 자동 ON: что→ч-то)
+  enableArchaicLexicon: boolean;        // legacy 호환용 (V1.03에서는 eraMode='era_1841'로 제어)
   enableRhythmDash: boolean;            // 기본 false (강제 대시 '—' 삽입 전면 폐기 — Edge TTS 502 방지)
 }
 
 export const DEFAULT_SPB_COMPILER_OPTIONS: SpbCompilerOptions = {
+  eraMode: 'era_2026',
   enableEkanye: true,
   ekanyeBoostLevel: 'enhanced',
   enableChnPreservation: true,
@@ -103,12 +125,14 @@ export interface SpbWordCoachBreakdown {
 }
 
 export interface SpbCompiledSentencePacket {
+  eraMode: SpbDialectEra;
   displayText: string;
   stressedText: string;
   ttsP2gText: string;
   safeFallbackP2gText: string;
   ipaSummary: string;
   lexicalHits: SpbLexicalHit[];
+  eraSubstitutions: SpbEraSubstitution[];
   wordBreakdowns: SpbWordCoachBreakdown[];
   activeRuleCount: number;
   ttsChunks: string[];
@@ -328,8 +352,80 @@ function traceToBreakdown(trace: SpbWordStageTrace, wordIndex: number): SpbWordC
   };
 }
 
+const COMBINING_ACUTE_1841 = '\u0301';
+const EXT_CYRILLIC_VOWEL_SET = new Set([
+  'а', 'е', 'ё', 'и', 'о', 'у', 'ы', 'э', 'ю', 'я',
+  'ѣ', 'і', 'ѵ',
+]);
+
+function insertAcuteOn1841Word(uiWord: string, stressSylIdx: number | null): string {
+  if (stressSylIdx === null || stressSylIdx < 0) return uiWord;
+  const vowelPositions: number[] = [];
+  for (let i = 0; i < uiWord.length; i++) {
+    if (EXT_CYRILLIC_VOWEL_SET.has(uiWord[i].toLowerCase())) {
+      vowelPositions.push(i);
+    }
+  }
+  const charIdx = vowelPositions[stressSylIdx];
+  if (charIdx === undefined) return uiWord;
+  const ch = uiWord[charIdx];
+  if (ch === 'ё' || ch === 'Ё') return uiWord;
+  return uiWord.slice(0, charIdx + 1) + COMBINING_ACUTE_1841 + uiWord.slice(charIdx + 1);
+}
+
+/**
+ * 1841 고어체 UI 문장(구정서법 ѣ, і, ѳ, ѵ, 어말 ъ 보존)에 현대화 단어 강세 인덱스를 1:1 투영하여
+ * ② 강세문장에서도 구정서법과 강세 부호(́)를 동시에 표시한다.
+ */
+function projectStressOnto1841UiText(
+  uiEraText: string,
+  wordTraces: SpbWordStageTrace[],
+): { stressedUiText: string; uiWords: string[]; stressedUiWords: string[] } {
+  const parts = uiEraText.match(/[А-Яа-яЁёѢѣІіѲѳѴѵ\u0301]+|[^А-Яа-яЁёѢѣІіѲѳѴѵ\u0301]+/g) ?? [];
+  let wordCursor = 0;
+  const uiWords: string[] = [];
+  const stressedUiWords: string[] = [];
+
+  const rebuilt = parts
+    .map((part) => {
+      if (!/[А-Яа-яЁёѢѣІіѲѳѴѵ]/.test(part)) return part;
+      const cleanUiWord = part.replace(/\u0301/g, '');
+      const trace = wordTraces[wordCursor];
+      wordCursor += 1;
+      const stressed = insertAcuteOn1841Word(
+        cleanUiWord,
+        trace ? trace.confirmedStressSylIdx : null,
+      );
+      uiWords.push(cleanUiWord);
+      stressedUiWords.push(stressed);
+      return stressed;
+    })
+    .join('');
+
+  return { stressedUiText: rebuilt, uiWords, stressedUiWords };
+}
+
+function eraSubToLexicalHit(
+  sub: SpbEraSubstitution,
+  eraMode: SpbDialectEra,
+): SpbLexicalHit {
+  const eraShort = SPB_ERA_META[eraMode].shortLabel;
+  const category =
+    sub.source === 'null_gloss'
+      ? `${eraShort} · NULL 뜻풀이`
+      : sub.source === 'nuance'
+        ? `${eraShort} · 시대 뉘앙스`
+        : `${eraShort} · 3500사전`;
+  return {
+    moscowForm: sub.from,
+    spbForm: sub.to,
+    category,
+    noteKo: sub.note || `${eraShort} 시대 어휘 치환 (${sub.from} → ${sub.to})`,
+  };
+}
+
 export function buildSpbSafeFallbackP2gText(ttsP2gText: string): string {
-  return buildSpbStage2RetryText(ttsP2gText);
+  return normalize1841OrthographyForTts(buildSpbStage2RetryText(ttsP2gText));
 }
 
 export function compileSpbDialectSentence(
@@ -337,21 +433,68 @@ export function compileSpbDialectSentence(
   options: Partial<SpbCompilerOptions> = {},
 ): SpbCompiledSentencePacket {
   const opts: SpbCompilerOptions = { ...DEFAULT_SPB_COMPILER_OPTIONS, ...options };
-  const compiled = compileSpbP2g(rawRussianInput, {
-    enableLexical: true,
-    enableArchaicLexicon: opts.enableArchaicLexicon,
+  const activeEra: SpbDialectEra = opts.eraMode ?? 'era_2026';
+
+  // 1단계: V1.03 3대 시대(1841고어체 / 1920근대체 / 2026현대체) 3500사전 + NULL 뜻풀이 + 시대 뉘앙스 변환
+  const eraResult = applySpbEraDialect(rawRussianInput, activeEra);
+
+  // 2단계: TTS 안전 현대화 텍스트로 B07 V4 음운·강세·4단계 에까니예 컴파일 실행
+  // - era_1920: что→ч-то / чтобы→ч-тобы 자동 ON
+  // - era_1841/era_1920: stage1_lexical(2026 현대 치환) 비활성화로 시대 어휘 보호
+  // - era_2026: stage1_lexical 병행으로 격변화 현대 피테르 어휘까지 완벽 커버
+  const compiled = compileSpbP2g(eraResult.ttsSafeModernizedText, {
+    enableLexical: activeEra === 'era_2026',
+    enableArchaicLexicon: false,
     enableShchnPreRule: true,
     enableShchAffricate: opts.enableShchAffricate,
     enableHardZhzAndZhi: opts.enableHardZhzAndZhi,
     enableChnPreservation: opts.enableChnPreservation,
-    enableClassicalChto: opts.enableClassicalChto,
+    enableClassicalChto: activeEra === 'era_1920' ? true : opts.enableClassicalChto,
     enableHardForeignE: opts.enableHardForeignE,
     enableEkanye: opts.enableEkanye,
     ekanyeBoostLevel: opts.ekanyeBoostLevel,
   });
 
-  const wordBreakdowns = compiled.wordTraces.map((trace, idx) => traceToBreakdown(trace, idx));
+  // 3단계: 1841고어체 UI 구정서법(① 번역본 / ② 강세문장) 보존 vs ③ TTS읽힘문장 현대 키릴 안전 분리
+  const safeTtsText = normalize1841OrthographyForTts(compiled.ttsText);
+  const safeRetryText = normalize1841OrthographyForTts(compiled.safeRetryText);
+
+  let finalDisplayText = compiled.displayText;
+  let finalStressedText = compiled.stressedText;
+  let wordBreakdowns = compiled.wordTraces.map((trace, idx) => traceToBreakdown(trace, idx));
+
+  if (activeEra === 'era_1841') {
+    finalDisplayText = eraResult.uiEraText.replace(/\u0301/g, '');
+    const projected = projectStressOnto1841UiText(eraResult.uiEraText, compiled.wordTraces);
+    finalStressedText = projected.stressedUiText;
+    wordBreakdowns = wordBreakdowns.map((wb, idx) => ({
+      ...wb,
+      displayWord: projected.uiWords[idx] ?? wb.displayWord,
+      stressedWord: projected.stressedUiWords[idx] ?? wb.stressedWord,
+      ttsP2gWord: normalize1841OrthographyForTts(wb.ttsP2gWord),
+    }));
+  }
+
+  // 시대 치환 히트 + stage1 어휘 히트 병합 (중복 제거)
+  const mergedLexicalHits: SpbLexicalHit[] = [];
+  const seenPair = new Set<string>();
+  for (const sub of eraResult.appliedEraSubstitutions) {
+    const key = `${sub.from.toLowerCase()}::${sub.to.toLowerCase()}`;
+    if (!seenPair.has(key)) {
+      seenPair.add(key);
+      mergedLexicalHits.push(eraSubToLexicalHit(sub, activeEra));
+    }
+  }
+  for (const hit of compiled.lexicalHits) {
+    const key = `${hit.moscowForm.toLowerCase()}::${hit.spbForm.toLowerCase()}`;
+    if (!seenPair.has(key)) {
+      seenPair.add(key);
+      mergedLexicalHits.push(hit);
+    }
+  }
+
   const activeRuleCount = wordBreakdowns.reduce((acc, w) => acc + w.rulesTriggered.length, 0);
+  const eraShortLabel = SPB_ERA_META[activeEra].shortLabel;
   const boostLabel =
     opts.ekanyeBoostLevel === 'aristocrat_soft_e'
       ? '모든 ьэ 귀족극강 👑'
@@ -362,15 +505,17 @@ export function compileSpbDialectSentence(
           : '표준';
 
   return {
-    displayText: compiled.displayText,
-    stressedText: compiled.stressedText,
-    ttsP2gText: compiled.ttsText,
-    safeFallbackP2gText: compiled.safeRetryText,
-    ipaSummary: `[SPb v${SPB_RULES_V4.schemaVersion} · ${boostLabel} · 규칙 ${activeRuleCount}건 · ${SPB_RULES_V4.voiceProfile.playbackRate}x]`,
-    lexicalHits: compiled.lexicalHits,
+    eraMode: activeEra,
+    displayText: finalDisplayText,
+    stressedText: finalStressedText,
+    ttsP2gText: safeTtsText,
+    safeFallbackP2gText: safeRetryText,
+    ipaSummary: `[SPb V1.03 · ${eraShortLabel} · ${boostLabel} · 규칙 ${activeRuleCount}건 · ${SPB_RULES_V4.voiceProfile.playbackRate}x]`,
+    lexicalHits: mergedLexicalHits,
+    eraSubstitutions: eraResult.appliedEraSubstitutions,
     wordBreakdowns,
     activeRuleCount,
-    ttsChunks: compiled.chunks,
+    ttsChunks: splitRussianTtsChunksSub85(safeTtsText),
     boostLevel: compiled.boostLevel,
   };
 }

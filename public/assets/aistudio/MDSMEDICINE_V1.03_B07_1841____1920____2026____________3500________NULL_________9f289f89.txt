@@ -1,0 +1,507 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.03 — 블록 07 (상트페테르부르크 사투리 ★)
+[1841고어체 ON / 1920근대체 ON / 2026현대체 ON] 3대 시대 엔진 & 3500사전 연동 마스터본
+(함께 업로드할 필수 파일: spb_dialect_1841_1920_modern_3500.json)
+================================================================================
+
+[0. 버전 판올림 및 작업 범위 잠금 (V1.02 -> V1.03 SCOPE LOCK)]
+1) 앱 버전 판올림:
+   - 앱 헤더, 배지, 타이틀, 설정, 내보내기 메타데이터의 버전을 **`V1.02` → `V1.03`**으로 일괄 업데이트.
+2) B07 시대 버튼 3종 개편 (상호 배타적 3-Way 토글 — 한 번에 1개 시대만 활성화):
+   - 기존 `고풍체(нынче/весьма) ON/OFF` 삭제 → **`1841고어체 ON`**으로 교체 (1841년 제정 페테르부르크 고어 + 구정서법 `ѣ, і, ѳ, ѵ, ъ` UI 표시 + 귀족·문어 뉘앙스 강화)
+   - 기존 `1920s что[ч'то] ON/OFF` 삭제 → **`1920근대체 ON`**으로 교체 (1920년대 페트로그라드·초기 레닌그라드 근대어 + `[ч'т]о` 발음 + 혁명기·NEP 도시 뉘앙스 강화)
+   - **`2026현대체 ON`** 버튼 신설 (기본 활성값; 현대 상트페테르부르크 사투리 `spb_modern` + 현대 피테르 뉘앙스 강화)
+   - ★ 기존 4단계 에까니예 토글(`표준 / 강화 / 극강 / 모든 ьэ 귀족극강 👑`)은 3대 시대 버튼과 **독립적으로 조합 작동**하도록 유지!
+3) 절대 불가침 영역:
+   - **블록 06(모스크바 표준어)**, **블록 05(포드할레 구랄)**, 나머지 23개 블록, 5×5 25블록 구조, 7개 메인 탭, 실시간 언어 자동인식 전광판, Galaxy A35 3중 보호장치(7.5초 워치독 · 쉼표 서브분할), 복사 버튼,
+   - Edge TTS 워커 규격(`https://cloudflare-edge-tts.kooy0105.workers.dev/tts`, POST, `{ text, voice }` ONLY),
+   - `.github/workflows/build-apk.yml` 변경 금지.
+
+================================================================================
+[1. 핵심 설계 1: NULL 항목 뜻풀이 기반 시대적 고어·근대체 대체 엔진]
+(spb_dialect_1841_1920_modern_3500.json에서 spb_1841 / spb_1920이 null인 항목 처리)
+================================================================================
+단순히 null을 건너뛰어 현대 모스크바 단어가 그대로 튀어나오면 시대 몰입감이 깨집니다.
+따라서 `moscow` 단어의 정확한 의미를 풀이하여, **1841년(블라디미르 달 사전 · 고골/도스토옙스키 시대)**과
+**1920년(우샤코프 사전 · 조셴코/아흐마토바 페트로그라드 시대)** 화자가 실제로 그 대상을 보고
+표현했을 **시대적 뜻풀이 고어·근대체 어휘**로 자동 치환합니다.
+
+■ JSON 파일 1: src/engines/spb/spb_era_null_gloss_table_v1.json
+```json
+{
+  "schemaVersion": "1.0.3-null-gloss",
+  "description": "spb_dialect_1841_1920_modern_3500.json의 null 항목을 모스크바 원어 뜻풀이 기반 1841고어/1920근대체로 정확히 대체",
+  "exactNullGlosses": {
+    "шаурма": {
+      "spb_1841": "жареное мясо въ лепешкѣ",
+      "spb_1920": "жареное мясо в лепешке"
+    },
+    "шаверма на тарелке": {
+      "spb_1841": "жареное мясо съ овощами на тарелкѣ",
+      "spb_1920": "жареное мясо с овощами на тарелке"
+    },
+    "шаверма в лаваше": {
+      "spb_1841": "жареное мясо въ тонкой лепешкѣ",
+      "spb_1920": "жареное мясо в тонкой лепешке"
+    },
+    "водолазка": {
+      "spb_1841": "высокая вязаная фуфайка",
+      "spb_1920": "свитер с высоким воротом"
+    },
+    "мобильный телефон": {
+      "spb_1841": "переносной переговорный приборъ",
+      "spb_1920": "переносной телефонный аппарат"
+    },
+    "пульт от телевизора": {
+      "spb_1841": "приборъ дальняго управленія",
+      "spb_1920": "прибор дальнего управления"
+    },
+    "метро": {
+      "spb_1841": "подземная чугунка",
+      "spb_1920": "подземная железная дорога"
+    },
+    "станция метро": {
+      "spb_1841": "подземная станція чугунки",
+      "spb_1920": "станция подземной дороги"
+    },
+    "кольцевая дорога": {
+      "spb_1841": "окружной объѣздной трактъ",
+      "spb_1920": "окружная объездная дорога"
+    },
+    "скоростная магистраль": {
+      "spb_1841": "большой скорый трактъ",
+      "spb_1920": "скоростное шоссе"
+    },
+    "звонок по телефону": {
+      "spb_1841": "срочное извѣстіе по проводамъ",
+      "spb_1920": "разговор по телефону"
+    },
+    "радио": {
+      "spb_1841": "безпроволочный вѣстникъ",
+      "spb_1920": "радио"
+    },
+    "интернет": {
+      "spb_1841": "всемірная телеграфная сѣть",
+      "spb_1920": "всемирная радиосеть"
+    },
+    "глобальная сеть": {
+      "spb_1841": "всемірная телеграфная сѣть",
+      "spb_1920": "всемирная радиосеть"
+    },
+    "беспроводная сеть": {
+      "spb_1841": "безпроволочная связь",
+      "spb_1920": "беспроволочная радиосвязь"
+    },
+    "социальная сеть": {
+      "spb_1841": "общественный листокъ переписки",
+      "spb_1920": "общественная стенгазета связи"
+    },
+    "страница в интернете": {
+      "spb_1841": "листъ всемірнаго вѣстника",
+      "spb_1920": "страница радиовестника"
+    },
+    "переносной компьютер": {
+      "spb_1841": "дорожная счетная машина",
+      "spb_1920": "переносная счетная машина"
+    },
+    "наушники": {
+      "spb_1841": "слуховыя трубки на уши",
+      "spb_1920": "радиотелефонные наушники"
+    },
+    "зарядное устройство": {
+      "spb_1841": "приборъ питанія батареи",
+      "spb_1920": "прибор для зарядки батареи"
+    },
+    "внешний аккумулятор": {
+      "spb_1841": "запасная электрическая банка",
+      "spb_1920": "запасная батарея"
+    },
+    "видеозапись": {
+      "spb_1841": "живая свѣтовая картина",
+      "spb_1920": "кинохроника"
+    },
+    "кинотеатр": {
+      "spb_1841": "театръ живыхъ картинъ",
+      "spb_1920": "синематограф"
+    },
+    "автомобиль": {
+      "spb_1841": "самодвижущійся экипажъ",
+      "spb_1920": "мотор"
+    },
+    "мотоцикл": {
+      "spb_1841": "самодвижущаяся двуколка",
+      "spb_1920": "мотоцикл"
+    },
+    "самолет": {
+      "spb_1841": "воздухоплавательный снарядъ",
+      "spb_1920": "аэроплан"
+    },
+    "велосипед": {
+      "spb_1841": "двухколесный самокатъ",
+      "spb_1920": "велосипед"
+    },
+    "светофор": {
+      "spb_1841": "уличный сигнальный фонарь",
+      "spb_1920": "регулировщик"
+    },
+    "автозаправка": {
+      "spb_1841": "станція смѣны и топлива",
+      "spb_1920": "бензоколонка"
+    },
+    "электричество": {
+      "spb_1841": "электрическая сила",
+      "spb_1920": "электричество"
+    },
+    "лампочка": {
+      "spb_1841": "стеклянный свѣтильникъ",
+      "spb_1920": "лампочка Ильича"
+    },
+    "компьютерная игра": {
+      "spb_1841": "механическая забава",
+      "spb_1920": "механическая игра"
+    },
+    "прямой эфир в сети": {
+      "spb_1841": "живое оглашеніе на всю столицу",
+      "spb_1920": "прямая радиопередача"
+    },
+    "записать голосовое сообщение": {
+      "spb_1841": "передать устное посланіе",
+      "spb_1920": "передать голосовое сообщение"
+    },
+    "поговорить по видеосвязи": {
+      "spb_1841": "переговорить лицомъ къ лицу на разстояніи",
+      "spb_1920": "переговорить по дальней связи"
+    },
+    "микроволновая печь": {
+      "spb_1841": "скорая кухонная печка",
+      "spb_1920": "быстрая электропечка"
+    },
+    "посудомоечная машина": {
+      "spb_1841": "машина для мытья посуды",
+      "spb_1920": "машина для мойки посуды"
+    },
+    "тостер для хлеба": {
+      "spb_1841": "жаровня для гренокъ",
+      "spb_1920": "прибор для гренок"
+    },
+    "застежка-молния": {
+      "spb_1841": "скользящая металлическая застежка",
+      "spb_1920": "металлическая застежка"
+    },
+    "магнитный ключ от парадной": {
+      "spb_1841": "желѣзный ключъ отъ парадной",
+      "spb_1920": "ключ от парадной"
+    },
+    "домофонная трубка": {
+      "spb_1841": "переговорная трубка у дверей",
+      "spb_1920": "переговорная трубка у входа"
+    },
+    "каршеринг в городе": {
+      "spb_1841": "наемный экипажъ на часъ",
+      "spb_1920": "прокат мотора на час"
+    },
+    "самокат напрокат": {
+      "spb_1841": "наемный самокатъ",
+      "spb_1920": "прокатный самокат"
+    },
+    "транспортная карта": {
+      "spb_1841": "проѣздной абонементъ",
+      "spb_1920": "проездная карточка"
+    },
+    "жетон на метро": {
+      "spb_1841": "мѣдный проѣздной знакъ",
+      "spb_1920": "проездной жетон"
+    },
+    "любитель лазать по крышам": {
+      "spb_1841": "охотникъ ходить по кровлямъ",
+      "spb_1920": "любитель лазать по крышам"
+    },
+    "телефонное мошенничество": {
+      "spb_1841": "заочный обманъ и плутовство",
+      "spb_1920": "обман по телефону"
+    },
+    "дом сталинской постройки": {
+      "spb_1841": "монументальный каменный домъ",
+      "spb_1920": "новый каменный дом"
+    },
+    "панельная пятиэтажка": {
+      "spb_1841": "пятиэтажный жилой домъ",
+      "spb_1920": "пятиэтажный жилой дом"
+    },
+    "Финляндский вокзал": {
+      "spb_1841": "Выборгская застава и станція",
+      "spb_1920": "Финбан"
+    },
+    "Московский вокзал": {
+      "spb_1841": "Знаменская станція чугунки",
+      "spb_1920": "Николаевский вокзал"
+    },
+    "Дворцовый мост": {
+      "spb_1841": "Исаакіевскій плашкоутный мостъ",
+      "spb_1920": "Республиканский мост"
+    },
+    "Спас на Крови": {
+      "spb_1841": "набережная Екатерининскаго канала",
+      "spb_1920": "Храм Воскресения"
+    }
+  },
+  "patternNullGlossRules": [
+    {
+      "matchRegex": "^Станция метро\\s+(.+)$",
+      "spb_1841_template": "подземная станція у мѣста «$1»",
+      "spb_1920_template": "станция подземки «$1»"
+    },
+    {
+      "matchRegex": "^(Первая|Вторая|Третья|Четвертая|Пятая) линия метро$",
+      "spb_1841_template": "$1 линія подземной чугунки",
+      "spb_1920_template": "$1 линия подземки"
+    }
+  ]
+}
+```
+
+================================================================================
+[2. 핵심 설계 2: 1대1 단어 치환을 넘어선 ‘시대적 뉘앙스 문장 강화’ 규칙]
+■ JSON 파일 2: src/engines/spb/spb_era_nuance_rules_v1.json
+================================================================================
+```json
+{
+  "schemaVersion": "1.0.3-era-nuance",
+  "eras": {
+    "era_1841": {
+      "id": "era_1841",
+      "buttonLabel": "1841고어체 ON",
+      "subtitle": "1841년 제정 페테르부르크 고어 · 구정서법(ѣ, ъ, і, ѳ) · 문어·귀족 뉘앙스",
+      "discourseEnhancements": [
+        { "match": "\\bсейчас\\b", "replace": "нынче", "note": "1841 고어 시간부사" },
+        { "match": "\\bочень\\b", "replace": "весьма", "note": "1841 문어 강조부사" },
+        { "match": "\\bпожалуйста\\b", "replace": "извольте", "note": "1841 정중 청유" },
+        { "match": "\\bспасибо\\b", "replace": "премного благодаренъ", "note": "1841 귀족 감사" },
+        { "match": "\\bизвините\\b", "replace": "простите великодушно", "note": "1841 사교 사과" },
+        { "match": "\\bпривет\\b", "replace": "мое почтеніе", "note": "1841 인사" },
+        { "match": "\\bпока\\b", "replace": "честь имѣю откланяться", "note": "1841 작별" },
+        { "match": "\\bпотому что\\b", "replace": "ибо", "note": "1841 고전 접속사" },
+        { "match": "\\bесли\\b", "replace": "ежели", "note": "1841 고전 조건접속사" },
+        { "match": "\\bтолько\\b", "replace": "лишь", "note": "1841 문어 한정사" },
+        { "match": "\\bздесь\\b", "replace": "здѣсь", "note": "1841 야트 정서법" },
+        { "match": "\\bгде\\b", "replace": "гдѣ", "note": "1841 야트 정서법" },
+        { "match": "\\bесть\\b", "replace": "имѣется", "note": "1841 문어 존재표현" },
+        { "match": "\\bскучать по вам\\b", "replace": "скучать по васъ", "note": "1841 페테르부르크 전치격" }
+      ],
+      "uiPreReformOrthography": {
+        "applyFinalHardSignOnHardConsonants": true,
+        "hardConsonantsRegex": "([бвгджзклмнпрстфхцчшщ])(?=$|[\\s.,!?;:»”)])",
+        "protectParticlesFromFinalHardSign": ["в", "с", "к", "из", "от", "под", "над", "пред", "без", "об"],
+        "uiOnlyNote": "구정서법(ѣ, і, ѳ, ѵ, 어말 ъ)은 오직 UI 전광판(①번역본/②강세)에만 표시하고, TTS 전송 전에는 반드시 현대 키릴로 정규화하여 502 방지!"
+      }
+    },
+    "era_1920": {
+      "id": "era_1920",
+      "buttonLabel": "1920근대체 ON",
+      "subtitle": "1920년대 페트로그라드·초기 레닌그라드 근대어 · [ч'т]о 발음 · NEP/도시 뉘앙스",
+      "discourseEnhancements": [
+        { "match": "\\bочень\\b", "replace": "больно", "note": "1920년대 페트로그라드 구어 강조" },
+        { "match": "\\bсейчас\\b", "replace": "сию минуту", "note": "1920년대 근대 시간표현" },
+        { "match": "\\bпожалуйста\\b", "replace": "будьте любезны", "note": "1920년대 레닌그라드 정중어" },
+        { "match": "\\bспасибо\\b", "replace": "благодарствую", "note": "1920년대 구어 감사" },
+        { "match": "\\bпривет\\b", "replace": "здравствуйте, товарищ", "note": "1920년대 페트로그라드 인사" },
+        { "match": "\\bпока\\b", "replace": "бывайте здоровы", "note": "1920년대 작별" },
+        { "match": "\\bотлично\\b", "replace": "мировой", "note": "1920년대 NEP 유행어" },
+        { "match": "\\bплохо\\b", "replace": "швах", "note": "1920년대 레닌그라드 유행어" },
+        { "match": "\\bбыстро\\b", "replace": "живо", "note": "1920년대 구어 부사" },
+        { "match": "\\bочередь\\b", "replace": "хвост", "note": "1920년대 배급소 대기열" },
+        { "match": "\\bподделка\\b", "replace": "липа", "note": "1920년대 페트로그라드 은어" }
+      ],
+      "enable1920sChtoPronunciation": true,
+      "chtoTtsRules": [
+        { "pattern": "\\bчто\\b", "replace": "ч-то" },
+        { "pattern": "\\bчтобы\\b", "replace": "ч-тобы" }
+      ]
+    },
+    "era_2026": {
+      "id": "era_2026",
+      "buttonLabel": "2026현대체 ON",
+      "subtitle": "2026 현대 상트페테르부르크 사투리 · 피테르 고유어(парадная, поребрик, шаверма, бадлон)",
+      "discourseEnhancements": [
+        { "match": "\\bпожалуйста\\b", "replace": "будьте добры", "note": "현대 피테르 인텔리겐치야 표현" },
+        { "match": "\\bскучать по вам\\b", "replace": "скучать по вас", "note": "현대 피테르 전치격 유지" },
+        { "match": "\\bчёрное кофе\\b", "replace": "чёрный кофе", "note": "현대 피테르 남성명사 고수" }
+      ]
+    }
+  }
+}
+```
+
+================================================================================
+[3. 참고 구현 코드: src/engines/spb/spbEraDialectEngine.ts]
+(3500개 JSON 사전 로드 + NULL 뜻풀이 보강 + 시대 뉘앙스 강화 + 1841 구정서법 TTS 안전 분리)
+================================================================================
+```ts
+import vocab3500 from './spb_dialect_1841_1920_modern_3500.json';
+import nullGlossTable from './spb_era_null_gloss_table_v1.json';
+import eraNuanceRules from './spb_era_nuance_rules_v1.json';
+
+export type SpbEraMode = 'era_1841' | 'era_1920' | 'era_2026';
+
+export interface Vocab3500Entry {
+  id: number;
+  moscow: string;
+  spb_1841: string | null;
+  spb_1920: string | null;
+  spb_modern: string | null;
+}
+
+export interface SpbEraTransformResult {
+  eraMode: SpbEraMode;
+  uiEraText: string;            // 1841일 때는 구정서법(ѣ, ъ, і, ѳ) 보존된 UI 전광판 문장
+  ttsSafeModernizedText: string; // Edge TTS(SvetlanaNeural) 502 방지를 위해 현대 키릴로 정규화된 P2G 입력 문장
+  appliedEraSubstitutions: Array<{ from: string; to: string; source: 'dict3500' | 'null_gloss' | 'nuance' }>;
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function preserveCase(orig: string, next: string): string {
+  if (!orig || !next) return next;
+  const isCap = orig[0] === orig[0].toUpperCase() && orig[0] !== orig[0].toLowerCase();
+  return isCap ? next[0].toUpperCase() + next.slice(1) : next;
+}
+
+// 슬래시('/')로 복수 후보가 있을 때 가장 대표적인 1순위 어휘 선택
+function pickPrimaryVariant(raw: string): string {
+  return raw.split('/')[0].trim();
+}
+
+// ── [핵심 1] NULL 항목 뜻풀이 해석기 ────────────────────────────────────────────
+export function resolveNullWithEraGloss(
+  moscowTerm: string,
+  era: SpbEraMode
+): string | null {
+  if (era === 'era_2026') return null;
+  const key = moscowTerm.trim();
+  const exactMap = nullGlossTable.exactNullGlosses as Record<
+    string,
+    { spb_1841: string; spb_1920: string }
+  >;
+
+  if (exactMap[key]) {
+    return era === 'era_1841' ? exactMap[key].spb_1841 : exactMap[key].spb_1920;
+  }
+
+  for (const rule of nullGlossTable.patternNullGlossRules) {
+    const rx = new RegExp(rule.matchRegex, 'i');
+    if (rx.test(key)) {
+      const tpl = era === 'era_1841' ? rule.spb_1841_template : rule.spb_1920_template;
+      return key.replace(rx, tpl);
+    }
+  }
+
+  return null;
+}
+
+// ── [핵심 2] 1841 구정서법(ѣ, і, ѳ, ѵ, 어말 ъ) → TTS 안전 현대 키릴 변환기 ──────
+// UI에서는 1841 고어 원형(парадная лѣстница, поребрикъ, віадукъ)을 100% 살려 보여주되,
+// Edge TTS(SvetlanaNeural)로 넘기기 직전에는 502 에러를 막기 위해 현대 키릴로 음가 정규화!
+export function normalize1841OrthographyForTts(text: string): string {
+  return text
+    .replace(/ѣ/g, 'е').replace(/Ѣ/g, 'Е')
+    .replace(/і/g, 'и').replace(/І/g, 'И')
+    .replace(/ѳ/g, 'ф').replace(/Ѳ/g, 'Ф')
+    .replace(/ѵ/g, 'и').replace(/Ѵ/g, 'И')
+    // 단어 끝(공백·구두점 직전)의 어말 경음부호(ер, ъ)만 제거 (어중 объезжая의 ъ는 보존!)
+    .replace(/ъ(?=$|[\s.,!?;:»”)])/gi, '');
+}
+
+// ── [핵심 3] 1841 고어체 UI 어말 경음부호(ъ) 자동 부여 (미등록 단어에도 시대 뉘앙스 부여) ──
+function apply1841FinalHardSignForUi(text: string): string {
+  const protect = new Set(eraNuanceRules.eras.era_1841.uiPreReformOrthography.protectParticlesFromFinalHardSign);
+  return text.replace(/[А-Яа-яЁёѢѣІіѲѳѴѵ]+/g, (word) => {
+    const low = word.toLowerCase();
+    if (word.length <= 1 || protect.has(low)) return word;
+    if (/[бвгджзклмнпрстфхцчшщ]$/i.test(word) && !/ъ$/i.test(word)) {
+      return word + 'ъ';
+    }
+    return word;
+  });
+}
+
+// ── [메인] 3500사전 + NULL 뜻풀이 + 시대 뉘앙스 통합 변환기 ─────────────────────
+// 긴 구문부터 먼저 매칭하도록 moscow 길이 내림차순 사전 정렬 (1회 캐싱)
+const SORTED_3500 = [...(vocab3500 as Vocab3500Entry[])]
+  .filter((e) => e.moscow && e.moscow.trim().length > 0)
+  .sort((a, b) => b.moscow.length - a.moscow.length);
+
+export function applySpbEraDialect(
+  russianInput: string,
+  eraMode: SpbEraMode = 'era_2026'
+): SpbEraTransformResult {
+  let text = russianInput;
+  const applied: SpbEraTransformResult['appliedEraSubstitutions'] = [];
+
+  // 1) 시대별 뉘앙스 담화·접속사·인사말 강화 먼저 적용
+  const eraConfig = eraNuanceRules.eras[eraMode];
+  for (const enh of eraConfig.discourseEnhancements) {
+    const rx = new RegExp(enh.match, 'gi');
+    if (rx.test(text)) {
+      text = text.replace(rx, (m) => {
+        const rep = preserveCase(m, enh.replace);
+        applied.push({ from: m, to: rep, source: 'nuance' });
+        return rep;
+      });
+    }
+  }
+
+  // 2) spb_dialect_1841_1920_modern_3500.json 3,500개 사전 + NULL 뜻풀이 보강 적용
+  for (const entry of SORTED_3500) {
+    // 빠른 포함 사전 검사로 모바일(A35) 성능 최적화 (< 5ms)
+    const moscowClean = entry.moscow.split('(')[0].split('/')[0].trim();
+    if (!moscowClean || !text.toLowerCase().includes(moscowClean.toLowerCase())) {
+      continue;
+    }
+
+    let targetRaw: string | null =
+      eraMode === 'era_1841'
+        ? entry.spb_1841
+        : eraMode === 'era_1920'
+          ? entry.spb_1920
+          : entry.spb_modern;
+
+    let source: 'dict3500' | 'null_gloss' = 'dict3500';
+
+    // NULL인 경우 모스크바 원어 뜻풀이 기반 고어/근대체로 정확히 대체!
+    if (!targetRaw) {
+      targetRaw = resolveNullWithEraGloss(entry.moscow, eraMode) ?? resolveNullWithEraGloss(moscowClean, eraMode);
+      source = 'null_gloss';
+    }
+
+    if (!targetRaw) continue;
+    const replacement = pickPrimaryVariant(targetRaw);
+    if (replacement.toLowerCase() === moscowClean.toLowerCase()) continue;
+
+    const rx = new RegExp(`(?<![А-Яа-яЁёѢѣІіѲѳ])${escapeRegExp(moscowClean)}(?![А-Яа-яЁёѢѣІіѲѳ])`, 'gi');
+    if (rx.test(text)) {
+      text = text.replace(rx, (m) => {
+        const rep = preserveCase(m, replacement);
+        applied.push({ from: m, to: rep, source });
+        return rep;
+      });
+    }
+  }
+
+  // 3) 1841고어체 UI 전광판용 구정서법 어말 ъ 완성 vs TTS 안전 현대 키릴 분리
+  const uiEraText =
+    eraMode === 'era_1841' ? apply1841FinalHardSignForUi(text) : text;
+
+  const ttsSafeModernizedText =
+    eraMode === 'era_1841' ? normalize1841OrthographyForTts(uiEraText) : uiEraText;
+
+  return {
+    eraMode,
+    uiEraText,
+    ttsSafeModernizedText,
+    appliedEraSubstitutions: applied,
+  };
+}
+```
+================================================================================

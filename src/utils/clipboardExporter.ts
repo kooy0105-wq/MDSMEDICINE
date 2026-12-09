@@ -7,7 +7,7 @@ export function formatAll25BlocksForClipboard(params: {
   blocks: Array<{ id: string; titleKo: string; displayText: string; ipaText: string }>;
 }): string {
   const lines: string[] = [
-    '[쥐룡기어 · MDSMEDICINE V1.02 — 25블록 통합 번역본]',
+    '[쥐룡기어 · MDSMEDICINE V1.03 — 25블록 통합 번역본]',
     `• 한국어: ${params.sourceKo}`,
     `• 영어: ${params.sourceEn}`,
     `• 중국어(간체): ${params.sourceZh}`,
