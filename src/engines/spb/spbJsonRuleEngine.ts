@@ -1,17 +1,21 @@
-// MDSMEDICINE · 쥐룡기어 V1.02 — B07 에까니예 강화 활성화(V3) + 강세이탈 0% + 7.5s 워치독/쉼표 서브분할 JSON 규칙 엔진
-// - 모든 음운 규칙은 src/engines/spb/spbRules.json (schemaVersion: 3.0.0-ekanye-boost)의 executionOrder 7단계 순서대로 실행
-// - V3 핵심:
-//   1) 음절 분리 없는 직결 'э' 에까니예 강화 (ekanyeBoostLevel: 'enhanced' 기본 ON)
-//      Сэйчас, вэсьма, тэперь, нэделя, слэзу, мэсной, Петэрбург, перэвод, берэгов, нэ спал, бэз дела
-//   2) 4대 강세이탈 안전 가드 유지 (щеке→шчеке, вожжи 보호, объезжая→объежжая, беспомощный 보호)
-//   3) 85자 초과 장문 마침표 + 쉼표(,)·세미콜론(;) 2차 서브분할(splitRussianTtsChunksSub85) + 7.5초 워치독
+// MDSMEDICINE · 쥐룡기어 V1.02 — B07 4단계 에까니예 컴파일러(V4 귀족극강 👑 신설) + 7.5s 워치독/쉼표 서브분할 JSON 엔진
+// - 모든 음운 규칙은 src/engines/spb/spbRules.json (schemaVersion: 4.0.0-aristocrat-soft-e)의 executionOrder 7단계 순서대로 실행
+// - 4단계 에까니예 토글:
+//   1) standard: 안전 자음·외래어·경음 에까니예
+//   2) enhanced (기본 활성 ★): 음절응집 직결 э (Сэйчас, вэсьма, слэзу, нэ спал)
+//   3) ultra_classic: 2음절 개음절(река→рэка, жена→жэна)까지 직결 э 개방
+//   4) aristocrat_soft_e (신설 👑): 고유어 연자음 제1 강세전 전체 ьэ 발현 + 전접어 ньэ/бьэз + 유럽 외래어 경음 э 이원화
 
 import spbRulesJson from './spbRules.json';
 import spbGoldenTestsJson from './spbGoldenTests.json';
 import { adaptMoscowToSpbLexicon, type SpbLexicalHit } from './spbLexicalInflectionAdapter';
 import { decodeHtmlEntities } from '../../utils/htmlEntityDecoder';
 
-export type EkanyeBoostLevel = 'standard' | 'enhanced' | 'ultra_classic';
+export type EkanyeBoostLevel =
+  | 'standard'
+  | 'enhanced'
+  | 'ultra_classic'
+  | 'aristocrat_soft_e';
 
 export interface SpbJsonCompileOptions {
   enableLexical?: boolean;        // stage1_lexical (기본 true)
@@ -22,8 +26,8 @@ export interface SpbJsonCompileOptions {
   enableChnPreservation?: boolean;// stage4_consonant_norms.chnRetention (기본 true)
   enableClassicalChto?: boolean;  // stage4_consonant_norms.classic1920sChto (기본 false)
   enableHardForeignE?: boolean;   // stage5_loanword_hard_e_oov_capable (기본 true)
-  enableEkanye?: boolean;         // stage6_boosted_ekanye_oov_capable (기본 true)
-  ekanyeBoostLevel?: EkanyeBoostLevel; // 기본 'enhanced' (표준/강화★/극강 1920s)
+  enableEkanye?: boolean;         // stage6_four_tier_ekanye_compiler (기본 true)
+  ekanyeBoostLevel?: EkanyeBoostLevel; // 기본 'enhanced' (표준/강화★/극강/모든 ьэ 귀족극강👑)
 }
 
 export interface SpbWordStageTrace {
@@ -48,6 +52,7 @@ export interface SpbJsonCompileResult {
   lexicalHits: SpbLexicalHit[];
   wordTraces: SpbWordStageTrace[];
   executionOrder: string[];
+  boostLevel: EkanyeBoostLevel;
 }
 
 export interface SpbGoldenTestItemResult {
@@ -75,8 +80,9 @@ const COMBINING_ACUTE = '\u0301';
 const CYRILLIC_VOWEL_SET = new Set(['а', 'е', 'ё', 'и', 'о', 'у', 'ы', 'э', 'ю', 'я']);
 const ENDS_WITH_CONSONANT_OR_SIGN = /[бвгджзйклмнпрстфхцчшщь]$/i;
 
-const STAGE6 = spbRulesJson.stage6_boosted_ekanye_oov_capable;
+const STAGE6 = spbRulesJson.stage6_four_tier_ekanye_compiler;
 const BOOST_CFG = spbRulesJson.ekanyeBoostConfig;
+const ARISTOCRAT_RULES = BOOST_CFG.aristocratModeRules;
 const CONFIRMED_STRESS_DICT: Record<string, number> = STAGE6.confirmedStressDict;
 const CHN_EXCEPTIONS = new Set(
   spbRulesJson.stage4_consonant_norms.chnRetention.moscowSharedExceptions.map((w) =>
@@ -91,19 +97,13 @@ const NEVER_HARDEN_EXCEPTIONS = new Set(
 const SHCHN_BLOCK_REGEXES = spbRulesJson.stage2_shchn_pre_rule.shchnBlockRegexList.map(
   (p) => new RegExp(p, 'i'),
 );
-const SOFT_CONSONANTS = new Set(
-  STAGE6.boostedDirectEkanyeRulesAtDistance1.softConsonantDirectERules.prevSoftConsonants,
-);
-const SOFT_VOWELS = new Set(
-  STAGE6.boostedDirectEkanyeRulesAtDistance1.softConsonantDirectERules.targetVowels,
-);
+const SOFT_CONSONANTS = new Set(STAGE6.softConsonants);
+const HARD_SIBILANTS_AND_CH = new Set(STAGE6.hardSibilantsAndCh);
 const CONFIRMED_BOOST_SAFE_TWO_SYLLABLES = new Set(
-  STAGE6.boostedDirectEkanyeRulesAtDistance1.softConsonantDirectERules.confirmedBoostSafeTwoSyllables.map(
-    (w) => w.toLowerCase(),
-  ),
+  STAGE6.confirmedBoostSafeTwoSyllables.map((w) => w.toLowerCase()),
 );
-const PROCLITIC_MAP: Record<string, string> =
-  STAGE6.boostedDirectEkanyeRulesAtDistance1.procliticDirectE.map;
+const ENHANCED_PROCLITIC_MAP: Record<string, string> = ARISTOCRAT_RULES.enhancedProcliticMap;
+const ARISTOCRAT_PROCLITIC_MAP: Record<string, string> = ARISTOCRAT_RULES.aristocratProcliticMap;
 
 function compileCyrillicRegex(pattern: string, flags = 'gi'): RegExp {
   let converted = pattern;
@@ -141,13 +141,6 @@ function insertCombiningAcute(word: string, vowelCharIdx: number): string {
   return word.slice(0, vowelCharIdx + 1) + COMBINING_ACUTE + word.slice(vowelCharIdx + 1);
 }
 
-/**
- * V3 고신뢰 강세 위치 판정기:
- * 1) confirmedStressDict (사전 확정 최우선)
- * 2) yoAlwaysStressed ('ё' 포함어 100% 확정)
- * 3) unambiguousFinalRoots (-ход, -вод, -род, -град, -бург 등 복합어 말미 어근)
- * 4) unambiguousSuffixes (-ация, -ение, -ировать, -овать, -ейший, -изм, -арь, -их, -он, -евр, -ерг)
- */
 export function resolveConfirmedSpbStressIndex(
   cleanLower: string,
   vowelIndices: number[],
@@ -433,26 +426,27 @@ function runStage5LoanwordHardE(
 }
 
 /**
- * stage6_boosted_ekanye_oov_capable (V3 에까니예 강화 엔진):
- * - 'standard': 어두 йэ + 경음/단독ч 뒤 э만 적용, 연자음·전접어는 코치 [eᶦ] 교육 표기
- * - 'enhanced' (기본 ON ★): ь 없는 직결 'э' 에까니예 활성화 (Сэйчас, вэсьма, тэперь, нэделя,
- *   слэзу, мэсной, Петэрбург, перэвод, берэгов, перэкрёсток) + 전접어 직결 нэ/бэз (нэ спал, бэз дела)
- * - 'ultra_classic': 2음절 개음절(жене, цене, река, село, стена, земля)까지 전면 직결 э 개방
- * - 4대 안전 보호 유지: щеке→шчеке, вожжи/дрожжи, объезжая→объежжая, беспомощный 보호
+ * stage6_four_tier_ekanye_compiler (V4 4단계 에까니예 컴파일러):
+ * - 'standard': 어두 йэ + 경음/단독ч 뒤 э만 적용, 연자음·전접어는 코치 [eᶦ] 표기
+ * - 'enhanced' (기본 ON ★): 직결 'э' 음절응집 + 전접어 нэ/бэз
+ * - 'ultra_classic': 2음절 개음절(река→рэка, жена→жэна)까지 직결 э 개방
+ * - 'aristocrat_soft_e' (신설 👑): 고유어 연자음 제1 강세전 전체에 'ьэ' 전면 발현 + 전접어 ньэ/бьэз
+ *   (유럽 외래어는 Stage 5 경음 э 유지, 2칸 앞/강세후/и/щеке/объезжая/вожжи 엄수)
  */
-function runStage6BoostedEkanye(
+function runStage6FourTierEkanye(
   tokens: TokenSlot[],
   opts: Required<SpbJsonCompileOptions>,
 ): void {
   if (!opts.enableEkanye) return;
   const boostLevel = opts.ekanyeBoostLevel;
+  const isAristocrat = boostLevel === 'aristocrat_soft_e';
 
   for (let i = 0; i < tokens.length; i++) {
     const tok = tokens[i];
     if (!tok.isWord || tok.hadGkAssimilation || tok.vowelIndices.length === 0) continue;
 
     // 6-A) 전접어(не / без) + 첫음절 강세어
-    if (Object.prototype.hasOwnProperty.call(PROCLITIC_MAP, tok.baseLower)) {
+    if (Object.prototype.hasOwnProperty.call(ARISTOCRAT_PROCLITIC_MAP, tok.baseLower)) {
       let nextWord: TokenSlot | null = null;
       for (let j = i + 1; j < tokens.length; j++) {
         if (tokens[j].isWord) {
@@ -462,13 +456,19 @@ function runStage6BoostedEkanye(
         if (/[,.!?;:—–]/.test(tokens[j].raw)) break;
       }
       if (nextWord && nextWord.confirmedStressSylIdx === 0) {
-        if (boostLevel !== 'standard' && BOOST_CFG.enableProcliticDirectE) {
-          const direct = PROCLITIC_MAP[tok.baseLower];
+        if (isAristocrat) {
+          const royalForm = ARISTOCRAT_PROCLITIC_MAP[tok.baseLower];
+          tok.text = preserveInitialCase(tok.baseWord, royalForm);
+          tok.hasHardE = true;
+          tok.coachUiSoftEkanyeHint = `${tok.baseWord} → ${royalForm} (👑 귀족극강 전접어 ьэ 전면 발현)`;
+          tok.triggeredStageIds.push('stage6_aristocrat_proclitic_soft_e');
+        } else if (boostLevel !== 'standard') {
+          const direct = ENHANCED_PROCLITIC_MAP[tok.baseLower];
           tok.text = preserveInitialCase(tok.baseWord, direct);
           tok.hasHardE = true;
           tok.coachUiSoftEkanyeHint = `${tok.baseWord} → ${direct} (전접어 직결 [e] 에까니예 · 2음절 분리 0%)`;
           tok.triggeredStageIds.push('stage6_boosted_proclitic_ekanye');
-        } else if (BOOST_CFG.keepFullSoftConsonantNotationInCoachUi) {
+        } else {
           tok.coachUiSoftEkanyeHint = `${tok.baseWord} → [eᶦ] (표준 모드 · 코치 발음 표기)`;
           tok.triggeredStageIds.push('stage6_coach_ui_proclitic_ekanye');
         }
@@ -478,6 +478,7 @@ function runStage6BoostedEkanye(
 
     const stressSyl = tok.confirmedStressSylIdx;
     if (stressSyl === null || stressSyl < 1) continue;
+    // 외래어(Stage 5) 경음 э 유지 (귀족극강에서도 유럽 외래어 이원화 보존)
     if (tok.hasHardE) continue;
 
     const sylCount = tok.vowelIndices.length;
@@ -490,19 +491,19 @@ function runStage6BoostedEkanye(
     const prevChar = vPos > 0 ? tok.text[vPos - 1].toLowerCase() : '';
     const prev2Char = vPos > 1 ? tok.text[vPos - 2].toLowerCase() : '';
 
-    // 이까니예 분리 보호: 제1 강세전 и 절대 불변 (лиса, пирог, вино)
-    if (vChar === 'и') {
+    // 정통 정음 경계 3: 이까니예 분리 보호 (лиса, пирог, вино 절대 불변)
+    if (ARISTOCRAT_RULES.protectVowelISeparation && vChar === 'и') {
       tok.triggeredStageIds.push('stage6_guard_vowel_i');
       continue;
     }
 
-    // Guard 2: ъ/ь 직후 йэ/э 금지 (объезжая → объежжая)
-    if (BOOST_CFG.banGlideAfterSign && (prevChar === 'ъ' || prevChar === 'ь')) {
+    // 정통 정음 경계 4: ъ/ь 직후 йэ/ьэ 금지 (объезжая → объежжая)
+    if (ARISTOCRAT_RULES.banGlideAfterHardOrSoftSign && (prevChar === 'ъ' || prevChar === 'ь')) {
       continue;
     }
 
-    // Guard 5 보호 단어(беспомощный/немощный): 접두사 강세이탈 방지를 위해 Stage 6 변형 금지
-    if (tok.shchnBlocked) {
+    // Guard 5 보호 단어(беспомощный): standard/enhanced/ultra에서는 원형 유지, 귀족극강(👑)에서는 щн은 보호하되 제1 강세전 бьэ 발현!
+    if (tok.shchnBlocked && !isAristocrat) {
       continue;
     }
 
@@ -513,7 +514,7 @@ function runStage6BoostedEkanye(
     if (
       vPos === 0 &&
       (vChar === 'е' || vChar === 'я') &&
-      (hasClosedOrYo || sylCount >= 3 || boostLevel === 'ultra_classic')
+      (hasClosedOrYo || sylCount >= 3 || boostLevel === 'ultra_classic' || isAristocrat)
     ) {
       tok.text = preserveInitialCase(tok.baseWord, 'йэ' + tok.text.slice(1));
       tok.hasHardE = true;
@@ -521,12 +522,15 @@ function runStage6BoostedEkanye(
       continue;
     }
 
-    // (2) 경음(ж, ш, ц) 및 단독 ч 뒤 제1 강세전 е → э (шч 뒤 중첩 금지)
+    // (2) 경음(ж, ш, ц) 및 단독 ч 뒤 제1 강세전 е/а → э (шч 중첩 금지: щеке → шчеке)
     if (
-      vChar === 'е' &&
-      (prevChar === 'ж' || prevChar === 'ш' || prevChar === 'ц' || prevChar === 'ч') &&
-      !(BOOST_CFG.forbidShchPlusEInSameSyllable && ((prevChar === 'ч' && prev2Char === 'ш') || tok.convertedShch)) &&
-      (hasClosedOrYo || sylCount >= 3 || boostLevel === 'ultra_classic')
+      (vChar === 'е' || (prevChar === 'ч' && vChar === 'а')) &&
+      HARD_SIBILANTS_AND_CH.has(prevChar) &&
+      !(
+        ARISTOCRAT_RULES.forbidShchPlusEInSameSyllable &&
+        ((prevChar === 'ч' && prev2Char === 'ш') || tok.convertedShch)
+      ) &&
+      (hasClosedOrYo || sylCount >= 3 || boostLevel === 'ultra_classic' || isAristocrat)
     ) {
       tok.text = preserveInitialCase(
         tok.baseWord,
@@ -537,25 +541,37 @@ function runStage6BoostedEkanye(
       continue;
     }
 
-    // (3) [에까니예 강화 핵심!] 연자음 + 제1 강세전 е / я → 'ь' 없는 직결 'э'
-    if (SOFT_CONSONANTS.has(prevChar) && SOFT_VOWELS.has(vChar)) {
-      const isSafeTwoSyl = CONFIRMED_BOOST_SAFE_TWO_SYLLABLES.has(tok.baseLower);
-      const allowDirectBoost =
-        boostLevel === 'ultra_classic' ||
-        (boostLevel === 'enhanced' &&
-          (sylCount >= 3 || tok.baseLower.includes('ё') || isSafeTwoSyl));
-
-      if (allowDirectBoost) {
+    // (3) 연자음 + 제1 강세전 е / я
+    if (SOFT_CONSONANTS.has(prevChar) && (vChar === 'е' || vChar === 'я')) {
+      if (isAristocrat) {
+        // 👑 [모든 ьэ 귀족극강] 고유어 연자음 제1 강세전 전체에 'ьэ' 전면 발현!
+        const insert = prevChar === 'ь' || prev2Char === 'ь' ? 'э' : 'ьэ';
         tok.text = preserveInitialCase(
           tok.baseWord,
-          tok.text.slice(0, vPos) + 'э' + tok.text.slice(vPos + 1),
+          tok.text.slice(0, vPos) + insert + tok.text.slice(vPos + 1),
         );
         tok.hasHardE = true;
-        tok.coachUiSoftEkanyeHint = `${prevChar}${vChar} → ${prevChar}э [e] (직결 에까니예 강화 · 음절분리 0%)`;
-        tok.triggeredStageIds.push('stage6:boosted_soft_direct_e');
-      } else if (BOOST_CFG.keepFullSoftConsonantNotationInCoachUi) {
-        tok.coachUiSoftEkanyeHint = `${prevChar}${vChar} → [eᶦ] (제1 강세전 연자음 코치 발음 · 원형 강세 보존)`;
-        tok.triggeredStageIds.push('stage6_coach_ui_soft_ekanye');
+        tok.coachUiSoftEkanyeHint = `${prevChar}${vChar} → ${prevChar}${insert} (👑 모든 ьэ 귀족극강 전면 발현)`;
+        tok.triggeredStageIds.push('stage6:aristocrat_soft_e');
+      } else {
+        const isSafeTwoSyl = CONFIRMED_BOOST_SAFE_TWO_SYLLABLES.has(tok.baseLower);
+        const allowDirectBoost =
+          boostLevel === 'ultra_classic' ||
+          (boostLevel === 'enhanced' &&
+            (sylCount >= 3 || tok.baseLower.includes('ё') || isSafeTwoSyl));
+
+        if (allowDirectBoost) {
+          tok.text = preserveInitialCase(
+            tok.baseWord,
+            tok.text.slice(0, vPos) + 'э' + tok.text.slice(vPos + 1),
+          );
+          tok.hasHardE = true;
+          tok.coachUiSoftEkanyeHint = `${prevChar}${vChar} → ${prevChar}э [e] (직결 에까니예 강화 · 음절분리 0%)`;
+          tok.triggeredStageIds.push('stage6:boosted_soft_direct_e');
+        } else {
+          tok.coachUiSoftEkanyeHint = `${prevChar}${vChar} → [eᶦ] (제1 강세전 연자음 코치 발음 · 원형 강세 보존)`;
+          tok.triggeredStageIds.push('stage6_coach_ui_soft_ekanye');
+        }
       }
     }
   }
@@ -587,9 +603,7 @@ export function buildSpbStage2RetryText(ttsText: string): string {
 }
 
 /**
- * 85자 초과 장문 마침표 + 쉼표(,)·세미콜론(;) 2차 서브분할기:
- * - 1차: 마침표/느낌표/물음표([.!?]) 기준 문장 분리
- * - 2차: 85자를 초과하는 문장은 쉼표/세미콜론([,;]) 경계에서 45~85자 청크로 묶어 즉시 1초 이내 발화!
+ * 85자 초과 장문 마침표 + 쉼표(,)·세미콜론(;) 2차 서브분할기
  */
 export function splitRussianTtsChunksSub85(
   ttsText: string,
@@ -686,7 +700,6 @@ export async function executeSpbTts3StageDegradation(
     const chunkP2g = p2gChunks[i];
     const chunkDisplay = displayChunks[i] ?? displayChunks[0] ?? chunkP2g;
 
-    // 각 청크는 독립적으로 1단계(에까니예 강화 P2G)부터 재시도 (안전모드 청크별 격리)
     try {
       await raceWithTimeout(params.synthesizeAndPlay(chunkP2g), attempt1Timeout);
       chunksPlayed += 1;
@@ -711,9 +724,9 @@ export async function executeSpbTts3StageDegradation(
 }
 
 /**
- * V3 단일 단어(및 전접어 컨텍스트) 에까니예 강화 컴파일 순수 함수
+ * V4 4단계 에까니예 단일 단어 컴파일 순수 함수
  */
-export function compileWordWithBoostedEkanye(
+export function compileWordFourTierEkanye(
   rawWord: string,
   nextRawWord: string | null = null,
   boostLevel: EkanyeBoostLevel = 'enhanced',
@@ -728,16 +741,25 @@ export function compileWordWithBoostedEkanye(
   return compiled.wordTraces[0]?.finalTtsWord ?? rawWord;
 }
 
+export function compileWordWithBoostedEkanye(
+  rawWord: string,
+  nextRawWord: string | null = null,
+  boostLevel: EkanyeBoostLevel = 'enhanced',
+  classicChto = false,
+): string {
+  return compileWordFourTierEkanye(rawWord, nextRawWord, boostLevel, classicChto);
+}
+
 export function compileSingleWordAntiDrift(
   rawWord: string,
   classicChto = false,
   boostLevel: EkanyeBoostLevel = 'enhanced',
 ): string {
-  return compileWordWithBoostedEkanye(rawWord, null, boostLevel, classicChto);
+  return compileWordFourTierEkanye(rawWord, null, boostLevel, classicChto);
 }
 
 /**
- * B07 SPb V3 에까니예 강화 JSON 규칙 기반 7단계 순수 컴파일 함수 (executionOrder 엄격 준수)
+ * B07 SPb V4 4단계 에까니예 JSON 규칙 기반 7단계 순수 컴파일 함수 (executionOrder 엄격 준수)
  */
 export function compileSpbP2g(
   text: string,
@@ -840,8 +862,8 @@ export function compileSpbP2g(
       case 'stage5_loanword_hard_e_oov_capable':
         runStage5LoanwordHardE(tokens, opts);
         break;
-      case 'stage6_boosted_ekanye_oov_capable':
-        runStage6BoostedEkanye(tokens, opts);
+      case 'stage6_four_tier_ekanye_compiler':
+        runStage6FourTierEkanye(tokens, opts);
         break;
       case 'stage7_tts_safety_sanitizer':
         finalTtsText = runStage7TtsSafetySanitizer(tokens.map((t) => t.text).join(''));
@@ -874,15 +896,17 @@ export function compileSpbP2g(
     lexicalHits,
     wordTraces,
     executionOrder: [...spbRulesJson.executionOrder],
+    boostLevel: opts.ekanyeBoostLevel,
   };
 }
 
 /**
- * spbGoldenTests.json(V3 Ekanye Boost) 단위 테스트 12건(E01~E12) + 문장 통합 테스트 2건(ES01~ES02)
- * 총 14건 전수 100% 일치 자가검증 함수
+ * spbGoldenTests.json(V4 Aristocrat Soft-E) 단위 테스트 10건(A01~A10) + 문장 통합 테스트 2건(AS01~AS02)
+ * 총 12건 전수 100% 일치 자가검증 함수
  */
-export function runSpbGoldenSelfTest(): SpbGoldenSelfTestReport {
+export function runSpbAristocratGoldenSelfTest(): SpbGoldenSelfTestReport {
   const results: SpbGoldenTestItemResult[] = [];
+  const boostLevel = (spbGoldenTestsJson.boostLevel as EkanyeBoostLevel) || 'aristocrat_soft_e';
 
   const unitTests: ReadonlyArray<{
     id: string;
@@ -892,7 +916,7 @@ export function runSpbGoldenSelfTest(): SpbGoldenSelfTestReport {
   }> = spbGoldenTestsJson.unitTests;
 
   for (const tc of unitTests) {
-    const compiled = compileSpbP2g(tc.input, { ekanyeBoostLevel: 'enhanced' });
+    const compiled = compileSpbP2g(tc.input, { ekanyeBoostLevel: boostLevel });
     const passed = compiled.ttsText === tc.expectedTts;
     results.push({
       id: tc.id,
@@ -912,12 +936,12 @@ export function runSpbGoldenSelfTest(): SpbGoldenSelfTestReport {
   }> = spbGoldenTestsJson.sentenceIntegrationTests;
 
   for (const sc of sentenceTests) {
-    const compiled = compileSpbP2g(sc.displayText, { ekanyeBoostLevel: 'enhanced' });
+    const compiled = compileSpbP2g(sc.displayText, { ekanyeBoostLevel: boostLevel });
     const passed = compiled.ttsText === sc.expectedTts;
     results.push({
       id: sc.id,
       kind: 'sentence',
-      rule: '문장 통합 검증 (Ekanye Boost V3)',
+      rule: '문장 통합 검증 (Aristocrat Soft-E V4)',
       input: sc.displayText,
       expectedTts: sc.expectedTts,
       actualTts: compiled.ttsText,
@@ -938,11 +962,17 @@ export function runSpbGoldenSelfTest(): SpbGoldenSelfTestReport {
   };
 }
 
+export function runSpbGoldenSelfTest(): SpbGoldenSelfTestReport {
+  return runSpbAristocratGoldenSelfTest();
+}
+
 export {
   spbRulesJson as SPB_RULES_V1,
   spbRulesJson as SPB_RULES_V2,
   spbRulesJson as SPB_RULES_V3,
+  spbRulesJson as SPB_RULES_V4,
   spbGoldenTestsJson as SPB_GOLDEN_TESTS_V1,
   spbGoldenTestsJson as SPB_GOLDEN_TESTS_V2,
   spbGoldenTestsJson as SPB_GOLDEN_TESTS_V3,
+  spbGoldenTestsJson as SPB_GOLDEN_TESTS_V4,
 };

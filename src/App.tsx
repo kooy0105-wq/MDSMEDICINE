@@ -58,6 +58,10 @@ import {
   type ShadowingProgress,
 } from './services/polyglotTrainingRunner';
 import { translateAll25Blocks } from './engines/fastParallelTranslator';
+import {
+  detectInputLanguageInstant,
+  type DetectedLanguageResult,
+} from './engines/translate/languageAutoDetector';
 import { GlobalHeaderBar } from './components/GlobalHeaderBar';
 import { HeroBanner } from './components/HeroBanner';
 import { SpeedGapModal } from './components/SpeedGapModal';
@@ -152,7 +156,19 @@ export default function App() {
     CATCHPHRASE_BANK[0],
   );
   const [inputText, setInputText] = useState<string>(CATCHPHRASE_BANK[0].sourceInput);
+  const [gtxConfirmedDetection, setGtxConfirmedDetection] = useState<{
+    text: string;
+    result: DetectedLanguageResult;
+  } | null>(null);
   const [isTranslating, setIsTranslating] = useState<boolean>(false);
+
+  const detectedInputLanguage = useMemo<DetectedLanguageResult>(() => {
+    const trimmed = inputText.trim();
+    if (trimmed && gtxConfirmedDetection && gtxConfirmedDetection.text === trimmed) {
+      return gtxConfirmedDetection.result;
+    }
+    return detectInputLanguageInstant(inputText);
+  }, [gtxConfirmedDetection, inputText]);
   const [selectedBlockId, setSelectedBlockId] = useState<string>('B07');
   const [filterMode, setFilterMode] = useState<BlockFilterMode>('all');
   const [showP2gDebug, setShowP2gDebug] = useState<boolean>(false);
@@ -667,6 +683,7 @@ export default function App() {
         showBottomToast(SCRIPT_MISMATCH_ERROR_MESSAGE);
         return;
       }
+      setGtxConfirmedDetection({ text: trimmed, result: result.detectedLanguage });
       const translated = result.bundle;
       setCurrentBundle(translated);
       const newPackets = buildAllPackets(
@@ -683,10 +700,12 @@ export default function App() {
       pushReviewHistory(translated, selectedBlockId, preview);
       if (result.failedBlockIds.length > 0) {
         setStatusNotice(
-          `25블록 중 ${result.succeededCount}블록 번역 완료 (일부 블록 영어 피벗 유지)`,
+          `${result.detectedLanguage.flag} ${result.detectedLanguage.nameKo}(${result.detectedLanguage.code.toUpperCase()}) 확정 · 25블록 중 ${result.succeededCount}블록 번역 완료`,
         );
       } else {
-        setStatusNotice('25블록 실시간 번역 · 방언 · 단모음 · B15 영국 시민 변환 완료');
+        setStatusNotice(
+          `${result.detectedLanguage.flag} ${result.detectedLanguage.nameKo}(${result.detectedLanguage.code.toUpperCase()}) 확정 · 25블록 표준어/사투리 차별화 번역 완료`,
+        );
       }
     } catch {
       setStatusNotice(SCRIPT_MISMATCH_ERROR_MESSAGE);
@@ -725,6 +744,7 @@ export default function App() {
           showBottomToast(SCRIPT_MISMATCH_ERROR_MESSAGE);
           return;
         }
+        setGtxConfirmedDetection({ text: cleanTranscript, result: result.detectedLanguage });
         const translated = result.bundle;
         setCurrentBundle(translated);
         const newPackets = buildAllPackets(
@@ -1218,6 +1238,7 @@ export default function App() {
             >
               <LanguageEngineTab
                 inputText={inputText}
+                detectedLanguage={detectedInputLanguage}
                 isTranslating={isTranslating}
                 currentBundle={currentBundle}
                 packets={packets}

@@ -3,18 +3,22 @@ import {
   chunkSpbTextForTts,
   compileSingleWordAntiDrift,
   compileSpbP2g,
+  compileWordFourTierEkanye,
   compileWordWithBoostedEkanye,
   executeSpbTts3StageDegradation,
   resolveConfirmedSpbStressIndex,
+  runSpbAristocratGoldenSelfTest,
   runSpbGoldenSelfTest,
   runStage7TtsSafetySanitizer,
   splitRussianTtsChunksSub85,
   SPB_GOLDEN_TESTS_V1,
   SPB_GOLDEN_TESTS_V2,
   SPB_GOLDEN_TESTS_V3,
+  SPB_GOLDEN_TESTS_V4,
   SPB_RULES_V1,
   SPB_RULES_V2,
   SPB_RULES_V3,
+  SPB_RULES_V4,
   type EkanyeBoostLevel,
   type Spb3StageTtsExecutionParams,
   type SpbGoldenSelfTestReport,
@@ -30,18 +34,22 @@ export {
   chunkSpbTextForTts,
   compileSingleWordAntiDrift,
   compileSpbP2g,
+  compileWordFourTierEkanye,
   compileWordWithBoostedEkanye,
   executeSpbTts3StageDegradation,
   resolveConfirmedSpbStressIndex,
+  runSpbAristocratGoldenSelfTest,
   runSpbGoldenSelfTest,
   runStage7TtsSafetySanitizer,
   splitRussianTtsChunksSub85,
   SPB_GOLDEN_TESTS_V1,
   SPB_GOLDEN_TESTS_V2,
   SPB_GOLDEN_TESTS_V3,
+  SPB_GOLDEN_TESTS_V4,
   SPB_RULES_V1,
   SPB_RULES_V2,
   SPB_RULES_V3,
+  SPB_RULES_V4,
   type EkanyeBoostLevel,
   type Spb3StageTtsExecutionParams,
   type SpbGoldenSelfTestReport,
@@ -53,7 +61,7 @@ export {
 
 export interface SpbCompilerOptions {
   enableEkanye: boolean;                // 기본 true (stage6 에까니예 활성화)
-  ekanyeBoostLevel: EkanyeBoostLevel;   // 기본 'enhanced' (표준 / 강화★ / 극강 1920s)
+  ekanyeBoostLevel: EkanyeBoostLevel;   // 기본 'enhanced' (표준 / 강화★ / 극강 / 모든 ьэ 귀족극강👑)
   enableChnPreservation: boolean;       // 기본 true (stage4 чн → ч-н [tɕn] 보존, OOV 자동 적용)
   enableShchAffricate: boolean;         // 기본 true (stage3 щ/сч/зч/жч → шч [ɕtɕ], OOV 자동 적용)
   enableHardForeignE: boolean;          // 기본 true (stage5 외래어 접미사/어간 е → э 경음화)
@@ -104,6 +112,7 @@ export interface SpbCompiledSentencePacket {
   wordBreakdowns: SpbWordCoachBreakdown[];
   activeRuleCount: number;
   ttsChunks: string[];
+  boostLevel: EkanyeBoostLevel;
 }
 
 function mapStageIdToBadge(stageId: string, trace: SpbWordStageTrace): SpbTriggeredRuleBadge | null {
@@ -119,7 +128,7 @@ function mapStageIdToBadge(stageId: string, trace: SpbWordStageTrace): SpbTrigge
     return {
       ruleCode: 'Guard5 강세보호',
       shortTag: 'щн 강세보호',
-      detailKo: '강세가 앞선 파생어(беспо́мощный·не́мощный)의 강세 이동을 막기 위해 원형을 보호합니다.',
+      detailKo: '강세가 앞선 파생어(беспо́мощный·не́мощный)의 щн 원형을 보호합니다.',
       pastelHex: '#E5D9F2',
     };
   }
@@ -163,7 +172,7 @@ function mapStageIdToBadge(stageId: string, trace: SpbWordStageTrace): SpbTrigge
     return {
       ruleCode: 'Stage4 чн 유지',
       shortTag: '[tɕn] ч-н',
-      detailKo: '모스크바처럼 [шн]으로 뭉개지 않고 철자 그대로 [чн]을 선명하게 지킵니다 (미등록 단어 자동 적용).',
+      detailKo: '모스크바처럼 [шн]으로 뭉개지 않고 철자 그대로 [чн]을 선명하게 지킵니다.',
       pastelHex: '#A2D2FF',
     };
   }
@@ -186,26 +195,42 @@ function mapStageIdToBadge(stageId: string, trace: SpbWordStageTrace): SpbTrigge
   if (stageId.startsWith('stage5_oov_suffix:')) {
     const sufId = stageId.slice('stage5_oov_suffix:'.length).replace('suffix_', '-');
     return {
-      ruleCode: 'Stage5 OOV 외래어 э',
+      ruleCode: 'Stage5 외래어 경음 э',
       shortTag: `외래어 ${sufId}→э`,
-      detailKo: `강세 고정 외래어 접미사를 자동 인식해 경음 + [э]로 굳혀 발음합니다 (${trace.baseWord} → ${trace.finalTtsWord}).`,
+      detailKo: `유럽 외래어 접미사는 귀족식 원어 경음 + [э]로 분리 유지합니다 (${trace.baseWord} → ${trace.finalTtsWord}).`,
       pastelHex: '#FFD1DC',
     };
   }
   if (stageId.startsWith('stage5_loanword:')) {
     const stem = stageId.slice('stage5_loanword:'.length);
     return {
-      ruleCode: 'Stage5 외래어 э',
+      ruleCode: 'Stage5 외래어 경음 э',
       shortTag: `${stem}→э`,
-      detailKo: `외래어 어간(${stem})의 е 앞 자음을 연음화하지 않고 경음 + [э]로 발음합니다.`,
+      detailKo: `프랑스·독일 외래어 어간(${stem})은 연음화하지 않고 경음 [э]를 유지합니다.`,
       pastelHex: '#FFD1DC',
+    };
+  }
+  if (stageId === 'stage6:aristocrat_soft_e') {
+    return {
+      ruleCode: 'Stage6 귀족극강 ьэ 👑',
+      shortTag: 'ьэ 귀족극강',
+      detailKo: `제정러시아 상트페테르부르크 궁정 정음에 따라 고유어 연자음 제1 강세전 전체에 'ьэ'를 전면 발현합니다 ("${trace.baseWord}" → "${trace.finalTtsWord}").`,
+      pastelHex: '#FFE8A3',
+    };
+  }
+  if (stageId === 'stage6_aristocrat_proclitic_soft_e') {
+    return {
+      ruleCode: 'Stage6 귀족 전접어 👑',
+      shortTag: `${trace.baseWord}→${trace.finalTtsWord}`,
+      detailKo: `첫음절 강세어 앞 전접어를 귀족 정음 '${trace.finalTtsWord}'로 전면 발현합니다.`,
+      pastelHex: '#FFE8A3',
     };
   }
   if (stageId === 'stage6:boosted_soft_direct_e') {
     return {
       ruleCode: 'Stage6 에까니예 강화 ★',
       shortTag: '직결 э [e]',
-      detailKo: `ь 없이 직결 'э'로 치환("${trace.baseWord}" → "${trace.finalTtsWord}")해 음절 분리(2음절 쪼개짐) 없이 열린 상트페테르부르크 [e] 음색을 또렷하게 살립니다.`,
+      detailKo: `ь 없이 직결 'э'로 치환("${trace.baseWord}" → "${trace.finalTtsWord}")해 음절 분리 없이 열린 상트페테르부르크 [e] 음색을 살립니다.`,
       pastelHex: '#A8E6CF',
     };
   }
@@ -213,7 +238,7 @@ function mapStageIdToBadge(stageId: string, trace: SpbWordStageTrace): SpbTrigge
     return {
       ruleCode: 'Stage6 전접어 강화 ★',
       shortTag: `${trace.baseWord}→${trace.finalTtsWord}`,
-      detailKo: `첫음절 강세어 앞 전접어를 ь 없는 직결 '${trace.finalTtsWord}'로 발화해 2음절 분리 없이 단단한 [e] 에까니예를 구현합니다.`,
+      detailKo: `첫음절 강세어 앞 전접어를 ь 없는 직결 '${trace.finalTtsWord}'로 발화합니다.`,
       pastelHex: '#A8E6CF',
     };
   }
@@ -253,7 +278,7 @@ function mapStageIdToBadge(stageId: string, trace: SpbWordStageTrace): SpbTrigge
     return {
       ruleCode: 'Stage6 경음·ч 에까니예',
       shortTag: '제1강세전 э',
-      detailKo: `강세 바로 앞 경음/ч 뒤 '${trace.baseWord}' → '${trace.finalTtsWord}'를 강세 이탈 없이 [э]로 엽니다.`,
+      detailKo: `강세 바로 앞 경음/ч 뒤 '${trace.baseWord}' → '${trace.finalTtsWord}'를 [э]로 엽니다.`,
       pastelHex: '#A8E6CF',
     };
   }
@@ -328,21 +353,24 @@ export function compileSpbDialectSentence(
   const wordBreakdowns = compiled.wordTraces.map((trace, idx) => traceToBreakdown(trace, idx));
   const activeRuleCount = wordBreakdowns.reduce((acc, w) => acc + w.rulesTriggered.length, 0);
   const boostLabel =
-    opts.ekanyeBoostLevel === 'ultra_classic'
-      ? '극강 1920s'
-      : opts.ekanyeBoostLevel === 'enhanced'
-        ? '강화 ★'
-        : '표준';
+    opts.ekanyeBoostLevel === 'aristocrat_soft_e'
+      ? '모든 ьэ 귀족극강 👑'
+      : opts.ekanyeBoostLevel === 'ultra_classic'
+        ? '극강 1920s'
+        : opts.ekanyeBoostLevel === 'enhanced'
+          ? '강화 ★'
+          : '표준';
 
   return {
     displayText: compiled.displayText,
     stressedText: compiled.stressedText,
     ttsP2gText: compiled.ttsText,
     safeFallbackP2gText: compiled.safeRetryText,
-    ipaSummary: `[SPb Ekanye Boost v${SPB_RULES_V3.schemaVersion} · ${boostLabel} · 규칙 ${activeRuleCount}건 · ${SPB_RULES_V3.voiceProfile.playbackRate}x]`,
+    ipaSummary: `[SPb v${SPB_RULES_V4.schemaVersion} · ${boostLabel} · 규칙 ${activeRuleCount}건 · ${SPB_RULES_V4.voiceProfile.playbackRate}x]`,
     lexicalHits: compiled.lexicalHits,
     wordBreakdowns,
     activeRuleCount,
     ttsChunks: compiled.chunks,
+    boostLevel: compiled.boostLevel,
   };
 }

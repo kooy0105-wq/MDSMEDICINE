@@ -1,0 +1,434 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.02 — 실시간 언어 자동인식 전광판 + 전언어(Any-to-Any) 번역
+& 표준어-사투리 100% 차별화 보장 마스터 수정본
+================================================================================
+
+[0. 대공사 핵심 목표 및 절대 불가침 영역 (SCOPE LOCK)]
+1) 신설 기능 3대 축:
+   - [축 1] 자유입력란 상단 **실시간 언어 자동인식 전광판 (`AutoDetectLanguageBoard.tsx`)**:
+     * 사용자가 텍스트를 입력하거나 붙여넣는 즉시(로컬 < 5ms 1차 판별 + 번역 시 GTX `sl=auto` 2차 확정)
+       구글 번역기처럼 **`🌐 감지된 언어: 스페인어 (ES) · 신뢰도 99% · 자동 번역 준비`** 형태로 실시간 표시.
+     * 키릴 문자(러시아어 vs 카자흐어 vs 우즈벡어 vs 우크라이나어)와 라틴 문자(스페인어 vs 폴란드어 vs 핀란드어 vs 독일어 vs 프랑스어 vs 포르투갈어 vs 영어)를 문자셋 + 고유 불용어(Stopwords)로 오판 없이 정밀 구분.
+   - [축 2] **구글 번역기급 전언어(Any-to-Any) 번역 파이프라인 (`universalAnyToAnyTranslator.ts`)**:
+     * 입력 언어가 한국어·영어·러시아어·스페인어·일본어·중국어·아랍어 등 무엇이든 `sl=auto`(확정 시 `sl=detectedCode`)로
+       14개 고유 기준 언어(`fi, pl, ru, de, ar, en, sa, bn, la, fr, es, pt, uz, kk`)를 **Galaxy A35 최적 동시성(CONCURRENCY = 4)**으로 번역.
+     * 응답 직후 1순위로 `decodeHtmlEntities()`(`&#39;` 등) 실행 + 입력 언어 원문 누출(Source-Leak) 감지 시 **영어 피벗(`detected -> en -> target`)**으로 100% 자동 복구.
+   - [축 3] **표준어 vs 사투리 100% 차별화 강제 게이트 (`dialect_differentiation_matrix_v1.json`)**:
+     * 입력 언어가 특정 기준 언어와 같을 때(예: 러시아어 입력 시 B06, 스페인어 입력 시 B20, 폴란드어 입력 시 B03)는
+       불필요한 재번역 없이 원문을 기준 블록에 바로 꽂고, **짝꿍 사투리 블록(B07 SPb, B05 구랄, B04 비엘코폴스카, B02 페래포흐욜라, B09 저지독일어, B11 모로코 다리자, B21 콜롬비아, B22 아르헨티나 등)에는 반드시 방언 컴파일러를 강제 실행**해 표준어와 사투리가 절대 똑같이 나오지 않도록 보장!
+
+2) 절대 불가침 영역:
+   - 앱 버전 **`V1.02`**, 5×5 25블록 구조, 7개 메인 탭, 복사 버튼,
+   - B05 포드할레 구랄 V2 엔진, B07 상트페테르부르크 V4(4단계 에까니예 + 귀족극강) 엔진,
+   - Edge TTS 워커 규격(`https://cloudflare-edge-tts.kooy0105.workers.dev/tts`, POST, `{ text, voice }` ONLY),
+   - `.github/workflows/build-apk.yml` 변경 금지.
+
+================================================================================
+[1. JSON 파일 1: src/engines/translate/language_detection_profiles_v1.json]
+(실시간 로컬 언어 자동인식 프로파일 — 키릴/라틴/아랍/데바나가리/한글/한자/가나 정밀 구분)
+================================================================================
+```json
+{
+  "schemaVersion": "1.0.0-autodetect",
+  "supportedProfiles": [
+    { "code": "ko", "nameKo": "한국어", "nativeName": "한국어", "script": "hangul", "flag": "🇰🇷", "scriptRegex": "[\\uAC00-\\uD7A3]" },
+    { "code": "ja", "nameKo": "일본어", "nativeName": "日本語", "script": "kana", "flag": "🇯🇵", "scriptRegex": "[\\u3040-\\u30FF]" },
+    { "code": "zh", "nameKo": "중국어", "nativeName": "中文", "script": "han", "flag": "🇨🇳", "scriptRegex": "[\\u4E00-\\u9FFF]" },
+    { "code": "ar", "nameKo": "아랍어", "nativeName": "العربية", "script": "arabic", "flag": "🇸🇦", "scriptRegex": "[\\u0600-\\u06FF]" },
+    { "code": "bn", "nameKo": "벵골어", "nativeName": "বাংলা", "script": "bengali", "flag": "🇧🇩", "scriptRegex": "[\\u0980-\\u09FF]" },
+    { "code": "sa", "nameKo": "산스크리트/힌디어", "nativeName": "संस्कृतम् / हिन्दी", "script": "devanagari", "flag": "🇮🇳", "scriptRegex": "[\\u0900-\\u097F]" },
+    {
+      "code": "kk",
+      "nameKo": "카자흐어",
+      "nativeName": "Қазақ тілі",
+      "script": "cyrillic",
+      "flag": "🇰🇿",
+      "uniqueCharsRegex": "[әғқңөұүһіӘҒҚҢӨҰҮҺІ]",
+      "stopwords": ["және", "үшін", "бір", "бұл", "мен", "деп", "емес"]
+    },
+    {
+      "code": "uz",
+      "nameKo": "우즈벡어",
+      "nativeName": "Ўзбек тили",
+      "script": "cyrillic_or_latin",
+      "flag": "🇺🇿",
+      "uniqueCharsRegex": "[ўқғҳЎҚҒҲ]",
+      "stopwords": ["учун", "билан", "ва", "бу", "бир", "uchun", "bilan", "va", "o'zbek"]
+    },
+    {
+      "code": "ru",
+      "nameKo": "러시아어",
+      "nativeName": "Русский",
+      "script": "cyrillic",
+      "flag": "🇷🇺",
+      "uniqueCharsRegex": "[ыэъёЫЭЪЁ]",
+      "stopwords": ["и", "в", "не", "на", "что", "с", "как", "это", "по", "но", "из", "где", "у"]
+    },
+    {
+      "code": "pl",
+      "nameKo": "폴란드어",
+      "nativeName": "Polski",
+      "script": "latin",
+      "flag": "🇵🇱",
+      "uniqueCharsRegex": "[ąćęłńśźżĄĆĘŁŃŚŹŻ]",
+      "stopwords": ["jest", "się", "nie", "na", "w", "i", "z", "do", "to", "że", "ale", "gdzie", "przy"]
+    },
+    {
+      "code": "es",
+      "nameKo": "스페인어",
+      "nativeName": "Español",
+      "script": "latin",
+      "flag": "🇪🇸",
+      "uniqueCharsRegex": "[ñ¿¡Ñ]",
+      "stopwords": ["el", "la", "los", "las", "de", "que", "y", "en", "un", "una", "por", "para", "con", "del", "pero", "donde"]
+    },
+    {
+      "code": "fr",
+      "nameKo": "프랑스어",
+      "nativeName": "Français",
+      "script": "latin",
+      "flag": "🇫🇷",
+      "uniqueCharsRegex": "[œæçàèùêîôûŒÆÇ]",
+      "stopwords": ["le", "la", "les", "des", "est", "une", "dans", "pour", "avec", "sur", "pas", "mais", "qui", "que"]
+    },
+    {
+      "code": "de",
+      "nameKo": "독일어",
+      "nativeName": "Deutsch",
+      "script": "latin",
+      "flag": "🇩🇪",
+      "uniqueCharsRegex": "[ßäöüÄÖÜ]",
+      "stopwords": ["der", "die", "das", "und", "ist", "ein", "eine", "nicht", "mit", "auf", "für", "von", "zu", "den", "im"]
+    },
+    {
+      "code": "fi",
+      "nameKo": "핀란드어",
+      "nativeName": "Suomi",
+      "script": "latin",
+      "flag": "🇫🇮",
+      "uniqueCharsRegex": "[äöÄÖ]",
+      "stopwords": ["ja", "on", "ei", "se", "että", "oli", "kun", "mutta", "niin", "vain", "hän", "tämä", "missä"]
+    },
+    {
+      "code": "pt",
+      "nameKo": "포르투갈어",
+      "nativeName": "Português",
+      "script": "latin",
+      "flag": "🇧🇷",
+      "uniqueCharsRegex": "[ãõçÃÕÇ]",
+      "stopwords": ["não", "uma", "para", "com", "os", "as", "dos", "das", "que", "em", "um", "por", "mais", "como"]
+    },
+    {
+      "code": "la",
+      "nameKo": "라틴어",
+      "nativeName": "Latina",
+      "script": "latin",
+      "flag": "🏛️",
+      "stopwords": ["et", "in", "est", "non", "ad", "cum", "per", "sed", "aut", "ubi", "quod", "autem"]
+    },
+    {
+      "code": "en",
+      "nameKo": "영어",
+      "nativeName": "English",
+      "script": "latin",
+      "flag": "🇺🇸",
+      "stopwords": ["the", "is", "are", "and", "of", "to", "in", "that", "it", "for", "with", "on", "was", "this", "where"]
+    }
+  ]
+}
+```
+
+================================================================================
+[2. JSON 파일 2: src/engines/translate/dialect_differentiation_matrix_v1.json]
+(표준어 ↔ 사투리 100% 차별화 강제 매트릭스 — 동일 출력 원천 차단)
+================================================================================
+```json
+{
+  "schemaVersion": "1.0.0-dialect-diff",
+  "enforceStrictDifferentiation": true,
+  "pairs": [
+    {
+      "family": "Finnish",
+      "standardBlock": "B01",
+      "dialectBlocks": [
+        {
+          "blockId": "B02",
+          "name": "페래포흐욜라 사투리 (Lapland)",
+          "mustDifferFromStandard": true,
+          "diffChannels": ["lexical_h_metathesis", "vowel_diphthong", "p2g_prosody", "rate_0.92x"],
+          "fallbackTagIfNoLexicalHit": "h-흡입 및 라플란드 운율 P2G 강제 적용"
+        }
+      ]
+    },
+    {
+      "family": "Polish",
+      "standardBlock": "B03",
+      "dialectBlocks": [
+        {
+          "blockId": "B04",
+          "name": "비엘코폴스카 사투리 (Poznań)",
+          "mustDifferFromStandard": true,
+          "diffChannels": ["tej_prefix_or_lexical", "voicing_sandhi", "voice_pl_Marek", "rate_0.97x"]
+        },
+        {
+          "blockId": "B05",
+          "name": "포드할레 구랄 사투리 (Tatra)",
+          "mustDifferFromStandard": true,
+          "diffChannels": ["mazurzenie", "initial_stress", "final_ch_to_k", "sk_SK_LukasNeural", "rate_0.97x"]
+        }
+      ]
+    },
+    {
+      "family": "Russian",
+      "standardBlock": "B06",
+      "dialectBlocks": [
+        {
+          "blockId": "B07",
+          "name": "상트페테르부르크 사투리 (SPb)",
+          "mustDifferFromStandard": true,
+          "diffChannels": ["ekanye_4tier", "shch_affricate", "chn_retention", "loanword_hard_e", "rate_0.98x"]
+        }
+      ]
+    },
+    {
+      "family": "German",
+      "standardBlock": "B08",
+      "dialectBlocks": [
+        {
+          "blockId": "B09",
+          "name": "북독일 저지 방언 (Plattdeutsch)",
+          "mustDifferFromStandard": true,
+          "diffChannels": ["consonant_shift_reversal_p_t_k", "platt_lexical", "voice_de_Killian", "rate_0.96x"]
+        }
+      ]
+    },
+    {
+      "family": "Arabic",
+      "standardBlock": "B10",
+      "dialectBlocks": [
+        {
+          "blockId": "B11",
+          "name": "모로코 다리자 (Darija)",
+          "mustDifferFromStandard": true,
+          "diffChannels": ["darija_lexical_bzzaf_daba", "maghrebi_voice_ar_MA_Jamal", "short_vowel_reduction"]
+        }
+      ]
+    },
+    {
+      "family": "English",
+      "standardBlock": "B13",
+      "dialectBlocks": [
+        { "blockId": "B14", "name": "캐나다 영어 (Canadian Raising)", "mustDifferFromStandard": true, "diffChannels": ["en_CA_LiamNeural", "canadian_raising_p2g"] },
+        { "blockId": "B15", "name": "영국 영어 (RP/Everyday UK)", "mustDifferFromStandard": true, "diffChannels": ["en_GB_RyanNeural", "uk_lexical_flat_lift_biscuit"] }
+      ]
+    },
+    {
+      "family": "Spanish",
+      "standardBlock": "B20",
+      "dialectBlocks": [
+        {
+          "blockId": "B21",
+          "name": "콜롬비아 스페인어 (Bogotá/Paisa)",
+          "mustDifferFromStandard": true,
+          "diffChannels": ["es_CO_GonzaloNeural", "ahorita_buenisimo_lexical", "seseo_prosody"]
+        },
+        {
+          "blockId": "B22",
+          "name": "아르헨티나 스페인어 (Rioplatense)",
+          "mustDifferFromStandard": true,
+          "diffChannels": ["es_AR_TomasNeural", "che_voseo_sheismo_p2g", "ll_y_to_sh_prosody"]
+        }
+      ]
+    }
+  ]
+}
+```
+
+================================================================================
+[3. 참고 구현 코드 1: src/engines/translate/languageAutoDetector.ts]
+(로컬 초고속 언어 감지기 + Google GTX 감지 코드 병합)
+================================================================================
+```ts
+import profilesData from './language_detection_profiles_v1.json';
+
+export interface DetectedLanguageResult {
+  code: string;         // ISO 639-1 ('ru', 'es', 'ko', 'en', 'pl', 'fi', 'de', 'ar', ...)
+  nameKo: string;       // '러시아어', '스페인어', ...
+  nativeName: string;   // 'Русский', 'Español', ...
+  flag: string;         // '🇷🇺', '🇪🇸', ...
+  confidence: number;   // 0 ~ 100
+  source: 'local_instant' | 'gtx_confirmed';
+}
+
+export function detectInputLanguageInstant(rawText: string): DetectedLanguageResult {
+  const text = (rawText || '').trim();
+  if (!text) {
+    return {
+      code: 'auto',
+      nameKo: '자동 감지 대기 중',
+      nativeName: 'Auto Detect',
+      flag: '🌐',
+      confidence: 0,
+      source: 'local_instant',
+    };
+  }
+
+  // 1) 비라틴·비키릴 고유 문자셋 즉시 판별 (한글, 일본어, 중국어, 아랍어, 벵골어, 데바나가리)
+  const nonLatinDirect = ['ko', 'ja', 'zh', 'ar', 'bn', 'sa'];
+  for (const code of nonLatinDirect) {
+    const prof = profilesData.supportedProfiles.find((p) => p.code === code);
+    if (prof?.scriptRegex && new RegExp(prof.scriptRegex).test(text)) {
+      return {
+        code: prof.code,
+        nameKo: prof.nameKo,
+        nativeName: prof.nativeName,
+        flag: prof.flag,
+        confidence: 99,
+        source: 'local_instant',
+      };
+    }
+  }
+
+  // 2) 키릴 문자 판별 (카자흐어 vs 우즈벡어 vs 러시아어)
+  if (/[\u0400-\u04FF]/.test(text)) {
+    const cyrillicCodes = ['kk', 'uz', 'ru'];
+    let bestCode = 'ru';
+    let bestScore = 0;
+    const words = text.toLowerCase().split(/[^а-яёәғқңөұүһіўҳ]+/).filter(Boolean);
+
+    for (const code of cyrillicCodes) {
+      const prof = profilesData.supportedProfiles.find((p) => p.code === code);
+      if (!prof) continue;
+      let score = 0;
+      if (prof.uniqueCharsRegex) {
+        const uniqMatches = text.match(new RegExp(prof.uniqueCharsRegex, 'g'));
+        if (uniqMatches) score += uniqMatches.length * (code === 'ru' ? 3 : 10);
+      }
+      if (prof.stopwords) {
+        for (const w of words) {
+          if (prof.stopwords.includes(w)) score += 4;
+        }
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestCode = code;
+      }
+    }
+    const chosen = profilesData.supportedProfiles.find((p) => p.code === bestCode)!;
+    return {
+      code: chosen.code,
+      nameKo: chosen.nameKo,
+      nativeName: chosen.nativeName,
+      flag: chosen.flag,
+      confidence: Math.min(99, 82 + bestScore * 2),
+      source: 'local_instant',
+    };
+  }
+
+  // 3) 라틴 문자 언어 정밀 판별 (폴란드어, 스페인어, 프랑스어, 독일어, 핀란드어, 포르투갈어, 라틴어, 영어)
+  const latinCodes = ['pl', 'es', 'fr', 'de', 'fi', 'pt', 'uz', 'la', 'en'];
+  const words = text.toLowerCase().split(/[^a-zà-öø-ÿąćęłńóśźż']+/).filter(Boolean);
+  let bestLatin = 'en';
+  let bestScore = -1;
+
+  for (const code of latinCodes) {
+    const prof = profilesData.supportedProfiles.find((p) => p.code === code);
+    if (!prof) continue;
+    let score = 0;
+    if (prof.uniqueCharsRegex) {
+      const matches = text.match(new RegExp(prof.uniqueCharsRegex, 'g'));
+      if (matches) score += matches.length * 8;
+    }
+    if (prof.stopwords) {
+      for (const w of words) {
+        if (prof.stopwords.includes(w)) score += 5;
+      }
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestLatin = code;
+    }
+  }
+
+  const chosen = profilesData.supportedProfiles.find((p) => p.code === bestLatin)!;
+  return {
+    code: chosen.code,
+    nameKo: chosen.nameKo,
+    nativeName: chosen.nativeName,
+    flag: chosen.flag,
+    confidence: bestScore <= 0 ? 70 : Math.min(99, 75 + bestScore * 2),
+    source: 'local_instant',
+  };
+}
+
+export function resolveGtxDetectedLanguage(gtxLangCode: string, fallback: DetectedLanguageResult): DetectedLanguageResult {
+  const norm = (gtxLangCode || '').toLowerCase().split('-')[0];
+  const prof = profilesData.supportedProfiles.find((p) => p.code === norm);
+  if (!prof) return fallback;
+  return {
+    code: prof.code,
+    nameKo: prof.nameKo,
+    nativeName: prof.nativeName,
+    flag: prof.flag,
+    confidence: 100,
+    source: 'gtx_confirmed',
+  };
+}
+```
+
+================================================================================
+[4. 참고 구현 코드 2: src/components/AutoDetectLanguageBoard.tsx]
+(자유입력란 바로 위에 배치되는 Google Translate 스타일 실시간 언어 감지 전광판)
+================================================================================
+```tsx
+import React from 'react';
+import { DetectedLanguageResult } from '../engines/translate/languageAutoDetector';
+
+interface AutoDetectLanguageBoardProps {
+  detected: DetectedLanguageResult;
+  isTranslating: boolean;
+  charCount: number;
+}
+
+export const AutoDetectLanguageBoard: React.FC<AutoDetectLanguageBoardProps> = ({
+  detected,
+  isTranslating,
+  charCount,
+}) => {
+  const isReady = detected.code !== 'auto' && charCount > 0;
+
+  return (
+    <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-[#A8E6CF]/40 bg-[#121826] px-3 py-2 shadow-sm">
+      <div className="flex items-center gap-2 min-w-0">
+        <span className="text-base leading-none">{detected.flag}</span>
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="rounded bg-[#A8E6CF] px-1.5 py-0.5 text-[10px] font-black text-[#1A1D24]">
+              {detected.source === 'gtx_confirmed' ? '번역기 확정' : '실시간 감지'}
+            </span>
+            <span className="text-xs font-black text-white truncate">
+              {isReady
+                ? `${detected.nameKo} (${detected.code.toUpperCase()}) · ${detected.nativeName}`
+                : '자유입력란에 어떤 언어든 입력하면 자동 인식됩니다'}
+            </span>
+          </div>
+          {isReady && (
+            <p className="mt-0.5 text-[10px] text-slate-300">
+              {isTranslating
+                ? '25블록(표준어 13 + 사투리·고전 12) 차별화 번역 진행 중...'
+                : `신뢰도 ${detected.confidence}% · 표준어 ↔ 사투리 자동 분기 활성화`}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className="shrink-0 flex items-center gap-1.5">
+        <span className="rounded-lg bg-white/10 px-2 py-0.5 text-[10px] font-bold text-slate-200">
+          {charCount}자
+        </span>
+      </div>
+    </div>
+  );
+};
+```
+================================================================================

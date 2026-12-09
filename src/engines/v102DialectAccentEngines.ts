@@ -30,7 +30,7 @@ export function buildPerapohjolaPacket(standardFinnish: string): V102DialectPack
   if (!trimmed || /[가-힣]/.test(trimmed)) {
     return { displayText: trimmed, edgeTtsInputText: trimmed };
   }
-  const out = trimmed
+  let out = trimmed
     .replace(unicodeWordRegex('todella'), (m) => preserveCase(m, 'toella'))
     .replace(unicodeWordRegex('meidän'), (m) => preserveCase(m, 'meän'))
     .replace(unicodeWordRegex('edessä'), (m) => preserveCase(m, 'eessä'))
@@ -44,7 +44,37 @@ export function buildPerapohjolaPacket(standardFinnish: string): V102DialectPack
     .replace(unicodeWordRegex('metsään'), (m) => preserveCase(m, 'methän'))
     .replace(unicodeWordRegex('hyviltä'), (m) => preserveCase(m, 'hyvältä'))
     .replace(unicodeWordRegex('maistuvat'), (m) => preserveCase(m, 'maistuu'))
-    .replace(unicodeWordRegex('sisäänkäynnin'), (m) => preserveCase(m, 'sisähäkäynnin'));
+    .replace(unicodeWordRegex('sisäänkäynnin'), (m) => preserveCase(m, 'sisähäkäynnin'))
+    // 페래포흐욜라(라플란드·토르니오) 자유입력 생산적 구어/음운 규칙
+    .replace(unicodeWordRegex('minä'), (m) => preserveCase(m, 'mie'))
+    .replace(unicodeWordRegex('sinä'), (m) => preserveCase(m, 'sie'))
+    .replace(unicodeWordRegex('minun'), (m) => preserveCase(m, 'mun'))
+    .replace(unicodeWordRegex('sinun'), (m) => preserveCase(m, 'sun'))
+    .replace(unicodeWordRegex('tänään'), (m) => preserveCase(m, 'tänhän'))
+    .replace(unicodeWordRegex('hyvää'), (m) => preserveCase(m, 'hyvvää'))
+    .replace(unicodeWordRegex('paljon'), (m) => preserveCase(m, 'paljo'))
+    .replace(unicodeWordRegex('kanssa'), (m) => preserveCase(m, 'kans'))
+    .replace(unicodeWordRegex('nyt'), (m) => preserveCase(m, 'ny'))
+    .replace(unicodeWordRegex('tehdä'), (m) => preserveCase(m, 'tehä'))
+    .replace(unicodeWordRegex('nähdä'), (m) => preserveCase(m, 'nähä'))
+    .replace(unicodeWordRegex('veden'), (m) => preserveCase(m, 'veen'))
+    .replace(unicodeWordRegex('uuden'), (m) => preserveCase(m, 'uuen'))
+    .replace(unicodeWordRegex('pieni'), (m) => preserveCase(m, 'piäni'))
+    .replace(unicodeWordRegex('vielä'), (m) => preserveCase(m, 'viälä'))
+    .replace(unicodeWordRegex('hieno'), (m) => preserveCase(m, 'hiäno'))
+    .replace(unicodeWordRegex('nuori'), (m) => preserveCase(m, 'nuari'))
+    .replace(unicodeWordRegex('juon'), (m) => preserveCase(m, 'juan'))
+    .replace(unicodeWordRegex('menee'), (m) => preserveCase(m, 'menhee'))
+    .replace(unicodeWordRegex('tulee'), (m) => preserveCase(m, 'tulhee'))
+    .replace(unicodeWordRegex('sanoo'), (m) => preserveCase(m, 'sanhoo'))
+    .replace(unicodeWordRegex('missä'), (m) => preserveCase(m, 'misä'))
+    .replace(unicodeWordRegex('täällä'), (m) => preserveCase(m, 'täälä'))
+    .replace(unicodeWordRegex('siellä'), (m) => preserveCase(m, 'siälä'));
+
+  // 생산적 페래포흐욜라 격어미 음운: 내격(-ssa/-ssä → -sa/-sä) & 입격(-aan/-ään/-oon/-öön → -han/-hän/-hon/-hön)
+  out = out
+    .replace(/([a-zäö]{3,})ss([aä])(?![a-zäö])/gi, '$1s$2')
+    .replace(/([a-zäö]{2,}[bcdfghjklmnpqrstvwxz])([aäoö])\2n(?![a-zäö])/gi, '$1h$2n');
 
   return { displayText: out, edgeTtsInputText: out };
 }
@@ -70,10 +100,15 @@ export function buildWielkopolskaPacket(
     .replace(unicodeWordRegex('ziemniaki'), (m) => preserveCase(m, 'pyry'))
     .replace(unicodeWordRegex('chleb'), (m) => preserveCase(m, 'chlyb'))
     .replace(unicodeWordRegex('ciepły'), (m) => preserveCase(m, 'cieplutki'))
-    .replace(unicodeWordRegex('świeże'), (m) => preserveCase(m, 'świeżutkie'));
+    .replace(unicodeWordRegex('świeże'), (m) => preserveCase(m, 'świeżutkie'))
+    .replace(unicodeWordRegex('dzisiaj'), (m) => preserveCase(m, 'dzisiej'))
+    .replace(unicodeWordRegex('tutaj'), (m) => preserveCase(m, 'tukej'))
+    .replace(unicodeWordRegex('szybko'), (m) => preserveCase(m, 'gibko'))
+    .replace(unicodeWordRegex('pieniądze'), (m) => preserveCase(m, 'bejmy'))
+    .replace(unicodeWordRegex('buty'), (m) => preserveCase(m, 'laczki'));
 
   const wordCount = transformed.split(/\s+/).filter(Boolean).length;
-  if (addSentenceTej && wordCount >= 3 && !/^tej[,\s]/i.test(transformed)) {
+  if (addSentenceTej && wordCount >= 2 && !/^tej[,\s]/i.test(transformed)) {
     const first = transformed[0];
     if (first && first === first.toUpperCase() && first !== first.toLowerCase()) {
       transformed = first.toLowerCase() + transformed.slice(1);
@@ -95,12 +130,57 @@ export function buildPlattdeutschPacket(standardGerman: string): V102DialectPack
   }
   const displayText = trimmed
     .replace(/\bGerade\s+jetzt\b/gi, 'Moin, jüst nu')
+    .replace(/\bsehr\s+gut\b/gi, (m) => preserveCase(m, 'bannig good'))
     .replace(unicodeWordRegex('was'), (m) => preserveCase(m, 'wat'))
     .replace(unicodeWordRegex('das'), (m) => preserveCase(m, 'dat'))
     .replace(unicodeWordRegex('ich'), (m) => preserveCase(m, 'ik'))
     .replace(unicodeWordRegex('Brot'), (m) => preserveCase(m, 'Broot'))
-    .replace(/\bsehr\s+gut\b/gi, (m) => preserveCase(m, 'bannig good'))
-    .replace(unicodeWordRegex('Bäckerei'), (m) => preserveCase(m, 'Bäckeree'));
+    .replace(unicodeWordRegex('Bäckerei'), (m) => preserveCase(m, 'Bäckeree'))
+    // 북독일 저지독일어(Plattdeutsch) 제2자음추이 역변환 및 고빈도 일상 어휘
+    .replace(unicodeWordRegex('und'), (m) => preserveCase(m, 'un'))
+    .replace(unicodeWordRegex('nicht'), (m) => preserveCase(m, 'nich'))
+    .replace(unicodeWordRegex('ist'), (m) => preserveCase(m, 'is'))
+    .replace(unicodeWordRegex('sind'), (m) => preserveCase(m, 'sünd'))
+    .replace(unicodeWordRegex('wir'), (m) => preserveCase(m, 'wi'))
+    .replace(unicodeWordRegex('auf'), (m) => preserveCase(m, 'op'))
+    .replace(unicodeWordRegex('aus'), (m) => preserveCase(m, 'ut'))
+    .replace(unicodeWordRegex('zu'), (m) => preserveCase(m, 'to'))
+    .replace(unicodeWordRegex('für'), (m) => preserveCase(m, 'för'))
+    .replace(unicodeWordRegex('von'), (m) => preserveCase(m, 'vun'))
+    .replace(unicodeWordRegex('über'), (m) => preserveCase(m, 'över'))
+    .replace(unicodeWordRegex('heute'), (m) => preserveCase(m, 'hüüt'))
+    .replace(unicodeWordRegex('jetzt'), (m) => preserveCase(m, 'nu'))
+    .replace(unicodeWordRegex('immer'), (m) => preserveCase(m, 'jümmers'))
+    .replace(unicodeWordRegex('sehr'), (m) => preserveCase(m, 'bannig'))
+    .replace(unicodeWordRegex('gut'), (m) => preserveCase(m, 'good'))
+    .replace(unicodeWordRegex('klein'), (m) => preserveCase(m, 'lütt'))
+    .replace(unicodeWordRegex('groß'), (m) => preserveCase(m, 'groot'))
+    .replace(unicodeWordRegex('schön'), (m) => preserveCase(m, 'smuck'))
+    .replace(unicodeWordRegex('heiß'), (m) => preserveCase(m, 'heet'))
+    .replace(unicodeWordRegex('kalt'), (m) => preserveCase(m, 'koolt'))
+    .replace(unicodeWordRegex('auch'), (m) => preserveCase(m, 'ook'))
+    .replace(unicodeWordRegex('alles'), (m) => preserveCase(m, 'allens'))
+    .replace(unicodeWordRegex('Wasser'), (m) => preserveCase(m, 'Water'))
+    .replace(unicodeWordRegex('Zeit'), (m) => preserveCase(m, 'Tiet'))
+    .replace(unicodeWordRegex('Tag'), (m) => preserveCase(m, 'Dag'))
+    .replace(unicodeWordRegex('Haus'), (m) => preserveCase(m, 'Huus'))
+    .replace(unicodeWordRegex('Straße'), (m) => preserveCase(m, 'Straat'))
+    .replace(unicodeWordRegex('Freund'), (m) => preserveCase(m, 'Fründ'))
+    .replace(unicodeWordRegex('Kaffee'), (m) => preserveCase(m, 'Koffee'))
+    .replace(unicodeWordRegex('Buch'), (m) => preserveCase(m, 'Book'))
+    .replace(unicodeWordRegex('Menschen'), (m) => preserveCase(m, 'Lüüd'))
+    .replace(unicodeWordRegex('Leute'), (m) => preserveCase(m, 'Lüüd'))
+    .replace(unicodeWordRegex('machen'), (m) => preserveCase(m, 'maken'))
+    .replace(unicodeWordRegex('macht'), (m) => preserveCase(m, 'maakt'))
+    .replace(unicodeWordRegex('trinken'), (m) => preserveCase(m, 'drinken'))
+    .replace(unicodeWordRegex('trinke'), (m) => preserveCase(m, 'drink'))
+    .replace(unicodeWordRegex('essen'), (m) => preserveCase(m, 'eten'))
+    .replace(unicodeWordRegex('gehen'), (m) => preserveCase(m, 'gahn'))
+    .replace(unicodeWordRegex('geht'), (m) => preserveCase(m, 'geiht'))
+    .replace(unicodeWordRegex('sprechen'), (m) => preserveCase(m, 'snacken'))
+    .replace(unicodeWordRegex('haben'), (m) => preserveCase(m, 'hebben'))
+    .replace(unicodeWordRegex('habe'), (m) => preserveCase(m, 'heff'))
+    .replace(unicodeWordRegex('hat'), (m) => preserveCase(m, 'hett'));
 
   // sp/st 비구개음화 근사 유도 + 'un' 영문 약어("U-N") 오독 방지용 'unn' 치환 (Edge TTS 전송 전용, UI 표기는 un 유지)
   const edgeTtsInputText = displayText
@@ -161,13 +241,37 @@ export function buildColombianEnhancedPacket(spanishText: string): V102DialectPa
   }
   out = out
     .replace(/\bpan\s+caliente\b/gi, (m) => preserveCase(m, 'pan calentico'))
+    .replace(/\bcafé\s+caliente\b/gi, (m) => preserveCase(m, 'tintico calentico'))
     .replace(/\blas\s+rosquillas\b/gi, (m) => preserveCase(m, 'los buñuelos'))
     .replace(unicodeWordRegex('rosquillas'), (m) => preserveCase(m, 'buñuelos'))
     .replace(unicodeWordRegex('donuts'), (m) => preserveCase(m, 'buñuelos'))
     .replace(/\brecién\s+hechas\b/gi, 'recién hechos')
     .replace(/\bestán\s+buenísimas\b/gi, 'están deliciosísimos')
     .replace(unicodeWordRegex('buenísimas'), (m) => preserveCase(m, 'deliciosísimos'))
-    .replace(/\bmuy\s+buenos\b/gi, (m) => preserveCase(m, 're bacanos'));
+    .replace(/\bmuy\s+buenos\b/gi, (m) => preserveCase(m, 're bacanos'))
+    .replace(/\bmuy\s+bueno\b/gi, (m) => preserveCase(m, 're bacano'))
+    .replace(/\bmuy\s+buena\b/gi, (m) => preserveCase(m, 're bacana'))
+    .replace(/\bmuy\s+bien\b/gi, (m) => preserveCase(m, 'súper bien'))
+    .replace(/\bmuy\s+rico\b/gi, (m) => preserveCase(m, 'deliciosísimo'))
+    .replace(/\bmuy\s+rica\b/gi, (m) => preserveCase(m, 'deliciosísima'))
+    // 콜롬비아 자유입력 일상 축소사·구어 변이
+    .replace(unicodeWordRegex('ahora'), (m) => preserveCase(m, 'ahorita'))
+    .replace(unicodeWordRegex('caliente'), (m) => preserveCase(m, 'calentico'))
+    .replace(unicodeWordRegex('cercana'), (m) => preserveCase(m, 'cerquita'))
+    .replace(unicodeWordRegex('cercano'), (m) => preserveCase(m, 'cerquita'))
+    .replace(unicodeWordRegex('cerca'), (m) => preserveCase(m, 'cerquita'))
+    .replace(unicodeWordRegex('amigo'), (m) => preserveCase(m, 'parcero'))
+    .replace(unicodeWordRegex('amigos'), (m) => preserveCase(m, 'parceros'))
+    .replace(unicodeWordRegex('café'), (m) => preserveCase(m, 'tintico'))
+    .replace(unicodeWordRegex('dinero'), (m) => preserveCase(m, 'plata'))
+    .replace(unicodeWordRegex('autobús'), (m) => preserveCase(m, 'buseta'))
+    .replace(unicodeWordRegex('coche'), (m) => preserveCase(m, 'carro'))
+    .replace(unicodeWordRegex('excelente'), (m) => preserveCase(m, 'chévere'))
+    .replace(unicodeWordRegex('genial'), (m) => preserveCase(m, 'bacano'))
+    .replace(unicodeWordRegex('rápido'), (m) => preserveCase(m, 'rapidito'))
+    .replace(unicodeWordRegex('momento'), (m) => preserveCase(m, 'momentico'))
+    .replace(unicodeWordRegex('pequeño'), (m) => preserveCase(m, 'pequeñito'))
+    .replace(unicodeWordRegex('pequeña'), (m) => preserveCase(m, 'pequeñita'));
 
   return { displayText: out, edgeTtsInputText: out };
 }
@@ -190,11 +294,51 @@ export function buildArgentineEnhancedPacket(spanishText: string): V102DialectPa
     .replace(unicodeWordRegex('tienes'), (m) => preserveCase(m, 'tenés'))
     .replace(unicodeWordRegex('puedes'), (m) => preserveCase(m, 'podés'))
     .replace(unicodeWordRegex('quieres'), (m) => preserveCase(m, 'querés'))
+    .replace(unicodeWordRegex('sabes'), (m) => preserveCase(m, 'sabés'))
+    .replace(unicodeWordRegex('vienes'), (m) => preserveCase(m, 'venís'))
+    .replace(unicodeWordRegex('dices'), (m) => preserveCase(m, 'decís'))
+    .replace(unicodeWordRegex('haces'), (m) => preserveCase(m, 'hacés'))
+    .replace(unicodeWordRegex('comes'), (m) => preserveCase(m, 'comés'))
+    .replace(unicodeWordRegex('bebes'), (m) => preserveCase(m, 'tomás'))
+    .replace(unicodeWordRegex('vives'), (m) => preserveCase(m, 'vivís'))
+    .replace(unicodeWordRegex('hablas'), (m) => preserveCase(m, 'hablás'))
+    .replace(unicodeWordRegex('contigo'), (m) => preserveCase(m, 'con vos'))
     .replace(unicodeWordRegex('rosquillas'), (m) => preserveCase(m, 'facturas'))
     .replace(unicodeWordRegex('donuts'), (m) => preserveCase(m, 'facturas'))
     .replace(/\bmuy\s+ricos\b/gi, (m) => preserveCase(m, 're ricos'))
+    .replace(/\bmuy\s+rico\b/gi, (m) => preserveCase(m, 're rico'))
+    .replace(/\bmuy\s+rica\b/gi, (m) => preserveCase(m, 're rica'))
+    .replace(/\bmuy\s+bueno\b/gi, (m) => preserveCase(m, 're bueno, bárbaro'))
+    .replace(/\bmuy\s+buena\b/gi, (m) => preserveCase(m, 're buena, bárbara'))
+    .replace(/\bmuy\s+bien\b/gi, (m) => preserveCase(m, 're bien'))
     .replace(unicodeWordRegex('buenísimas'), (m) => preserveCase(m, 're ricas, bárbaras'))
-    .replace(unicodeWordRegex('riquísimas'), (m) => preserveCase(m, 're ricas, bárbaras'));
+    .replace(unicodeWordRegex('riquísimas'), (m) => preserveCase(m, 're ricas, bárbaras'))
+    .replace(unicodeWordRegex('aquí'), (m) => preserveCase(m, 'acá'))
+    .replace(unicodeWordRegex('allí'), (m) => preserveCase(m, 'allá'))
+    .replace(unicodeWordRegex('autobús'), (m) => preserveCase(m, 'colectivo'))
+    .replace(unicodeWordRegex('coche'), (m) => preserveCase(m, 'auto'))
+    .replace(unicodeWordRegex('dinero'), (m) => preserveCase(m, 'guita'))
+    .replace(unicodeWordRegex('trabajo'), (m) => preserveCase(m, 'laburo'))
+    .replace(unicodeWordRegex('trabajar'), (m) => preserveCase(m, 'laburar'))
+    .replace(unicodeWordRegex('genial'), (m) => preserveCase(m, 'bárbaro'))
+    .replace(unicodeWordRegex('excelente'), (m) => preserveCase(m, 'bárbaro'))
+    .replace(unicodeWordRegex('acera'), (m) => preserveCase(m, 'vereda'))
+    .replace(unicodeWordRegex('pequeño'), (m) => preserveCase(m, 'chiquito'))
+    .replace(unicodeWordRegex('pequeña'), (m) => preserveCase(m, 'chiquita'));
+
+  // 리오플라텐세 구어 감탄사 Che 보강 (이미 Che로 시작하지 않고 스페인어 문장일 때)
+  if (out.split(/\s+/).filter(Boolean).length >= 2 && !/^che[,\s!]/i.test(out)) {
+    if (out.startsWith('¿') || out.startsWith('¡')) {
+      out = `Che, ${out}`;
+    } else {
+      const first = out[0];
+      const lowered =
+        first && first === first.toUpperCase() && first !== first.toLowerCase()
+          ? first.toLowerCase() + out.slice(1)
+          : out;
+      out = `Che, ${lowered}`;
+    }
+  }
 
   return { displayText: out, edgeTtsInputText: out };
 }

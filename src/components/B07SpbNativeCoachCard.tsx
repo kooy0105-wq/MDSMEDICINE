@@ -7,6 +7,7 @@ import {
   type SpbWordCoachBreakdown,
 } from '../engines/spb/spbStressDrivenP2gCompiler';
 import type { GenderSlot } from '../engine/mdsSpecs';
+import { setActiveB07BoostLevelForCache } from '../engine/edgeAudioService';
 
 export interface B07SpbNativeCoachCardProps {
   russianSourceText: string;            // 번역된 러시아어 문장 (프리셋 & 자유입력 모두)
@@ -76,6 +77,7 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
   };
 
   const setBoostLevel = (level: EkanyeBoostLevel) => {
+    setActiveB07BoostLevelForCache(level);
     const next: SpbCompilerOptions = {
       ...opts,
       enableEkanye: true,
@@ -90,6 +92,7 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
 
   const handleDirectSpbClick = async () => {
     if (isComparing) return;
+    setActiveB07BoostLevelForCache(opts.ekanyeBoostLevel ?? 'enhanced');
     setIsDirectSpbLoading(true);
     try {
       await onSpeakSpbText(packet.ttsP2gText, packet.displayText);
@@ -100,6 +103,7 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
 
   const handleMoscowCompareClick = async () => {
     if (isComparing) return;
+    setActiveB07BoostLevelForCache(opts.ekanyeBoostLevel ?? 'enhanced');
     setIsComparing(true);
     try {
       if (onCompareMoscowVsSpb) {
@@ -117,6 +121,10 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
   // 두 버튼이 동시에 '재생 중...'으로 바뀌지 않도록 재생 상태를 완전히 분리
   const isDirectSpbPlaying = !isComparing && (isDirectSpbLoading || isPlaying);
   const currentBoostLevel: EkanyeBoostLevel = opts.ekanyeBoostLevel ?? 'enhanced';
+
+  useEffect(() => {
+    setActiveB07BoostLevelForCache(currentBoostLevel);
+  }, [currentBoostLevel]);
 
   const genderLabel = genderSlot === 'primary' ? '♀ 23세 여' : '♂ 남';
   const voiceShort = activeVoice.replace('Neural', '');
@@ -158,8 +166,8 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
         </div>
       </div>
 
-      {/* 에까니예 강도 3단계 선택 칩 (기본: 강화 Enhanced ★) */}
-      <div className="mds-b07-toggle-row" role="group" aria-label="에까니예 강도 선택">
+      {/* 에까니예 강도 4단계 선택 칩 (표준 / 강화★ 기본 / 극강 / 모든 ьэ 귀족극강 👑) */}
+      <div className="mds-b07-toggle-row" role="group" aria-label="에까니예 4단계 강도 선택">
         <button
           type="button"
           onClick={() => setBoostLevel('standard')}
@@ -189,6 +197,26 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
           data-testid="b07_ekanye_level_ultra"
         >
           에까니예: 극강(1920s Ultra)
+        </button>
+        <button
+          type="button"
+          onClick={() => setBoostLevel('aristocrat_soft_e')}
+          className="mds-b07-toggle-chip"
+          style={
+            opts.enableEkanye && currentBoostLevel === 'aristocrat_soft_e'
+              ? {
+                  background: 'linear-gradient(135deg, #FFE8A3 0%, #FFD6E0 100%)',
+                  color: '#2B1B17',
+                  borderColor: '#D4AF37',
+                  boxShadow: '0 0 0 1px rgba(212, 175, 55, 0.35)',
+                }
+              : {
+                  borderColor: 'rgba(255, 214, 224, 0.45)',
+                }
+          }
+          data-testid="b07_ekanye_level_aristocrat"
+        >
+          에까니예: 모든 ьэ 귀족극강 👑
         </button>
       </div>
 

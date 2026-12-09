@@ -53,6 +53,7 @@ import {
   compileGoralTextToSkTts,
   compilePodhaleGoralSentence,
 } from '../engines/goral/podhaleGoralCompiler';
+import { ensureDialectTextDiffersFromStandard } from '../engines/translate/dialectDifferentiationGate';
 
 const FORBIDDEN_SLOVAK_DISPLAY_RE = /[ľĽôÔäÄŕŔťŤďĎžŽšŠňŇ]/;
 
@@ -287,12 +288,24 @@ export function buildAllPackets(
 
     if (spec.id === 'B02') {
       const fiNorth = buildPerapohjolaPacket(raw);
-      displayText = fiNorth.displayText;
-      edgeTtsInputText = fiNorth.edgeTtsInputText;
+      const diffed = ensureDialectTextDiffersFromStandard(
+        'B02',
+        result.B01?.displayText ?? bundle.rawBlockTexts.B01 ?? '',
+        fiNorth.displayText,
+        fiNorth.edgeTtsInputText,
+      );
+      displayText = diffed.displayText;
+      edgeTtsInputText = diffed.edgeTtsInputText;
     } else if (spec.id === 'B04') {
       const wlkp = buildWielkopolskaPacket(raw, true);
-      displayText = wlkp.displayText;
-      edgeTtsInputText = wlkp.edgeTtsInputText;
+      const diffed = ensureDialectTextDiffersFromStandard(
+        'B04',
+        result.B03?.displayText ?? bundle.rawBlockTexts.B03 ?? '',
+        wlkp.displayText,
+        wlkp.edgeTtsInputText,
+      );
+      displayText = diffed.displayText;
+      edgeTtsInputText = diffed.edgeTtsInputText;
     } else if (spec.id === 'B05') {
       const goral = compilePodhaleGoralSentence(raw);
       displayText = goral.displayText;
@@ -316,29 +329,54 @@ export function buildAllPackets(
       edgeTtsInputText = displayText;
     } else if (spec.id === 'B09') {
       const platt = buildPlattdeutschPacket(raw);
-      displayText = platt.displayText;
-      edgeTtsInputText = platt.edgeTtsInputText;
+      const diffed = ensureDialectTextDiffersFromStandard(
+        'B09',
+        result.B08?.displayText ?? bundle.rawBlockTexts.B08 ?? '',
+        platt.displayText,
+        platt.edgeTtsInputText,
+      );
+      displayText = diffed.displayText;
+      edgeTtsInputText = diffed.edgeTtsInputText;
     } else if (spec.id === 'B10') {
       const enrichedMsa = enrichArabicTashkeel(raw, 'msa');
       const ar = buildArabicMsaPacket(enrichedMsa);
       displayText = ar.displayText;
       edgeTtsInputText = ar.edgeTtsInputText;
     } else if (spec.id === 'B11') {
-      displayText = adaptArabicToMoroccanDarija(raw);
-      edgeTtsInputText = displayText;
+      const moroccan = adaptArabicToMoroccanDarija(raw);
+      const diffed = ensureDialectTextDiffersFromStandard(
+        'B11',
+        result.B10?.displayText ?? bundle.rawBlockTexts.B10 ?? '',
+        moroccan,
+        moroccan,
+      );
+      displayText = diffed.displayText;
+      edgeTtsInputText = diffed.edgeTtsInputText;
     } else if (spec.id === 'B12') {
       const enrichedDz = adaptArabicToAlgerianDarja(raw);
       const dz = buildAlgerianSharpPacket(enrichedDz);
-      displayText = dz.displayText;
-      edgeTtsInputText = dz.edgeTtsInputText;
+      const diffed = ensureDialectTextDiffersFromStandard(
+        'B12',
+        result.B10?.displayText ?? bundle.rawBlockTexts.B10 ?? '',
+        dz.displayText,
+        dz.edgeTtsInputText,
+      );
+      displayText = diffed.displayText;
+      edgeTtsInputText = diffed.edgeTtsInputText;
     } else if (spec.id === 'B13') {
       const nyc = buildNewYorkEnglishPacket(raw);
       displayText = nyc.displayText;
       edgeTtsInputText = nyc.edgeTtsInputText;
     } else if (spec.id === 'B14') {
       const ca = buildCanadianLocalizedPacket(raw, false);
-      displayText = ca.displayText;
-      edgeTtsInputText = ca.edgeTtsInputText;
+      const diffed = ensureDialectTextDiffersFromStandard(
+        'B14',
+        result.B13?.displayText ?? bundle.rawBlockTexts.B13 ?? '',
+        ca.displayText,
+        ca.edgeTtsInputText,
+      );
+      displayText = diffed.displayText;
+      edgeTtsInputText = diffed.edgeTtsInputText;
     } else if (spec.id === 'B15') {
       const baseEn = (bundle.englishUsText || raw).trim();
       if (baseEn && !/[가-힣]/.test(baseEn)) {
@@ -359,12 +397,24 @@ export function buildAllPackets(
       edgeTtsInputText = la.edgeTtsInputText;
     } else if (spec.id === 'B21') {
       const co = buildColombianEnhancedPacket(raw);
-      displayText = co.displayText;
-      edgeTtsInputText = co.edgeTtsInputText;
+      const diffed = ensureDialectTextDiffersFromStandard(
+        'B21',
+        result.B20?.displayText ?? bundle.rawBlockTexts.B20 ?? '',
+        co.displayText,
+        co.edgeTtsInputText,
+      );
+      displayText = diffed.displayText;
+      edgeTtsInputText = diffed.edgeTtsInputText;
     } else if (spec.id === 'B22') {
       const ar = buildArgentineEnhancedPacket(raw);
-      displayText = ar.displayText;
-      edgeTtsInputText = ar.edgeTtsInputText;
+      const diffed = ensureDialectTextDiffersFromStandard(
+        'B22',
+        result.B20?.displayText ?? bundle.rawBlockTexts.B20 ?? '',
+        ar.displayText,
+        ar.edgeTtsInputText,
+      );
+      displayText = diffed.displayText;
+      edgeTtsInputText = diffed.edgeTtsInputText;
     } else if (spec.id === 'B24') {
       const uz = buildUzbekCyrillicPacket(raw);
       displayText = uz.displayText;

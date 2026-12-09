@@ -4,6 +4,12 @@
 // - 오염 문장만 250ms 백오프 후 ① en→targetLang Google GTX → ② MyMemory API 2·3차 자동 복구
 
 import { decodeHtmlEntities } from '../utils/htmlEntityDecoder';
+import {
+  detectInputLanguageInstant,
+  normalizeLangCodeForGtx,
+  resolveGtxDetectedLanguage,
+  type DetectedLanguageResult,
+} from './translate/languageAutoDetector';
 
 export const A35_TRANSLATION_CONCURRENCY = 4;
 export const A35_RECOVERY_BACKOFF_MS = 250;
@@ -26,41 +32,27 @@ export const UNIQUE_TARGET_LANGS_14 = [
 ] as const;
 
 export type UniqueTargetLang14 = (typeof UNIQUE_TARGET_LANGS_14)[number];
-export type SourceLangCodeA35 = 'ko' | 'ru' | 'zh-CN' | 'en' | 'auto';
+export type SourceLangCodeA35 = string;
 
-// 소수어·고전어·비주요 언어 목록: 러시아어 등 직접 번역 실패/오염 시 즉시 영어 피벗(sl=en) 우선 재시도
+// 소수어·고전어·비주요 언어 목록: 비영어 원문 직접 번역 실패/오염 시 즉시 영어 피벗(sl=en) 우선 재시도
 export const MINORITY_PIVOT_LANGS = new Set<string>(['sa', 'la', 'uz', 'kk', 'fi', 'pl', 'bn']);
 
 // 키릴 문자를 합법적으로 쓰는 타깃 언어 (B06/B07 ru, B24 uz, B25 kk)
 const CYRILLIC_ALLOWED_TARGETS = new Set<string>(['ru', 'uz', 'kk']);
+const LATIN_SCRIPT_LANGS = new Set<string>(['en', 'fi', 'pl', 'de', 'la', 'fr', 'es', 'pt', 'uz']);
 
 const HANGUL_RE = /[가-힣]/;
-const CYRILLIC_GLOBAL_RE = /[А-Яа-яЁё]/g;
+const KANA_GLOBAL_RE = /[\u3040-\u30FF]/g;
+const CYRILLIC_GLOBAL_RE = /[А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіЎўҲҳ]/g;
 const DEVANAGARI_GLOBAL_RE = /[\u0900-\u097F]/g;
 const BENGALI_GLOBAL_RE = /[\u0980-\u09FF]/g;
 const ARABIC_GLOBAL_RE = /[\u0600-\u06FF]/g;
 const CJK_GLOBAL_RE = /[\u4E00-\u9FFF]/g;
-const LETTER_GLOBAL_RE = /[A-Za-zÀ-ÖØ-öø-ÿĀ-žА-Яа-яЁё\u0600-\u06FF\u0900-\u097F\u0980-\u09FF\u4E00-\u9FFF가-힣]/g;
+const LETTER_GLOBAL_RE = /[A-Za-zÀ-ÖØ-öø-ÿĀ-žА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіЎўҲҳ\u0600-\u06FF\u0900-\u097F\u0980-\u09FF\u3040-\u30FF\u4E00-\u9FFF가-힣]/g;
 
 export function detectSourceLangCodeA35(text: string): SourceLangCodeA35 {
-  const hangulCount = (text.match(/[가-힣]/g) ?? []).length;
-  const cyrillicCount = (text.match(CYRILLIC_GLOBAL_RE) ?? []).length;
-  const cjkCount = (text.match(CJK_GLOBAL_RE) ?? []).length;
-  const latinCount = (text.match(/[A-Za-z]/g) ?? []).length;
-
-  if (hangulCount > 0 && hangulCount >= cyrillicCount && hangulCount >= cjkCount) {
-    return 'ko';
-  }
-  if (cyrillicCount >= 2 && cyrillicCount >= latinCount) {
-    return 'ru';
-  }
-  if (cjkCount > 0 && cjkCount >= latinCount) {
-    return 'zh-CN';
-  }
-  if (latinCount > 0) {
-    return 'en';
-  }
-  return 'auto';
+  const detected = detectInputLanguageInstant(text);
+  return normalizeLangCodeForGtx(detected.code);
 }
 
 /**
@@ -76,15 +68,32 @@ export function splitIntoSentencesA35(text: string): string[] {
 }
 
 function extractNormalizedCyrillicWords(text: string): string[] {
-  return (text.toLowerCase().match(/[а-яё]{3,}/g) ?? []).map((w) => w.replace(/ё/g, 'е'));
+  return (text.toLowerCase().match(/[а-яёәғқңөұүһіўҳ]{3,}/g) ?? []).map((w) =>
+    w.replace(/ё/g, 'е'),
+  );
 }
 
 function extractNormalizedLatinWords(text: string): string[] {
-  return text.toLowerCase().match(/[a-z]{3,}/g) ?? [];
+  return (
+    text
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .match(/[a-z]{3,}/g) ?? []
+  );
+}
+
+function normalizeComparableSurface(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zа-яё0-9]+/g, ' ')
+    .trim();
 }
 
 /**
- * 제1보호층 — 단일 문장 문자계 & 원문(러시아어/한글) 누출 오염 판정기
+ * 제1보호층 — 단일 문장 문자계 & 전언어 원문 누출(Source-Leak) 0% 오염 판정기
  */
 export function isSentenceContaminatedA35(
   sentence: string,
@@ -95,57 +104,91 @@ export function isSentenceContaminatedA35(
   const clean = sentence.trim();
   if (!clean) return true;
 
+  const normSrcLang = normalizeLangCodeForGtx(sourceLang);
+  const normTargetLang = normalizeLangCodeForGtx(targetLang);
+
+  // 동일 언어 직접 통과인 경우 오염 아님
+  if (normSrcLang !== 'auto' && normSrcLang === normTargetLang) {
+    return false;
+  }
+
   // 1) 비한국어 타깃에 한글([가-힣])이 1글자라도 섞이면 무조건 오염!
-  if (targetLang !== 'ko' && HANGUL_RE.test(clean)) {
+  if (normTargetLang !== 'ko' && HANGUL_RE.test(clean)) {
     return true;
   }
 
-  // 2) 비키릴 타깃(B01~B05, B08~B23, en, zh-CN 등)에 키릴 문자([А-Яа-яЁё]) 2글자 이상이면 러시아어 누출 오염!
+  // 2) 비키릴 타깃(B01~B05, B08~B23, en, zh-CN 등)에 키릴 문자 2글자 이상이면 원문 누출 오염!
   const cyrillicCount = (clean.match(CYRILLIC_GLOBAL_RE) ?? []).length;
-  if (!CYRILLIC_ALLOWED_TARGETS.has(targetLang) && cyrillicCount >= 2) {
+  if (!CYRILLIC_ALLOWED_TARGETS.has(normTargetLang) && cyrillicCount >= 2) {
+    return true;
+  }
+
+  // 2-b) 비아랍 타깃에 아랍 문자 2글자 이상이면 아랍어 원문 누출 오염!
+  const arCountTotal = (clean.match(ARABIC_GLOBAL_RE) ?? []).length;
+  if (normTargetLang !== 'ar' && arCountTotal >= 2) {
+    return true;
+  }
+
+  // 2-c) 비데바나가리 타깃에 데바나가리 2글자 이상이면 누출 오염!
+  const devCountTotal = (clean.match(DEVANAGARI_GLOBAL_RE) ?? []).length;
+  if (normTargetLang !== 'sa' && normTargetLang !== 'hi' && devCountTotal >= 2) {
+    return true;
+  }
+
+  // 2-d) 비벵골 타깃에 벵골 문자 2글자 이상이면 누출 오염!
+  const bnCountTotal = (clean.match(BENGALI_GLOBAL_RE) ?? []).length;
+  if (normTargetLang !== 'bn' && bnCountTotal >= 2) {
+    return true;
+  }
+
+  // 2-e) 비일본어/비중국어 타깃에 가나/한자 2글자 이상이면 누출 오염!
+  const kanaCountTotal = (clean.match(KANA_GLOBAL_RE) ?? []).length;
+  const cjkCountTotal = (clean.match(CJK_GLOBAL_RE) ?? []).length;
+  if (normTargetLang !== 'ja' && kanaCountTotal >= 2) {
+    return true;
+  }
+  if (normTargetLang !== 'zh-CN' && normTargetLang !== 'zh' && normTargetLang !== 'ja' && cjkCountTotal >= 2) {
     return true;
   }
 
   // 3) B16 산스크리트어(sa): 데바나가리([\u0900-\u097F]) 비율이 전체 문자의 50% 미만이면 오염!
-  //    (러시아어/영어가 그대로 흘러들어 칸나다 P2G 0% 변환되는 사고 영구 차단)
-  if (targetLang === 'sa') {
+  if (normTargetLang === 'sa') {
     const totalLetters = (clean.match(LETTER_GLOBAL_RE) ?? []).length;
-    const devanagariCount = (clean.match(DEVANAGARI_GLOBAL_RE) ?? []).length;
-    if (totalLetters === 0 || devanagariCount / totalLetters < 0.5) {
+    if (totalLetters === 0 || devCountTotal / totalLetters < 0.5) {
       return true;
     }
   }
 
   // 4) B17 벵골어(bn): 벵골 문자 비율 < 45%면 오염
-  if (targetLang === 'bn') {
+  if (normTargetLang === 'bn') {
     const totalLetters = (clean.match(LETTER_GLOBAL_RE) ?? []).length;
-    const bnCount = (clean.match(BENGALI_GLOBAL_RE) ?? []).length;
-    if (totalLetters === 0 || bnCount / totalLetters < 0.45) {
+    if (totalLetters === 0 || bnCountTotal / totalLetters < 0.45) {
       return true;
     }
   }
 
   // 5) B10~B12 아랍어(ar): 아랍 문자 비율 < 45%면 오염
-  if (targetLang === 'ar') {
+  if (normTargetLang === 'ar') {
     const totalLetters = (clean.match(LETTER_GLOBAL_RE) ?? []).length;
-    const arCount = (clean.match(ARABIC_GLOBAL_RE) ?? []).length;
-    if (totalLetters === 0 || arCount / totalLetters < 0.45) {
+    if (totalLetters === 0 || arCountTotal / totalLetters < 0.45) {
       return true;
     }
   }
 
   // 6) 간체중국어(zh-CN): 한자 비율 < 35%면 오염
-  if (targetLang === 'zh-CN') {
+  if (normTargetLang === 'zh-CN') {
     const totalLetters = (clean.match(LETTER_GLOBAL_RE) ?? []).length;
-    const cjkCount = (clean.match(CJK_GLOBAL_RE) ?? []).length;
-    if (totalLetters === 0 || cjkCount / totalLetters < 0.35) {
+    if (totalLetters === 0 || cjkCountTotal / totalLetters < 0.35) {
       return true;
     }
   }
 
-  // 7) 키릴 공유 언어(B24 우즈벡어 uz, B25 카자흐어 kk):
-  //    입력 원문이 러시아어(또는 키릴 포함)인데 결과 단어 중 25% 이상이 러시아 원문 단어와 그대로 일치하면 미번역 오염!
-  if ((targetLang === 'uz' || targetLang === 'kk') && (sourceLang === 'ru' || /[А-Яа-яЁё]{3,}/.test(sourceText))) {
+  // 7) 키릴 공유 언어(ru, uz, kk) 간 원문 그대로 복사 누출 차단
+  if (
+    CYRILLIC_ALLOWED_TARGETS.has(normTargetLang) &&
+    normSrcLang !== normTargetLang &&
+    (CYRILLIC_ALLOWED_TARGETS.has(normSrcLang) || /[А-Яа-яЁё]{3,}/.test(sourceText))
+  ) {
     const srcWords = new Set(extractNormalizedCyrillicWords(sourceText));
     const resWords = extractNormalizedCyrillicWords(clean);
     if (resWords.length > 0 && srcWords.size > 0) {
@@ -158,8 +201,8 @@ export function isSentenceContaminatedA35(
         return true;
       }
     }
-    // 우즈벡어(uz)는 Google GTX 기본 출력이 라틴 문자이므로, 키릴만 가득하고 원문과 길이가 비슷하면 미번역 러시아어 의심
-    if (targetLang === 'uz' && cyrillicCount >= 4) {
+    // 우즈벡어(uz)는 Google GTX 기본 출력이 라틴 문자이므로, 러시아어 원문 입력 시 키릴만 가득하면 미번역 의심
+    if (normTargetLang === 'uz' && normSrcLang === 'ru' && cyrillicCount >= 4) {
       const latinCount = (clean.match(/[A-Za-z]/g) ?? []).length;
       if (cyrillicCount > latinCount) {
         return true;
@@ -167,20 +210,25 @@ export function isSentenceContaminatedA35(
     }
   }
 
-  // 8) 비영어 라틴권 언어에 영어 원문이 그대로 85% 이상 복사된 경우 (4어절 이상)
+  // 8) 라틴권 전언어(es, pl, fi, de, fr, pt, la, uz, en) → 다른 라틴권 타깃 원문 누출 0% 차단!
   if (
-    targetLang !== 'en' &&
-    sourceLang === 'en' &&
-    ['fi', 'pl', 'de', 'la', 'fr', 'es', 'pt', 'uz'].includes(targetLang)
+    LATIN_SCRIPT_LANGS.has(normTargetLang) &&
+    (LATIN_SCRIPT_LANGS.has(normSrcLang) || normSrcLang === 'auto') &&
+    normSrcLang !== normTargetLang
   ) {
+    const normRes = normalizeComparableSurface(clean);
+    const normSrc = normalizeComparableSurface(sourceText);
+    if (normRes.length >= 8 && normRes === normSrc) {
+      return true;
+    }
     const srcLat = new Set(extractNormalizedLatinWords(sourceText));
     const resLat = extractNormalizedLatinWords(clean);
-    if (resLat.length >= 4 && srcLat.size >= 4) {
+    if (resLat.length >= 3 && srcLat.size >= 3) {
       let overlap = 0;
       for (const w of resLat) {
         if (srcLat.has(w)) overlap += 1;
       }
-      if (overlap / resLat.length >= 0.85) {
+      if (overlap / resLat.length >= 0.75) {
         return true;
       }
     }
@@ -261,28 +309,38 @@ function sleepMs(ms: number): Promise<void> {
 }
 
 function mapToMyMemoryLang(langCode: string): string {
-  if (langCode === 'zh-CN') return 'zh-CN';
-  if (langCode === 'auto') return 'en';
-  return langCode;
+  const norm = normalizeLangCodeForGtx(langCode);
+  if (norm === 'zh-CN') return 'zh-CN';
+  if (norm === 'auto') return 'en';
+  return norm;
 }
 
-export async function fetchGoogleGtxSingle(
+export interface GtxSingleMetaResponse {
+  text: string;
+  detectedSourceLang: string | null;
+}
+
+export async function fetchGoogleGtxSingleWithMeta(
   text: string,
   sourceLang: string,
   targetLang: string,
   timeoutMs = 5500,
-): Promise<string | null> {
-  const cleanInput = text.trim();
+): Promise<GtxSingleMetaResponse | null> {
+  const cleanInput = decodeHtmlEntities(text).trim();
   if (!cleanInput) return null;
-  if (sourceLang !== 'auto' && sourceLang === targetLang) return cleanInput;
+  const sl = normalizeLangCodeForGtx(sourceLang);
+  const tl = normalizeLangCodeForGtx(targetLang);
+  if (sl !== 'auto' && sl === tl) {
+    return { text: cleanInput, detectedSourceLang: sl };
+  }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const url =
       `https://translate.googleapis.com/translate_a/single?client=gtx` +
-      `&sl=${encodeURIComponent(sourceLang)}` +
-      `&tl=${encodeURIComponent(targetLang)}` +
+      `&sl=${encodeURIComponent(sl)}` +
+      `&tl=${encodeURIComponent(tl)}` +
       `&dt=t&q=${encodeURIComponent(cleanInput)}`;
     const res = await fetch(url, {
       method: 'GET',
@@ -293,17 +351,30 @@ export async function fetchGoogleGtxSingle(
     if (!res.ok) return null;
     const data = (await res.json()) as unknown;
     if (!Array.isArray(data) || !Array.isArray(data[0])) return null;
+    // 1순위: HTML 엔티티(&#39;, &quot;, &amp; 등) 즉시 디코딩
     const joined = decodeHtmlEntities(
       (data[0] as unknown[])
         .map((seg) => (Array.isArray(seg) && typeof seg[0] === 'string' ? seg[0] : ''))
         .join(''),
     ).trim();
-    return joined.length > 0 ? joined : null;
+    const detectedSourceLang =
+      typeof data[2] === 'string' && data[2].trim().length > 0 ? data[2].trim() : null;
+    return joined.length > 0 ? { text: joined, detectedSourceLang } : null;
   } catch {
     return null;
   } finally {
     clearTimeout(timer);
   }
+}
+
+export async function fetchGoogleGtxSingle(
+  text: string,
+  sourceLang: string,
+  targetLang: string,
+  timeoutMs = 5500,
+): Promise<string | null> {
+  const res = await fetchGoogleGtxSingleWithMeta(text, sourceLang, targetLang, timeoutMs);
+  return res ? res.text : null;
 }
 
 export async function fetchMyMemorySingle(
@@ -312,7 +383,7 @@ export async function fetchMyMemorySingle(
   targetLang: string,
   timeoutMs = 5500,
 ): Promise<string | null> {
-  const cleanInput = text.trim();
+  const cleanInput = decodeHtmlEntities(text).trim();
   if (!cleanInput) return null;
   const sl = mapToMyMemoryLang(sourceLang);
   const tl = mapToMyMemoryLang(targetLang);
@@ -387,14 +458,13 @@ export async function recoverContaminatedSentencesA35({
     sourceLang,
   );
   if (!initialInspection.contaminated && initialText) {
-    return { text: initialText.trim(), clean: true, recoveredCount: 0 };
+    return { text: decodeHtmlEntities(initialText).trim(), clean: true, recoveredCount: 0 };
   }
 
   const enSentences = splitIntoSentencesA35(englishPivot || sourceText);
   const srcSentences = splitIntoSentencesA35(sourceText);
   const existingSentences = initialInspection.sentences;
 
-  // 문장 개수가 일치하면 오염 문장 인덱스만 교체하고, 개수가 어긋났거나 전체 실패 시 영어 피벗 문장 전체를 순차 복구
   const canPatchByIndex =
     existingSentences.length === enSentences.length && existingSentences.length > 0;
   const outputSentences = canPatchByIndex
@@ -417,7 +487,7 @@ export async function recoverContaminatedSentencesA35({
     // 2차 복구: 영어 피벗 → 타깃 언어 Google GTX 문장 단독 호출
     const gtxRetry = await gtxFetcher(pivotSent, 'en', targetLang);
     if (gtxRetry && !isSentenceContaminatedA35(gtxRetry, targetLang, rawSent, sourceLang)) {
-      outputSentences[idx] = gtxRetry.trim();
+      outputSentences[idx] = decodeHtmlEntities(gtxRetry).trim();
       recoveredCount += 1;
       continue;
     }
@@ -428,29 +498,29 @@ export async function recoverContaminatedSentencesA35({
     }
     const mmRetry = await myMemoryFetcher(pivotSent, 'en', targetLang);
     if (mmRetry && !isSentenceContaminatedA35(mmRetry, targetLang, rawSent, sourceLang)) {
-      outputSentences[idx] = mmRetry.trim();
+      outputSentences[idx] = decodeHtmlEntities(mmRetry).trim();
       recoveredCount += 1;
       continue;
     }
 
-    // 추가 안전망: 여전히 실패 시 GTX에 원문(sourceLang) 단독 문장 1회 시도 (단, 오염 검사 통과 시에만 채택)
+    // 추가 안전망: GTX에 원문(sourceLang) 단독 문장 1회 시도 (오염 검사 통과 시에만 채택)
     if (sourceLang !== 'en' && sourceLang !== 'auto' && sourceLang !== targetLang) {
       const directRetry = await gtxFetcher(rawSent, sourceLang, targetLang);
       if (directRetry && !isSentenceContaminatedA35(directRetry, targetLang, rawSent, sourceLang)) {
-        outputSentences[idx] = directRetry.trim();
+        outputSentences[idx] = decodeHtmlEntities(directRetry).trim();
         recoveredCount += 1;
         continue;
       }
     }
 
-    // 최후의 누출 방지: 기존 문장에 러시아어/한글 원문이 누출된 상태라면 원문 누출 대신 영어 피벗 문장을 임시 배치
+    // 최후의 누출 방지: 원문 누출 대신 영어 피벗 문장 안전 격리
     const currentVal = outputSentences[idx] ?? '';
     if (!currentVal || isSentenceContaminatedA35(currentVal, targetLang, rawSent, sourceLang)) {
-      outputSentences[idx] = targetLang === 'ru' ? rawSent : pivotSent;
+      outputSentences[idx] = targetLang === sourceLang ? rawSent : pivotSent;
     }
   }
 
-  const joined = outputSentences.filter(Boolean).join(' ').trim();
+  const joined = decodeHtmlEntities(outputSentences.filter(Boolean).join(' ')).trim();
   const finalCheck = inspectBlockContaminationA35(joined, targetLang, sourceText, sourceLang);
   return {
     text: joined,
@@ -461,6 +531,7 @@ export async function recoverContaminatedSentencesA35({
 
 export interface A35Batch14TranslationResult {
   sourceLang: SourceLangCodeA35;
+  detectedLanguage: DetectedLanguageResult;
   englishPivot: string;
   koreanPivot: string;
   chinesePivot: string;
@@ -471,9 +542,10 @@ export interface A35Batch14TranslationResult {
 }
 
 /**
- * 14개 고유 타깃 언어 + (ko, zh-CN 헤더)만 최대 동시성 4 큐로 번역하고
- * 문장 단위 오염 검사 + 2/3차 자동 복구까지 완료해 반환한다.
- * (나머지 11개 방언 블록은 호출측에서 로컬 변환 파생)
+ * 구글 번역기급 전언어(Any-to-Any) 14개 고유 타깃 + (ko, zh-CN 헤더) CONCURRENCY = 4 번역 엔진
+ * - 1단계: Google GTX `sl=auto` 호출로 실제 언어 코드(`data[2]`) 확정 + 영어 피벗 최우선 확보
+ * - 2단계: 입력 언어와 일치하는 기준 표준어 블록은 재번역 없이 원문 직통 배치,
+ *          나머지 기준 언어는 CONCURRENCY = 4 큐로 번역 + 원문 누출 시 즉시 영어 피벗 자동 복구
  */
 export async function translate14UniqueLanguagesWithA35Guard(
   trimmedQuery: string,
@@ -481,100 +553,156 @@ export async function translate14UniqueLanguagesWithA35Guard(
     concurrency?: number;
     backoffMs?: number;
     gtxFetcher?: typeof fetchGoogleGtxSingle;
+    gtxMetaFetcher?: typeof fetchGoogleGtxSingleWithMeta;
     myMemoryFetcher?: typeof fetchMyMemorySingle;
   },
 ): Promise<A35Batch14TranslationResult> {
   const concurrency = options?.concurrency ?? A35_TRANSLATION_CONCURRENCY;
   const backoffMs = options?.backoffMs ?? A35_RECOVERY_BACKOFF_MS;
   const gtxFetcher = options?.gtxFetcher ?? fetchGoogleGtxSingle;
+  const gtxMetaFetcher =
+    options?.gtxMetaFetcher ??
+    (options?.gtxFetcher
+      ? async (t: string, sl: string, tl: string) => {
+          const text = await options.gtxFetcher!(t, sl, tl);
+          return text ? { text, detectedSourceLang: sl === 'auto' ? null : sl } : null;
+        }
+      : fetchGoogleGtxSingleWithMeta);
   const myMemoryFetcher = options?.myMemoryFetcher ?? fetchMyMemorySingle;
 
-  const sourceLang = detectSourceLangCodeA35(trimmedQuery);
+  const cleanQuery = decodeHtmlEntities(trimmedQuery).trim();
+  const localDetected = detectInputLanguageInstant(cleanQuery);
+  let detectedLanguage: DetectedLanguageResult = localDetected;
+  let sourceLang: SourceLangCodeA35 = normalizeLangCodeForGtx(localDetected.code);
+
   const failedLangs: string[] = [];
   const recoveredLangs: string[] = [];
   let anyNetworkSuccess = false;
 
-  // ── 1단계: 영어(en) 피벗 최우선 확보 (장문 러시아어/한국어 입력 시 2차·소수어 피벗 기반) ──
+  const resolvedMap: Record<string, string> = {};
+
+  // ── 1단계: Google GTX `sl=auto` 호출로 실제 입력 언어 확정(`data[2]`) + 영어 피벗 확보 ──
   let englishPivot = '';
+
   if (sourceLang === 'en') {
-    englishPivot = trimmedQuery;
-    anyNetworkSuccess = true;
-  } else {
-    const rawEn = await gtxFetcher(trimmedQuery, sourceLang, 'en');
-    if (rawEn && !inspectBlockContaminationA35(rawEn, 'en', trimmedQuery, sourceLang).contaminated) {
-      englishPivot = rawEn;
+    // 영어 추정 문장도 sl=auto → ko 1회 호출로 GTX 실제 감지 언어 확정 (짧은 스페인어/프랑스어/폴란드어 오판 교정!)
+    const probeKo = await gtxMetaFetcher(cleanQuery, 'auto', 'ko');
+    if (probeKo) {
+      anyNetworkSuccess = true;
+      if (probeKo.detectedSourceLang) {
+        detectedLanguage = resolveGtxDetectedLanguage(probeKo.detectedSourceLang, localDetected);
+        sourceLang = normalizeLangCodeForGtx(detectedLanguage.code);
+      }
+      if (!inspectBlockContaminationA35(probeKo.text, 'ko', cleanQuery, sourceLang).contaminated) {
+        resolvedMap.ko = probeKo.text;
+      }
+    }
+
+    if (sourceLang === 'en') {
+      englishPivot = cleanQuery;
       anyNetworkSuccess = true;
     } else {
-      // 문장별 영어 피벗 복구
-      const srcSentences = splitIntoSentencesA35(trimmedQuery);
+      // GTX가 영어가 아닌 다른 라틴 언어(es/pl/fr/de/fi/pt 등)로 교정한 경우 영어 피벗 확보
+      const rawEn = await gtxMetaFetcher(cleanQuery, sourceLang, 'en');
+      if (rawEn && !inspectBlockContaminationA35(rawEn.text, 'en', cleanQuery, sourceLang).contaminated) {
+        englishPivot = rawEn.text;
+        anyNetworkSuccess = true;
+      }
+    }
+  } else {
+    // 비영어 입력: sl=auto → en 호출로 GTX 실제 언어 코드(`data[2]`) 확정과 영어 피벗을 동시 확보
+    const rawEn = await gtxMetaFetcher(cleanQuery, 'auto', 'en');
+    if (rawEn) {
+      anyNetworkSuccess = true;
+      if (rawEn.detectedSourceLang) {
+        detectedLanguage = resolveGtxDetectedLanguage(rawEn.detectedSourceLang, localDetected);
+        sourceLang = normalizeLangCodeForGtx(detectedLanguage.code);
+      }
+      if (!inspectBlockContaminationA35(rawEn.text, 'en', cleanQuery, sourceLang).contaminated) {
+        englishPivot = rawEn.text;
+      }
+    }
+  }
+
+  // 영어 피벗이 아직 비어 있으면(장문·부분 오염 등) 문장별 영어 피벗 복구
+  if (!englishPivot) {
+    if (sourceLang === 'en') {
+      englishPivot = cleanQuery;
+    } else {
+      const srcSentences = splitIntoSentencesA35(cleanQuery);
       const enParts: string[] = [];
       for (const s of srcSentences) {
-        const g = await gtxFetcher(s, sourceLang, 'en');
+        const g = await gtxFetcher(s, sourceLang || 'auto', 'en');
         if (g && !isSentenceContaminatedA35(g, 'en', s, sourceLang)) {
-          enParts.push(g);
+          enParts.push(decodeHtmlEntities(g).trim());
           anyNetworkSuccess = true;
           continue;
         }
         await sleepMs(backoffMs);
-        const m = await myMemoryFetcher(s, sourceLang, 'en');
+        const m = await myMemoryFetcher(s, sourceLang || 'auto', 'en');
         if (m && !isSentenceContaminatedA35(m, 'en', s, sourceLang)) {
-          enParts.push(m);
+          enParts.push(decodeHtmlEntities(m).trim());
           anyNetworkSuccess = true;
           continue;
         }
-        enParts.push(g || m || s);
+        enParts.push(decodeHtmlEntities(g || m || s).trim());
       }
       englishPivot = enParts.join(' ').trim();
     }
   }
 
-  // ── 2단계: 14개 고유 타깃 + 헤더(ko, zh-CN) 중 아직 없는 언어만 CONCURRENCY = 4 큐로 병렬 번역 ──
+  // ── 2단계: 입력 언어와 일치하는 기준 표준어 블록은 원문 직통 배치 (불필요 재번역 0회) ──
+  resolvedMap.en = englishPivot;
+  if (
+    sourceLang !== 'auto' &&
+    ((UNIQUE_TARGET_LANGS_14 as readonly string[]).includes(sourceLang) ||
+      sourceLang === 'ko' ||
+      sourceLang === 'zh-CN')
+  ) {
+    resolvedMap[sourceLang] = cleanQuery;
+  }
+
   const targetLangJobs: string[] = [
-    ...UNIQUE_TARGET_LANGS_14.filter((l) => l !== 'en' && l !== sourceLang),
-    ...(sourceLang !== 'ko' ? ['ko'] : []),
-    ...(sourceLang !== 'zh-CN' ? ['zh-CN'] : []),
+    ...UNIQUE_TARGET_LANGS_14.filter((l) => l !== 'en' && l !== sourceLang && !resolvedMap[l]),
+    ...(sourceLang !== 'ko' && !resolvedMap.ko ? ['ko'] : []),
+    ...(sourceLang !== 'zh-CN' && !resolvedMap['zh-CN'] ? ['zh-CN'] : []),
   ];
 
-  const resolvedMap: Record<string, string> = {
-    en: englishPivot,
-  };
-  if (sourceLang === 'ru') resolvedMap.ru = trimmedQuery;
-  if (sourceLang === 'ko') resolvedMap.ko = trimmedQuery;
-  if (sourceLang === 'zh-CN') resolvedMap['zh-CN'] = trimmedQuery;
-
-  const isLongInput = trimmedQuery.length >= 160 || splitIntoSentencesA35(trimmedQuery).length >= 3;
+  const isLongInput = cleanQuery.length >= 160 || splitIntoSentencesA35(cleanQuery).length >= 3;
+  const effectiveSl = sourceLang || 'auto';
 
   await runWithConcurrencyLimit(targetLangJobs, concurrency, async (tl) => {
     const preferEnglishPivotFirst =
       englishPivot.length > 0 &&
-      !isSentenceContaminatedA35(englishPivot, 'en', trimmedQuery, sourceLang) &&
-      (MINORITY_PIVOT_LANGS.has(tl) && (sourceLang === 'ru' || sourceLang === 'ko' || isLongInput));
+      !isSentenceContaminatedA35(englishPivot, 'en', cleanQuery, sourceLang) &&
+      MINORITY_PIVOT_LANGS.has(tl) &&
+      (sourceLang !== 'en' || isLongInput);
 
-    // 소수어(sa, la, uz, kk, fi, pl, bn)는 장문 러시아어/한국어 입력 시 영어 피벗(sl=en) 경유를 1차로 사용하거나 실패 시 즉시 en 피벗 전환
+    // 소수어·고전어(sa, la, uz, kk, fi, pl, bn)는 비영어 입력 시 영어 피벗(en → tl) 우선 경유
     let candidate: string | null = null;
     if (preferEnglishPivotFirst) {
       candidate = await gtxFetcher(englishPivot, 'en', tl);
       if (candidate) anyNetworkSuccess = true;
     } else {
-      candidate = await gtxFetcher(trimmedQuery, sourceLang, tl);
+      candidate = await gtxFetcher(cleanQuery, effectiveSl, tl);
       if (candidate) anyNetworkSuccess = true;
     }
 
-    // 1차 결과 오염 검사
-    const check1 = inspectBlockContaminationA35(candidate ?? '', tl, trimmedQuery, sourceLang);
+    // 1차 결과 오염/원문 누출 검사
+    const check1 = inspectBlockContaminationA35(candidate ?? '', tl, cleanQuery, sourceLang);
     if (!check1.contaminated && candidate) {
-      resolvedMap[tl] = candidate.trim();
+      resolvedMap[tl] = decodeHtmlEntities(candidate).trim();
       return;
     }
 
-    // 소수어·장문 오염 시 즉시 영어 피벗(sl=en) 전체 1회 재시도 (이미 en 경유하지 않은 경우)
+    // 원문 누출/오염 시 즉시 영어 피벗(sourceLang → en → targetLang) 전체 1회 재번역!
     if (!preferEnglishPivotFirst && englishPivot && sourceLang !== 'en') {
       await sleepMs(backoffMs);
       const viaEn = await gtxFetcher(englishPivot, 'en', tl);
       if (viaEn) anyNetworkSuccess = true;
-      const checkViaEn = inspectBlockContaminationA35(viaEn ?? '', tl, trimmedQuery, sourceLang);
+      const checkViaEn = inspectBlockContaminationA35(viaEn ?? '', tl, cleanQuery, sourceLang);
       if (!checkViaEn.contaminated && viaEn) {
-        resolvedMap[tl] = viaEn.trim();
+        resolvedMap[tl] = decodeHtmlEntities(viaEn).trim();
         recoveredLangs.push(tl);
         return;
       }
@@ -587,8 +715,8 @@ export async function translate14UniqueLanguagesWithA35Guard(
     const recovered = await recoverContaminatedSentencesA35({
       initialText: candidate,
       targetLang: tl,
-      englishPivot: englishPivot || trimmedQuery,
-      sourceText: trimmedQuery,
+      englishPivot: englishPivot || cleanQuery,
+      sourceText: cleanQuery,
       sourceLang,
       backoffMs,
       gtxFetcher,
@@ -604,20 +732,21 @@ export async function translate14UniqueLanguagesWithA35Guard(
       resolvedMap[tl] = recovered.text;
     } else {
       failedLangs.push(tl);
-      resolvedMap[tl] = recovered.text || englishPivot || trimmedQuery;
+      resolvedMap[tl] = recovered.text || englishPivot || cleanQuery;
     }
   });
 
   const langTexts = {} as Record<UniqueTargetLang14, string>;
   for (const code of UNIQUE_TARGET_LANGS_14) {
-    langTexts[code] = resolvedMap[code] || englishPivot || trimmedQuery;
+    langTexts[code] = decodeHtmlEntities(resolvedMap[code] || englishPivot || cleanQuery).trim();
   }
 
   return {
     sourceLang,
-    englishPivot: englishPivot || trimmedQuery,
-    koreanPivot: resolvedMap.ko || trimmedQuery,
-    chinesePivot: resolvedMap['zh-CN'] || englishPivot || trimmedQuery,
+    detectedLanguage,
+    englishPivot: decodeHtmlEntities(englishPivot || cleanQuery).trim(),
+    koreanPivot: decodeHtmlEntities(resolvedMap.ko || cleanQuery).trim(),
+    chinesePivot: decodeHtmlEntities(resolvedMap['zh-CN'] || englishPivot || cleanQuery).trim(),
     langTexts,
     failedLangs,
     recoveredLangs,

@@ -454,7 +454,19 @@ export function adaptArabicToMoroccanDarija(msaArabic: string): string {
     .replace(arRx('يأكل|ياكل'), 'كَايَاكُلْ')
     .replace(arRx('جيد'), 'مَزْيَانْ')
     .replace(arRx('جميل'), 'زْوِينْ')
-    .replace(arRx('ساخن|دافئ'), 'السّْخُونْ');
+    .replace(arRx('ساخن|دافئ'), 'السّْخُونْ')
+    .replace(arRx('اليوم'), 'الْيُومَا')
+    .replace(arRx('أريد|اريد'), 'بْغِيتْ')
+    .replace(arRx('أحب|احب'), 'كَنْبْغِي')
+    .replace(arRx('أشرب|اشرب'), 'كَنْشْرَبْ')
+    .replace(arRx('أذهب|اذهب'), 'غَادِي')
+    .replace(arRx('مع'), 'مْعَا')
+    .replace(arRx('من'), 'مْنْ')
+    .replace(arRx('إلى|الى'), 'لْ')
+    .replace(arRx('على'), 'عْلَى')
+    .replace(arRx('سعيد'), 'فَرْحَانْ')
+    .replace(arRx('سعيدة'), 'فَرْحَانَة')
+    .replace(arRx('نعم'), 'إِييهْ');
 
   return enrichArabicTashkeel(out, 'moroccan');
 }
@@ -500,7 +512,19 @@ export function adaptArabicToAlgerianDarja(msaArabic: string): string {
     .replace(arRx('يأكل|ياكل'), 'يَاكُلْ')
     .replace(arRx('جيد'), 'مْلِيحْ')
     .replace(arRx('جميل'), 'شْبَابْ')
-    .replace(arRx('ساخن|دافئ'), 'السّْخُونْ');
+    .replace(arRx('ساخن|دافئ'), 'السّْخُونْ')
+    .replace(arRx('اليوم'), 'الْيُومْ')
+    .replace(arRx('أريد|اريد'), 'حَابّْ')
+    .replace(arRx('أحب|احب'), 'نْحَبّْ')
+    .replace(arRx('أشرب|اشرب'), 'نْشْرَبْ')
+    .replace(arRx('أذهب|اذهب'), 'رَايَحْ')
+    .replace(arRx('مع'), 'مْعَا')
+    .replace(arRx('من'), 'مْنْ')
+    .replace(arRx('إلى|الى'), 'لْ')
+    .replace(arRx('على'), 'عْلَى')
+    .replace(arRx('سعيد'), 'فَرْحَانْ')
+    .replace(arRx('سعيدة'), 'فَرْحَانَة')
+    .replace(arRx('نعم'), 'وَاهْ');
 
   return enrichArabicTashkeel(out, 'algerian');
 }

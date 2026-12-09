@@ -1,0 +1,108 @@
+{
+  "schemaVersion": "1.0.0-autodetect",
+  "supportedProfiles": [
+    { "code": "ko", "nameKo": "한국어", "nativeName": "한국어", "script": "hangul", "flag": "🇰🇷", "scriptRegex": "[\\uAC00-\\uD7A3]" },
+    { "code": "ja", "nameKo": "일본어", "nativeName": "日本語", "script": "kana", "flag": "🇯🇵", "scriptRegex": "[\\u3040-\\u30FF]" },
+    { "code": "zh", "nameKo": "중국어", "nativeName": "中文", "script": "han", "flag": "🇨🇳", "scriptRegex": "[\\u4E00-\\u9FFF]" },
+    { "code": "ar", "nameKo": "아랍어", "nativeName": "العربية", "script": "arabic", "flag": "🇸🇦", "scriptRegex": "[\\u0600-\\u06FF]" },
+    { "code": "bn", "nameKo": "벵골어", "nativeName": "বাংলা", "script": "bengali", "flag": "🇧🇩", "scriptRegex": "[\\u0980-\\u09FF]" },
+    { "code": "sa", "nameKo": "산스크리트/힌디어", "nativeName": "संस्कृतम् / हिन्दी", "script": "devanagari", "flag": "🇮🇳", "scriptRegex": "[\\u0900-\\u097F]" },
+    {
+      "code": "kk",
+      "nameKo": "카자흐어",
+      "nativeName": "Қазақ тілі",
+      "script": "cyrillic",
+      "flag": "🇰🇿",
+      "uniqueCharsRegex": "[әғқңөұүһіӘҒҚҢӨҰҮҺІ]",
+      "stopwords": ["және", "үшін", "бір", "бұл", "мен", "деп", "емес"]
+    },
+    {
+      "code": "uz",
+      "nameKo": "우즈벡어",
+      "nativeName": "Ўзбек тили",
+      "script": "cyrillic_or_latin",
+      "flag": "🇺🇿",
+      "uniqueCharsRegex": "[ўқғҳЎҚҒҲ]",
+      "stopwords": ["учун", "билан", "ва", "бу", "бир", "uchun", "bilan", "va", "o'zbek"]
+    },
+    {
+      "code": "ru",
+      "nameKo": "러시아어",
+      "nativeName": "Русский",
+      "script": "cyrillic",
+      "flag": "🇷🇺",
+      "uniqueCharsRegex": "[ыэъёЫЭЪЁ]",
+      "stopwords": ["и", "в", "не", "на", "что", "с", "как", "это", "по", "но", "из", "где", "у"]
+    },
+    {
+      "code": "pl",
+      "nameKo": "폴란드어",
+      "nativeName": "Polski",
+      "script": "latin",
+      "flag": "🇵🇱",
+      "uniqueCharsRegex": "[ąćęłńśźżĄĆĘŁŃŚŹŻ]",
+      "stopwords": ["jest", "się", "nie", "na", "w", "i", "z", "do", "to", "że", "ale", "gdzie", "przy"]
+    },
+    {
+      "code": "es",
+      "nameKo": "스페인어",
+      "nativeName": "Español",
+      "script": "latin",
+      "flag": "🇪🇸",
+      "uniqueCharsRegex": "[ñ¿¡Ñ]",
+      "stopwords": ["el", "la", "los", "las", "de", "que", "y", "en", "un", "una", "por", "para", "con", "del", "pero", "donde"]
+    },
+    {
+      "code": "fr",
+      "nameKo": "프랑스어",
+      "nativeName": "Français",
+      "script": "latin",
+      "flag": "🇫🇷",
+      "uniqueCharsRegex": "[œæçàèùêîôûŒÆÇ]",
+      "stopwords": ["le", "la", "les", "des", "est", "une", "dans", "pour", "avec", "sur", "pas", "mais", "qui", "que"]
+    },
+    {
+      "code": "de",
+      "nameKo": "독일어",
+      "nativeName": "Deutsch",
+      "script": "latin",
+      "flag": "🇩🇪",
+      "uniqueCharsRegex": "[ßäöüÄÖÜ]",
+      "stopwords": ["der", "die", "das", "und", "ist", "ein", "eine", "nicht", "mit", "auf", "für", "von", "zu", "den", "im"]
+    },
+    {
+      "code": "fi",
+      "nameKo": "핀란드어",
+      "nativeName": "Suomi",
+      "script": "latin",
+      "flag": "🇫🇮",
+      "uniqueCharsRegex": "[äöÄÖ]",
+      "stopwords": ["ja", "on", "ei", "se", "että", "oli", "kun", "mutta", "niin", "vain", "hän", "tämä", "missä"]
+    },
+    {
+      "code": "pt",
+      "nameKo": "포르투갈어",
+      "nativeName": "Português",
+      "script": "latin",
+      "flag": "🇧🇷",
+      "uniqueCharsRegex": "[ãõçÃÕÇ]",
+      "stopwords": ["não", "uma", "para", "com", "os", "as", "dos", "das", "que", "em", "um", "por", "mais", "como"]
+    },
+    {
+      "code": "la",
+      "nameKo": "라틴어",
+      "nativeName": "Latina",
+      "script": "latin",
+      "flag": "🏛️",
+      "stopwords": ["et", "in", "est", "non", "ad", "cum", "per", "sed", "aut", "ubi", "quod", "autem"]
+    },
+    {
+      "code": "en",
+      "nameKo": "영어",
+      "nativeName": "English",
+      "script": "latin",
+      "flag": "🇺🇸",
+      "stopwords": ["the", "is", "are", "and", "of", "to", "in", "that", "it", "for", "with", "on", "was", "this", "where"]
+    }
+  ]
+}

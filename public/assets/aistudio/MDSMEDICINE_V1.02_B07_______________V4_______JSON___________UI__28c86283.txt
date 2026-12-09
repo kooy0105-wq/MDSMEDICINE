@@ -1,0 +1,530 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.02 — 블록 07 (상트페테르부르크 사투리 ★)
+[모든 ьэ 귀족극강 👑 신설 + 4단계 에까니예 토글] V4 마스터본
+================================================================================
+
+[0. V4 업그레이드 핵심 개요]
+1) 신설 버튼: **`에까니예: 모든 ьэ 귀족극강 👑` (`ekanyeBoostLevel: "aristocrat_soft_e"`)**
+   - 기존 3단계 버튼:
+     ① `에까니예: 표준(Standard)` — 안전 자음·외래어·경음 에까니예
+     ② `에까니예: 강화(Enhanced ★)` — 음절응집 직결 `э` 에까니예 (`Сэйчас`, `вэсьма`, `нэ спал`)
+     ③ `에까니예: 극강(1920s Ultra)` — 2음절 개음절(`жэнэ`, `цэнэ`)까지 직결 `э` 개방
+     ④ **[신설] `에까니예: 모든 ьэ 귀족극강 👑` (`aristocrat_soft_e`)**:
+        제정러시아 상트페테르부르크 귀족·마린스키 극장·대학 인텔리겐치야의 정통 궁정 정음 규범을
+        100% 직관적으로 구현하는 모드!
+        * **고유어 연자음(`б, в, г, д, з, к, л, м, н, п, р, с, т, ф, х`) + 제1 강세전 `е, я` → 전면 `ьэ` 발현!**
+          예) `Сейча́с → Сьэйчас`, `весьма́ → вьэсьма`, `тепе́рь → тьэперь`, `неде́ля → ньэделя`,
+              `слезу́ → сльэзу`, `мясно́й → мьэсной`, `леса́ → льэса`, `весна́ → вьэсна`,
+              `пятно́ → пьэтно`, `ряды́ → рьэды`, `держа́л → дьэржал`, `берего́в → берьэгов`,
+              `Петербу́рг → Петьэрбург`, `перево́д → перьэвод`, `перекрёсток → перьэкрёсток`,
+              `беспо́мощный → бьэспомошный`, `сестра́ → сьэстра`, `река́ → рьэка`, `село́ → сьэло`,
+              `стена́ → стьэна`, `земля́ → зьэмля`, `звезда́ → звьэзда`, `лети́т → льэтит`, `несу́ → ньэсу`
+        * **전접어(`не`, `без`) + 1음절 강세어 → 전면 `ньэ / бьэз`!**
+          예) `не спа́л → ньэ спал`, `не зна́ю → ньэ знаю`, `не мо́г → ньэ мог`, `без де́ла → бьэз дела`
+        * **유럽 외래어(`крем→крэм`, `музей→музэй`, `бассейн→бассэйн`, `свитер→свитэр`, `паштет→паштэт`)는
+          귀족식 프랑스·독일 원어 경음 `э`로 분리 유지!** (고유어 `ьэ` vs 외래어 `э` 귀족 이원화 완비)
+        * **경음 `ж, ш, ц` 및 `ч` 뒤 제1 강세전 `е/а` → `э`** (`чэтверг`, `пешэход`, `жэних`, `чэсы`, `жэна`, `цэна`)
+        * **어두 `е- / я-` 제1 강세전 → `йэ`** (`йэшчё`, `йэго`, `йэнтарь`)
+        * **제2 강세전(2칸 이상 앞: `Пе-тер-бу́рг`의 `Пе`, `пе-ре-крё-сток`의 `пе`) 및 강세 후 음절(`ве́-чер`의 `чер`, `о́-чень`의 `чень`) 및 `и` 계열(`лиса́`, `пиро́г`, `вино́`)은 귀족극강에서도 엄격 보호!**
+
+2) 절대 불가침 영역 (SCOPE LOCK):
+   - 앱 버전 **`V1.02`**, **블록 06(모스크바 표준어)**, **블록 05(포드할레 구랄)**, 나머지 22개 블록, 7개 메인 탭, 복사 버튼, Edge TTS 워커 규격(`https://cloudflare-edge-tts.kooy0105.workers.dev/tts`, POST, `{ text, voice }` ONLY), `.github/workflows/build-apk.yml`은 일절 수정 금지.
+
+================================================================================
+[1. JSON 파일 1: src/engines/spb/spb_phonology_rules_v4_aristocrat.json]
+================================================================================
+```json
+{
+  "schemaVersion": "4.0.0-aristocrat-soft-e",
+  "targetBlock": "B07",
+  "immutableBlocks": ["B06", "B05", "B03", "B04"],
+  "voiceProfile": {
+    "primary": "ru-RU-SvetlanaNeural",
+    "fallback": "ru-RU-DmitryNeural",
+    "playbackRate": 0.98,
+    "preservesPitch": true,
+    "maxChunkChars": 85,
+    "subSplitOnCommaAboveChars": 85,
+    "watchdogTimeoutMs": 7500
+  },
+  "ekanyeBoostConfig": {
+    "defaultBoostLevel": "enhanced",
+    "levels": [
+      { "id": "standard", "label": "에까니예: 표준(Standard)" },
+      { "id": "enhanced", "label": "에까니예: 강화(Enhanced ★)" },
+      { "id": "ultra_classic", "label": "에까니예: 극강(1920s Ultra)" },
+      { "id": "aristocrat_soft_e", "label": "에까니예: 모든 ьэ 귀족극강 👑" }
+    ],
+    "aristocratModeRules": {
+      "enabled": true,
+      "applySoftSignEToAllPreTonicSoftConsonants": true,
+      "applySoftSignEToAllPreTonicSyllablesFallback": true,
+      "aristocratProcliticMap": {
+        "не": "ньэ",
+        "без": "бьэз"
+      },
+      "banGlideAfterHardOrSoftSign": true,
+      "forbidShchPlusEInSameSyllable": true,
+      "forbid2SylEndingZhiToZhy": true,
+      "protectVowelISeparation": true,
+      "forbidSecondPreTonicAndPostTonic": true
+    }
+  },
+  "executionOrder": [
+    "stage1_lexical",
+    "stage2_shchn_pre_rule",
+    "stage3_affricate_shch",
+    "stage4_consonant_norms",
+    "stage5_loanword_hard_e_oov_capable",
+    "stage6_four_tier_ekanye_compiler",
+    "stage7_tts_safety_sanitizer"
+  ],
+  "stage1_lexical": {
+    "modeDefault": "modern_spb",
+    "optionalArchaicToggle": false,
+    "modernPairs": [
+      { "match": "\\bтёплый батон\\b", "replace": "тёплая булка" },
+      { "match": "\\bсвежий батон\\b", "replace": "свежая булка" },
+      { "match": "\\bбатон\\b", "replace": "булка" },
+      { "match": "\\bпончики\\b", "replace": "пышки" },
+      { "match": "\\bпончик\\b", "replace": "пышка" },
+      { "match": "\\bу подъезда\\b", "replace": "у парадной" },
+      { "match": "\\bв подъезде\\b", "replace": "в парадной" },
+      { "match": "\\bподъезд\\b", "replace": "парадная" },
+      { "match": "\\bбордюр\\b", "replace": "поребрик" },
+      { "match": "\\bбордюре\\b", "replace": "поребрике" },
+      { "match": "\\bшаурма\\b", "replace": "шаверма" },
+      { "match": "\\bкурица\\b", "replace": "кура" },
+      { "match": "\\bгречка\\b", "replace": "греча" },
+      { "match": "\\bводолазка\\b", "replace": "бадлон" },
+      { "match": "\\bскучать по вам\\b", "replace": "скучать по вас" },
+      { "match": "\\bчёрное кофе\\b", "replace": "чёрный кофе" }
+    ],
+    "archaicPairs": [
+      { "match": "\\bсейчас\\b", "replace": "нынче" },
+      { "match": "\\bочень\\b", "replace": "весьма" }
+    ]
+  },
+  "stage2_shchn_pre_rule": {
+    "mustRunBefore": "stage3_affricate_shch",
+    "shchnBlockRegexList": ["(бес|не)по?мощн"],
+    "rules": [
+      { "pattern": "щн", "replace": "шн", "flags": "gi" }
+    ]
+  },
+  "stage3_affricate_shch": {
+    "rules": [
+      { "pattern": "(сч|зч|жч)", "replace": "шч", "flags": "gi" },
+      { "pattern": "щ", "replace": "шч", "flags": "gi" }
+    ]
+  },
+  "stage4_consonant_norms": {
+    "hardGeminateZh": [
+      { "id": "medial_zzh_to_zhzh", "pattern": "зж", "replace": "жж", "flags": "gi", "minSyllables": 2 },
+      { "id": "initial_szhi_to_zhzhy", "pattern": "^сжи", "replace": "жжы", "flags": "gi", "minSyllables": 3 },
+      { "id": "trisyllabic_posttonic_zhi_to_zhy", "pattern": "жи(е|х|м|ми)$", "replace": "жы$1", "flags": "gi", "minSyllables": 3 }
+    ],
+    "dozhdRetention": [
+      { "pattern": "^дождь$", "replace": "дошть", "flags": "gi" }
+    ],
+    "gkAssimilation": [
+      { "pattern": "^легка$", "replace": "лекка", "flags": "gi" },
+      { "pattern": "^мягка$", "replace": "мякка", "flags": "gi" }
+    ],
+    "chnRetention": {
+      "enabled": true,
+      "pattern": "чн",
+      "replace": "ч-н",
+      "stripOnTtsRetry": true,
+      "moscowSharedExceptions": [
+        "конечно", "скучно", "нарочно", "пустячный", "пустячная", "пустячное",
+        "яичница", "ильинична", "никитична", "кузьминична", "фоминична", "саввична"
+      ]
+    },
+    "classic1920sChto": {
+      "enabledByDefault": false,
+      "rules": [
+        { "pattern": "^что$", "replace": "ч-то", "flags": "gi" },
+        { "pattern": "^чтобы$", "replace": "ч-тобы", "flags": "gi" }
+      ]
+    }
+  },
+  "stage5_loanword_hard_e_oov_capable": {
+    "initialJDrop": [
+      { "match": "^если$", "replace": "эсли" }
+    ],
+    "oovStressedLoanwordSuffixRules": [
+      { "id": "suffix_tet", "pattern": "(т)ет(а|у|е|ы|ом|ов|ам|ами|ах)?$", "replace": "$1эт$2", "minLen": 5 },
+      { "id": "suffix_ment", "pattern": "(м)ент(а|у|е|ы|ом|ов|ам|ами|ах)?$", "replace": "$1энт$2", "minLen": 6 },
+      { "id": "suffix_tent", "pattern": "(т)ент(а|у|е|ы|ом|ов)?$", "replace": "$1энт$2", "minLen": 6 },
+      { "id": "suffix_press", "pattern": "(пр)есс(а|у|е|ы|ом|ой)?$", "replace": "$1эсс$2", "minLen": 5 },
+      { "id": "suffix_gress", "pattern": "(гр)есс(а|у|е|ом)?$", "replace": "$1эсс$2", "minLen": 6 },
+      { "id": "suffix_seyn", "pattern": "(сс)ейн(а|у|е|ы|ом)?$", "replace": "$1эйн$2", "minLen": 6 },
+      { "id": "suffix_zey", "pattern": "(з)ей$", "replace": "$1эй", "minLen": 4 },
+      { "id": "suffix_ter_loan", "pattern": "(пар|сви|кра|прин|мастер|кар)тер(а|у|е|ы|ом)?$", "replace": "$1тэр$2", "minLen": 6 }
+    ],
+    "stemWhitelist": [
+      { "stem": "крем", "replace": "крэм" },
+      { "stem": "музе", "replace": "музэ" },
+      { "stem": "фанер", "replace": "фанэр" },
+      { "stem": "пионер", "replace": "пионэр" },
+      { "stem": "шинел", "replace": "шинэл" },
+      { "stem": "термин", "replace": "тэрмин" },
+      { "stem": "темп", "replace": "тэмп" },
+      { "stem": "теннис", "replace": "тэннис" },
+      { "stem": "энерг", "replace": "энэрг" },
+      { "stem": "декан", "replace": "дэкан" },
+      { "stem": "интервью", "replace": "интэрвью" },
+      { "stem": "терапи", "replace": "тэрапи" }
+    ],
+    "neverHardenExceptions": [
+      "тема", "газета", "текст", "студент", "билет", "директор", "секрет",
+      "комитетская", "момент", "документ", "элемент", "президент"
+    ]
+  },
+  "stage6_four_tier_ekanye_compiler": {
+    "softConsonants": ["б", "в", "г", "д", "з", "к", "л", "м", "н", "п", "р", "с", "т", "ф", "х"],
+    "hardSibilantsAndCh": ["ж", "ш", "ц", "ч"],
+    "confirmedStressDict": {
+      "сейчас": 1, "этой": 0, "булочной": 0, "тёплая": 0, "булка": 0,
+      "свежие": 0, "пышки": 0, "очень": 0, "вкусные": 0, "весьма": 1,
+      "теперь": 1, "неделя": 1, "леса": 1, "лиса": 1, "весна": 1,
+      "пятно": 1, "часы": 1, "ещё": 1, "его": 1, "едва": 1,
+      "жена": 1, "цена": 1, "жене": 1, "цене": 1, "шестой": 1,
+      "петербург": 2, "перевод": 2, "переулок": 2, "деревянный": 2,
+      "телефон": 2, "генерал": 2, "вечер": 0, "четверг": 1, "пешеход": 2,
+      "плаще": 1, "свитере": 0, "вышел": 0, "будничный": 0, "перекрёсток": 2,
+      "дворца": 1, "извозчик": 1, "держал": 1, "вожжи": 0, "объезжая": 2,
+      "лужу": 0, "ветер": 0, "сушил": 1, "слезу": 1, "щеке": 1,
+      "рядом": 0, "подавали": 2, "сливочный": 0, "паштет": 1, "мясной": 1,
+      "пирог": 1, "вино": 1, "беспомощный": 1, "помощник": 1, "жених": 1,
+      "спал": 0, "сжимая": 1, "янтарь": 1, "берегов": 2, "знаю": 0,
+      "понимаю": 2, "река": 1, "село": 1, "стена": 1, "земля": 1,
+      "звезда": 1, "сестра": 1, "несу": 1, "летит": 1, "ряды": 1
+    },
+    "oovAutoStressAnchors": {
+      "yoAlwaysStressed": true,
+      "unambiguousFinalRoots": [
+        "ход", "вод", "род", "град", "бург", "мер", "вед", "воз", "лом", "гон", "вар", "дав"
+      ],
+      "unambiguousSuffixes": [
+        { "pattern": "(аци|яци)(я|и|ю|ей)$", "offsetFromEnd": 2 },
+        { "pattern": "(ени|ани|яни)(е|я|ю|и|ем)$", "offsetFromEnd": 2 },
+        { "pattern": "ирова(ть|л|ла|ли)$", "offsetFromEnd": 3 },
+        { "pattern": "(ова|ева)(ть|л|ла|ли)$", "offsetFromEnd": 1 },
+        { "pattern": "(ейш|айш)(ий|ая|ее|ие|ого|ому|им|их)$", "offsetFromEnd": 2 },
+        { "pattern": "(изм|ист)(а|у|е|ы|ом|ов)?$", "offsetFromEnd": 1 },
+        { "pattern": "(ец|ок|як|ак|ун|ач|арь|их|он|евр|ерг)$", "offsetFromEnd": 1 }
+      ]
+    }
+  },
+  "stage7_tts_safety_sanitizer": {
+    "stripCombiningAcute": true,
+    "replaceEmDashWithComma": true,
+    "decodeHtmlEntitiesFirst": true,
+    "allowedCharRegex": "[^А-Яа-яЁё0-9\\s.,!?;:\\-]",
+    "retryDegradationPlan": [
+      { "attempt": 1, "action": "four_tier_ekanye_p2g_subchunked_85", "timeoutMs": 7500 },
+      { "attempt": 2, "action": "strip_internal_hyphens_and_retry", "timeoutMs": 7500, "backoffMs": 250 },
+      { "attempt": 3, "action": "fallback_clean_display_text_with_toast" }
+    ]
+  }
+}
+```
+
+================================================================================
+[2. JSON 파일 2: src/engines/spb/spb_golden_tests_v4_aristocrat.json]
+(모든 ьэ 귀족극강 👑 전용 골든 테스트 16건)
+================================================================================
+```json
+{
+  "suiteName": "B07_SPB_ARISTOCRAT_SOFT_E_GOLDEN_TESTS_V4",
+  "boostLevel": "aristocrat_soft_e",
+  "unitTests": [
+    {
+      "id": "A01_aristocrat_soft_e_core",
+      "category": "귀족극강 핵심: 고유어 연자음 제1 강세전 ьэ 전면 발현",
+      "input": "Сейчас весьма теперь неделя",
+      "expectedTts": "Сьэйчас вьэсьма тьэперь ньэделя"
+    },
+    {
+      "id": "A02_aristocrat_soft_e_nature_and_food",
+      "category": "귀족극강: весна, леса, слезу, мясной, пятно, ряды",
+      "input": "весна леса слезу мясной пятно ряды",
+      "expectedTts": "вьэсна льэса сльэзу мьэсной пьэтно рьэды"
+    },
+    {
+      "id": "A03_aristocrat_proclitics_ne_bez",
+      "category": "귀족극강: 전접어 не/без 전면 ньэ/бьэз",
+      "input": "не спал без дела не знаю",
+      "expectedTts": "ньэ спал бьэз дела ньэ знаю"
+    },
+    {
+      "id": "A04_aristocrat_2nd_pretonic_guard",
+      "category": "귀족극강 2칸 앞 미적용 + 1칸 앞 ьэ 정밀 발동",
+      "input": "Петербург перевод перекрёсток берегов",
+      "expectedTts": "Петьэрбург перьэвод перьэкрёсток берьэгов"
+    },
+    {
+      "id": "A05_aristocrat_loanwords_stay_hard_e",
+      "category": "귀족극강 외래어 분리: 고유어는 ьэ, 프랑스·독일 외래어는 경음 э 유지",
+      "input": "крем музей бассейн паштет свитере",
+      "expectedTts": "крэм музэй бассэйн паштэт свитэре"
+    },
+    {
+      "id": "A06_aristocrat_hard_sibilants_and_initial",
+      "category": "귀족극강 경음(ж/ш/ц)·ч 및 어두(е/я) 제1 강세전",
+      "input": "жена цена четверг пешеход жених часы ещё янтарь",
+      "expectedTts": "жэна цэна чэтверг пешэход жэних чэсы йэшчё йэнтарь"
+    },
+    {
+      "id": "A07_aristocrat_vowel_i_protection",
+      "category": "귀족극강 이까니예 분리 유지 (лиса, пирог, вино 절대 불변)",
+      "input": "лиса пирог вино",
+      "expectedTts": "лиса пирог вино"
+    },
+    {
+      "id": "A08_aristocrat_post_tonic_protection",
+      "category": "귀족극강 강세 후 음절 보호 (вечер, вышел, ветер, очень)",
+      "input": "вечер вышел ветер очень",
+      "expectedTts": "вечер вышел ветер очень"
+    },
+    {
+      "id": "A09_aristocrat_shcheke_and_obyezzhaya",
+      "category": "귀족극강 복합자음 안전 보호 (щеке->шчеке, объезжая->объежжая)",
+      "input": "на щеке объезжая",
+      "expectedTts": "на шчеке объежжая"
+    },
+    {
+      "id": "A10_aristocrat_bespomoshchnyi",
+      "category": "귀족극강 접두 파생어 제1 강세전 ьэ + щн 보호",
+      "input": "беспомощный",
+      "expectedTts": "бьэспомощный"
+    }
+  ],
+  "sentenceIntegrationTests": [
+    {
+      "id": "AS01_bakery_preset_aristocrat",
+      "displayText": "Сейчас в этой булочной тёплая булка и свежие пышки очень вкусные.",
+      "expectedTts": "Сьэйчас в этой булоч-ной тёплая булка и свежые пышки очень вкусные."
+    },
+    {
+      "id": "AS02_long_253_char_aristocrat",
+      "displayText": "В четверг пешеход в плаще и свитере вышел на будничный перекрёсток у дворца, где извозчик держал вожжи, объезжая лужу. Ветер сушил слезу на щеке, а рядом подавали сливочный паштет, мясной пирог и вино. Беспомощный жених не спал, сжимая янтарь у берегов.",
+      "expectedTts": "В чэтверг пешэход в плашче и свитэре вышел на буднич-ный перьэкрёсток у дворца, где извошчик дьэржал вожжи, объежжая лужу. Ветер сушил сльэзу на шчеке, а рядом подавали сливоч-ный паштэт, мьэсной пирог и вино. Бьэспомощный жэних ньэ спал, жжымая йэнтарь у берьэгов."
+    }
+  ]
+}
+```
+
+================================================================================
+[3. 참고 구현 코드: src/engines/spb/spbFourTierEkanyeCompiler.ts]
+(4단계 에까니예 컴파일러: standard | enhanced | ultra_classic | aristocrat_soft_e)
+================================================================================
+```ts
+import rulesV4 from './spb_phonology_rules_v4_aristocrat.json';
+
+export type EkanyeBoostLevel =
+  | 'standard'
+  | 'enhanced'
+  | 'ultra_classic'
+  | 'aristocrat_soft_e';
+
+const VOWELS = /[аеёиоуыэюя]/i;
+const ENDS_WITH_CONSONANT_OR_SIGN = /[бвгджзйклмнпрстфхцчшщь]$/i;
+
+function getVowelIndices(word: string): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < word.length; i++) {
+    if (VOWELS.test(word[i])) out.push(i);
+  }
+  return out;
+}
+
+function preserveCase(orig: string, next: string): string {
+  if (!orig || !next) return next;
+  const isCap = orig[0] === orig[0].toUpperCase() && orig[0] !== orig[0].toLowerCase();
+  return isCap ? next[0].toUpperCase() + next.slice(1) : next;
+}
+
+function resolveConfirmedOrAnchorStress(cleanLower: string, vowelIdx: number[]): number {
+  const dict = rulesV4.stage6_four_tier_ekanye_compiler.confirmedStressDict as Record<string, number>;
+  if (cleanLower in dict) return dict[cleanLower];
+
+  const yoPos = cleanLower.indexOf('ё');
+  if (yoPos >= 0) return vowelIdx.indexOf(yoPos);
+
+  for (const root of rulesV4.stage6_four_tier_ekanye_compiler.oovAutoStressAnchors.unambiguousFinalRoots) {
+    if (cleanLower.length > root.length + 1 && cleanLower.endsWith(root)) {
+      return vowelIdx.length - 1;
+    }
+  }
+
+  for (const s of rulesV4.stage6_four_tier_ekanye_compiler.oovAutoStressAnchors.unambiguousSuffixes) {
+    if (new RegExp(s.pattern, 'i').test(cleanLower)) {
+      const idx = vowelIdx.length - s.offsetFromEnd;
+      if (idx >= 0 && idx < vowelIdx.length) return idx;
+    }
+  }
+
+  return -1;
+}
+
+export function compileWordFourTierEkanye(
+  rawWord: string,
+  nextRawWord: string | null,
+  boostLevel: EkanyeBoostLevel = 'enhanced',
+  classicChto = false
+): string {
+  const stripped = rawWord.replace(/\u0301/g, '');
+  const lower = stripped.toLowerCase();
+  const vowels = getVowelIndices(lower);
+  const sylCount = vowels.length;
+  if (sylCount === 0) return stripped;
+
+  // 전접어(не, без) 처리: 귀족극강이면 'ньэ/бьэз', 강화/극강이면 'нэ/бэз'
+  if (boostLevel !== 'standard' && (lower === 'не' || lower === 'без') && nextRawWord) {
+    const nextClean = nextRawWord.replace(/\u0301/g, '').toLowerCase();
+    const nextVowels = getVowelIndices(nextClean);
+    const nextStress = resolveConfirmedOrAnchorStress(nextClean, nextVowels);
+    if (nextStress === 0) {
+      if (boostLevel === 'aristocrat_soft_e') {
+        return preserveCase(stripped, lower === 'не' ? 'ньэ' : 'бьэз');
+      }
+      return preserveCase(stripped, lower === 'не' ? 'нэ' : 'бэз');
+    }
+  }
+
+  let out = stripped;
+  let hasHardE = /э/i.test(out);
+  let convertedShch = false;
+  const stressSylIdx = resolveConfirmedOrAnchorStress(lower, vowels);
+
+  // [Stage 2] щн → шн
+  if (/щн/i.test(out)) {
+    const blocked = rulesV4.stage2_shchn_pre_rule.shchnBlockRegexList.some((p) =>
+      new RegExp(p, 'i').test(lower)
+    );
+    const shchnPos = lower.indexOf('щн');
+    const prevVowelSyl = vowels.filter((v) => v < shchnPos).length - 1;
+    const ok = stressSylIdx === -1 ? sylCount <= 3 : stressSylIdx === prevVowelSyl;
+    if (!blocked && ok) {
+      out = out.replace(/щн/gi, 'шн');
+    }
+  }
+
+  // [Stage 3] щ / сч / зч / жч → шч
+  if (/(щ|сч|зч|жч)/i.test(out)) {
+    out = out.replace(/(сч|зч|жч)/gi, 'шч').replace(/щ/gi, 'шч');
+    convertedShch = true;
+  }
+
+  // [Stage 4] 자음 규범
+  if (/зж/i.test(out) && sylCount >= 2) out = out.replace(/зж/gi, 'жж');
+  if (/^сжи/i.test(out) && sylCount >= 3) out = out.replace(/^сжи/i, 'жжы');
+  if (/жи(е|х|м|ми)$/i.test(out) && sylCount >= 3) out = out.replace(/жи(е|х|м|ми)$/i, 'жы$1');
+  if (/^дождь$/i.test(lower)) out = preserveCase(stripped, 'дошть');
+  if (/^легка$/i.test(lower)) out = preserveCase(stripped, 'лекка');
+  if (/^мягка$/i.test(lower)) out = preserveCase(stripped, 'мякка');
+  if (
+    /чн/i.test(out) &&
+    !rulesV4.stage4_consonant_norms.chnRetention.moscowSharedExceptions.includes(lower)
+  ) {
+    out = out.replace(/чн/gi, 'ч-н');
+  }
+  if (classicChto && /^(что|чтобы)$/i.test(lower)) {
+    out = preserveCase(stripped, lower === 'что' ? 'ч-то' : 'ч-тобы');
+  }
+
+  // [Stage 5] 외래어 경음화 (귀족극강에서도 유럽 외래어는 경음 э 유지!)
+  const isNeverHarden = rulesV4.stage5_loanword_hard_e_oov_capable.neverHardenExceptions.includes(lower);
+  if (!isNeverHarden && !hasHardE) {
+    if (lower === 'если') {
+      out = preserveCase(stripped, 'эсли');
+      hasHardE = true;
+    } else {
+      let matchedLoan = false;
+      for (const sr of rulesV4.stage5_loanword_hard_e_oov_capable.oovStressedLoanwordSuffixRules) {
+        if (lower.length >= sr.minLen) {
+          const rx = new RegExp(sr.pattern, 'i');
+          if (rx.test(out)) {
+            out = out.replace(rx, sr.replace);
+            hasHardE = true;
+            matchedLoan = true;
+            break;
+          }
+        }
+      }
+      if (!matchedLoan) {
+        for (const item of rulesV4.stage5_loanword_hard_e_oov_capable.stemWhitelist) {
+          if (lower.startsWith(item.stem)) {
+            out = preserveCase(stripped, item.replace + out.slice(item.stem.length));
+            hasHardE = true;
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  // [Stage 6] 4단계 에까니예 컴파일러 (제1 강세전 음절만 타격!)
+  if (stressSylIdx >= 1 && !hasHardE) {
+    const preTonicSylIdx = stressSylIdx - 1;
+    const outVowels = getVowelIndices(out);
+    const vPos = outVowels[preTonicSylIdx];
+
+    if (vPos !== undefined && vPos >= 0 && vPos < out.length) {
+      const vChar = out[vPos].toLowerCase();
+      const prevChar = vPos > 0 ? out[vPos - 1].toLowerCase() : '';
+      const prev2Char = vPos > 1 ? out[vPos - 2].toLowerCase() : '';
+      const hasClosedOrYo = ENDS_WITH_CONSONANT_OR_SIGN.test(lower) || lower.includes('ё');
+
+      // 1) 어두 е- / я- → йэ (ъ/ь 직후 중복 반모음 금지)
+      if (
+        vPos === 0 &&
+        (vChar === 'е' || vChar === 'я') &&
+        (hasClosedOrYo || sylCount >= 3 || boostLevel === 'aristocrat_soft_e')
+      ) {
+        out = 'йэ' + out.slice(1);
+      }
+      // 2) 경음(ж, ш, ц) 및 단독 ч 뒤 제1 강세전 е/а → э (шч 중첩 금지)
+      else if (
+        (vChar === 'е' || (prevChar === 'ч' && vChar === 'а')) &&
+        rulesV4.stage6_four_tier_ekanye_compiler.hardSibilantsAndCh.includes(prevChar) &&
+        !(prevChar === 'ч' && prev2Char === 'ш') &&
+        !convertedShch &&
+        (hasClosedOrYo || sylCount >= 3 || boostLevel === 'ultra_classic' || boostLevel === 'aristocrat_soft_e')
+      ) {
+        out = out.slice(0, vPos) + 'э' + out.slice(vPos + 1);
+      }
+      // 3) 연자음 + 제1 강세전 е / я
+      else if (
+        (vChar === 'е' || vChar === 'я') &&
+        rulesV4.stage6_four_tier_ekanye_compiler.softConsonants.includes(prevChar)
+      ) {
+        if (boostLevel === 'aristocrat_soft_e') {
+          // 👑 [모든 ьэ 귀족극강] 고유어 연자음 제1 강세전 전체에 'ьэ' 전면 발현!
+          const insert = prevChar === 'ь' || prev2Char === 'ь' ? 'э' : 'ьэ';
+          out = out.slice(0, vPos) + insert + out.slice(vPos + 1);
+        } else if (boostLevel === 'enhanced' || boostLevel === 'ultra_classic') {
+          // 직결 'э' 모드 (음절 응집)
+          const safeTwoSyl = [
+            'слезу', 'мясной', 'весна', 'леса', 'пятно', 'ряды', 'весьма', 'теперь', 'летит', 'несу',
+          ];
+          if (
+            boostLevel === 'ultra_classic' ||
+            sylCount >= 3 ||
+            hasClosedOrYo ||
+            safeTwoSyl.includes(lower)
+          ) {
+            out = out.slice(0, vPos) + 'э' + out.slice(vPos + 1);
+          }
+        }
+      }
+    }
+  }
+
+  return preserveCase(stripped, out);
+}
+```
+================================================================================

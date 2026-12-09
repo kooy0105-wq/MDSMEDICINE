@@ -2411,6 +2411,107 @@ button {
   cursor: pointer;
 }
 
+/* ── 실시간 언어 자동인식 전광판 (AutoDetectLanguageBoard) ─────────────────────── */
+.mds-autodetect-board {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(168, 230, 207, 0.45);
+  background: linear-gradient(135deg, #121826 0%, #192235 100%);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
+}
+
+[data-theme='light'] .mds-autodetect-board {
+  background: linear-gradient(135deg, #162033 0%, #1f2b42 100%);
+  border-color: rgba(168, 230, 207, 0.65);
+}
+
+.mds-autodetect-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.mds-autodetect-flag {
+  font-size: 18px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.mds-autodetect-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.mds-autodetect-headline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mds-autodetect-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 5px;
+  padding: 2px 7px;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  flex-shrink: 0;
+}
+
+.mds-autodetect-badge-live {
+  background: #a8e6cf;
+  color: #1a1d24;
+}
+
+.mds-autodetect-badge-confirmed {
+  background: linear-gradient(135deg, #ffe8a3 0%, #a8e6cf 100%);
+  color: #1a1d24;
+  box-shadow: 0 0 0 1px rgba(255, 232, 163, 0.65);
+}
+
+.mds-autodetect-lang {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mds-autodetect-subtext {
+  margin: 3px 0 0;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: #cbd5e1;
+}
+
+.mds-autodetect-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.mds-autodetect-charcount {
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+
 
 
 

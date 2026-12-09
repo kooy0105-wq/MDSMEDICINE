@@ -18,10 +18,13 @@ import { B05PodhaleGoralCoachCard } from '../components/B05PodhaleGoralCoachCard
 import { B07SpbNativeCoachCard } from '../components/B07SpbNativeCoachCard';
 import { LanguageBlockCard } from '../components/LanguageBlockCard';
 import { A35ErrorBoundary } from '../components/A35ErrorBoundary';
+import { AutoDetectLanguageBoard } from '../components/AutoDetectLanguageBoard';
 import type { SpbCompilerOptions } from '../engines/spb/spbStressDrivenP2gCompiler';
+import type { DetectedLanguageResult } from '../engines/translate/languageAutoDetector';
 
 interface LanguageEngineTabProps {
   inputText: string;
+  detectedLanguage: DetectedLanguageResult;
   isTranslating: boolean;
   currentBundle: MultilingualSentenceBundle;
   packets: Record<string, RenderedBlockPacket>;
@@ -69,6 +72,7 @@ interface LanguageEngineTabProps {
 
 export function LanguageEngineTab({
   inputText,
+  detectedLanguage,
   isTranslating,
   currentBundle,
   packets,
@@ -162,9 +166,9 @@ export function LanguageEngineTab({
       <section className="mds-panel" style={{ ['--card-pastel' as string]: '#FFE4C4' }}>
         <div className="mds-row-between">
           <div>
-            <h2 className="mds-section-title">자유 입력 · 25블록 실시간 병렬 번역</h2>
+            <h2 className="mds-section-title">자유 입력 · 전언어 25블록 실시간 병렬 번역</h2>
             <p className="mds-helper-text">
-              한국어 또는 영어를 입력하면 핀란드·폴란드·러시아·독일·아랍·영미·인도아리아·고전·로망스·중앙아시아 25블록과 간체중국어로 동시 변환됩니다.
+              한국어·영어·러시아어·스페인어·폴란드어·아랍어 등 어떤 언어든 입력 즉시 자동 감지되며, 표준어 13 + 사투리·고전 12 블록이 100% 차별화 변환됩니다.
             </p>
           </div>
           <span className="mds-pastel-badge" style={{ backgroundColor: '#FFE4C4' }}>
@@ -172,14 +176,20 @@ export function LanguageEngineTab({
           </span>
         </div>
 
+        <AutoDetectLanguageBoard
+          detected={detectedLanguage}
+          isTranslating={isTranslating}
+          charCount={inputText.trim().length}
+        />
+
         <textarea
           ref={freeInputRef}
           className="mds-textarea"
           rows={2}
           value={inputText}
           onChange={(e) => onInputChange(e.target.value)}
-          placeholder="한국어 또는 영어 문장을 입력하세요..."
-          aria-label="번역할 한국어 또는 영어 문장 입력"
+          placeholder="한국어·영어·러시아어·스페인어·폴란드어·아랍어 등 어떤 언어든 입력하세요..."
+          aria-label="번역할 다국어 문장 자유 입력"
         />
 
         <div className="mds-action-row">

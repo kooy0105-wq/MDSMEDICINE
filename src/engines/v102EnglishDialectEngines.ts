@@ -32,8 +32,8 @@ export function buildCanadianLocalizedPacket(
       .replace(/\bvery\s+good\b/gi, 'super good, eh')
       .replace(/^Right now\s+(the\b)/i, 'Right now, $1');
 
-    if (out.split(/\s+/).length >= 4 && !/\beh\b/i.test(out)) {
-      out = out.replace(/\.?$/, ', eh.');
+    if (out.split(/\s+/).filter(Boolean).length >= 2 && !/\beh\b/i.test(out)) {
+      out = /[?]$/.test(out) ? out.replace(/\?$/, ', eh?') : out.replace(/\.?$/, ', eh.');
     }
   }
 
