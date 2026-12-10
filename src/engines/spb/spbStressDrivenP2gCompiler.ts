@@ -37,25 +37,43 @@ import {
   type SpbEraSubstitution,
   type SpbEraTransformResult,
 } from './spbEraDialectEngine';
+import {
+  assertUniversalStressCoverage,
+  B07_SSOT_MANIFEST,
+  enforceUniversalStressCoverage,
+  formatWordWithAcuteStress,
+  getRussianVowelIndices,
+  resolveUniversalRussianStressIndex,
+  sanitizeForEdgeTtsFirewall5,
+  type UniversalStressSource,
+} from './spbUniversalStressCompiler';
+import spbFirewall5GoldenJson from './spb_universal_stress_golden_v103.json';
 import type { SpbLexicalHit } from './spbLexicalInflectionAdapter';
 
 export type SpbDialectEra = SpbEraMode;
 
 export {
   applySpbEraDialect,
+  assertUniversalStressCoverage,
+  B07_SSOT_MANIFEST,
   buildSpbStage2RetryText,
   chunkSpbTextForTts,
   compileSingleWordAntiDrift,
   compileSpbP2g,
   compileWordFourTierEkanye,
   compileWordWithBoostedEkanye,
+  enforceUniversalStressCoverage,
   executeSpbTts3StageDegradation,
+  formatWordWithAcuteStress,
+  getRussianVowelIndices,
   normalize1841OrthographyForTts,
   resolveConfirmedSpbStressIndex,
   resolveNullWithEraGloss,
+  resolveUniversalRussianStressIndex,
   runSpbAristocratGoldenSelfTest,
   runSpbGoldenSelfTest,
   runStage7TtsSafetySanitizer,
+  sanitizeForEdgeTtsFirewall5,
   splitRussianTtsChunksSub85,
   SPB_3500_DICT_COUNT,
   SPB_ERA_META,
@@ -77,6 +95,7 @@ export {
   type SpbJsonCompileOptions,
   type SpbJsonCompileResult,
   type SpbWordStageTrace,
+  type UniversalStressSource,
 };
 
 export interface SpbCompilerOptions {
@@ -359,14 +378,20 @@ const EXT_CYRILLIC_VOWEL_SET = new Set([
 ]);
 
 function insertAcuteOn1841Word(uiWord: string, stressSylIdx: number | null): string {
-  if (stressSylIdx === null || stressSylIdx < 0) return uiWord;
   const vowelPositions: number[] = [];
   for (let i = 0; i < uiWord.length; i++) {
     if (EXT_CYRILLIC_VOWEL_SET.has(uiWord[i].toLowerCase())) {
       vowelPositions.push(i);
     }
   }
-  const charIdx = vowelPositions[stressSylIdx];
+  if (vowelPositions.length < 2) return uiWord;
+  const effectiveIdx =
+    stressSylIdx !== null && stressSylIdx >= 0 && stressSylIdx < vowelPositions.length
+      ? stressSylIdx
+      : vowelPositions.length === 2
+        ? 0
+        : Math.max(0, vowelPositions.length - 2);
+  const charIdx = vowelPositions[effectiveIdx];
   if (charIdx === undefined) return uiWord;
   const ch = uiWord[charIdx];
   if (ch === 'ё' || ch === 'Ё') return uiWord;
@@ -425,7 +450,7 @@ function eraSubToLexicalHit(
 }
 
 export function buildSpbSafeFallbackP2gText(ttsP2gText: string): string {
-  return normalize1841OrthographyForTts(buildSpbStage2RetryText(ttsP2gText));
+  return sanitizeForEdgeTtsFirewall5(buildSpbStage2RetryText(ttsP2gText));
 }
 
 export function compileSpbDialectSentence(
@@ -438,10 +463,7 @@ export function compileSpbDialectSentence(
   // 1단계: V1.03 3대 시대(1841고어체 / 1920근대체 / 2026현대체) 3500사전 + NULL 뜻풀이 + 시대 뉘앙스 변환
   const eraResult = applySpbEraDialect(rawRussianInput, activeEra);
 
-  // 2단계: TTS 안전 현대화 텍스트로 B07 V4 음운·강세·4단계 에까니예 컴파일 실행
-  // - era_1920: что→ч-то / чтобы→ч-тобы 자동 ON
-  // - era_1841/era_1920: stage1_lexical(2026 현대 치환) 비활성화로 시대 어휘 보호
-  // - era_2026: stage1_lexical 병행으로 격변화 현대 피테르 어휘까지 완벽 커버
+  // 2단계: TTS 안전 현대화 텍스트로 B07 범용 강세·4단계 에까니예 컴파일 실행
   const compiled = compileSpbP2g(eraResult.ttsSafeModernizedText, {
     enableLexical: activeEra === 'era_2026',
     enableArchaicLexicon: false,
@@ -455,12 +477,12 @@ export function compileSpbDialectSentence(
     ekanyeBoostLevel: opts.ekanyeBoostLevel,
   });
 
-  // 3단계: 1841고어체 UI 구정서법(① 번역본 / ② 강세문장) 보존 vs ③ TTS읽힘문장 현대 키릴 안전 분리
-  const safeTtsText = normalize1841OrthographyForTts(compiled.ttsText);
-  const safeRetryText = normalize1841OrthographyForTts(compiled.safeRetryText);
+  // 3단계: [방화벽 5] Edge TTS 전송 텍스트에서 \u0301 및 1841 구정서법 100% 정제
+  const safeTtsText = sanitizeForEdgeTtsFirewall5(compiled.ttsText);
+  const safeRetryText = sanitizeForEdgeTtsFirewall5(compiled.safeRetryText);
 
   let finalDisplayText = compiled.displayText;
-  let finalStressedText = compiled.stressedText;
+  let finalStressedText = enforceUniversalStressCoverage(compiled.stressedText);
   let wordBreakdowns = compiled.wordTraces.map((trace, idx) => traceToBreakdown(trace, idx));
 
   if (activeEra === 'era_1841') {
@@ -471,7 +493,7 @@ export function compileSpbDialectSentence(
       ...wb,
       displayWord: projected.uiWords[idx] ?? wb.displayWord,
       stressedWord: projected.stressedUiWords[idx] ?? wb.stressedWord,
-      ttsP2gWord: normalize1841OrthographyForTts(wb.ttsP2gWord),
+      ttsP2gWord: sanitizeForEdgeTtsFirewall5(wb.ttsP2gWord),
     }));
   }
 
@@ -510,12 +532,78 @@ export function compileSpbDialectSentence(
     stressedText: finalStressedText,
     ttsP2gText: safeTtsText,
     safeFallbackP2gText: safeRetryText,
-    ipaSummary: `[SPb V1.03 · ${eraShortLabel} · ${boostLabel} · 규칙 ${activeRuleCount}건 · ${SPB_RULES_V4.voiceProfile.playbackRate}x]`,
+    ipaSummary: `[SPb ${B07_SSOT_MANIFEST.firewallVersion} · ${eraShortLabel} · ${boostLabel} · 규칙 ${activeRuleCount}건 · ${SPB_RULES_V4.voiceProfile.playbackRate}x]`,
     lexicalHits: mergedLexicalHits,
     eraSubstitutions: eraResult.appliedEraSubstitutions,
     wordBreakdowns,
     activeRuleCount,
     ttsChunks: splitRussianTtsChunksSub85(safeTtsText),
     boostLevel: compiled.boostLevel,
+  };
+}
+
+export interface SpbFirewall5GoldenResultItem {
+  id: string;
+  input: string;
+  boostLevel: EkanyeBoostLevel;
+  actualStressed: string;
+  actualTts: string;
+  stressCoverageOk: boolean;
+  passed: boolean;
+}
+
+/**
+ * [방화벽 4] spb_universal_stress_golden_v103.json (FW01~FW03) 자동 회귀 검증기
+ */
+export function runSpbFirewall5GoldenSelfTest(): {
+  suiteName: string;
+  total: number;
+  passedCount: number;
+  failedCount: number;
+  allPassed: boolean;
+  results: SpbFirewall5GoldenResultItem[];
+} {
+  const tests = spbFirewall5GoldenJson.tests as ReadonlyArray<{
+    id: string;
+    boostLevel: EkanyeBoostLevel;
+    input: string;
+    expectedStressed?: string;
+    expectedTtsContains?: string[];
+    mustPassStressCoverage: boolean;
+  }>;
+
+  const results: SpbFirewall5GoldenResultItem[] = tests.map((tc) => {
+    const compiled = compileSpbDialectSentence(tc.input, {
+      eraMode: 'era_2026',
+      ekanyeBoostLevel: tc.boostLevel,
+    });
+    const coverageOk = assertUniversalStressCoverage(compiled.stressedText);
+    const stressedMatch = tc.expectedStressed ? compiled.stressedText === tc.expectedStressed : true;
+    const ttsContainsOk = tc.expectedTtsContains
+      ? tc.expectedTtsContains.every((sub) => compiled.ttsP2gText.includes(sub))
+      : true;
+    const ttsSanitizedOk = !/\u0301|[ѣѢіІѳѲѵѴ]/.test(compiled.ttsP2gText);
+    const passed =
+      (!tc.mustPassStressCoverage || coverageOk) && stressedMatch && ttsContainsOk && ttsSanitizedOk;
+
+    return {
+      id: tc.id,
+      input: tc.input,
+      boostLevel: tc.boostLevel,
+      actualStressed: compiled.stressedText,
+      actualTts: compiled.ttsP2gText,
+      stressCoverageOk: coverageOk,
+      passed,
+    };
+  });
+
+  const passedCount = results.filter((r) => r.passed).length;
+  return {
+    suiteName: spbFirewall5GoldenJson.suiteName,
+    total: results.length,
+    passedCount,
+    failedCount: results.length - passedCount,
+    allPassed: passedCount === results.length,
+    results,
   };
 }

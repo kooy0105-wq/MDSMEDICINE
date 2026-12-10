@@ -10,6 +10,12 @@ import spbRulesJson from './spbRules.json';
 import spbGoldenTestsJson from './spbGoldenTests.json';
 import { adaptMoscowToSpbLexicon, type SpbLexicalHit } from './spbLexicalInflectionAdapter';
 import { decodeHtmlEntities } from '../../utils/htmlEntityDecoder';
+import {
+  enforceUniversalStressCoverage,
+  formatWordWithAcuteStress,
+  resolveUniversalRussianStressIndex,
+  sanitizeForEdgeTtsFirewall5,
+} from './spbUniversalStressCompiler';
 
 export type EkanyeBoostLevel =
   | 'standard'
@@ -37,7 +43,15 @@ export interface SpbWordStageTrace {
   finalTtsWord: string;
   vowelIndices: number[];
   confirmedStressSylIdx: number | null;
-  stressSource: 'confirmed_dict' | 'yo_fixed' | 'final_root_anchor' | 'fixed_suffix' | 'unknown';
+  stressSource:
+    | 'confirmed_dict'
+    | 'yo_fixed'
+    | 'final_root_anchor'
+    | 'fixed_suffix'
+    | 'morphological_rule'
+    | 'oov_statistical_fallback'
+    | 'monosyllable'
+    | 'unknown';
   triggeredStageIds: string[];
   coachUiSoftEkanyeHint?: string;
   hadGkAssimilation: boolean;
@@ -145,43 +159,18 @@ export function resolveConfirmedSpbStressIndex(
   cleanLower: string,
   vowelIndices: number[],
 ): { stressSylIdx: number | null; source: SpbWordStageTrace['stressSource'] } {
-  const anchors = STAGE6.oovAutoStressAnchors;
-
-  if (Object.prototype.hasOwnProperty.call(CONFIRMED_STRESS_DICT, cleanLower)) {
-    const idx = CONFIRMED_STRESS_DICT[cleanLower];
-    if (idx >= 0 && idx < vowelIndices.length) {
-      return { stressSylIdx: idx, source: 'confirmed_dict' };
-    }
+  const universal = resolveUniversalRussianStressIndex(cleanLower);
+  if (universal.stressSylIdx >= 0 && universal.stressSylIdx < vowelIndices.length) {
+    const mappedSource: SpbWordStageTrace['stressSource'] =
+      universal.source === 'non_vowel' ? 'unknown' : universal.source;
+    return { stressSylIdx: universal.stressSylIdx, source: mappedSource };
   }
-
-  if (anchors.yoAlwaysStressed) {
-    const yoPos = cleanLower.indexOf('ё');
-    if (yoPos >= 0) {
-      const sylIdx = vowelIndices.indexOf(yoPos);
-      if (sylIdx >= 0) {
-        return { stressSylIdx: sylIdx, source: 'yo_fixed' };
-      }
-    }
+  if (universal.stressSylIdx >= 0 && universal.vowelIndices.length > 0) {
+    return {
+      stressSylIdx: Math.min(universal.stressSylIdx, Math.max(0, vowelIndices.length - 1)),
+      source: universal.source === 'non_vowel' ? 'unknown' : universal.source,
+    };
   }
-
-  for (const root of anchors.unambiguousFinalRoots) {
-    if (cleanLower.length > root.length + 1 && cleanLower.endsWith(root)) {
-      const idx = vowelIndices.length - 1;
-      if (idx >= 0) {
-        return { stressSylIdx: idx, source: 'final_root_anchor' };
-      }
-    }
-  }
-
-  for (const fx of anchors.unambiguousSuffixes) {
-    if (new RegExp(fx.pattern, 'i').test(cleanLower)) {
-      const idx = vowelIndices.length - fx.offsetFromEnd;
-      if (idx >= 0 && idx < vowelIndices.length) {
-        return { stressSylIdx: idx, source: 'fixed_suffix' };
-      }
-    }
-  }
-
   return { stressSylIdx: null, source: 'unknown' };
 }
 
@@ -580,12 +569,11 @@ function runStage6FourTierEkanye(
 export function runStage7TtsSafetySanitizer(text: string): string {
   const stage7 = spbRulesJson.stage7_tts_safety_sanitizer;
   let out = stage7.decodeHtmlEntitiesFirst ? decodeHtmlEntities(text) : text;
-  if (stage7.stripCombiningAcute) {
-    out = out.replace(/\u0301/g, '');
-  }
   if (stage7.replaceEmDashWithComma) {
     out = out.replace(/\s*[—–]\s*/g, ', ');
   }
+  // [방화벽 5] 결합 강세 부호(\u0301) 및 1841 구정서법 문자(ѣ, і, ѳ, ѵ, 어말 ъ) 완전 정제
+  out = sanitizeForEdgeTtsFirewall5(out);
   if (stage7.allowedCharRegex) {
     const stripRx = new RegExp(stage7.allowedCharRegex, 'g');
     out = out.replace(stripRx, '');
@@ -810,17 +798,15 @@ export function compileSpbP2g(
           shchnBlocked: false,
         };
       }
-      const baseWord = part.replace(/\u0301/g, '');
+      const rawClean = part.replace(/\u0301/g, '');
+      const universal = resolveUniversalRussianStressIndex(rawClean);
+      const baseWord = universal.restoredWord;
       const baseLower = baseWord.toLowerCase();
-      const vowelIndices = extractVowelIndices(baseWord);
-      const { stressSylIdx, source: stressSource } = resolveConfirmedSpbStressIndex(
-        baseLower,
-        vowelIndices,
-      );
-      const stressedWord =
-        stressSylIdx !== null
-          ? insertCombiningAcute(baseWord, vowelIndices[stressSylIdx])
-          : baseWord;
+      const vowelIndices = universal.vowelIndices;
+      const stressSylIdx = universal.stressSylIdx >= 0 ? universal.stressSylIdx : null;
+      const stressSource: SpbWordStageTrace['stressSource'] =
+        universal.source === 'non_vowel' ? 'unknown' : universal.source;
+      const stressedWord = formatWordWithAcuteStress(baseWord);
 
       return {
         isWord: true,
@@ -871,7 +857,9 @@ export function compileSpbP2g(
     }
   }
 
-  const stressedText = tokens.map((t) => (t.isWord ? t.stressedWord : t.raw)).join('');
+  const stressedText = enforceUniversalStressCoverage(
+    tokens.map((t) => (t.isWord ? t.stressedWord : t.raw)).join(''),
+  );
   const wordTraces: SpbWordStageTrace[] = tokens
     .filter((t) => t.isWord)
     .map((t) => ({

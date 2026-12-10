@@ -1,0 +1,21 @@
+{
+  "appVersion": "V1.03",
+  "firewallVersion": "FW5-V1.03",
+  "targetBlock": "B07",
+  "immutableBlocks": [
+    "B01", "B02", "B03", "B04", "B05", "B06",
+    "B08", "B09", "B10", "B11", "B12", "B13",
+    "B14", "B15", "B16", "B17", "B18", "B19",
+    "B20", "B21", "B22", "B23", "B24", "B25"
+  ],
+  "ttsWorkerLock": {
+    "endpoint": "https://cloudflare-edge-tts.kooy0105.workers.dev/tts",
+    "method": "POST",
+    "payloadKeysOnly": ["text", "voice"],
+    "watchdogTimeoutMs": 7500,
+    "maxChunkChars": 85
+  },
+  "cachePrefix": "b07_v103_fw5::",
+  "ekanyeLevels": ["standard", "enhanced", "ultra_classic", "aristocrat_soft_e"],
+  "eraModes": ["era_1841", "era_1920", "era_2026"]
+}

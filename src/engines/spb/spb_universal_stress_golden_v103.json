@@ -1,0 +1,28 @@
+{
+  "suiteName": "B07_UNIVERSAL_STRESS_AND_EKANYE_FIREWALL5_V103",
+  "tests": [
+    {
+      "id": "FW01_user_screenshot_sentence_aristocrat",
+      "boostLevel": "aristocrat_soft_e",
+      "input": "Только обретя свободу, вы сможете наслаждаться днем.",
+      "expectedStressed": "То́лько обретя́ свобо́ду, вы смо́жете наслажда́ться днём.",
+      "expectedTtsContains": ["обрьэтя"],
+      "mustPassStressCoverage": true
+    },
+    {
+      "id": "FW02_user_screenshot_sentence_enhanced",
+      "boostLevel": "enhanced",
+      "input": "Только обретя свободу, вы сможете наслаждаться днем.",
+      "expectedStressed": "То́лько обретя́ свобо́ду, вы смо́жете наслажда́ться днём.",
+      "expectedTtsContains": ["обрэтя"],
+      "mustPassStressCoverage": true
+    },
+    {
+      "id": "FW03_completely_unknown_oov_words",
+      "boostLevel": "aristocrat_soft_e",
+      "input": "перемена мелодия телеграмма",
+      "mustPassStressCoverage": true,
+      "note": "사전에 없는 어떤 OOV 2음절+ 단어가 들어와도 ②강세문장에 100% 강세 표기 + 제1강세전 에까니예 발동"
+    }
+  ]
+}
