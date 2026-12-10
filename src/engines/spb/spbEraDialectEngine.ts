@@ -7,6 +7,7 @@ import vocab3500 from './spb_dialect_1841_1920_modern_3500.json';
 import nullGlossTable from './spb_era_null_gloss_table_v1.json';
 import eraNuanceRules from './spb_era_nuance_rules_v1.json';
 import { decodeHtmlEntities } from '../../utils/htmlEntityDecoder';
+import { normalizeOldOrthographyYatSafe } from './spbYatSafeNormalizer';
 
 export type SpbEraMode = 'era_1841' | 'era_1920' | 'era_2026';
 
@@ -147,17 +148,7 @@ export function resolveNullWithEraGloss(moscowTerm: string, era: SpbEraMode): st
 // UI에서는 1841 고어 원형(парадная лѣстница, поребрикъ, віадукъ)을 100% 살려 보여주되,
 // Edge TTS(SvetlanaNeural)로 넘기기 직전에는 502 에러를 막기 위해 현대 키릴로 음가 정규화!
 export function normalize1841OrthographyForTts(text: string): string {
-  return text
-    .replace(/ѣ/g, 'е')
-    .replace(/Ѣ/g, 'Е')
-    .replace(/і/g, 'и')
-    .replace(/І/g, 'И')
-    .replace(/ѳ/g, 'ф')
-    .replace(/Ѳ/g, 'Ф')
-    .replace(/ѵ/g, 'и')
-    .replace(/Ѵ/g, 'И')
-    // 단어 끝(공백·구두점 직전)의 어말 경음부호(ер, ъ)만 제거 (어중 объезжая의 ъ는 보존!)
-    .replace(/ъ(?=$|[\s.,!?;:»”)—–-])/gi, '');
+  return normalizeOldOrthographyYatSafe(text);
 }
 
 // ── [핵심 3] 1841 고어체 UI 어말 경음부호(ъ) 자동 부여 (미등록 단어에도 시대 뉘앙스 부여) ──

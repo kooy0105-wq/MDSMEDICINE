@@ -165,7 +165,7 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
         : '① 번역본 전광판 (2026 현대체 · SPb 원문)';
 
   const isLivingHyperMax = opts.enableEkanye && currentBoostLevel === 'living_spb_hyper_max';
-  const effectivePlaybackRate = isLivingHyperMax ? 0.97 : playbackRate;
+  const effectivePlaybackRate = isLivingHyperMax ? 0.965 : playbackRate;
 
   return (
     <article
@@ -184,9 +184,9 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
           </div>
           <p className="mds-b07-subtitle">
             {isLivingHyperMax
-              ? '🔥 살아숨쉰 초극강모드(4대축·10문항)'
+              ? '🔥 살아숨쉰 초극강모드(귀족EQ·110ms호흡·야트정음)'
               : eraMeta.subtitle}{' '}
-            · {voiceShort} ({effectivePlaybackRate.toFixed(2)}x)
+            · {voiceShort} ({isLivingHyperMax ? effectivePlaybackRate.toFixed(3) : effectivePlaybackRate.toFixed(2)}x)
           </p>
         </div>
 
@@ -369,10 +369,10 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
           data-testid="b07_ekanye_level_living_hyper_max"
         >
           <span>
-            🔥 살아숨쉰 상트페테르부르크 초극강모드 {isLivingHyperMax ? '· ON (0.97x)' : ''}
+            🔥 살아숨쉰 상트페테르부르크 초극강모드 {isLivingHyperMax ? '· ON (0.965x)' : ''}
           </span>
           <span style={{ fontSize: '0.72rem', opacity: 0.88, fontWeight: 600 }}>
-            4대 축(0.97x·IK평탄억양·음운어 에까니예·자음경계/외래어17종/약어) + 10문항 완전 규범
+            4대 축(0.965x·귀족EQ·110ms호흡·IK평탄억양·음운어 에까니예·야트정음) + 10문항 완전 규범
           </span>
         </button>
       </div>

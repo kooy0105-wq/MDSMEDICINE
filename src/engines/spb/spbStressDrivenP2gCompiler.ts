@@ -54,17 +54,31 @@ import {
   LIVING_SPB_HYPER_RULES_V5,
   normalizeSpbFlatIntonation,
   runLivingSpbHyperMaxGoldenSelfTest,
+  runSpbYatAristocratV2GoldenSelfTest,
   splitFlatIntonationChunks,
   type LivingSpbHyperCompileFlags,
   type LivingSpbHyperGoldenItemResult,
   type LivingSpbHyperResult,
   type LivingSpbHyperWordTrace,
+  type SpbYatGoldenItemResult,
 } from './spbLivingHyperMaxCompiler';
+import {
+  normalizeOldOrthographyYatSafe,
+  stripDuplicateAcuteOnYo,
+  YAT_ARISTOCRAT_GOLDEN_V2,
+  YAT_PROSODY_CONFIG_V2,
+} from './spbYatSafeNormalizer';
+import {
+  applySpbAristocratAudioShaping,
+  SPB_ARISTOCRAT_PLAYBACK_RATE,
+  SPB_INTER_CHUNK_POISE_MS,
+} from './spbAristocratAudioShaper';
 import type { SpbLexicalHit } from './spbLexicalInflectionAdapter';
 
 export type SpbDialectEra = SpbEraMode;
 
 export {
+  applySpbAristocratAudioShaping,
   applySpbEraDialect,
   assertUniversalStressCoverage,
   B07_SSOT_MANIFEST,
@@ -82,6 +96,7 @@ export {
   LIVING_SPB_HYPER_GOLDEN_V5,
   LIVING_SPB_HYPER_RULES_V5,
   normalize1841OrthographyForTts,
+  normalizeOldOrthographyYatSafe,
   normalizeSpbFlatIntonation,
   resolveConfirmedSpbStressIndex,
   resolveNullWithEraGloss,
@@ -89,8 +104,11 @@ export {
   runLivingSpbHyperMaxGoldenSelfTest,
   runSpbAristocratGoldenSelfTest,
   runSpbGoldenSelfTest,
+  runSpbYatAristocratV2GoldenSelfTest,
   runStage7TtsSafetySanitizer,
   sanitizeForEdgeTtsFirewall5,
+  SPB_ARISTOCRAT_PLAYBACK_RATE,
+  SPB_INTER_CHUNK_POISE_MS,
   splitFlatIntonationChunks,
   splitRussianTtsChunksSub85,
   SPB_3500_DICT_COUNT,
@@ -103,6 +121,9 @@ export {
   SPB_RULES_V2,
   SPB_RULES_V3,
   SPB_RULES_V4,
+  stripDuplicateAcuteOnYo,
+  YAT_ARISTOCRAT_GOLDEN_V2,
+  YAT_PROSODY_CONFIG_V2,
   type EkanyeBoostLevel,
   type LivingSpbHyperCompileFlags,
   type LivingSpbHyperGoldenItemResult,
@@ -117,6 +138,7 @@ export {
   type SpbJsonCompileOptions,
   type SpbJsonCompileResult,
   type SpbWordStageTrace,
+  type SpbYatGoldenItemResult,
   type UniversalStressSource,
 };
 
@@ -401,13 +423,15 @@ const EXT_CYRILLIC_VOWEL_SET = new Set([
 ]);
 
 function insertAcuteOn1841Word(uiWord: string, stressSylIdx: number | null): string {
+  // 'ё' 포함 단어(идётъ, ещё, тёплая 등)는 강세가 이미 확정 -> 절대 \u0301 중복 부착 금지!
+  if (/ё/i.test(uiWord)) return stripDuplicateAcuteOnYo(uiWord);
   const vowelPositions: number[] = [];
   for (let i = 0; i < uiWord.length; i++) {
     if (EXT_CYRILLIC_VOWEL_SET.has(uiWord[i].toLowerCase())) {
       vowelPositions.push(i);
     }
   }
-  if (vowelPositions.length < 2) return uiWord;
+  if (vowelPositions.length < 2) return stripDuplicateAcuteOnYo(uiWord);
   const effectiveIdx =
     stressSylIdx !== null && stressSylIdx >= 0 && stressSylIdx < vowelPositions.length
       ? stressSylIdx
@@ -415,10 +439,12 @@ function insertAcuteOn1841Word(uiWord: string, stressSylIdx: number | null): str
         ? 0
         : Math.max(0, vowelPositions.length - 2);
   const charIdx = vowelPositions[effectiveIdx];
-  if (charIdx === undefined) return uiWord;
+  if (charIdx === undefined) return stripDuplicateAcuteOnYo(uiWord);
   const ch = uiWord[charIdx];
-  if (ch === 'ё' || ch === 'Ё') return uiWord;
-  return uiWord.slice(0, charIdx + 1) + COMBINING_ACUTE_1841 + uiWord.slice(charIdx + 1);
+  if (ch === 'ё' || ch === 'Ё') return stripDuplicateAcuteOnYo(uiWord);
+  return stripDuplicateAcuteOnYo(
+    uiWord.slice(0, charIdx + 1) + COMBINING_ACUTE_1841 + uiWord.slice(charIdx + 1),
+  );
 }
 
 /**
@@ -531,11 +557,11 @@ export function compileSpbDialectSentence(
         hadGkAssimilation: false,
       }));
       const projected = projectStressOnto1841UiText(eraResult.uiEraText, syntheticTraces);
-      finalStressedText = projected.stressedUiText;
+      finalStressedText = stripDuplicateAcuteOnYo(projected.stressedUiText);
       wordBreakdowns = wordBreakdowns.map((wb, idx) => ({
         ...wb,
         displayWord: projected.uiWords[idx] ?? wb.displayWord,
-        stressedWord: projected.stressedUiWords[idx] ?? wb.stressedWord,
+        stressedWord: stripDuplicateAcuteOnYo(projected.stressedUiWords[idx] ?? wb.stressedWord),
         ttsP2gWord: sanitizeForEdgeTtsFirewall5(wb.ttsP2gWord),
       }));
     }
@@ -562,10 +588,10 @@ export function compileSpbDialectSentence(
     return {
       eraMode: activeEra,
       displayText: finalDisplayText,
-      stressedText: finalStressedText,
+      stressedText: stripDuplicateAcuteOnYo(finalStressedText),
       ttsP2gText: safeTtsText,
       safeFallbackP2gText: safeRetryText,
-      ipaSummary: `[SPb 초극강🔥 V5 · ${eraShortLabel} · 4대축·10문항 · 규칙 ${activeRuleCount}건 · ${hyper.playbackRate.toFixed(2)}x]`,
+      ipaSummary: `[SPb 초극강🔥 V2 · ${eraShortLabel} · 귀족EQ·110ms · 규칙 ${activeRuleCount}건 · ${hyper.playbackRate.toFixed(3)}x]`,
       lexicalHits: mergedLexicalHits,
       eraSubstitutions: eraResult.appliedEraSubstitutions,
       wordBreakdowns,

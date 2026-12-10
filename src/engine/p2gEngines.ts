@@ -449,13 +449,13 @@ export function buildAllPackets(
     const voice = assertMonolingualEdgeVoice(
       slot === 'primary' ? spec.primaryVoice : spec.secondaryVoice,
     );
-    // B07 초극강모드 활성화 시 0.97x 자동 고정 (preservesPitch=true, B06 1.00x 대비 3% 절제)
+    // B07 초극강모드 활성화 시 0.965x 자동 고정 (preservesPitch=true, B06 1.00x 대비 3.5% 차분한 귀족 템포)
     const slotBaseRate =
       spec.id === 'B07' && b07RateOverride !== undefined ? b07RateOverride : spec.defaultRate;
     // Strict <= 1.00x upper clamp to eliminate Android WebView >1.0x mute bug across all 25 blocks
     const playbackRate =
       spec.id === 'B07' && resolvedSpbOptions.ekanyeBoostLevel === 'living_spb_hyper_max'
-        ? 0.97
+        ? 0.965
         : Math.min(
             1.0,
             Math.max(0.75, Number((slotBaseRate * (1 + rateOffsetPercent / 100)).toFixed(2))),

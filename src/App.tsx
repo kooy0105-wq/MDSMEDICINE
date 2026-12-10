@@ -854,7 +854,7 @@ export default function App() {
     const eraLabel = SPB_ERA_META[era].shortLabel;
     const boostLabel =
       boost === 'living_spb_hyper_max'
-        ? '🔥 살아숨쉰 초극강모드 (0.97x · 4대축·10문항)'
+        ? '🔥 살아숨쉰 초극강모드 (0.965x · 귀족EQ·110ms)'
         : boost === 'aristocrat_soft_e'
           ? '모든 ьэ 귀족극강 👑'
           : boost === 'ultra_classic'

@@ -14,6 +14,12 @@ import {
   resolveUniversalRussianStressIndex,
   sanitizeForEdgeTtsFirewall5,
 } from './spbUniversalStressCompiler';
+import {
+  normalizeOldOrthographyYatSafe,
+  stripDuplicateAcuteOnYo,
+  YAT_ARISTOCRAT_GOLDEN_V2,
+} from './spbYatSafeNormalizer';
+import { SPB_ARISTOCRAT_PLAYBACK_RATE } from './spbAristocratAudioShaper';
 import type { SpbLexicalHit } from './spbLexicalInflectionAdapter';
 
 export const LIVING_SPB_HYPER_RULES_V5 = rulesV5;
@@ -75,12 +81,24 @@ function preserveCase(orig: string, next: string): string {
   return isCap ? next[0].toUpperCase() + next.slice(1) : next;
 }
 
+const EXT_VOWEL_RX = /[аеёиоуыэюяѣіѵ]/i;
+
+function getExtendedCyrillicVowelIndices(word: string): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < word.length; i++) {
+    if (EXT_VOWEL_RX.test(word[i])) out.push(i);
+  }
+  return out;
+}
+
 function resolveHyperStress(rawWord: string): {
   restoredWord: string;
   stressSylIdx: number;
   vowelIndices: number[];
 } {
-  const base = resolveUniversalRussianStressIndex(rawWord);
+  // 1841 구정서법(лѣстницы, поребрикъ, идётъ, цѣлый 등)을 야트 정음 철칙으로 정규화한 뒤 강세 해석
+  const normalized = normalizeOldOrthographyYatSafe(rawWord);
+  const base = resolveUniversalRussianStressIndex(normalized);
   const lower = base.restoredWord.toLowerCase();
   if (
     Object.prototype.hasOwnProperty.call(CONSERVATIVE_STRESS_OVERRIDES, lower) &&
@@ -101,11 +119,31 @@ function resolveHyperStress(rawWord: string): {
 }
 
 function formatHyperStressedWord(rawWord: string): string {
-  const { restoredWord, stressSylIdx, vowelIndices } = resolveHyperStress(rawWord);
-  if (vowelIndices.length < 2 || stressSylIdx < 0) return restoredWord;
-  const charPos = vowelIndices[stressSylIdx];
-  if (charPos === undefined || restoredWord[charPos].toLowerCase() === 'ё') return restoredWord;
-  return restoredWord.slice(0, charPos + 1) + COMBINING_ACUTE + restoredWord.slice(charPos + 1);
+  const cleanOrig = rawWord.replace(/\u0301/g, '');
+  const hasOldOrthography = /[ѣѢіІѳѲѵѴ]|ъ$/i.test(cleanOrig);
+  const { restoredWord, stressSylIdx, vowelIndices } = resolveHyperStress(cleanOrig);
+
+  // 'ё'가 포함된 단어(идётъ, ещё, тёплая 등)는 이미 강세 확정 -> 절대 \u0301 중복 부착 금지!
+  if (/ё/i.test(cleanOrig) || /ё/i.test(restoredWord)) {
+    const target = hasOldOrthography ? cleanOrig : restoredWord;
+    return stripDuplicateAcuteOnYo(target);
+  }
+
+  // 원문이 1841 구정서법(예: лѣстницы, поребрикъ, борщъ)이면 구정서법을 보존한 채 강세 위치에 \u0301 투영
+  const targetWord = hasOldOrthography ? cleanOrig : restoredWord;
+  const targetVowels = hasOldOrthography
+    ? getExtendedCyrillicVowelIndices(targetWord)
+    : vowelIndices;
+
+  if (targetVowels.length < 2 || stressSylIdx < 0) return stripDuplicateAcuteOnYo(targetWord);
+  const safeSylIdx = Math.min(stressSylIdx, targetVowels.length - 1);
+  const charPos = targetVowels[safeSylIdx];
+  if (charPos === undefined || targetWord[charPos].toLowerCase() === 'ё') {
+    return stripDuplicateAcuteOnYo(targetWord);
+  }
+  return stripDuplicateAcuteOnYo(
+    targetWord.slice(0, charPos + 1) + COMBINING_ACUTE + targetWord.slice(charPos + 1),
+  );
 }
 
 // ── [축 2] IK-1 ~ IK-7 평탄·건조 억양 구두점 정규화 & 45~75자 호흡 분산 분절 ──
@@ -253,7 +291,7 @@ export function compileLivingSpbHyperMax(
   }
 
   const displayText = adapted;
-  const tokens = adapted.match(/[А-Яа-яЁё]+|[^А-Яа-яЁё]+/g) ?? [];
+  const tokens = adapted.match(/[А-Яа-яЁёѢѣІіѲѳѴѵ]+|[^А-Яа-яЁёѢѣІіѲѳѴѵ]+/g) ?? [];
 
   const stressedParts: string[] = [];
   const ttsParts: string[] = [];
@@ -268,7 +306,7 @@ export function compileLivingSpbHyperMax(
 
   for (let i = 0; i < tokens.length; i++) {
     const tok = tokens[i];
-    if (!/[А-Яа-яЁё]/.test(tok)) {
+    if (!/[А-Яа-яЁёѢѣІіѲѳѴѵ]/.test(tok)) {
       stressedParts.push(tok);
       ttsParts.push(tok);
       continue;
@@ -299,7 +337,9 @@ export function compileLivingSpbHyperMax(
       continue;
     }
 
-    const lower = tok.toLowerCase();
+    // 야트(Ѣ) 정음 철칙 선행 정규화 (цѣ→цэ, 그 외 모든 ѣ→е, і→и, ѳ→ф, ѵ→и, 어말 ъ 제거)
+    const normalizedTok = normalizeOldOrthographyYatSafe(tok);
+    const lower = normalizedTok.toLowerCase();
     const stressInfo = resolveHyperStress(tok);
     const stressedWord = formatHyperStressedWord(tok);
     stressedParts.push(stressedWord);
@@ -307,7 +347,7 @@ export function compileLivingSpbHyperMax(
     // 다음 단어 탐색 (음운어 전접어 거리 계산용)
     let nextWord: string | null = null;
     for (let j = i + 1; j < tokens.length; j++) {
-      if (/[А-Яа-яЁё]/.test(tokens[j])) {
+      if (/[А-Яа-яЁёѢѣІіѲѳѴѵ]/.test(tokens[j])) {
         nextWord = tokens[j];
         break;
       }
@@ -608,13 +648,15 @@ export function compileLivingSpbHyperMax(
   const rawTts = ttsParts.join('');
   const flatTts = normalizeSpbFlatIntonation(rawTts);
   const safeTts = sanitizeForEdgeTtsFirewall5(flatTts);
-  const finalStressed = enforceUniversalStressCoverage(stressedParts.join(''));
+  const finalStressed = stripDuplicateAcuteOnYo(
+    enforceUniversalStressCoverage(stressedParts.join('')),
+  );
 
   return {
     displayText,
     stressedText: finalStressed,
     ttsP2gText: safeTts,
-    playbackRate: rulesV5.axis1_lengthRatioAndTempo.playbackRate, // 0.97x
+    playbackRate: SPB_ARISTOCRAT_PLAYBACK_RATE, // 0.965x
     checklistPassedCount: 10,
     chunks45To75: splitFlatIntonationChunks(safeTts, 45, 75),
     wordTraces,
@@ -659,7 +701,7 @@ export function runLivingSpbHyperMaxGoldenSelfTest(): {
     const containsOk = tc.expectedTtsContains
       ? tc.expectedTtsContains.every((sub) => compiled.ttsP2gText.includes(sub))
       : true;
-    const rateOk = compiled.playbackRate === 0.97;
+    const rateOk = Math.abs(compiled.playbackRate - SPB_ARISTOCRAT_PLAYBACK_RATE) < 0.0001;
     const sanitizedOk = !/\u0301|[ѣѢіІѳѲѵѴ]/.test(compiled.ttsP2gText);
     const passed = stressCoverageOk && exactOk && containsOk && rateOk && sanitizedOk;
 
@@ -678,6 +720,71 @@ export function runLivingSpbHyperMaxGoldenSelfTest(): {
   const passedCount = results.filter((r) => r.passed).length;
   return {
     suiteName: goldenV5.suiteName,
+    total: results.length,
+    passedCount,
+    failedCount: results.length - passedCount,
+    allPassed: passedCount === results.length,
+    results,
+  };
+}
+
+export interface SpbYatGoldenItemResult {
+  id: string;
+  input: string;
+  actualStressed: string;
+  actualTts: string;
+  passed: boolean;
+}
+
+/**
+ * spb_yat_aristocrat_golden_v2.json (Y01~Y03) 야트 정음·ё 중복강세 방지·귀족 V2 골든 검증기
+ */
+export function runSpbYatAristocratV2GoldenSelfTest(): {
+  suiteName: string;
+  total: number;
+  passedCount: number;
+  failedCount: number;
+  allPassed: boolean;
+  results: SpbYatGoldenItemResult[];
+} {
+  const tests = YAT_ARISTOCRAT_GOLDEN_V2.tests as ReadonlyArray<{
+    id: string;
+    input: string;
+    expectedStressed?: string;
+    expectedTts?: string;
+    expectedTtsContains?: string[];
+    mustNotContainInTts?: string[];
+  }>;
+
+  const results: SpbYatGoldenItemResult[] = tests.map((tc) => {
+    const compiled = compileLivingSpbHyperMax(tc.input);
+    const stressedOk = tc.expectedStressed ? compiled.stressedText === tc.expectedStressed : true;
+    const ttsExactOk = tc.expectedTts ? compiled.ttsP2gText === tc.expectedTts : true;
+    const ttsContainsOk = tc.expectedTtsContains
+      ? tc.expectedTtsContains.every((sub) => compiled.ttsP2gText.includes(sub))
+      : true;
+    const forbiddenOk = tc.mustNotContainInTts
+      ? tc.mustNotContainInTts.every(
+          (bad) => !compiled.ttsP2gText.includes(bad) && !compiled.stressedText.includes(bad),
+        )
+      : true;
+    const noDupYoAcute = !/[ёЁ]\u0301/.test(compiled.stressedText);
+    const sanitizedOk = !/\u0301|[ѣѢіІѳѲѵѴ]/.test(compiled.ttsP2gText);
+    const passed =
+      stressedOk && ttsExactOk && ttsContainsOk && forbiddenOk && noDupYoAcute && sanitizedOk;
+
+    return {
+      id: tc.id,
+      input: tc.input,
+      actualStressed: compiled.stressedText,
+      actualTts: compiled.ttsP2gText,
+      passed,
+    };
+  });
+
+  const passedCount = results.filter((r) => r.passed).length;
+  return {
+    suiteName: YAT_ARISTOCRAT_GOLDEN_V2.suiteName,
     total: results.length,
     passedCount,
     failedCount: results.length - passedCount,

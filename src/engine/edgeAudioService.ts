@@ -9,6 +9,10 @@ import {
   B07_SSOT_MANIFEST,
   sanitizeForEdgeTtsFirewall5,
 } from '../engines/spb/spbUniversalStressCompiler';
+import {
+  applySpbAristocratAudioShaping,
+  SPB_ARISTOCRAT_PLAYBACK_RATE,
+} from '../engines/spb/spbAristocratAudioShaper';
 
 const WORKER_STORAGE_KEY = 'mdsmedicine_edge_worker_url_v100';
 export const EDGE_TTS_CACHE_PREFIX = 'v102_5x5_25block_v1::';
@@ -100,19 +104,30 @@ export function isValidMp3Buffer(bytes: Uint8Array): boolean {
 let playbackGenerationId = 0;
 let singletonAudioEl: HTMLAudioElement | null = null;
 let singletonEqAudioEl: HTMLAudioElement | null = null;
+let singletonSpbAristocratAudioEl: HTMLAudioElement | null = null;
 let singletonEqCtx: AudioContext | null = null;
 let activeAudioEl: HTMLAudioElement | null = null;
 let activeGuardTimer: ReturnType<typeof setTimeout> | null = null;
 let activeCancelResolver: (() => void) | null = null;
 let activeAbortController: AbortController | null = null;
 
-function getOrCreateSingletonAudio(useSharpCrispEq: boolean): HTMLAudioElement {
+function getOrCreateSingletonAudio(
+  useSharpCrispEq: boolean,
+  useSpbAristocratShaper = false,
+): HTMLAudioElement {
   if (useSharpCrispEq) {
     if (!singletonEqAudioEl) {
       singletonEqAudioEl = new Audio();
       singletonEqAudioEl.crossOrigin = 'anonymous';
     }
     return singletonEqAudioEl;
+  }
+  if (useSpbAristocratShaper) {
+    if (!singletonSpbAristocratAudioEl) {
+      singletonSpbAristocratAudioEl = new Audio();
+      singletonSpbAristocratAudioEl.crossOrigin = 'anonymous';
+    }
+    return singletonSpbAristocratAudioEl;
   }
   if (!singletonAudioEl) {
     singletonAudioEl = new Audio();
@@ -435,6 +450,7 @@ export function playAudioUrlWithGeneration(
   rate: number,
   myGen: number,
   useSharpCrispEq = false,
+  useSpbAristocratShaper = false,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     if (myGen !== playbackGenerationId) {
@@ -442,7 +458,13 @@ export function playAudioUrlWithGeneration(
       return;
     }
 
-    const audio = getOrCreateSingletonAudio(useSharpCrispEq);
+    const shouldApplySpbAristocrat =
+      useSpbAristocratShaper ||
+      (!useSharpCrispEq &&
+        activeB07BoostLevelForCache === 'living_spb_hyper_max' &&
+        Math.abs(rate - SPB_ARISTOCRAT_PLAYBACK_RATE) < 0.003);
+
+    const audio = getOrCreateSingletonAudio(useSharpCrispEq, shouldApplySpbAristocrat);
     try {
       audio.onended = null;
       audio.onerror = null;
@@ -455,7 +477,11 @@ export function playAudioUrlWithGeneration(
     }
 
     audio.src = objectUrl;
-    applyPlaybackRateWithPitchPreservation(audio, rate);
+    if (shouldApplySpbAristocrat) {
+      applySpbAristocratAudioShaping(audio, true);
+    } else {
+      applyPlaybackRateWithPitchPreservation(audio, rate);
+    }
     activeAudioEl = audio;
 
     if (useSharpCrispEq) {

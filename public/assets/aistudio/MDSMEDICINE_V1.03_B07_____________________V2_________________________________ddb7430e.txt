@@ -1,0 +1,202 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.03 — 블록 07 (상트페테르부르크 사투리 ★)
+[살아숨쉰 상트페테르부르크 초극강모드 V2 — 야트(Ѣ) 정음 완치 + 귀족 피치·운율·오디오 셰이퍼]
+================================================================================
+
+[0. 스크린샷(1000184121.jpg) 정밀 진단 및 3대 완치 목표]
+1) [야트(Ѣ) 오변환 완치]:
+   - 문제: `У парадной лѣстницы...`에서 강세 음절 `лѣ́стницы`가 경음 `лэстницы`로 잘못 변환됨.
+   - 철칙: 러시아어 역사상 `Ѣ(야트)`는 **`цѣ-`(예: `цѣ́лый → цэлый`, `цѣна́ → цэна`)**를 제외하고
+     절대 앞 자음을 경음화(`э`)한 적이 없음!
+     * **강세 위치의 `ѣ́` (`лѣ́стницы`, `хлѣ́бъ`, `вѣ́теръ`, `бѣ́лый`) → 100% `е` (`лестницы`, `хлеб`, `ветер`, `белый`)**
+     * **제1 강세전 위치의 `ѣ` (`лѣса́`, `рѣка́`, `бѣда́`, `снѣга́`) → 연자음 에까니예(`[ʲe]`) 적용, 절대 `ё`화 금지!**
+     * **4대 구문자 정규화:** `і → и` (`[ɪ]` 분리 유지), `ѳ → ф`, `ѵ → и`, 어말 `ъ` 제거 (어중 `ъ` 보존).
+2) [② 강세문장 `ё́` 중복 강세 부호 완치]:
+   - `идё́тъ`, `ещё́`, `тё́плая`처럼 이미 강세가 확정된 `ё` 위에 결합 강세 부호(`\u0301`)가 중복 부착되던 버그 제거.
+3) [귀족 피치·속도·호흡·IK 평탄 억양 "살아숨쉬는" 오디오 셰이퍼 신설]:
+   - 텍스트 P2G만으로는 `ru-RU-SvetlanaNeural`의 기본 모스크바식 피치 출렁임을 다 누를 수 없음.
+   - **3중 귀족 운율 제어 적용:**
+     ① **배속·피치 안정화:** `audio.playbackRate = 0.965` (`B06` `1.00` 대비 3.5% 차분, `preservesPitch = true`).
+     ② **IK 평탄 억양 분절 + `110ms` 귀족 호흡 휴지:** `! → .`, `—/... → ,` 정규화 후 `45~75자` 의미구 청크 사이에 `110ms`의 단정한 정음 휴지를 두어 모스크바식 급발진·급강하 억양을 평탄·건조하게 정돈.
+     ③ **Web Audio API 귀족 음색 보정 (`spbAristocratAudioShaper.ts`):**
+        `lowshelf(180Hz, +1.5dB)`(차분한 저중음 무게감) + `peaking(3200Hz, +2.0dB, Q=1.2)`(`щ→шч`, `чн`, `дошть` 자음 경계 선명도 강화)로 `SvetlanaNeural`의 톤을 마린스키·상트페테르부르크 귀족 화법 결로 정교하게 다듬음.
+        *(Edge TTS Worker `{ text, voice }` 규격은 100% 그대로 유지!)*
+
+================================================================================
+[1. JSON 파일 1: src/engines/spb/spb_yat_and_aristocrat_prosody_v2.json]
+================================================================================
+```json
+{
+  "schemaVersion": "2.0.0-aristocrat-living-yat-fix",
+  "appVersion": "V1.03",
+  "targetBlock": "B07",
+  "oldOrthographyPhonologyRules": {
+    "yatRule": {
+      "neverHardenAfterSoftConsonant": true,
+      "onlyHardAfterC": {
+        "pattern": "цѣ",
+        "replace": "цэ",
+        "examples": ["цѣлый->цэлый", "цѣна->цэна", "цѣпь->цэпь"]
+      },
+      "stressedYatAlwaysSoftE": {
+        "replace": "е",
+        "examples": ["лѣстницы->лестницы", "хлѣбъ->хлеб", "вѣтеръ->ветер", "бѣлый->белый"]
+      },
+      "preTonic1stYatEkanye": {
+        "note": "제1 강세전 1칸의 ѣ(лѣса́, бѣда́, рѣка́, снѣга́)는 е로 정규화 후 제1강세전 에까니예 규칙 통과",
+        "neverTurnIntoYo": true
+      }
+    },
+    "otherOldLetters": {
+      "і": "и",
+      "І": "И",
+      "ѳ": "ф",
+      "Ѳ": "Ф",
+      "ѵ": "и",
+      "Ѵ": "И"
+    },
+    "stripFinalHardSignOnly": true
+  },
+  "aristocratProsodyProfile": {
+    "playbackRate": 0.965,
+    "preservesPitch": true,
+    "interChunkPoisePauseMs": 110,
+    "flatIntonationChunkRange": { "min": 45, "max": 75, "hardMax": 85 },
+    "webAudioEqFilter": {
+      "enabled": true,
+      "lowShelfHz": 180,
+      "lowShelfGainDb": 1.5,
+      "consonantClarityHz": 3200,
+      "consonantClarityGainDb": 2.0,
+      "consonantClarityQ": 1.2
+    },
+    "optionalWorkerSsml": {
+      "pitch": "-3Hz",
+      "rate": "-3%"
+    }
+  },
+  "cachePrefix": "b07_v103_living_aristocrat_v6::"
+}
+```
+
+================================================================================
+[2. 참고 구현 코드 1: src/engines/spb/spbYatSafeNormalizer.ts]
+(야트 Ѣ 정음 철칙 + ё 중복 강세 방지 순수 모듈)
+================================================================================
+```ts
+const COMBINING_ACUTE = '\u0301';
+
+// ── [야트(Ѣ) 및 4대 구문자 정음 정규화기 — TTS 502 방지 + 경음화 오작동 0%] ─────
+export function normalizeOldOrthographyYatSafe(text: string): string {
+  return text
+    // 1) 유일한 경음 예외: цѣ → цэ (ц 자체가 역사적 경음)
+    .replace(/цѣ/g, 'цэ')
+    .replace(/Цѣ/g, 'Цэ')
+    // 2) 나머지 모든 ѣ는 반드시 연음 'е'로 정규화 (절대 경음 'э'로 바꾸지 않음!)
+    .replace(/ѣ/g, 'е')
+    .replace(/Ѣ/g, 'Е')
+    // 3) І, Ѳ, Ѵ 정음 매핑
+    .replace(/і/g, 'и').replace(/І/g, 'И')
+    .replace(/ѳ/g, 'ф').replace(/Ѳ/g, 'Ф')
+    .replace(/ѵ/g, 'и').replace(/Ѵ/g, 'И')
+    // 4) 어말 경음부호(ъ)만 제거 (어중 объезжая의 ъ는 보존!)
+    .replace(/ъ(?=$|[\s.,!?;:»”)])/gi, '');
+}
+
+// ── [② 강세문장 ё 중복 강세(\u0301) 방지 가드] ──────────────────────────────────
+export function stripDuplicateAcuteOnYo(stressedText: string): string {
+  return stressedText
+    .replace(/ё\u0301/g, 'ё')
+    .replace(/Ё\u0301/g, 'Ё');
+}
+```
+
+================================================================================
+[3. 참고 구현 코드 2: src/engines/spb/spbAristocratAudioShaper.ts]
+(살아숨쉰 상트페테르부르크 초극강모드 전용 귀족 음색·호흡·속도 오디오 셰이퍼)
+================================================================================
+```ts
+import prosodyCfg from './spb_yat_and_aristocrat_prosody_v2.json';
+
+let sharedAudioCtx: AudioContext | null = null;
+
+function getAudioContextSafe(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctx) return null;
+  if (!sharedAudioCtx) sharedAudioCtx = new Ctx();
+  if (sharedAudioCtx.state === 'suspended') {
+    void sharedAudioCtx.resume().catch(() => {});
+  }
+  return sharedAudioCtx;
+}
+
+// B07 'living_spb_hyper_max' 재생 시 HTMLAudioElement에 귀족 배속(0.965x) 및 미세 EQ 필터 적용
+export function applySpbAristocratAudioShaping(
+  audioEl: HTMLAudioElement,
+  isLivingHyperMax: boolean
+): void {
+  const cfg = prosodyCfg.aristocratProsodyProfile;
+  audioEl.preservesPitch = true;
+  audioEl.playbackRate = isLivingHyperMax ? cfg.playbackRate : 0.98;
+
+  if (!isLivingHyperMax || !cfg.webAudioEqFilter.enabled) return;
+
+  try {
+    const ctx = getAudioContextSafe();
+    if (!ctx || (audioEl as unknown as { __spbEqAttached?: boolean }).__spbEqAttached) return;
+
+    const source = ctx.createMediaElementSource(audioEl);
+    const lowShelf = ctx.createBiquadFilter();
+    lowShelf.type = 'lowshelf';
+    lowShelf.frequency.value = cfg.webAudioEqFilter.lowShelfHz;
+    lowShelf.gain.value = cfg.webAudioEqFilter.lowShelfGainDb;
+
+    const clarityPeak = ctx.createBiquadFilter();
+    clarityPeak.type = 'peaking';
+    clarityPeak.frequency.value = cfg.webAudioEqFilter.consonantClarityHz;
+    clarityPeak.Q.value = cfg.webAudioEqFilter.consonantClarityQ;
+    clarityPeak.gain.value = cfg.webAudioEqFilter.consonantClarityGainDb;
+
+    source.connect(lowShelf);
+    lowShelf.connect(clarityPeak);
+    clarityPeak.connect(ctx.destination);
+    (audioEl as unknown as { __spbEqAttached?: boolean }).__spbEqAttached = true;
+  } catch {
+    // 일부 모바일 웹뷰에서 CORS MediaElementSource 제한 시 기본 오디오로 무중단 재생
+  }
+}
+
+export const SPB_INTER_CHUNK_POISE_MS = prosodyCfg.aristocratProsodyProfile.interChunkPoisePauseMs;
+```
+
+================================================================================
+[4. JSON 파일 2: src/engines/spb/spb_yat_aristocrat_golden_v2.json]
+(스크린샷 버그 100% 완치 검증 골든 테스트)
+================================================================================
+```json
+{
+  "suiteName": "B07_LIVING_ARISTOCRAT_V2_YAT_FIX_GOLDEN",
+  "tests": [
+    {
+      "id": "Y01_screenshot_1841_sentence_no_hard_lestnitsy",
+      "input": "У парадной лѣстницы на поребрикъ идётъ дождь, но ещё остались тёплая французская булка и борщъ.",
+      "expectedStressed": "У пара́дной лѣ́стницы на поре́брикъ идётъ дождь, но ещё оста́лись тёплая францу́зская бу́лка и борщъ.",
+      "expectedTts": "У парадной лестницы на поребрик идёт дошть, но йэшчё остались тёплая французская булка и боршч.",
+      "mustNotContainInTts": ["лэстницы", "ё\u0301"]
+    },
+    {
+      "id": "Y02_yat_after_c_only_hard",
+      "input": "цѣлый день и цѣна",
+      "expectedTtsContains": ["цэлый", "цэна"]
+    },
+    {
+      "id": "Y03_stressed_yat_always_soft_e",
+      "input": "бѣлый хлѣбъ и вѣтеръ",
+      "expectedTts": "белый хлеб и ветер",
+      "mustNotContainInTts": ["бэлый", "хлэб", "вэтер"]
+    }
+  ]
+}
+```
+================================================================================

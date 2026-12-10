@@ -8,6 +8,10 @@
 import manifestRaw from '../../config/b07SsotManifest.json';
 import stressRules from './spb_universal_stress_rules_v103.json';
 import spbRulesJson from './spbRules.json';
+import {
+  normalizeOldOrthographyYatSafe,
+  stripDuplicateAcuteOnYo,
+} from './spbYatSafeNormalizer';
 
 function deepFreeze<T>(obj: T): Readonly<T> {
   if (obj && typeof obj === 'object') {
@@ -147,11 +151,15 @@ export function resolveUniversalRussianStressIndex(rawWord: string): {
 // ── ② 강세문장(전 단어 강세 위치 파악) 생성기 ───────────────────────────────────
 export function formatWordWithAcuteStress(rawWord: string): string {
   const { restoredWord, stressSylIdx, vowelIndices } = resolveUniversalRussianStressIndex(rawWord);
-  // 2음절 이상 단어에는 반드시 결합 강세 부호(\u0301) 부착 (1음절 'вы' 등 제외, 단 'ё'는 이미 표기)
+  // 'ё' 포함 단어는 이미 강세 확정 -> 절대 결합 강세 부호(\u0301) 중복 부착 금지!
+  if (/ё/i.test(restoredWord)) return stripDuplicateAcuteOnYo(restoredWord);
+  // 2음절 이상 단어에는 반드시 결합 강세 부호(\u0301) 부착 (1음절 'вы' 등 제외)
   if (vowelIndices.length < 2 || stressSylIdx < 0) return restoredWord;
   const charPos = vowelIndices[stressSylIdx];
   if (charPos === undefined || restoredWord[charPos].toLowerCase() === 'ё') return restoredWord;
-  return restoredWord.slice(0, charPos + 1) + COMBINING_ACUTE + restoredWord.slice(charPos + 1);
+  return stripDuplicateAcuteOnYo(
+    restoredWord.slice(0, charPos + 1) + COMBINING_ACUTE + restoredWord.slice(charPos + 1),
+  );
 }
 
 // ── [방화벽 2 무결성 검증] 문장 내 2음절 이상 단어 강세 누락 0% 단언 ────────────
@@ -172,30 +180,23 @@ export function assertUniversalStressCoverage(stressedSentence: string): boolean
 
 // ── [방화벽 2 자동 보정] 혹시라도 누락된 2음절+ 단어가 있으면 즉시 폴백 강세 주입 ──
 export function enforceUniversalStressCoverage(stressedSentence: string): string {
-  if (assertUniversalStressCoverage(stressedSentence)) return stressedSentence;
-  return stressedSentence.replace(/[А-Яа-яЁё\u0301]+/g, (token) => {
-    const clean = token.replace(/\u0301/g, '');
-    const vCount = getRussianVowelIndices(clean).length;
-    if (vCount >= 2 && !token.includes(COMBINING_ACUTE) && !/ё/i.test(clean)) {
-      return formatWordWithAcuteStress(clean);
-    }
-    return token;
-  });
+  const cleanedYo = stripDuplicateAcuteOnYo(stressedSentence);
+  if (assertUniversalStressCoverage(cleanedYo)) return cleanedYo;
+  return stripDuplicateAcuteOnYo(
+    cleanedYo.replace(/[А-Яа-яЁё\u0301]+/g, (token) => {
+      const clean = token.replace(/\u0301/g, '');
+      const vCount = getRussianVowelIndices(clean).length;
+      if (vCount >= 2 && !token.includes(COMBINING_ACUTE) && !/ё/i.test(clean)) {
+        return formatWordWithAcuteStress(clean);
+      }
+      return token;
+    }),
+  );
 }
 
-// ── [방화벽 5] Edge TTS 전송 직전 강세부호·구정서법 완전 정제 ───────────────────
+// ── [방화벽 5] Edge TTS 전송 직전 강세부호·야트(Ѣ) 정음·구정서법 완전 정제 ────────
 export function sanitizeForEdgeTtsFirewall5(p2gText: string): string {
-  return p2gText
-    .replace(/\u0301/g, '')
-    .replace(/ѣ/g, 'е')
-    .replace(/Ѣ/g, 'Е')
-    .replace(/і/g, 'и')
-    .replace(/І/g, 'И')
-    .replace(/ѳ/g, 'ф')
-    .replace(/Ѳ/g, 'Ф')
-    .replace(/ѵ/g, 'и')
-    .replace(/Ѵ/g, 'И')
-    .replace(/ъ(?=$|[\s.,!?;:»”)—–-])/gi, '')
+  return normalizeOldOrthographyYatSafe(p2gText.replace(/\u0301/g, ''))
     .replace(/\s+/g, ' ')
     .trim();
 }

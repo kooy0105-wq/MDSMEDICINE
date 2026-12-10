@@ -2,13 +2,18 @@
 
 import {
   buildSpbSafeFallbackP2gText,
+  SPB_INTER_CHUNK_POISE_MS,
+  splitFlatIntonationChunks,
   splitRussianTtsChunksSub85,
 } from './spb/spbStressDrivenP2gCompiler';
 import {
   assertPurePolishGoralUi,
   buildGoralAsciiSafeRetryText,
 } from './goral/podhaleGoralCompiler';
-import type { CachedAudioEntry } from '../engine/edgeAudioService';
+import {
+  getActiveB07BoostLevelForCache,
+  type CachedAudioEntry,
+} from '../engine/edgeAudioService';
 import { decodeHtmlEntities } from '../utils/htmlEntityDecoder';
 
 export const A35_STREAMING_THRESHOLD_CHARS = 85;
@@ -268,22 +273,30 @@ export async function playStreamingTtsWithA35Guard(
   const clampedRate = Math.min(playbackRate, 1.0);
   const isB07 = blockId === 'B07';
   const isB05 = blockId === 'B05';
+  const isB07LivingHyperMax =
+    isB07 && getActiveB07BoostLevelForCache() === 'living_spb_hyper_max';
 
-  // B07은 85자 초과 문장에 쉼표(,)·세미콜론(;) 2차 서브분할(splitRussianTtsChunksSub85) 적용
-  const primaryChunks = isB07
-    ? splitRussianTtsChunksSub85(primaryText, A35_STREAMING_THRESHOLD_CHARS)
-    : splitTextForStreamingTts(primaryText);
+  // B07 초극강모드는 45~75자 평탄 억양 의미구 분절(splitFlatIntonationChunks), 일반 B07은 85자 서브분할 적용
+  const primaryChunks = isB07LivingHyperMax
+    ? splitFlatIntonationChunks(primaryText, 45, 75)
+    : isB07
+      ? splitRussianTtsChunksSub85(primaryText, A35_STREAMING_THRESHOLD_CHARS)
+      : splitTextForStreamingTts(primaryText);
   if (primaryChunks.length === 0) {
     return { chunksPlayed: 0, usedSafeMode: false, aborted: false };
   }
 
-  const displayChunks = isB07
-    ? splitRussianTtsChunksSub85(displayText, A35_STREAMING_THRESHOLD_CHARS)
-    : splitTextForStreamingTts(displayText);
+  const displayChunks = isB07LivingHyperMax
+    ? splitFlatIntonationChunks(displayText, 45, 75)
+    : isB07
+      ? splitRussianTtsChunksSub85(displayText, A35_STREAMING_THRESHOLD_CHARS)
+      : splitTextForStreamingTts(displayText);
   const safeChunks = safeFallbackText
-    ? isB07
-      ? splitRussianTtsChunksSub85(safeFallbackText, A35_STREAMING_THRESHOLD_CHARS)
-      : splitTextForStreamingTts(safeFallbackText)
+    ? isB07LivingHyperMax
+      ? splitFlatIntonationChunks(safeFallbackText, 45, 75)
+      : isB07
+        ? splitRussianTtsChunksSub85(safeFallbackText, A35_STREAMING_THRESHOLD_CHARS)
+        : splitTextForStreamingTts(safeFallbackText)
     : [];
 
   const resolveChunk = async (
@@ -554,6 +567,14 @@ export async function playStreamingTtsWithA35Guard(
         return { chunksPlayed, usedSafeMode: anySafeMode, aborted: true };
       }
       chunksPlayed += 1;
+
+      // B07 살아숨쉰 초극강모드: 45~75자 의미구 청크 사이에 110ms 귀족 호흡 휴지 삽입 (IK 평탄 억양 정돈)
+      if (isB07LivingHyperMax && i + 1 < primaryChunks.length) {
+        const aliveAfterPoise = await waitWithGeneration(SPB_INTER_CHUNK_POISE_MS, isCurrent);
+        if (!aliveAfterPoise) {
+          return { chunksPlayed, usedSafeMode: anySafeMode, aborted: true };
+        }
+      }
     } else {
       // Edge TTS 비활성화 또는 모든 Edge 단계 실패 → 시스템 TTS 최후 폴백 (무음 0%!)
       if (edgeEnabled) {

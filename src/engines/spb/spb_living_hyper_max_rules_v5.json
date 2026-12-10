@@ -11,14 +11,14 @@
     {
       "id": "living_spb_hyper_max",
       "label": "🔥 살아숨쉰 상트페테르부르크 초극강모드",
-      "subtitle": "4대 축(0.97x·IK평탄억양·음운어 에까니예·자음경계/외래어/약어) + 10문항 완전 규범",
-      "playbackRate": 0.97,
+      "subtitle": "4대 축(0.965x·귀족EQ·110ms호흡·IK평탄억양·음운어 에까니예·야트정음) + 10문항 완전 규범",
+      "playbackRate": 0.965,
       "preservesPitch": true,
       "fullWidthUnderAristocrat": true
     }
   ],
   "axis1_lengthRatioAndTempo": {
-    "playbackRate": 0.97,
+    "playbackRate": 0.965,
     "preservesPitch": true,
     "moscowBaselineRatio": "1 : 0.45",
     "spbTargetRatio": "1 : 0.72",
@@ -62,7 +62,24 @@
       "только": 0,
       "обретя": 2,
       "свободу": 1,
-      "сможете": 0
+      "сможете": 0,
+      "лестницы": 0,
+      "лестница": 0,
+      "лестнице": 0,
+      "парадной": 1,
+      "поребрик": 1,
+      "поребрика": 1,
+      "поребрике": 1,
+      "остались": 1,
+      "французская": 1,
+      "булка": 0,
+      "белый": 0,
+      "хлеб": 0,
+      "ветер": 0,
+      "целый": 0,
+      "цена": 1,
+      "цэлый": 0,
+      "цэна": 1
     }
   },
   "axis2_flatDryIntonationIK": {
@@ -170,5 +187,5 @@
       { "match": "\\bтёплый батон\\b", "replace": "тёплая булка" }
     ]
   },
-  "cachePrefix": "b07_v103_living_hyper_v5::"
+  "cachePrefix": "b07_v103_living_aristocrat_v6::"
 }

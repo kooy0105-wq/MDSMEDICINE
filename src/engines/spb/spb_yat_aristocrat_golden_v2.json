@@ -1,0 +1,23 @@
+{
+  "suiteName": "B07_LIVING_ARISTOCRAT_V2_YAT_FIX_GOLDEN",
+  "tests": [
+    {
+      "id": "Y01_screenshot_1841_sentence_no_hard_lestnitsy",
+      "input": "У парадной лѣстницы на поребрикъ идётъ дождь, но ещё остались тёплая французская булка и борщъ.",
+      "expectedStressed": "У пара́дной лѣ́стницы на поре́брикъ идётъ дождь, но ещё оста́лись тёплая францу́зская бу́лка и борщъ.",
+      "expectedTts": "У парадной лестницы на поребрик идёт дошть, но йэшчё остались тёплая французская булка и боршч.",
+      "mustNotContainInTts": ["лэстницы", "ё\u0301"]
+    },
+    {
+      "id": "Y02_yat_after_c_only_hard",
+      "input": "цѣлый день и цѣна",
+      "expectedTtsContains": ["цэлый", "цэна"]
+    },
+    {
+      "id": "Y03_stressed_yat_always_soft_e",
+      "input": "бѣлый хлѣбъ и вѣтеръ",
+      "expectedTts": "белый хлеб и ветер",
+      "mustNotContainInTts": ["бэлый", "хлэб", "вэтер"]
+    }
+  ]
+}

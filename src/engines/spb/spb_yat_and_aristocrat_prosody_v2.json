@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "2.0.0-aristocrat-living-yat-fix",
+  "appVersion": "V1.03",
+  "targetBlock": "B07",
+  "oldOrthographyPhonologyRules": {
+    "yatRule": {
+      "neverHardenAfterSoftConsonant": true,
+      "onlyHardAfterC": {
+        "pattern": "цѣ",
+        "replace": "цэ",
+        "examples": ["цѣлый->цэлый", "цѣна->цэна", "цѣпь->цэпь"]
+      },
+      "stressedYatAlwaysSoftE": {
+        "replace": "е",
+        "examples": ["лѣстницы->лестницы", "хлѣбъ->хлеб", "вѣтеръ->ветер", "бѣлый->белый"]
+      },
+      "preTonic1stYatEkanye": {
+        "note": "제1 강세전 1칸의 ѣ(лѣса́, бѣда́, рѣка́, снѣга́)는 е로 정규화 후 제1강세전 에까니예 규칙 통과",
+        "neverTurnIntoYo": true
+      }
+    },
+    "otherOldLetters": {
+      "і": "и",
+      "І": "И",
+      "ѳ": "ф",
+      "Ѳ": "Ф",
+      "ѵ": "и",
+      "Ѵ": "И"
+    },
+    "stripFinalHardSignOnly": true
+  },
+  "aristocratProsodyProfile": {
+    "playbackRate": 0.965,
+    "preservesPitch": true,
+    "interChunkPoisePauseMs": 110,
+    "flatIntonationChunkRange": { "min": 45, "max": 75, "hardMax": 85 },
+    "webAudioEqFilter": {
+      "enabled": true,
+      "lowShelfHz": 180,
+      "lowShelfGainDb": 1.5,
+      "consonantClarityHz": 3200,
+      "consonantClarityGainDb": 2.0,
+      "consonantClarityQ": 1.2
+    },
+    "optionalWorkerSsml": {
+      "pitch": "-3Hz",
+      "rate": "-3%"
+    }
+  },
+  "cachePrefix": "b07_v103_living_aristocrat_v6::"
+}
