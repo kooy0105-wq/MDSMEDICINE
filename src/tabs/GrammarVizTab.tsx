@@ -34,6 +34,20 @@ import type {
   ShadowingProgress,
 } from '../services/polyglotTrainingRunner';
 import { PolyglotTrainingBar } from '../components/PolyglotTrainingBar';
+import {
+  CANONICAL_POS_LEGEND_ITEMS,
+  resolveCanonicalGrammarChipStyle,
+  type CanonicalPosId,
+  type NormalizedGrammarChipStyle,
+} from '../engines/grammar/grammarPosColorNormalizer';
+
+type NormalizedGrammarTokenCapsule = GrammarTokenCapsule & {
+  ssotStyle: NormalizedGrammarChipStyle;
+};
+
+function stripBidiForGrammar(raw: string): string {
+  return raw.replace(/[\u2066-\u2069]/g, '').trim();
+}
 
 interface GrammarVizTabProps {
   selectedBlockId: string;
@@ -119,44 +133,105 @@ export function GrammarVizTab({
     const targetSrcLang = getSourceLangCodeForBlock(selectedBlockId);
     const targetDstLang = isEnTarget ? 'ko' : 'en';
 
-    const hydrateTierTokens = (
+    const applySsotToTokens = (
       tokens: GrammarTokenCapsule[],
       tierId: 'TOP_EN' | 'MID_KO' | 'BOT_TARGET',
       blockIdForTier: string,
       srcLang: string,
       dstLang: string,
-    ): GrammarTokenCapsule[] =>
+      livePivotPosByConcept?: Record<string, CanonicalPosId>,
+    ): NormalizedGrammarTokenCapsule[] =>
       tokens.map((tok) => {
-        if (!isSelfEchoRow2(tierId, blockIdForTier, tok.row2Gloss, tok.row3Surface)) {
-          return tok;
+        let resolvedGloss = tok.row2Gloss;
+        if (isSelfEchoRow2(tierId, blockIdForTier, tok.row2Gloss, tok.row3Surface)) {
+          const key = buildTokenGlossCacheKey(srcLang, dstLang, tok.row3Surface);
+          const liveVal = liveTokenGlossMap[key];
+          if (liveVal && !isSelfEchoRow2(tierId, blockIdForTier, liveVal, tok.row3Surface)) {
+            resolvedGloss = liveVal;
+          }
         }
-        const key = buildTokenGlossCacheKey(srcLang, dstLang, tok.row3Surface);
-        const liveVal = liveTokenGlossMap[key];
-        if (liveVal && !isSelfEchoRow2(tierId, blockIdForTier, liveVal, tok.row3Surface)) {
-          return { ...tok, row2Gloss: liveVal };
-        }
-        return tok;
+
+        const cleanSurface = stripBidiForGrammar(tok.row3Surface);
+        const isEnglishSurface =
+          tierId === 'TOP_EN' ||
+          (tierId === 'BOT_TARGET' &&
+            (blockIdForTier === 'B13' || blockIdForTier === 'B14' || blockIdForTier === 'B15'));
+        const englishGlossForSsot = isEnglishSurface
+          ? cleanSurface
+          : tierId === 'MID_KO'
+            ? undefined
+            : resolvedGloss;
+
+        const ssotStyle = resolveCanonicalGrammarChipStyle({
+          conceptId: tok.conceptKey,
+          englishGloss: englishGlossForSsot,
+          rawPosLabel: tok.row1Label,
+          surfaceWord: cleanSurface,
+          livePivotPosByConcept,
+        });
+
+        return {
+          ...tok,
+          row1Label: ssotStyle.displayLabelKo,
+          row2Gloss: resolvedGloss,
+          pos: {
+            code: ssotStyle.canonicalPos,
+            labelKo: ssotStyle.displayLabelKo,
+            pastelHex: ssotStyle.bgHex,
+          },
+          ssotStyle,
+        };
       });
+
+    // 1) 미국식 영어 피벗(TOP_EN)을 먼저 SSOT 정규화하고 실시간 Concept→POS 맵 구축
+    const normalizedTopTokens = applySsotToTokens(
+      rawViz.topEnglishTier.tokens,
+      'TOP_EN',
+      'B13',
+      'en',
+      'ko',
+    );
+    const livePivotPosByConcept: Record<string, CanonicalPosId> = {};
+    for (const t of normalizedTopTokens) {
+      if (t.conceptKey) {
+        const cleanConcept = t.conceptKey.replace(/[\[\]\s]/g, '').toUpperCase();
+        if (cleanConcept && !livePivotPosByConcept[cleanConcept]) {
+          livePivotPosByConcept[cleanConcept] = t.ssotStyle.canonicalPos;
+        }
+      }
+    }
+
+    // 2) 한국어(MID_KO) 및 타깃 블록(BOT_TARGET B01~B25)을 영어 피벗과 100% 동일 품사·색상으로 동기화
+    const normalizedMidTokens = applySsotToTokens(
+      rawViz.middleKoreanTier.tokens,
+      'MID_KO',
+      'KO',
+      'ko',
+      'zh-CN',
+      livePivotPosByConcept,
+    );
+    const normalizedBotTokens = applySsotToTokens(
+      rawViz.bottomTargetTier.tokens,
+      'BOT_TARGET',
+      selectedBlockId,
+      targetSrcLang,
+      targetDstLang,
+      livePivotPosByConcept,
+    );
 
     return {
       ...rawViz,
       topEnglishTier: {
         ...rawViz.topEnglishTier,
-        tokens: hydrateTierTokens(rawViz.topEnglishTier.tokens, 'TOP_EN', 'B13', 'en', 'ko'),
+        tokens: normalizedTopTokens,
       },
       middleKoreanTier: {
         ...rawViz.middleKoreanTier,
-        tokens: hydrateTierTokens(rawViz.middleKoreanTier.tokens, 'MID_KO', 'KO', 'ko', 'zh-CN'),
+        tokens: normalizedMidTokens,
       },
       bottomTargetTier: {
         ...rawViz.bottomTargetTier,
-        tokens: hydrateTierTokens(
-          rawViz.bottomTargetTier.tokens,
-          'BOT_TARGET',
-          selectedBlockId,
-          targetSrcLang,
-          targetDstLang,
-        ),
+        tokens: normalizedBotTokens,
       },
     };
   }, [rawViz, selectedBlockId, liveTokenGlossMap]);
@@ -451,7 +526,16 @@ export function GrammarVizTab({
         className={`mds-capsule-wrap ${tier.isRtl ? 'rtl' : ''}`}
         dir={tier.isRtl ? 'rtl' : 'ltr'}
       >
-        {tier.tokens.map((token) => {
+        {tier.tokens.map((rawToken) => {
+          const token = rawToken as NormalizedGrammarTokenCapsule;
+          const chipStyle =
+            token.ssotStyle ??
+            resolveCanonicalGrammarChipStyle({
+              conceptId: token.conceptKey,
+              englishGloss: token.row2Gloss,
+              rawPosLabel: token.row1Label,
+              surfaceWord: stripBidiForGrammar(token.row3Surface),
+            });
           const isMatch = hasHighlight && matchedTokenIds.has(token.id);
           const isDimmed = hasHighlight && !isMatch;
           const isExact =
@@ -467,19 +551,41 @@ export function GrammarVizTab({
               key={token.id}
               type="button"
               className={`mds-grammar-capsule ${isMatch ? 'cross-highlighted' : ''} ${isDimmed ? 'cross-dimmed' : ''} ${isExact ? 'exact-selected' : ''}`}
-              style={{ ['--pos-pastel' as string]: token.pos.pastelHex }}
+              style={{
+                ['--pos-pastel' as string]: chipStyle.bgHex,
+                ['--pos-border' as string]: chipStyle.borderHex,
+                ['--pos-text' as string]: chipStyle.textHex,
+                ['--pos-badge-bg' as string]: chipStyle.badgeBgHex,
+                backgroundColor: chipStyle.bgHex,
+                borderColor: chipStyle.borderHex,
+                color: chipStyle.textHex,
+              }}
+              data-canonical-pos={chipStyle.canonicalPos}
               onClick={(e) => handleCapsuleClick(e, token)}
-              aria-label={`${token.row3Surface}, ${token.row1Label}, ${token.row2Gloss}`}
+              aria-label={`${token.row3Surface}, ${chipStyle.displayLabelKo}, ${token.row2Gloss}`}
             >
-              <span className="mds-cap-row1">
-                {token.row1Label}
+              <span
+                className="mds-cap-row1"
+                style={{
+                  backgroundColor: chipStyle.badgeBgHex,
+                  color: chipStyle.textHex,
+                }}
+              >
+                {chipStyle.displayLabelKo}
               </span>
-              <span className={`mds-cap-row2 ${isGlossBlurred ? 'mds-blind-blur-row2' : ''}`}>
+              <span
+                className={`mds-cap-row2 ${isGlossBlurred ? 'mds-blind-blur-row2' : ''}`}
+                style={{ color: chipStyle.textHex }}
+              >
                 {token.row2Gloss}
               </span>
               <span className="mds-cap-row3-wrap" dir={token.isRtl ? 'rtl' : 'ltr'}>
                 <span
                   className={`mds-cap-row3 ${token.isRtl ? 'arabic-rtl' : ''} ${isTargetBlurred ? 'mds-blind-blur-row3' : ''}`}
+                  style={{
+                    backgroundColor: chipStyle.bgHex,
+                    color: chipStyle.textHex,
+                  }}
                 >
                   {token.row3Surface}
                 </span>
@@ -588,15 +694,56 @@ export function GrammarVizTab({
           onCycleEchoSilence={onCycleEchoSilence}
         />
 
+        {/* 미국식 영어 피벗(B13) 기준 10대 표준 품사 고정 색상 범례 (1줄 바) */}
+        <div
+          className="mds-pos-legend-bar"
+          role="region"
+          aria-label="미국식 영어 피벗(B13) 10대 표준 품사 색상 범례"
+          data-testid="grammar_pos_color_legend_bar"
+        >
+          <span className="mds-pos-legend-title">B13 표준 품사 색상표</span>
+          {CANONICAL_POS_LEGEND_ITEMS.map((item) => (
+            <span
+              key={item.id}
+              className="mds-pos-legend-pill"
+              style={{
+                backgroundColor: item.bgHex,
+                borderColor: item.borderHex,
+                color: item.textHex,
+              }}
+              title={`${item.labelKo} (${item.englishExamples.join(', ')})`}
+            >
+              <span
+                className="mds-pos-legend-dot"
+                style={{ backgroundColor: item.borderHex }}
+                aria-hidden="true"
+              />
+              {item.labelKo}
+            </span>
+          ))}
+        </div>
+
         {/* Selected Capsule Favorite Action Bar */}
         {selectedCapsule && (
           <div className="mds-selected-capsule-bar">
             <div className="mds-card-title-group">
               <span
                 className="mds-pastel-badge"
-                style={{ backgroundColor: selectedCapsule.pos.pastelHex }}
+                style={{
+                  backgroundColor:
+                    (selectedCapsule as NormalizedGrammarTokenCapsule).ssotStyle?.bgHex ??
+                    selectedCapsule.pos.pastelHex,
+                  border: `1.5px solid ${
+                    (selectedCapsule as NormalizedGrammarTokenCapsule).ssotStyle?.borderHex ??
+                    '#60A5FA'
+                  }`,
+                  color:
+                    (selectedCapsule as NormalizedGrammarTokenCapsule).ssotStyle?.textHex ??
+                    '#0F172A',
+                }}
               >
-                {selectedCapsule.row1Label}
+                {(selectedCapsule as NormalizedGrammarTokenCapsule).ssotStyle?.displayLabelKo ??
+                  selectedCapsule.row1Label}
               </span>
               <strong>{selectedCapsule.row3Surface.replace(/[\u2066-\u2069]/g, '')}</strong>
               <span className="mds-muted-tag">→ {selectedCapsule.row2Gloss}</span>

@@ -1,0 +1,17 @@
+{
+  "suiteName": "GRAMMAR_TAB_POS_COLOR_SSOT_GOLDEN_TESTS_V1",
+  "tests": [
+    { "id": "P01_B02_ny", "block": "B02", "surfaceWord": "ny", "englishGloss": "now", "rawPosLabel": "핵심 명사", "expectedPos": "ADV", "expectedBg": "#A5F3FC" },
+    { "id": "P02_B02_lammin", "block": "B02", "surfaceWord": "lämmin", "englishGloss": "warm", "rawPosLabel": "부사", "expectedPos": "ADJ", "expectedBg": "#FEF08A" },
+    { "id": "P03_B02_leipomosa", "block": "B02", "surfaceWord": "leipomosa", "englishGloss": "at bakery", "rawPosLabel": "처격명사", "expectedPos": "NOUN", "expectedBg": "#BFDBFE" },
+    { "id": "P04_B05_tyj", "block": "B05", "surfaceWord": "tyj", "englishGloss": "this", "rawPosLabel": "핵심 명사", "expectedPos": "DET_DEM", "expectedBg": "#F5D0FE" },
+    { "id": "P05_B05_fest", "block": "B05", "surfaceWord": "fest", "englishGloss": "really/very", "rawPosLabel": "핵심 명사", "expectedPos": "ADV", "expectedBg": "#A5F3FC" },
+    { "id": "P06_B05_swiyze", "block": "B05", "surfaceWord": "świyze", "englishGloss": "fresh", "rawPosLabel": "핵심 명사", "expectedPos": "ADJ", "expectedBg": "#FEF08A" },
+    { "id": "P07_B06_bulochnoi", "block": "B06", "surfaceWord": "булочной", "englishGloss": "at bakery", "rawPosLabel": "PREP(전치격)", "expectedPos": "NOUN", "expectedBg": "#BFDBFE" },
+    { "id": "P08_B10_hatha", "block": "B10", "surfaceWord": "هَذَا", "englishGloss": "this", "rawPosLabel": "목적/표어 명사", "expectedPos": "DET_DEM", "expectedBg": "#F5D0FE" },
+    { "id": "P09_B16_apane", "block": "B16", "surfaceWord": "आपणे", "englishGloss": "at bakery", "rawPosLabel": "LOC(처격 기원)", "expectedPos": "NOUN", "expectedBg": "#BFDBFE" },
+    { "id": "P10_B18_valde", "block": "B18", "surfaceWord": "valde", "englishGloss": "very", "rawPosLabel": "NOM(복수주격)", "expectedPos": "ADV", "expectedBg": "#A5F3FC" },
+    { "id": "P11_B18_pistorio", "block": "B18", "surfaceWord": "pistorio", "englishGloss": "in bakery", "rawPosLabel": "ABL(처소탈격)", "expectedPos": "NOUN", "expectedBg": "#BFDBFE" },
+    { "id": "P12_KO_bakery", "block": "KO", "surfaceWord": "빵집에는", "englishGloss": "at bakery", "rawPosLabel": "부사어", "expectedPos": "NOUN", "expectedBg": "#BFDBFE" }
+  ]
+}

@@ -1,0 +1,403 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.03 — 문법 탭(Grammar) 전 블록(B01~B25 + 한/중)
+[미국식 영어 피벗(B13) 기준 10대 표준 품사 · 고정 색상 100% 통일 마스터본]
+================================================================================
+
+[0. 영상 전수 진단 — 왜 품사와 색상이 블록마다 제각각이었는가?]
+1) 파편화된 품사 라벨 (Label Fragmentation):
+   - 미국식 영어 피벗(B13)은 깔끔한 8대 품사(`부사, 관사, 형용사, 명사, 접속사, 전치사, 지시사, 동사`)를 쓰지만,
+     다른 블록들은 `핵심 명사`, `처격명사`, `LOC(전치격)`, `PREP(전치격)`, `목적/표어 명사`,
+     `NOM(주격 여성)`, `ABL(처소탈격)`, `VERB(3인칭복수)`, `최상급`, `강조부사`, `부사어`, `관형사`, `서술어` 등
+     제각각의 문자열을 만들어 색상 매핑 테이블과 불일치가 발생함.
+2) 사투리/고전어 라벨 덮어쓰기 오작동 (Linguistic POS Corruption):
+   - `B02`에서 `ny`(now, 부사)가 `핵심 명사`로, `lämmin`(warm, 형용사)이 `부사`로 잘못 표기됨.
+   - `B05`에서 `tyj`(this, 지시사), `fest`(really/very, 부사), `świyze`(fresh, 형용사)가 전부 `핵심 명사`로 덮어씌워짐.
+   - `B18`에서 `valde`(very, 부사)가 `NOM(복수주격)`으로 잘못 표기됨.
+   - `B03/B06/B07/B16/B18`에서 `piekarni / булочной / आपणे / pistorio`(bakery, 명사)가 처격·전치격이라는 이유로
+     `명사(파랑)`가 아닌 `전치사(분홍)`나 `회색`으로 칠해져 영어 피벗(`bakery = 명사`)과 색상이 깨짐.
+
+★ 해결 원칙 (Single Source of Truth — SSOT):
+  - 모든 블록(`B01~B25` + `영어 피벗` + `한국어/중국어 카드`)의 모든 단어 카드는
+    반드시 **미국식 영어 피벗(`B13`) 기준 10대 표준 품사 ID(`CanonicalPosId`)** 하나에 귀속된다.
+  - **카드 배경색·테두리색은 오직 `CanonicalPosId`로만 결정**한다 (문자열 라벨로 색상을 뽑는 기존 로직 전면 폐기!).
+  - **Concept ID 기반 영어 피벗 품사 자동 상속:**
+    동일한 `conceptId`(`CONCEPT_THIS`, `CONCEPT_WARM`, `CONCEPT_BAKERY`, `CONCEPT_REALLY` 등)를 가진 단어는
+    어느 언어·사투리 블록에 있든 **미국식 영어 피벗과 100% 동일한 품사 및 색상**을 강제 상속한다.
+  - **격(Case) 정보는 보조 배지로 분리:**
+    러시아어·폴란드어·핀란드어·산스크리트·라틴어의 격(`처격`, `전치격`, `탈격`, `주격`)은
+    품사 색상을 바꾸지 않고 Row 1 우측에 **`명사 · 처격`**, **`지시사 · 처격`** 형태로만 보조 표기한다.
+
+================================================================================
+[1. JSON 파일 1: src/engines/grammar/grammar_canonical_pos_color_ssot_v1.json]
+(미국식 영어 피벗 기준 10대 표준 품사 + 고정 색상 + Concept 상속표 + 레거시 라벨 정규화표)
+================================================================================
+```json
+{
+  "schemaVersion": "1.0.3-grammar-pos-ssot",
+  "pivotAnchorBlock": "B13",
+  "pivotAnchorName": "미국식 영어 피벗 (American English Pivot)",
+  "canonicalPalette": {
+    "NOUN": {
+      "id": "NOUN",
+      "labelKo": "명사",
+      "bgHex": "#BFDBFE",
+      "borderHex": "#60A5FA",
+      "textHex": "#0F172A",
+      "badgeBgHex": "#93C5FD",
+      "englishExamples": ["bread", "donuts", "bakery"]
+    },
+    "VERB": {
+      "id": "VERB",
+      "labelKo": "동사",
+      "bgHex": "#BBF7D0",
+      "borderHex": "#4ADE80",
+      "textHex": "#0F172A",
+      "badgeBgHex": "#86EFAC",
+      "englishExamples": ["taste", "is", "are"]
+    },
+    "ADJ": {
+      "id": "ADJ",
+      "labelKo": "형용사",
+      "bgHex": "#FEF08A",
+      "borderHex": "#FACC15",
+      "textHex": "#0F172A",
+      "badgeBgHex": "#FDE047",
+      "englishExamples": ["warm", "fresh", "good", "delicious"]
+    },
+    "ADV": {
+      "id": "ADV",
+      "labelKo": "부사",
+      "bgHex": "#A5F3FC",
+      "borderHex": "#22D3EE",
+      "textHex": "#0F172A",
+      "badgeBgHex": "#67E8F9",
+      "englishExamples": ["Right", "now", "really", "very"]
+    },
+    "PREP": {
+      "id": "PREP",
+      "labelKo": "전치사",
+      "bgHex": "#FECDD3",
+      "borderHex": "#FB7185",
+      "textHex": "#0F172A",
+      "badgeBgHex": "#FDA4AF",
+      "englishExamples": ["at", "in", "on", "to", "from"]
+    },
+    "DET_DEM": {
+      "id": "DET_DEM",
+      "labelKo": "지시사",
+      "bgHex": "#F5D0FE",
+      "borderHex": "#E879F9",
+      "textHex": "#0F172A",
+      "badgeBgHex": "#F0ABFC",
+      "englishExamples": ["this", "that", "these", "those"]
+    },
+    "ART": {
+      "id": "ART",
+      "labelKo": "관사",
+      "bgHex": "#E2E8F0",
+      "borderHex": "#94A3B8",
+      "textHex": "#0F172A",
+      "badgeBgHex": "#CBD5E1",
+      "englishExamples": ["the", "a", "an"]
+    },
+    "CONJ": {
+      "id": "CONJ",
+      "labelKo": "접속사",
+      "bgHex": "#FED7AA",
+      "borderHex": "#FB923C",
+      "textHex": "#0F172A",
+      "badgeBgHex": "#FDBA74",
+      "englishExamples": ["and", "but", "or"]
+    },
+    "PRON": {
+      "id": "PRON",
+      "labelKo": "대명사",
+      "bgHex": "#DDD6FE",
+      "borderHex": "#A78BFA",
+      "textHex": "#0F172A",
+      "badgeBgHex": "#C4B5FD",
+      "englishExamples": ["everything", "it", "they", "we"]
+    },
+    "INTJ": {
+      "id": "INTJ",
+      "labelKo": "감탄사",
+      "bgHex": "#FDE68A",
+      "borderHex": "#F59E0B",
+      "textHex": "#0F172A",
+      "badgeBgHex": "#FCD34D",
+      "englishExamples": ["hey", "eh", "che", "vea"]
+    }
+  },
+  "conceptToCanonicalPos": {
+    "CONCEPT_RIGHT": "ADV",
+    "CONCEPT_NOW": "ADV",
+    "CONCEPT_THE": "ART",
+    "CONCEPT_WARM": "ADJ",
+    "CONCEPT_BREAD": "NOUN",
+    "CONCEPT_AND": "CONJ",
+    "CONCEPT_FRESH": "ADJ",
+    "CONCEPT_DONUT": "NOUN",
+    "CONCEPT_AT": "PREP",
+    "CONCEPT_THIS": "DET_DEM",
+    "CONCEPT_BAKERY": "NOUN",
+    "CONCEPT_TASTE": "VERB",
+    "CONCEPT_BE": "VERB",
+    "CONCEPT_REALLY": "ADV",
+    "CONCEPT_VERY": "ADV",
+    "CONCEPT_GOOD": "ADJ",
+    "CONCEPT_DELICIOUS": "ADJ",
+    "CONCEPT_EVERYTHING": "PRON",
+    "CONCEPT_HEY": "INTJ",
+    "CONCEPT_EH": "INTJ"
+  },
+  "englishGlossToCanonicalPos": {
+    "right": "ADV",
+    "now": "ADV",
+    "right now": "ADV",
+    "really": "ADV",
+    "very": "ADV",
+    "really/very": "ADV",
+    "really good": "ADJ",
+    "the": "ART",
+    "a": "ART",
+    "an": "ART",
+    "warm": "ADJ",
+    "warm/cozy": "ADJ",
+    "warm/hot": "ADJ",
+    "fresh": "ADJ",
+    "freshly": "ADV",
+    "baked": "ADJ",
+    "good": "ADJ",
+    "delicious": "ADJ",
+    "lovely": "ADJ",
+    "super": "ADV",
+    "super delicious": "ADJ",
+    "bread": "NOUN",
+    "the bread": "NOUN",
+    "white bread": "NOUN",
+    "bread loaf": "NOUN",
+    "donuts": "NOUN",
+    "donut": "NOUN",
+    "donut/sweet": "NOUN",
+    "donuts/fritters": "NOUN",
+    "donuts/pastries": "NOUN",
+    "spb donuts": "NOUN",
+    "bakery": "NOUN",
+    "at bakery": "NOUN",
+    "at this bakery": "NOUN",
+    "of bakery": "NOUN",
+    "in bakery": "NOUN",
+    "and": "CONJ",
+    "and donuts": "NOUN",
+    "at": "PREP",
+    "in": "PREP",
+    "in/at": "PREP",
+    "of/from": "PREP",
+    "this": "DET_DEM",
+    "in this": "DET_DEM",
+    "taste": "VERB",
+    "is": "VERB",
+    "are": "VERB",
+    "are/taste": "VERB",
+    "everything": "PRON",
+    "hey": "INTJ",
+    "hey/man": "INTJ",
+    "hey/listen": "INTJ",
+    "look/listen": "INTJ",
+    "right?/eh": "INTJ"
+  },
+  "legacyRawLabelFallbackMap": {
+    "명사": "NOUN",
+    "핵심 명사": "NOUN",
+    "처격명사": "NOUN",
+    "속격명사": "NOUN",
+    "주어": "NOUN",
+    "명사+접속": "NOUN",
+    "부사어": "NOUN",
+    "동사": "VERB",
+    "조동사": "VERB",
+    "계사 동사": "VERB",
+    "서술어": "VERB",
+    "형용사": "ADJ",
+    "관형사": "ADJ",
+    "최상급": "ADJ",
+    "부사": "ADV",
+    "강조부사": "ADV",
+    "전치사": "PREP",
+    "전치사/격": "PREP",
+    "지시사": "DET_DEM",
+    "관사/지시사": "DET_DEM",
+    "목적/표어 명사": "DET_DEM",
+    "관사": "ART",
+    "접속사": "CONJ",
+    "접속+명사": "NOUN",
+    "대명사": "PRON",
+    "감탄사": "INTJ",
+    "추임새": "INTJ"
+  },
+  "caseSubBadgeExtractors": [
+    { "regex": "LOC|처격|전치격|PREP\\(전치격\\)", "subBadgeKo": "처격" },
+    { "regex": "ABL|탈격", "subBadgeKo": "탈격" },
+    { "regex": "GEN|속격", "subBadgeKo": "속격" },
+    { "regex": "NOM|주격", "subBadgeKo": "주격" },
+    { "regex": "ACC|대격", "subBadgeKo": "대격" }
+  ]
+}
+```
+
+================================================================================
+[2. 참고 구현 코드: src/engines/grammar/grammarPosColorNormalizer.ts]
+(전 블록 25종 + 한국어/중국어 카드 통합 품사·색상 정규화 순수 함수)
+================================================================================
+```ts
+import ssot from './grammar_canonical_pos_color_ssot_v1.json';
+
+export type CanonicalPosId =
+  | 'NOUN'
+  | 'VERB'
+  | 'ADJ'
+  | 'ADV'
+  | 'PREP'
+  | 'DET_DEM'
+  | 'ART'
+  | 'CONJ'
+  | 'PRON'
+  | 'INTJ';
+
+export interface NormalizedGrammarChipStyle {
+  canonicalPos: CanonicalPosId;
+  displayLabelKo: string;       // 예: "명사", "명사 · 처격", "부사", "형용사", "지시사"
+  bgHex: string;                // 미국식 영어 피벗과 100% 동일한 고정 파스텔 배경색
+  borderHex: string;            // 고정 테두리색
+  textHex: string;              // 고대비 텍스트색 (#0F172A)
+  badgeBgHex: string;           // 상단 품사 뱃지 배경색
+}
+
+export interface RawGrammarTokenInput {
+  conceptId?: string;           // 예: "CONCEPT_THIS", "CONCEPT_DONUT", "CONCEPT_GOOD"
+  englishGloss?: string;        // 예: "at bakery", "really/very", "warm", "this"
+  rawPosLabel?: string;         // 기존 블록의 파편화된 라벨 ("핵심 명사", "LOC(처격)", "NOM(복수주격)" 등)
+  surfaceWord?: string;
+}
+
+export function resolveCanonicalGrammarChipStyle(
+  token: RawGrammarTokenInput
+): NormalizedGrammarChipStyle {
+  const conceptMap = ssot.conceptToCanonicalPos as Record<string, CanonicalPosId>;
+  const glossMap = ssot.englishGlossToCanonicalPos as Record<string, CanonicalPosId>;
+  const legacyMap = ssot.legacyRawLabelFallbackMap as Record<string, CanonicalPosId>;
+  const palette = ssot.canonicalPalette as Record<
+    CanonicalPosId,
+    { labelKo: string; bgHex: string; borderHex: string; textHex: string; badgeBgHex: string }
+  >;
+
+  let canonicalPos: CanonicalPosId | undefined;
+
+  // 1순위: Concept ID 상속 (미국식 영어 피벗과 100% 강제 동기화)
+  if (token.conceptId) {
+    const cleanConcept = token.conceptId.replace(/[\[\]\s]/g, '').toUpperCase();
+    if (conceptMap[cleanConcept]) {
+      canonicalPos = conceptMap[cleanConcept];
+    }
+  }
+
+  // 2순위: 영어 뜻(Row 2 English Gloss) 기반 정밀 판정 (B02 ny/lämmin, B05 tyj/fest/świyze, B18 valde 완치!)
+  if (!canonicalPos && token.englishGloss) {
+    const normGloss = token.englishGloss
+      .toLowerCase()
+      .replace(/[.,!?;:()]/g, '')
+      .trim();
+    if (glossMap[normGloss]) {
+      canonicalPos = glossMap[normGloss];
+    } else if (/^(at|in|on|of)\s+/.test(normGloss) && /bakery|shop|store/.test(normGloss)) {
+      canonicalPos = 'NOUN';
+    } else if (/^(really|very|right|now|just|super)\b/.test(normGloss)) {
+      canonicalPos = 'ADV';
+    } else if (/\b(warm|fresh|good|delicious|lovely|hot|cozy)\b/.test(normGloss)) {
+      canonicalPos = 'ADJ';
+    } else if (/\b(bread|donut|donuts|bakery|loaf|pastries)\b/.test(normGloss)) {
+      canonicalPos = 'NOUN';
+    } else if (/\b(this|that|these|those)\b/.test(normGloss)) {
+      canonicalPos = 'DET_DEM';
+    } else if (/^(is|are|taste|tastes|be)\b/.test(normGloss)) {
+      canonicalPos = 'VERB';
+    }
+  }
+
+  // 3순위: 레거시 라벨 정규화 폴백 (자유입력 동적 문장용)
+  if (!canonicalPos && token.rawPosLabel) {
+    const raw = token.rawPosLabel.trim();
+    if (legacyMap[raw]) {
+      canonicalPos = legacyMap[raw];
+    } else if (/VERB|동사|서술어/i.test(raw)) {
+      canonicalPos = 'VERB';
+    } else if (/ADJ|형용사|관형사|최상급/i.test(raw)) {
+      canonicalPos = 'ADJ';
+    } else if (/ADV|부사/i.test(raw)) {
+      canonicalPos = 'ADV';
+    } else if (/DET|지시/i.test(raw)) {
+      canonicalPos = 'DET_DEM';
+    } else if (/PREP|전치사/i.test(raw)) {
+      canonicalPos = 'PREP';
+    } else if (/CONJ|접속/i.test(raw)) {
+      canonicalPos = 'CONJ';
+    } else if (/PRON|대명사/i.test(raw)) {
+      canonicalPos = 'PRON';
+    } else if (/ART|관사/i.test(raw)) {
+      canonicalPos = 'ART';
+    } else if (/INTJ|감탄|추임새/i.test(raw)) {
+      canonicalPos = 'INTJ';
+    } else {
+      canonicalPos = 'NOUN';
+    }
+  }
+
+  const finalPos: CanonicalPosId = canonicalPos ?? 'NOUN';
+  const style = palette[finalPos];
+
+  // 격(Case) 보조 배지 추출 (색상은 절대 바꾸지 않고 라벨 뒤에만 ' · 처격' 등으로 표시)
+  let subBadge = '';
+  if (token.rawPosLabel && (finalPos === 'NOUN' || finalPos === 'DET_DEM')) {
+    for (const ext of ssot.caseSubBadgeExtractors) {
+      if (new RegExp(ext.regex, 'i').test(token.rawPosLabel)) {
+        subBadge = ` · ${ext.subBadgeKo}`;
+        break;
+      }
+    }
+  }
+
+  return {
+    canonicalPos: finalPos,
+    displayLabelKo: `${style.labelKo}${subBadge}`,
+    bgHex: style.bgHex,
+    borderHex: style.borderHex,
+    textHex: style.textHex,
+    badgeBgHex: style.badgeBgHex,
+  };
+}
+```
+
+================================================================================
+[3. JSON 파일 2: src/engines/grammar/grammar_pos_color_golden_tests_v1.json]
+(영상에서 발견된 불일치 12건 100% 완치 검증 테스트)
+================================================================================
+```json
+{
+  "suiteName": "GRAMMAR_TAB_POS_COLOR_SSOT_GOLDEN_TESTS_V1",
+  "tests": [
+    { "id": "P01_B02_ny", "block": "B02", "surfaceWord": "ny", "englishGloss": "now", "rawPosLabel": "핵심 명사", "expectedPos": "ADV", "expectedBg": "#A5F3FC" },
+    { "id": "P02_B02_lammin", "block": "B02", "surfaceWord": "lämmin", "englishGloss": "warm", "rawPosLabel": "부사", "expectedPos": "ADJ", "expectedBg": "#FEF08A" },
+    { "id": "P03_B02_leipomosa", "block": "B02", "surfaceWord": "leipomosa", "englishGloss": "at bakery", "rawPosLabel": "처격명사", "expectedPos": "NOUN", "expectedBg": "#BFDBFE" },
+    { "id": "P04_B05_tyj", "block": "B05", "surfaceWord": "tyj", "englishGloss": "this", "rawPosLabel": "핵심 명사", "expectedPos": "DET_DEM", "expectedBg": "#F5D0FE" },
+    { "id": "P05_B05_fest", "block": "B05", "surfaceWord": "fest", "englishGloss": "really/very", "rawPosLabel": "핵심 명사", "expectedPos": "ADV", "expectedBg": "#A5F3FC" },
+    { "id": "P06_B05_swiyze", "block": "B05", "surfaceWord": "świyze", "englishGloss": "fresh", "rawPosLabel": "핵심 명사", "expectedPos": "ADJ", "expectedBg": "#FEF08A" },
+    { "id": "P07_B06_bulochnoi", "block": "B06", "surfaceWord": "булочной", "englishGloss": "at bakery", "rawPosLabel": "PREP(전치격)", "expectedPos": "NOUN", "expectedBg": "#BFDBFE" },
+    { "id": "P08_B10_hatha", "block": "B10", "surfaceWord": "هَذَا", "englishGloss": "this", "rawPosLabel": "목적/표어 명사", "expectedPos": "DET_DEM", "expectedBg": "#F5D0FE" },
+    { "id": "P09_B16_apane", "block": "B16", "surfaceWord": "आपणे", "englishGloss": "at bakery", "rawPosLabel": "LOC(처격 기원)", "expectedPos": "NOUN", "expectedBg": "#BFDBFE" },
+    { "id": "P10_B18_valde", "block": "B18", "surfaceWord": "valde", "englishGloss": "very", "rawPosLabel": "NOM(복수주격)", "expectedPos": "ADV", "expectedBg": "#A5F3FC" },
+    { "id": "P11_B18_pistorio", "block": "B18", "surfaceWord": "pistorio", "englishGloss": "in bakery", "rawPosLabel": "ABL(처소탈격)", "expectedPos": "NOUN", "expectedBg": "#BFDBFE" },
+    { "id": "P12_KO_bakery", "block": "KO", "surfaceWord": "빵집에는", "englishGloss": "at bakery", "rawPosLabel": "부사어", "expectedPos": "NOUN", "expectedBg": "#BFDBFE" }
+  ]
+}
+```
+================================================================================
