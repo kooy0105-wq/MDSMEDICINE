@@ -853,13 +853,15 @@ export default function App() {
     setSpbEraMode(era === 'era_2026' ? 'modernSpb' : 'classic1920');
     const eraLabel = SPB_ERA_META[era].shortLabel;
     const boostLabel =
-      boost === 'aristocrat_soft_e'
-        ? '모든 ьэ 귀족극강 👑'
-        : boost === 'ultra_classic'
-          ? '극강'
-          : boost === 'enhanced'
-            ? '강화 ★'
-            : '표준';
+      boost === 'living_spb_hyper_max'
+        ? '🔥 살아숨쉰 초극강모드 (0.97x · 4대축·10문항)'
+        : boost === 'aristocrat_soft_e'
+          ? '모든 ьэ 귀족극강 👑'
+          : boost === 'ultra_classic'
+            ? '극강'
+            : boost === 'enhanced'
+              ? '강화 ★'
+              : '표준';
     setStatusNotice(
       `B07 상트페테르부르크 V1.03: ${eraLabel} · 에까니예 ${
         next.enableEkanye ? boostLabel : 'OFF'

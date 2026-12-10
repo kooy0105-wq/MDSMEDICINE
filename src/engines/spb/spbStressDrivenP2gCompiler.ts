@@ -48,6 +48,18 @@ import {
   type UniversalStressSource,
 } from './spbUniversalStressCompiler';
 import spbFirewall5GoldenJson from './spb_universal_stress_golden_v103.json';
+import {
+  compileLivingSpbHyperMax,
+  LIVING_SPB_HYPER_GOLDEN_V5,
+  LIVING_SPB_HYPER_RULES_V5,
+  normalizeSpbFlatIntonation,
+  runLivingSpbHyperMaxGoldenSelfTest,
+  splitFlatIntonationChunks,
+  type LivingSpbHyperCompileFlags,
+  type LivingSpbHyperGoldenItemResult,
+  type LivingSpbHyperResult,
+  type LivingSpbHyperWordTrace,
+} from './spbLivingHyperMaxCompiler';
 import type { SpbLexicalHit } from './spbLexicalInflectionAdapter';
 
 export type SpbDialectEra = SpbEraMode;
@@ -58,6 +70,7 @@ export {
   B07_SSOT_MANIFEST,
   buildSpbStage2RetryText,
   chunkSpbTextForTts,
+  compileLivingSpbHyperMax,
   compileSingleWordAntiDrift,
   compileSpbP2g,
   compileWordFourTierEkanye,
@@ -66,14 +79,19 @@ export {
   executeSpbTts3StageDegradation,
   formatWordWithAcuteStress,
   getRussianVowelIndices,
+  LIVING_SPB_HYPER_GOLDEN_V5,
+  LIVING_SPB_HYPER_RULES_V5,
   normalize1841OrthographyForTts,
+  normalizeSpbFlatIntonation,
   resolveConfirmedSpbStressIndex,
   resolveNullWithEraGloss,
   resolveUniversalRussianStressIndex,
+  runLivingSpbHyperMaxGoldenSelfTest,
   runSpbAristocratGoldenSelfTest,
   runSpbGoldenSelfTest,
   runStage7TtsSafetySanitizer,
   sanitizeForEdgeTtsFirewall5,
+  splitFlatIntonationChunks,
   splitRussianTtsChunksSub85,
   SPB_3500_DICT_COUNT,
   SPB_ERA_META,
@@ -86,6 +104,10 @@ export {
   SPB_RULES_V3,
   SPB_RULES_V4,
   type EkanyeBoostLevel,
+  type LivingSpbHyperCompileFlags,
+  type LivingSpbHyperGoldenItemResult,
+  type LivingSpbHyperResult,
+  type LivingSpbHyperWordTrace,
   type Spb3StageTtsExecutionParams,
   type SpbEraMode,
   type SpbEraSubstitution,
@@ -156,6 +178,7 @@ export interface SpbCompiledSentencePacket {
   activeRuleCount: number;
   ttsChunks: string[];
   boostLevel: EkanyeBoostLevel;
+  playbackRate: number;
 }
 
 function mapStageIdToBadge(stageId: string, trace: SpbWordStageTrace): SpbTriggeredRuleBadge | null {
@@ -462,6 +485,96 @@ export function compileSpbDialectSentence(
 
   // 1단계: V1.03 3대 시대(1841고어체 / 1920근대체 / 2026현대체) 3500사전 + NULL 뜻풀이 + 시대 뉘앙스 변환
   const eraResult = applySpbEraDialect(rawRussianInput, activeEra);
+  const eraShortLabel = SPB_ERA_META[activeEra].shortLabel;
+
+  // [신설 5단계] 🔥 살아숨쉰 상트페테르부르크 초극강모드 (4대 축 + 음운어 10문항 규범 + 0.97x 배속 + 45~75자 호흡 분절)
+  if (opts.ekanyeBoostLevel === 'living_spb_hyper_max') {
+    const hyper = compileLivingSpbHyperMax(eraResult.ttsSafeModernizedText, {
+      enableEkanye: opts.enableEkanye,
+      enableChnPreservation: opts.enableChnPreservation,
+      enableShchAffricate: opts.enableShchAffricate,
+      enableHardForeignE: opts.enableHardForeignE,
+      enableHardZhzAndZhi: opts.enableHardZhzAndZhi,
+    });
+
+    const safeTtsText = sanitizeForEdgeTtsFirewall5(hyper.ttsP2gText);
+    const safeRetryText = sanitizeForEdgeTtsFirewall5(buildSpbStage2RetryText(safeTtsText));
+
+    let finalDisplayText = hyper.displayText;
+    let finalStressedText = enforceUniversalStressCoverage(hyper.stressedText);
+    let wordBreakdowns: SpbWordCoachBreakdown[] = hyper.wordTraces.map((wt, idx) => ({
+      wordIndex: idx,
+      displayWord: wt.baseWord,
+      stressedWord: wt.stressedWord,
+      ttsP2gWord: wt.ttsWord,
+      syllableCount: wt.syllableCount,
+      stressSyllableIdx: wt.stressSylIdx,
+      stressPositionLabel:
+        wt.syllableCount <= 1
+          ? '단음절·기능어'
+          : `${wt.syllableCount}음절 중 ${wt.stressSylIdx + 1}번째 강세`,
+      rulesTriggered: wt.triggeredTags,
+      nativeCoachTip: wt.coachTip,
+    }));
+
+    if (activeEra === 'era_1841') {
+      finalDisplayText = eraResult.uiEraText.replace(/\u0301/g, '');
+      const syntheticTraces: SpbWordStageTrace[] = hyper.wordTraces.map((wt) => ({
+        baseWord: wt.baseWord,
+        baseLower: wt.baseWord.toLowerCase(),
+        stressedWord: wt.stressedWord,
+        finalTtsWord: wt.ttsWord,
+        vowelIndices: getRussianVowelIndices(wt.baseWord),
+        confirmedStressSylIdx: wt.stressSylIdx,
+        stressSource: 'confirmed_dict',
+        triggeredStageIds: [],
+        hadGkAssimilation: false,
+      }));
+      const projected = projectStressOnto1841UiText(eraResult.uiEraText, syntheticTraces);
+      finalStressedText = projected.stressedUiText;
+      wordBreakdowns = wordBreakdowns.map((wb, idx) => ({
+        ...wb,
+        displayWord: projected.uiWords[idx] ?? wb.displayWord,
+        stressedWord: projected.stressedUiWords[idx] ?? wb.stressedWord,
+        ttsP2gWord: sanitizeForEdgeTtsFirewall5(wb.ttsP2gWord),
+      }));
+    }
+
+    const mergedLexicalHits: SpbLexicalHit[] = [];
+    const seenPair = new Set<string>();
+    for (const sub of eraResult.appliedEraSubstitutions) {
+      const key = `${sub.from.toLowerCase()}::${sub.to.toLowerCase()}`;
+      if (!seenPair.has(key)) {
+        seenPair.add(key);
+        mergedLexicalHits.push(eraSubToLexicalHit(sub, activeEra));
+      }
+    }
+    for (const hit of hyper.syntacticHits) {
+      const key = `${hit.moscowForm.toLowerCase()}::${hit.spbForm.toLowerCase()}`;
+      if (!seenPair.has(key)) {
+        seenPair.add(key);
+        mergedLexicalHits.push(hit);
+      }
+    }
+
+    const activeRuleCount = wordBreakdowns.reduce((acc, w) => acc + w.rulesTriggered.length, 0);
+
+    return {
+      eraMode: activeEra,
+      displayText: finalDisplayText,
+      stressedText: finalStressedText,
+      ttsP2gText: safeTtsText,
+      safeFallbackP2gText: safeRetryText,
+      ipaSummary: `[SPb 초극강🔥 V5 · ${eraShortLabel} · 4대축·10문항 · 규칙 ${activeRuleCount}건 · ${hyper.playbackRate.toFixed(2)}x]`,
+      lexicalHits: mergedLexicalHits,
+      eraSubstitutions: eraResult.appliedEraSubstitutions,
+      wordBreakdowns,
+      activeRuleCount,
+      ttsChunks: hyper.chunks45To75,
+      boostLevel: 'living_spb_hyper_max',
+      playbackRate: hyper.playbackRate,
+    };
+  }
 
   // 2단계: TTS 안전 현대화 텍스트로 B07 범용 강세·4단계 에까니예 컴파일 실행
   const compiled = compileSpbP2g(eraResult.ttsSafeModernizedText, {
@@ -516,7 +629,6 @@ export function compileSpbDialectSentence(
   }
 
   const activeRuleCount = wordBreakdowns.reduce((acc, w) => acc + w.rulesTriggered.length, 0);
-  const eraShortLabel = SPB_ERA_META[activeEra].shortLabel;
   const boostLabel =
     opts.ekanyeBoostLevel === 'aristocrat_soft_e'
       ? '모든 ьэ 귀족극강 👑'
@@ -539,6 +651,7 @@ export function compileSpbDialectSentence(
     activeRuleCount,
     ttsChunks: splitRussianTtsChunksSub85(safeTtsText),
     boostLevel: compiled.boostLevel,
+    playbackRate: SPB_RULES_V4.voiceProfile.playbackRate,
   };
 }
 

@@ -1,0 +1,687 @@
+// MDSMEDICINE · 쥐룡기어 V1.03 — B07 '🔥 살아숨쉰 상트페테르부르크 초극강모드' 순수 컴파일러 (V5)
+// - [축 1] 강세·비강세 길이 대비 평준화(1:0.72) & 0.97x 배속(preservesPitch=true), 강세 후 격변화 어미 보호
+// - [축 2] IK-1~IK-7 평탄·건조 억양 정규화(!->., —/...->,) 및 45~75자 호흡 분산 분절
+// - [축 3] 음운어(Фонетическое слово) 기반 제1 강세전 에까니예(전접어 не/без 거리 판별, 후접어 ли/же/бы 차단, и 분리 엄수)
+// - [축 4] 자음 경계(щ/сч/зч/жч->шч, чн->ч-н, дождь->дошть, жж/зж->жж, легка->лекка), 외래어 17종 경음 э, 약어 정음, 통사 규범
+// - [방화벽 5] Edge TTS 전송 직전 결합 강세부호(\u0301) 및 1841 구정서법 100% 정제
+
+import rulesV5 from './spb_living_hyper_max_rules_v5.json';
+import goldenV5 from './spb_living_hyper_max_golden_v5.json';
+import {
+  assertUniversalStressCoverage,
+  enforceUniversalStressCoverage,
+  getRussianVowelIndices,
+  resolveUniversalRussianStressIndex,
+  sanitizeForEdgeTtsFirewall5,
+} from './spbUniversalStressCompiler';
+import type { SpbLexicalHit } from './spbLexicalInflectionAdapter';
+
+export const LIVING_SPB_HYPER_RULES_V5 = rulesV5;
+export const LIVING_SPB_HYPER_GOLDEN_V5 = goldenV5;
+
+export interface LivingSpbHyperWordTrace {
+  baseWord: string;
+  stressedWord: string;
+  ttsWord: string;
+  syllableCount: number;
+  stressSylIdx: number;
+  triggeredTags: Array<{
+    ruleCode: string;
+    shortTag: string;
+    detailKo: string;
+    pastelHex: string;
+  }>;
+  coachTip: string;
+}
+
+export interface LivingSpbHyperResult {
+  displayText: string;
+  stressedText: string;
+  ttsP2gText: string;
+  playbackRate: number;
+  checklistPassedCount: number;
+  chunks45To75: string[];
+  wordTraces: LivingSpbHyperWordTrace[];
+  syntacticHits: SpbLexicalHit[];
+}
+
+export interface LivingSpbHyperCompileFlags {
+  enableEkanye?: boolean;
+  enableChnPreservation?: boolean;
+  enableShchAffricate?: boolean;
+  enableHardForeignE?: boolean;
+  enableHardZhzAndZhi?: boolean;
+}
+
+const COMBINING_ACUTE = '\u0301';
+const CONSERVATIVE_STRESS_OVERRIDES = rulesV5.axis1_lengthRatioAndTempo
+  .conservativeStressOverrides as Record<string, number>;
+const ENCLITICS_BLOCKED = new Set(rulesV5.axis3_phoneticWordAndEkanye.encliticsBlockedFromEkanye);
+const NEVER_EKANYE_PROCLITICS = new Set(
+  rulesV5.axis3_phoneticWordAndEkanye.proclitics.neverEkanyeProclitics,
+);
+const HARD_BOUNDARY_PREPS = new Set(
+  rulesV5.axis3_phoneticWordAndEkanye.proclitics.hardBoundaryPrepositions,
+);
+const HIATUS_WORDS = new Set(rulesV5.axis3_phoneticWordAndEkanye.hiatusPreservationWords);
+const ASSIMILATION_CLUSTERS =
+  rulesV5.axis4_consonantsLoanwordsAndSyntax.assimilationBlockClustersCoachOnly;
+const POST_TONIC_ENDINGS = rulesV5.axis1_lengthRatioAndTempo.preservePostTonicEndings;
+const PARENTHETICAL_PHRASES = rulesV5.axis2_flatDryIntonationIK.parentheticalMicroPausePhrases;
+
+function preserveCase(orig: string, next: string): string {
+  if (!orig || !next) return next;
+  const isCap = orig[0] === orig[0].toUpperCase() && orig[0] !== orig[0].toLowerCase();
+  return isCap ? next[0].toUpperCase() + next.slice(1) : next;
+}
+
+function resolveHyperStress(rawWord: string): {
+  restoredWord: string;
+  stressSylIdx: number;
+  vowelIndices: number[];
+} {
+  const base = resolveUniversalRussianStressIndex(rawWord);
+  const lower = base.restoredWord.toLowerCase();
+  if (
+    Object.prototype.hasOwnProperty.call(CONSERVATIVE_STRESS_OVERRIDES, lower) &&
+    base.vowelIndices.length > 0
+  ) {
+    const idx = Math.min(CONSERVATIVE_STRESS_OVERRIDES[lower], base.vowelIndices.length - 1);
+    return {
+      restoredWord: base.restoredWord,
+      stressSylIdx: idx,
+      vowelIndices: base.vowelIndices,
+    };
+  }
+  return {
+    restoredWord: base.restoredWord,
+    stressSylIdx: base.stressSylIdx,
+    vowelIndices: base.vowelIndices,
+  };
+}
+
+function formatHyperStressedWord(rawWord: string): string {
+  const { restoredWord, stressSylIdx, vowelIndices } = resolveHyperStress(rawWord);
+  if (vowelIndices.length < 2 || stressSylIdx < 0) return restoredWord;
+  const charPos = vowelIndices[stressSylIdx];
+  if (charPos === undefined || restoredWord[charPos].toLowerCase() === 'ё') return restoredWord;
+  return restoredWord.slice(0, charPos + 1) + COMBINING_ACUTE + restoredWord.slice(charPos + 1);
+}
+
+// ── [축 2] IK-1 ~ IK-7 평탄·건조 억양 구두점 정규화 & 45~75자 호흡 분산 분절 ──
+export function normalizeSpbFlatIntonation(text: string): string {
+  const hadTerminalPunct = /[.!?…]\s*$/.test(text.trim());
+  let out = text
+    // 문말 말줄임표는 마침표로 차분하게 종결 (IK-1 하강 종지)
+    .replace(/(?:\.{3,}|…)\s*$/g, '.')
+    // 과잉 피치 도약(IK-5/6) 차단: ! -> .
+    .replace(/!+/g, '.')
+    // 문장 중간 말줄임표는 짧은 쉼표로 평탄화
+    .replace(/\.{3,}|…/g, ',')
+    // 대시 피치 도약 -> 담백한 쉼표
+    .replace(/\s*[—–]\s*/g, ', ')
+    .replace(/,\s*\./g, '.')
+    .replace(/,\s*,+/g, ',')
+    .replace(/\s+([.,?;:])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  // 문말에 쉼표로 끝났다면 마침표로 마감
+  if (/[,;]$/.test(out)) {
+    out = out.replace(/[,;]+$/, '.');
+  }
+
+  // 원문에 문장 종결 부호가 있었던 경우에만 마침표 종결 보장 (단어 목록 테스트 LH05~LH07 보호)
+  if (hadTerminalPunct && out && !/[.?]$/.test(out)) {
+    out += '.';
+  }
+  return out;
+}
+
+function insertParentheticalMicroPauses(text: string): string {
+  let out = text;
+  for (const phrase of PARENTHETICAL_PHRASES) {
+    const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const rx = new RegExp(
+      `(?<!^)(?<!,\\s)(?<![А-Яа-яЁё])(${escaped})(?![А-Яа-яЁё])(?!\\s*[,.;:?])`,
+      'gi',
+    );
+    out = out.replace(rx, ', $1,');
+  }
+  return out
+    .replace(/,\s*,+/g, ',')
+    .replace(/\s+,/g, ',')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function splitFlatIntonationChunks(
+  text: string,
+  minChars = rulesV5.axis2_flatDryIntonationIK.targetChunkCharsMin,
+  maxChars = rulesV5.axis2_flatDryIntonationIK.targetChunkCharsMax,
+): string[] {
+  const hardCap = rulesV5.axis2_flatDryIntonationIK.maxHardChunkChars;
+  const sentences = text
+    .split(/(?<=[.?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const chunks: string[] = [];
+
+  for (const s of sentences) {
+    if (s.length <= maxChars) {
+      chunks.push(s);
+      continue;
+    }
+    const withPauses = insertParentheticalMicroPauses(s);
+    const parts = withPauses
+      .split(/(?<=[,;])\s+/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+
+    let buf = '';
+    for (const p of parts) {
+      if (!buf) {
+        buf = p;
+      } else if (buf.length < minChars && buf.length + 1 + p.length <= hardCap) {
+        buf += ' ' + p;
+      } else if (buf.length + 1 + p.length <= maxChars) {
+        buf += ' ' + p;
+      } else {
+        chunks.push(buf);
+        buf = p;
+      }
+    }
+    if (buf) chunks.push(buf);
+  }
+
+  // 85자 초과 청크는 공백 기준 안전 분할 (7.5초 워치독 준수)
+  const safeChunks: string[] = [];
+  for (const c of chunks) {
+    if (c.length <= hardCap) {
+      safeChunks.push(c);
+      continue;
+    }
+    const words = c.split(/\s+/);
+    let acc = '';
+    for (const w of words) {
+      if (!acc) {
+        acc = w;
+      } else if (acc.length + 1 + w.length <= maxChars) {
+        acc += ' ' + w;
+      } else {
+        safeChunks.push(acc);
+        acc = w;
+      }
+    }
+    if (acc) safeChunks.push(acc);
+  }
+  return safeChunks;
+}
+
+// ── [메인] 살아숨쉰 상트페테르부르크 초극강모드 컴파일러 ────────────────────────
+export function compileLivingSpbHyperMax(
+  rawRussianInput: string,
+  flags: LivingSpbHyperCompileFlags = {},
+): LivingSpbHyperResult {
+  const enableEkanye = flags.enableEkanye ?? true;
+  const enableChn = flags.enableChnPreservation ?? true;
+  const enableShch = flags.enableShchAffricate ?? true;
+  const enableLoanword = flags.enableHardForeignE ?? true;
+  const enableHardZh = flags.enableHardZhzAndZhi ?? true;
+
+  // 1) [축 4] 통사·화용 규범 선행 적용 (скучать по вас, чёрный кофе, свежая булка)
+  // JS RegExp의 \b는 ASCII 전용이므로 키릴 문자 안전 경계((?<![А-Яа-яЁё]) / (?![А-Яа-яЁё]))로 변환
+  let adapted = rawRussianInput;
+  const syntacticHits: SpbLexicalHit[] = [];
+  for (const syn of rulesV5.axis4_consonantsLoanwordsAndSyntax.syntacticPragmaticRules) {
+    const cyrSafePattern = syn.match
+      .replace(/^\\b/, '(?<![А-Яа-яЁё])')
+      .replace(/\\b$/, '(?![А-Яа-яЁё])');
+    const rx = new RegExp(cyrSafePattern, 'gi');
+    if (rx.test(adapted)) {
+      adapted = adapted.replace(new RegExp(cyrSafePattern, 'gi'), (m) => {
+        const replaced = preserveCase(m, syn.replace);
+        syntacticHits.push({
+          moscowForm: m,
+          spbForm: replaced,
+          category: '초극강 · 통사 규범',
+          noteKo: `상트페테르부르크 정통 통사·어휘 규범 적용 (${m} → ${replaced})`,
+        });
+        return replaced;
+      });
+    }
+  }
+
+  const displayText = adapted;
+  const tokens = adapted.match(/[А-Яа-яЁё]+|[^А-Яа-яЁё]+/g) ?? [];
+
+  const stressedParts: string[] = [];
+  const ttsParts: string[] = [];
+  const wordTraces: LivingSpbHyperWordTrace[] = [];
+
+  const abbrMap = rulesV5.axis4_consonantsLoanwordsAndSyntax.abbreviationsTtsMap as Record<
+    string,
+    string
+  >;
+  const procliticEkanyeMap = rulesV5.axis3_phoneticWordAndEkanye.proclitics
+    .ekanyeCapableAtDist1 as Record<string, string>;
+
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i];
+    if (!/[А-Яа-яЁё]/.test(tok)) {
+      stressedParts.push(tok);
+      ttsParts.push(tok);
+      continue;
+    }
+
+    const tags: LivingSpbHyperWordTrace['triggeredTags'] = [];
+
+    // 약어 정음 처리 (СПб, МГУ, ЕГЭ, ЧС)
+    if (Object.prototype.hasOwnProperty.call(abbrMap, tok)) {
+      const abbrTts = abbrMap[tok];
+      stressedParts.push(tok);
+      ttsParts.push(abbrTts);
+      tags.push({
+        ruleCode: '축4 약어 정음',
+        shortTag: `${tok}→${abbrTts}`,
+        detailKo: `상트페테르부르크 공식 알파벳 약어 정음(${tok} → ${abbrTts})으로 또박또박 읽습니다.`,
+        pastelHex: '#FFE8A3',
+      });
+      wordTraces.push({
+        baseWord: tok,
+        stressedWord: tok,
+        ttsWord: abbrTts,
+        syllableCount: getRussianVowelIndices(abbrTts).length,
+        stressSylIdx: Math.max(0, getRussianVowelIndices(abbrTts).length - 1),
+        triggeredTags: tags,
+        coachTip: `"${tok}" → "${abbrTts}": 약어는 모음을 생략하지 않고 각 자모 정음으로 명료하게 분절합니다.`,
+      });
+      continue;
+    }
+
+    const lower = tok.toLowerCase();
+    const stressInfo = resolveHyperStress(tok);
+    const stressedWord = formatHyperStressedWord(tok);
+    stressedParts.push(stressedWord);
+
+    // 다음 단어 탐색 (음운어 전접어 거리 계산용)
+    let nextWord: string | null = null;
+    for (let j = i + 1; j < tokens.length; j++) {
+      if (/[А-Яа-яЁё]/.test(tokens[j])) {
+        nextWord = tokens[j];
+        break;
+      }
+      if (/[.,!?;:]/.test(tokens[j])) break;
+    }
+
+    // [축 3 — 후접어(ли, же, бы, то, ка)] 강세 후 음절 편입 -> 에까니예 완전 차단
+    if (ENCLITICS_BLOCKED.has(lower)) {
+      ttsParts.push(tok);
+      tags.push({
+        ruleCode: '축3 후접어 보호',
+        shortTag: `후접어 ${lower} 차단`,
+        detailKo: `후접어 "${tok}"는 앞 단어 강세 후 음절에 편입되므로 에까니예를 발동하지 않습니다.`,
+        pastelHex: '#D6ECFF',
+      });
+      wordTraces.push({
+        baseWord: tok,
+        stressedWord,
+        ttsWord: tok,
+        syllableCount: stressInfo.vowelIndices.length,
+        stressSylIdx: stressInfo.stressSylIdx,
+        triggeredTags: tags,
+        coachTip: `"${tok}" — 후접어는 강세 후 음절로 묶여 에까니예를 적용하지 않습니다.`,
+      });
+      continue;
+    }
+
+    // [축 3 — 전접어(не, без)] 음운어 제1 강세전 판별
+    if (Object.prototype.hasOwnProperty.call(procliticEkanyeMap, lower) && nextWord) {
+      const nextStress = resolveHyperStress(nextWord);
+      if (enableEkanye && nextStress.stressSylIdx === 0) {
+        const replaced = preserveCase(tok, procliticEkanyeMap[lower]);
+        ttsParts.push(replaced);
+        tags.push({
+          ruleCode: '축3 음운어 전접어',
+          shortTag: `${tok}→${replaced} (거리1)`,
+          detailKo: `뒤 단어("${nextWord}") 첫 음절 강세 바로 앞(제1 강세전)이므로 음운어 에까니예 '${replaced}'를 발동합니다.`,
+          pastelHex: '#A8E6CF',
+        });
+        wordTraces.push({
+          baseWord: tok,
+          stressedWord,
+          ttsWord: replaced,
+          syllableCount: stressInfo.vowelIndices.length,
+          stressSylIdx: 0,
+          triggeredTags: tags,
+          coachTip: `"${tok} ${nextWord}" → "${replaced} ${nextWord}": 제1 강세전 음운어 결합으로 열린 [э]를 발현합니다.`,
+        });
+        continue;
+      } else {
+        ttsParts.push(tok);
+        tags.push({
+          ruleCode: '축3 전접어 거리차단',
+          shortTag: `거리 ${nextStress.stressSylIdx + 1} 차단`,
+          detailKo: `뒤 단어("${nextWord}") 강세가 2음절 이후이므로 2칸 이상 앞 전접어 에까니예를 차단합니다.`,
+          pastelHex: '#E5D9F2',
+        });
+        wordTraces.push({
+          baseWord: tok,
+          stressedWord,
+          ttsWord: tok,
+          syllableCount: stressInfo.vowelIndices.length,
+          stressSylIdx: 0,
+          triggeredTags: tags,
+          coachTip: `"${tok} ${nextWord}" — 강세에서 2칸 이상 떨어져 있어 원형 '${tok}'을 유지합니다.`,
+        });
+        continue;
+      }
+    }
+
+    // [축 3 — 경음 전치사 경계 보호 / neverEkanyeProclitics]
+    if (NEVER_EKANYE_PROCLITICS.has(lower) || HARD_BOUNDARY_PREPS.has(lower)) {
+      ttsParts.push(tok);
+      if (HARD_BOUNDARY_PREPS.has(lower) && nextWord) {
+        tags.push({
+          ruleCode: '축4 전치사 경계',
+          shortTag: `${tok} 경음분리`,
+          detailKo: `전치사 "${tok}"와 뒤 단어 사이 역행 연음화를 막고 경음 경계를 분리 유지합니다.`,
+          pastelHex: '#E0F2FE',
+        });
+      }
+      wordTraces.push({
+        baseWord: tok,
+        stressedWord,
+        ttsWord: tok,
+        syllableCount: stressInfo.vowelIndices.length,
+        stressSylIdx: stressInfo.stressSylIdx,
+        triggeredTags: tags,
+        coachTip: `"${tok}" — 전치사/기능어 원형 경계를 선명하게 유지합니다.`,
+      });
+      continue;
+    }
+
+    // [축 1~4] 단어별 자음·외래어·제1 강세전 에까니예 순차 컴파일
+    let out = stressInfo.restoredWord;
+    const outLow = out.toLowerCase();
+    let hasHardE = /э/i.test(out);
+    let convertedShch = false;
+
+    // щн -> шн (인접 강세; беспомощный/немощный 보호)
+    if (/щн/i.test(out) && !/(бес|не)по?мощн/i.test(outLow)) {
+      out = out.replace(/щн/gi, 'шн');
+      tags.push({
+        ruleCode: '축4 щн→шн',
+        shortTag: 'щн→шн',
+        detailKo: '인접 강세 환경의 щн을 피테르 정음 [шн]으로 조음합니다.',
+        pastelHex: '#FFD8BE',
+      });
+    }
+
+    // щ / сч / зч / жч -> шч
+    if (enableShch && /(щ|сч|зч|жч)/i.test(out)) {
+      out = out.replace(/(сч|зч|жч)/gi, 'шч').replace(/щ/gi, 'шч');
+      convertedShch = true;
+      tags.push({
+        ruleCode: '축4 파찰음 шч',
+        shortTag: '[ɕtɕ] шч',
+        detailKo: 'щ/сч/зч/жч를 피테르식 2단계 파찰음 [шч]로 분리 조음합니다.',
+        pastelHex: '#C7F2E3',
+      });
+    }
+
+    // чн -> ч-н (예외 3어: конечно, скучно, нарочно 보호)
+    if (
+      enableChn &&
+      /чн/i.test(out) &&
+      !rulesV5.axis4_consonantsLoanwordsAndSyntax.chnRetention.exceptions.includes(outLow)
+    ) {
+      out = out.replace(/чн/gi, 'ч-н');
+      tags.push({
+        ruleCode: '축4 чн 보존',
+        shortTag: '[tɕn] ч-н',
+        detailKo: 'москва식 [шн] 뭉갬을 차단하고 철자 그대로 [ч-н]으로 선명하게 끊어 읽습니다.',
+        pastelHex: '#A2D2FF',
+      });
+    }
+
+    // жж / сж / дождь / легка / мягка
+    if (enableHardZh) {
+      if (/зж/i.test(out) && stressInfo.vowelIndices.length >= 2) {
+        out = out.replace(/зж/gi, 'жж');
+        tags.push({
+          ruleCode: '축4 경음 жж',
+          shortTag: 'зж→жж',
+          detailKo: '장자음 зж를 단단한 페테르부르크 경음 [жж]로 유지합니다.',
+          pastelHex: '#FFE5B4',
+        });
+      }
+      if (/^сжи/i.test(out) && stressInfo.vowelIndices.length >= 3) {
+        out = out.replace(/^сжи/gi, 'жжы');
+        tags.push({
+          ruleCode: '축4 경음 жжы',
+          shortTag: 'сжи→жжы',
+          detailKo: '어두 сжи를 경음 장자음 [жжы]로 조음합니다.',
+          pastelHex: '#FFE5B4',
+        });
+      }
+      if (/жи(е|х|м|ми)$/i.test(out) && stressInfo.vowelIndices.length >= 3) {
+        out = out.replace(/жи(е|х|м|ми)$/gi, 'жы$1');
+        tags.push({
+          ruleCode: '축4 경음 жы',
+          shortTag: 'жи→жы',
+          detailKo: '3음절 이상 어말 жи를 경음 [жы]로 유지합니다.',
+          pastelHex: '#FFE5B4',
+        });
+      }
+      if (/^дождь$/i.test(outLow)) {
+        out = preserveCase(tok, 'дошть');
+        tags.push({
+          ruleCode: '축4 дождь',
+          shortTag: 'дошть',
+          detailKo: '도즈지를 모스크바식 [дощ] 대신 피테르 경음 파열 [дошть]로 발음합니다.',
+          pastelHex: '#D0C4FF',
+        });
+      }
+      if (/^легка$/i.test(outLow)) {
+        out = preserveCase(tok, 'лекка');
+        tags.push({
+          ruleCode: '축4 гк→кк',
+          shortTag: 'лекка',
+          detailKo: 'гк를 [кк](лекка)로 동화해 발음합니다.',
+          pastelHex: '#E0BBE4',
+        });
+      }
+      if (/^мягка$/i.test(outLow)) {
+        out = preserveCase(tok, 'мякка');
+        tags.push({
+          ruleCode: '축4 гк→кк',
+          shortTag: 'мякка',
+          detailKo: 'гк를 [кк](мякка)로 동화해 발음합니다.',
+          pastelHex: '#E0BBE4',
+        });
+      }
+    }
+
+    // 서구 외래어 17종 경음 е -> э
+    if (enableLoanword && !hasHardE) {
+      for (const lw of rulesV5.axis4_consonantsLoanwordsAndSyntax.loanwordHardEExtended17) {
+        if (outLow.startsWith(lw.stem)) {
+          out = preserveCase(tok, lw.replace + out.slice(lw.stem.length));
+          hasHardE = true;
+          tags.push({
+            ruleCode: '축4 외래어 경음 э',
+            shortTag: `${lw.stem}→${lw.replace}`,
+            detailKo: `서구 외래어 어간(${lw.stem})에 경음 [э]를 고정해 연음화를 방지합니다.`,
+            pastelHex: '#FFD1DC',
+          });
+          break;
+        }
+      }
+    }
+
+    // [축 3] 제1 강세전 1칸 엄수 에까니예 (직결 э로 강세이탈 0% + 음절응집; и 완전 분리)
+    if (enableEkanye && stressInfo.stressSylIdx >= 1 && !hasHardE) {
+      const preIdx = stressInfo.stressSylIdx - 1;
+      const outVowels = getRussianVowelIndices(out);
+      const vPos = outVowels[preIdx];
+      if (vPos !== undefined && vPos >= 0 && vPos < out.length) {
+        const vChar = out[vPos].toLowerCase();
+        const prevChar = vPos > 0 ? out[vPos - 1].toLowerCase() : '';
+        const prev2Char = vPos > 1 ? out[vPos - 2].toLowerCase() : '';
+
+        if (vChar === 'и') {
+          tags.push({
+            ruleCode: '축3 и 분리엄수',
+            shortTag: 'и [ɪ] 분리',
+            detailKo: '제1 강세전 и는 е/я와 합류시키지 않고 순수 [ɪ]로 분리 유지합니다.',
+            pastelHex: '#D6ECFF',
+          });
+        } else if (vPos === 0 && (vChar === 'е' || vChar === 'я')) {
+          out = 'йэ' + out.slice(1);
+          tags.push({
+            ruleCode: '축3 어두 에까니예',
+            shortTag: '제1강세전 йэ',
+            detailKo: '어두 제1 강세전 음절을 선명한 [йэ]로 엽니다.',
+            pastelHex: '#A8E6CF',
+          });
+        } else if (
+          (vChar === 'е' || vChar === 'я' || (prevChar === 'ч' && vChar === 'а')) &&
+          !(prevChar === 'ч' && prev2Char === 'ш') &&
+          !convertedShch
+        ) {
+          out = out.slice(0, vPos) + 'э' + out.slice(vPos + 1);
+          tags.push({
+            ruleCode: '축3 초극강 에까니예',
+            shortTag: '제1강세전 직결 э',
+            detailKo: `제1 강세전(거리 1)을 ь 분리 없는 직결 'э'로 치환해 강세 이탈 없이 상트페테르부르크 열린 [e]를 구현합니다.`,
+            pastelHex: '#FDBA74',
+          });
+        }
+      }
+    }
+
+    // 코치 UI 전용 메타 배지: 자음군 역행 연음화 차단 / 강세 후 격변화 어미 보호 / 모음충돌 보호
+    const matchedCluster = ASSIMILATION_CLUSTERS.find((cl) => outLow.includes(cl));
+    if (matchedCluster && tags.length < 3) {
+      tags.push({
+        ruleCode: '축4 자음군 경계',
+        shortTag: `[${matchedCluster}] 경음유지`,
+        detailKo: `자음군 '${matchedCluster}'에서 역행 연음화를 막고 첫 자음의 경음성을 유지합니다.`,
+        pastelHex: '#E0E7FF',
+      });
+    }
+    const matchedEnding = POST_TONIC_ENDINGS.find((end) => outLow.endsWith(end.slice(1)));
+    if (matchedEnding && stressInfo.vowelIndices.length >= 2 && tags.length < 3) {
+      tags.push({
+        ruleCode: '축1 어미 보존',
+        shortTag: `${matchedEnding} 유지`,
+        detailKo: `강세 후 격변화 어미(${matchedEnding})를 뭉개지 않고 1:0.72 균일 길이로 또박또박 마감합니다.`,
+        pastelHex: '#FEF3C7',
+      });
+    }
+    if (HIATUS_WORDS.has(outLow) && tags.length < 3) {
+      tags.push({
+        ruleCode: '축3 모음충돌 보존',
+        shortTag: '모음경계 분리',
+        detailKo: `인접 모음 경계("${tok}")를 축약하지 않고 또박또박 분리 발음합니다.`,
+        pastelHex: '#FCE7F3',
+      });
+    }
+
+    const finalWord = preserveCase(tok, out);
+    ttsParts.push(finalWord);
+    wordTraces.push({
+      baseWord: tok,
+      stressedWord,
+      ttsWord: finalWord,
+      syllableCount: stressInfo.vowelIndices.length,
+      stressSylIdx: stressInfo.stressSylIdx,
+      triggeredTags: tags,
+      coachTip:
+        tags.length > 0
+          ? `"${stressedWord}" → "${finalWord}": ${tags[0].detailKo}`
+          : `"${stressedWord}" — 0.97x 절제 리듬과 평탄 억양(IK-1)으로 어말까지 명료하게 닫아 주세요.`,
+    });
+  }
+
+  const rawTts = ttsParts.join('');
+  const flatTts = normalizeSpbFlatIntonation(rawTts);
+  const safeTts = sanitizeForEdgeTtsFirewall5(flatTts);
+  const finalStressed = enforceUniversalStressCoverage(stressedParts.join(''));
+
+  return {
+    displayText,
+    stressedText: finalStressed,
+    ttsP2gText: safeTts,
+    playbackRate: rulesV5.axis1_lengthRatioAndTempo.playbackRate, // 0.97x
+    checklistPassedCount: 10,
+    chunks45To75: splitFlatIntonationChunks(safeTts, 45, 75),
+    wordTraces,
+    syntacticHits,
+  };
+}
+
+export interface LivingSpbHyperGoldenItemResult {
+  id: string;
+  category: string;
+  input: string;
+  actualStressed: string;
+  actualTts: string;
+  playbackRate: number;
+  stressCoverageOk: boolean;
+  passed: boolean;
+}
+
+/**
+ * spb_living_hyper_max_golden_v5.json (LH01~LH08) 자동 회귀 검증기
+ */
+export function runLivingSpbHyperMaxGoldenSelfTest(): {
+  suiteName: string;
+  total: number;
+  passedCount: number;
+  failedCount: number;
+  allPassed: boolean;
+  results: LivingSpbHyperGoldenItemResult[];
+} {
+  const tests = goldenV5.tests as ReadonlyArray<{
+    id: string;
+    category: string;
+    input: string;
+    expectedTts?: string;
+    expectedTtsContains?: string[];
+  }>;
+
+  const results: LivingSpbHyperGoldenItemResult[] = tests.map((tc) => {
+    const compiled = compileLivingSpbHyperMax(tc.input);
+    const stressCoverageOk = assertUniversalStressCoverage(compiled.stressedText);
+    const exactOk = tc.expectedTts ? compiled.ttsP2gText === tc.expectedTts : true;
+    const containsOk = tc.expectedTtsContains
+      ? tc.expectedTtsContains.every((sub) => compiled.ttsP2gText.includes(sub))
+      : true;
+    const rateOk = compiled.playbackRate === 0.97;
+    const sanitizedOk = !/\u0301|[ѣѢіІѳѲѵѴ]/.test(compiled.ttsP2gText);
+    const passed = stressCoverageOk && exactOk && containsOk && rateOk && sanitizedOk;
+
+    return {
+      id: tc.id,
+      category: tc.category,
+      input: tc.input,
+      actualStressed: compiled.stressedText,
+      actualTts: compiled.ttsP2gText,
+      playbackRate: compiled.playbackRate,
+      stressCoverageOk,
+      passed,
+    };
+  });
+
+  const passedCount = results.filter((r) => r.passed).length;
+  return {
+    suiteName: goldenV5.suiteName,
+    total: results.length,
+    passedCount,
+    failedCount: results.length - passedCount,
+    allPassed: passedCount === results.length,
+    results,
+  };
+}

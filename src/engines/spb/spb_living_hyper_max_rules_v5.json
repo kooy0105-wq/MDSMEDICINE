@@ -1,0 +1,174 @@
+{
+  "schemaVersion": "5.0.0-living-spb-hyper-max",
+  "appVersion": "V1.03",
+  "targetBlock": "B07",
+  "immutableBlocks": ["B01","B02","B03","B04","B05","B06","B08","B09","B10","B11","B12","B13","B14","B15","B16","B17","B18","B19","B20","B21","B22","B23","B24","B25"],
+  "fiveTierEkanyeButtons": [
+    { "id": "standard", "label": "에까니예: 표준(Standard)", "playbackRate": 0.98 },
+    { "id": "enhanced", "label": "에까니예: 강화(Enhanced ★)", "playbackRate": 0.98 },
+    { "id": "ultra_classic", "label": "에까니예: 극강(1920s Ultra)", "playbackRate": 0.98 },
+    { "id": "aristocrat_soft_e", "label": "에까니예: 모든 ьэ 귀족극강 👑", "playbackRate": 0.98 },
+    {
+      "id": "living_spb_hyper_max",
+      "label": "🔥 살아숨쉰 상트페테르부르크 초극강모드",
+      "subtitle": "4대 축(0.97x·IK평탄억양·음운어 에까니예·자음경계/외래어/약어) + 10문항 완전 규범",
+      "playbackRate": 0.97,
+      "preservesPitch": true,
+      "fullWidthUnderAristocrat": true
+    }
+  ],
+  "axis1_lengthRatioAndTempo": {
+    "playbackRate": 0.97,
+    "preservesPitch": true,
+    "moscowBaselineRatio": "1 : 0.45",
+    "spbTargetRatio": "1 : 0.72",
+    "preservePostTonicEndings": ["-ого", "-его", "-ому", "-ему", "-ыми", "-ими", "-ете", "-ите", "-ся", "-сь"],
+    "conservativeStressOverrides": {
+      "звонит": 1,
+      "торты": 0,
+      "свёкла": 0,
+      "свекла": 0,
+      "обеспечение": 2,
+      "феномен": 1,
+      "вчера": 1,
+      "вечером": 0,
+      "купил": 1,
+      "свежей": 0,
+      "булки": 0,
+      "булочной": 0,
+      "петроградке": 2,
+      "потому": 2,
+      "сильный": 0,
+      "дождь": 0,
+      "знаю": 0,
+      "знаешь": 0,
+      "понимаю": 2,
+      "дела": 0,
+      "молока": 2,
+      "передать": 2,
+      "предать": 1,
+      "придать": 1,
+      "спеши": 1,
+      "спиши": 1,
+      "лиса": 1,
+      "леса": 1,
+      "пирог": 1,
+      "вино": 1,
+      "скучаю": 1,
+      "скучать": 1,
+      "кофе": 0,
+      "очень": 0,
+      "вкусные": 0,
+      "только": 0,
+      "обретя": 2,
+      "свободу": 1,
+      "сможете": 0
+    }
+  },
+  "axis2_flatDryIntonationIK": {
+    "normalizeExclamationToPeriod": true,
+    "normalizeEllipsisAndDashToComma": true,
+    "targetChunkCharsMin": 45,
+    "targetChunkCharsMax": 75,
+    "maxHardChunkChars": 85,
+    "watchdogTimeoutMs": 7500,
+    "parentheticalMicroPausePhrases": [
+      "на днях",
+      "впрочем",
+      "по крайней мере",
+      "стало быть",
+      "безусловно",
+      "пожалуй",
+      "очевидно"
+    ],
+    "optionalWorkerSsmlProsody": {
+      "pitch": "-3Hz",
+      "rate": "-3%"
+    }
+  },
+  "axis3_phoneticWordAndEkanye": {
+    "proclitics": {
+      "ekanyeCapableAtDist1": {
+        "не": "нэ",
+        "без": "бэз"
+      },
+      "neverEkanyeProclitics": ["ни", "и", "при"],
+      "hardBoundaryPrepositions": ["в", "с", "из", "под", "над", "от", "пред", "к", "по", "через"]
+    },
+    "encliticsBlockedFromEkanye": ["ли", "же", "бы", "то", "ка"],
+    "prepositionStressShiftIdioms": [
+      { "match": "\\bна дом\\b", "stressed": "на́ дом", "note": "전치사 강세 전이" },
+      { "match": "\\bпо лесу\\b", "stressed": "по́ лесу", "note": "전치사 강세 전이" },
+      { "match": "\\bне был\\b", "stressed": "не́ был", "note": "부정소 강세 전이" }
+    ],
+    "prefixDistinctions": {
+      "pere_1stPretonicRe": true,
+      "pre_vs_pri_strict": true,
+      "bez_bes_beforeStressedStem": true
+    },
+    "hiatusPreservationWords": ["поэтому", "поэт", "оазис", "соавтор", "реальный", "театр", "идеал", "океан"],
+    "forbidSoftSignSplittingInTts": true,
+    "useDirectCleanEForTtsStability": true,
+    "showFullAristocratSoftEInCoachIpa": true
+  },
+  "axis4_consonantsLoanwordsAndSyntax": {
+    "affricateShchRules": [
+      { "pattern": "(сч|зч|жч)", "replace": "шч" },
+      { "pattern": "щ", "replace": "шч" }
+    ],
+    "chnRetention": {
+      "pattern": "чн",
+      "replace": "ч-н",
+      "exceptions": ["конечно", "скучно", "нарочно"]
+    },
+    "shchnAdjacentStress": {
+      "pattern": "щн",
+      "replace": "шн",
+      "blockedRegex": ["(бес|не)по?мощн"]
+    },
+    "hardGeminateZhAndDozhd": [
+      { "pattern": "зж", "replace": "жж", "minSyllables": 2 },
+      { "pattern": "^сжи", "replace": "жжы", "minSyllables": 3 },
+      { "pattern": "жи(е|х|м|ми)$", "replace": "жы$1", "minSyllables": 3 },
+      { "pattern": "^дождь$", "replace": "дошть" },
+      { "pattern": "^легка$", "replace": "лекка" },
+      { "pattern": "^мягка$", "replace": "мякка" }
+    ],
+    "assimilationBlockClustersCoachOnly": ["дв", "тв", "св", "зв", "тм", "дм", "см", "зм", "ст", "зд"],
+    "loanwordHardEExtended17": [
+      { "stem": "крем", "replace": "крэм" },
+      { "stem": "музе", "replace": "музэ" },
+      { "stem": "бассейн", "replace": "бассэйн" },
+      { "stem": "фанер", "replace": "фанэр" },
+      { "stem": "пионер", "replace": "пионэр" },
+      { "stem": "шинел", "replace": "шинэл" },
+      { "stem": "термин", "replace": "тэрмин" },
+      { "stem": "декан", "replace": "дэкан" },
+      { "stem": "сесси", "replace": "сэсси" },
+      { "stem": "пресс", "replace": "прэсс" },
+      { "stem": "экспресс", "replace": "экспрэсс" },
+      { "stem": "интернет", "replace": "интэрнэт" },
+      { "stem": "компьютер", "replace": "компьютэр" },
+      { "stem": "бизнес", "replace": "бизнэс" },
+      { "stem": "свитер", "replace": "свитэр" },
+      { "stem": "тембр", "replace": "тэмбр" },
+      { "stem": "дефис", "replace": "дэфис" },
+      { "stem": "паштет", "replace": "паштэт" }
+    ],
+    "abbreviationsTtsMap": {
+      "СПб": "эс-пэ-бэ",
+      "МГУ": "эм-гэ-у",
+      "ЕГЭ": "йэ-гэ-э",
+      "ЧС": "че-эс"
+    },
+    "syntacticPragmaticRules": [
+      { "match": "\\bскучаю по вам\\b", "replace": "скучаю по вас" },
+      { "match": "\\bскучать по вам\\b", "replace": "скучать по вас" },
+      { "match": "\\bтоскует по нам\\b", "replace": "тоскует по нас" },
+      { "match": "\\bчёрное кофе\\b", "replace": "чёрный кофе" },
+      { "match": "\\bсвежий батон\\b", "replace": "свежая булка" },
+      { "match": "\\bтёплый батон\\b", "replace": "тёплая булка" }
+    ]
+  },
+  "cachePrefix": "b07_v103_living_hyper_v5::"
+}

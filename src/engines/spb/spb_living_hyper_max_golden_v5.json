@@ -1,0 +1,54 @@
+{
+  "suiteName": "B07_LIVING_SPB_HYPER_MAX_GOLDEN_V5",
+  "mode": "living_spb_hyper_max",
+  "tests": [
+    {
+      "id": "LH01_proclitic_dist1_vs_dist3",
+      "category": "음운어 전접어 거리 판별 (не зна́ю vs не понима́ю)",
+      "input": "Я не знаю, но не понимаю без дела.",
+      "expectedTtsContains": ["нэ знаю", "не понимаю", "бэз дела"]
+    },
+    {
+      "id": "LH02_enclitic_blocked",
+      "category": "후접어(ли, же, бы) 강세 후 편입 에까니예 차단",
+      "input": "Знаешь ли ты?",
+      "expectedTtsContains": ["Знаешь ли"]
+    },
+    {
+      "id": "LH03_flat_intonation_punctuation",
+      "category": "축 2: IK 평탄·건조 억양 (! -> ., —/... -> ,)",
+      "input": "Очень вкусные! Только обретя свободу — вы сможете...",
+      "expectedTts": "Очень вкусные. Только обрэтя свободу, вы сможете."
+    },
+    {
+      "id": "LH04_cond2_master_sentence",
+      "category": "조건 2 대표 예문 완전 변환",
+      "input": "Вчера вечером я не купил свежей булки в булочной на Петроградке, потому что шёл сильный дождь.",
+      "expectedTtsContains": ["Вчэра", "вечером", "не купил", "булоч-ной", "дошть"]
+    },
+    {
+      "id": "LH05_loanword_17_extended",
+      "category": "축 4: 서구 외래어 17종 경음 е->э",
+      "input": "крем музей бассейн интернет компьютер бизнес дефис",
+      "expectedTts": "крэм музэй бассэйн интэрнэт компьютэр бизнэс дэфис"
+    },
+    {
+      "id": "LH06_abbreviations_spb",
+      "category": "약어 정음 (СПб, МГУ, ЕГЭ, ЧС)",
+      "input": "СПб МГУ ЕГЭ ЧС",
+      "expectedTts": "эс-пэ-бэ эм-гэ-у йэ-гэ-э че-эс"
+    },
+    {
+      "id": "LH07_prefix_pre_vs_pri_and_pere",
+      "category": "접두사 пере-/пре- vs при- 변별",
+      "input": "передать предать придать",
+      "expectedTts": "перэдать прэдать придать"
+    },
+    {
+      "id": "LH08_syntax_po_vas_and_kofe",
+      "category": "통사 규범 (скучать по вас, чёрный кофе)",
+      "input": "Я скучаю по вам и пью чёрное кофе.",
+      "expectedTtsContains": ["скучаю по вас", "чёрный кофе"]
+    }
+  ]
+}

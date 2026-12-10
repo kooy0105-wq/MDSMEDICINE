@@ -164,6 +164,9 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
         ? '① 번역본 전광판 (1920 근대체 · 페트로그라드)'
         : '① 번역본 전광판 (2026 현대체 · SPb 원문)';
 
+  const isLivingHyperMax = opts.enableEkanye && currentBoostLevel === 'living_spb_hyper_max';
+  const effectivePlaybackRate = isLivingHyperMax ? 0.97 : playbackRate;
+
   return (
     <article
       className={`mds-b07-card ${isSelected ? 'selected' : ''} ${isPlaying ? 'playing' : ''}`}
@@ -180,7 +183,10 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
             {isCached && <span className="mds-b07-cache-pill">⚡캐시</span>}
           </div>
           <p className="mds-b07-subtitle">
-            {eraMeta.subtitle} · {voiceShort} ({playbackRate.toFixed(2)}x)
+            {isLivingHyperMax
+              ? '🔥 살아숨쉰 초극강모드(4대축·10문항)'
+              : eraMeta.subtitle}{' '}
+            · {voiceShort} ({effectivePlaybackRate.toFixed(2)}x)
           </p>
         </div>
 
@@ -316,6 +322,58 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
           data-testid="b07_ekanye_level_aristocrat"
         >
           에까니예: 모든 ьэ 귀족극강 👑
+        </button>
+      </div>
+
+      {/* V1.03 신설 5번째 전용 풀폭 버튼: ④ 모든 ьэ 귀족극강 바로 밑에 배치 */}
+      <div
+        className="mds-b07-toggle-row"
+        style={{ marginTop: 6 }}
+        role="group"
+        aria-label="살아숨쉰 상트페테르부르크 초극강모드"
+      >
+        <button
+          type="button"
+          onClick={() => setBoostLevel('living_spb_hyper_max')}
+          aria-pressed={isLivingHyperMax}
+          className="mds-b07-toggle-chip"
+          style={
+            isLivingHyperMax
+              ? {
+                  width: '100%',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 2,
+                  padding: '9px 12px',
+                  background: 'linear-gradient(135deg, #FFEDD5 0%, #FECACA 52%, #FDE68A 100%)',
+                  color: '#431407',
+                  borderColor: '#EA580C',
+                  boxShadow: '0 0 0 1.5px rgba(234, 88, 12, 0.42), 0 4px 12px rgba(234, 88, 12, 0.18)',
+                  fontWeight: 800,
+                }
+              : {
+                  width: '100%',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 2,
+                  padding: '9px 12px',
+                  background: 'linear-gradient(135deg, rgba(255, 237, 213, 0.22) 0%, rgba(254, 202, 202, 0.22) 100%)',
+                  borderColor: 'rgba(234, 88, 12, 0.45)',
+                  fontWeight: 700,
+                }
+          }
+          data-testid="b07_ekanye_level_living_hyper_max"
+        >
+          <span>
+            🔥 살아숨쉰 상트페테르부르크 초극강모드 {isLivingHyperMax ? '· ON (0.97x)' : ''}
+          </span>
+          <span style={{ fontSize: '0.72rem', opacity: 0.88, fontWeight: 600 }}>
+            4대 축(0.97x·IK평탄억양·음운어 에까니예·자음경계/외래어17종/약어) + 10문항 완전 규범
+          </span>
         </button>
       </div>
 

@@ -21,7 +21,8 @@ export type EkanyeBoostLevel =
   | 'standard'
   | 'enhanced'
   | 'ultra_classic'
-  | 'aristocrat_soft_e';
+  | 'aristocrat_soft_e'
+  | 'living_spb_hyper_max';
 
 export interface SpbJsonCompileOptions {
   enableLexical?: boolean;        // stage1_lexical (기본 true)

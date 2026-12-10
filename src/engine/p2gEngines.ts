@@ -285,6 +285,7 @@ export function buildAllPackets(
     let edgeTtsInputText = displayText;
     let safeFallbackP2gText: string | undefined;
     let ipaText = bundle.ipaOverrides[spec.id] ?? '';
+    let b07RateOverride: number | undefined;
 
     if (spec.id === 'B02') {
       const fiNorth = buildPerapohjolaPacket(raw);
@@ -324,6 +325,7 @@ export function buildAllPackets(
       edgeTtsInputText = spb.ttsP2gText;
       safeFallbackP2gText = spb.safeFallbackP2gText;
       ipaText = spb.ipaSummary;
+      b07RateOverride = spb.playbackRate;
     } else if (spec.id === 'B08') {
       displayText = normalizeGermanHochdeutsch(raw);
       edgeTtsInputText = displayText;
@@ -447,13 +449,17 @@ export function buildAllPackets(
     const voice = assertMonolingualEdgeVoice(
       slot === 'primary' ? spec.primaryVoice : spec.secondaryVoice,
     );
-    // B15 영국 시민(Everyday UK): en-GB-RyanNeural (0.98x primary) / en-GB-SoniaNeural (0.98x secondary)
-    const slotBaseRate = spec.defaultRate;
+    // B07 초극강모드 활성화 시 0.97x 자동 고정 (preservesPitch=true, B06 1.00x 대비 3% 절제)
+    const slotBaseRate =
+      spec.id === 'B07' && b07RateOverride !== undefined ? b07RateOverride : spec.defaultRate;
     // Strict <= 1.00x upper clamp to eliminate Android WebView >1.0x mute bug across all 25 blocks
-    const playbackRate = Math.min(
-      1.0,
-      Math.max(0.75, Number((slotBaseRate * (1 + rateOffsetPercent / 100)).toFixed(2))),
-    );
+    const playbackRate =
+      spec.id === 'B07' && resolvedSpbOptions.ekanyeBoostLevel === 'living_spb_hyper_max'
+        ? 0.97
+        : Math.min(
+            1.0,
+            Math.max(0.75, Number((slotBaseRate * (1 + rateOffsetPercent / 100)).toFixed(2))),
+          );
 
     result[spec.id] = {
       spec,

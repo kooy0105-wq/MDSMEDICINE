@@ -15,7 +15,7 @@
     "watchdogTimeoutMs": 7500,
     "maxChunkChars": 85
   },
-  "cachePrefix": "b07_v103_fw5::",
-  "ekanyeLevels": ["standard", "enhanced", "ultra_classic", "aristocrat_soft_e"],
+  "cachePrefix": "b07_v103_living_hyper_v5::",
+  "ekanyeLevels": ["standard", "enhanced", "ultra_classic", "aristocrat_soft_e", "living_spb_hyper_max"],
   "eraModes": ["era_1841", "era_1920", "era_2026"]
 }
