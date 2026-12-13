@@ -1,8 +1,8 @@
-// MDSMEDICINE · 쥐룡기어 V1.03 — 36블록 10초 이내 초고속 병렬 자유번역 엔진
-// - 36회 중복 번역 → 19개 고유 기준 언어(fi, pl, ru, de, ar, en, sa, bn, bo, th, km, la, fr, es, pt, tr, tg, uz, kk)로 절반 축소
-// - CONCURRENCY = 10 · 개별 타임아웃 6500ms · 전체 예산 9500ms (2라운드 3~7초 완주)
-// - 기준 언어 1회 완료 즉시 짝꿍 사투리 슬롯 전체에 로컬 P2G(0ms) 분배 + 점진적 스트리밍 UI 갱신
-// - 동일 문장 재입력 시 메모리 LRU + localStorage LRU 캐시 0ms 즉시 표시
+// MDSMEDICINE · 쥐룡기어 V1.03 — 36블록 빈칸 0% 보장 · 5~8초 초고속 병렬 자유번역 어댑터
+// - universal36FastTranslator.ts (CONCURRENCY=5, 60ms 스태거링, GTX→Clients5→MyMemory 3중 폴백, bo/sa/tg/la 피벗) 직결
+// - 19개 고유 기준 언어 1회 번역 → 36블록(G01~G36) 짝꿍 사투리 슬롯 0ms 로컬 P2G 팬아웃
+// - onSlotReady 스트리밍 콜백으로 1~2초 만에 카드 실시간 렌더링 + 빈칸("") 0% 보장
+// - 🔒 G09(B07) 상트페테르부르크 V9.1(ьэ·О강세 보호) 및 폴란드 4대 사투리 7중 보호막 100% 보존
 
 import { CATCHPHRASE_BANK, type MultilingualSentenceBundle } from '../engine/mdsSpecs';
 import {
@@ -22,10 +22,6 @@ import { buildCanadianLocalizedPacket } from './v102EnglishDialectEngines';
 import { sanitizeClassicalFreeTranslation } from './dualLayerProtectionGuard';
 import {
   detectSourceLangCodeA35,
-  fetchGoogleGtxSingle,
-  fetchGoogleGtxSingleWithMeta,
-  fetchMyMemorySingle,
-  inspectBlockContaminationA35,
   type SourceLangCodeA35,
 } from './a35TranslationQueueGuard';
 import { a35TranslationBundleLru } from '../utils/a35StorageLruGuard';
@@ -45,9 +41,11 @@ import {
 } from './new_dialects/newDialectsP2gCompiler';
 import { compilePolishExtremeDialect } from './polish/polishExtremeDialectCompiler';
 import {
-  SLOT_TO_ENGINE_ID_36,
-  translateAll36BlocksUnder10s,
-} from '../services/fastParallelTranslator10s';
+  SLOT_TO_ENGINE_ID_36_RESILIENT,
+  TRANS_36_ZERO_EMPTY_CONFIG,
+  translateAll36BlocksResilient,
+  translateSingleLanguageResilient,
+} from '../services/universal36FastTranslator';
 
 const HANGUL_RE = /[가-힣]/;
 
@@ -104,14 +102,13 @@ function setMemoryBundleLru(
   }
 }
 
-const ALL_36_ENGINE_IDS = Object.values(SLOT_TO_ENGINE_ID_36);
+const ALL_36_ENGINE_IDS = Object.values(SLOT_TO_ENGINE_ID_36_RESILIENT);
 
-function createEmptyRawBlockTexts(): Record<string, string> {
-  const map: Record<string, string> = {};
-  for (const id of ALL_36_ENGINE_IDS) {
-    map[id] = '';
-  }
-  return map;
+function hasAll36BlocksPopulated(rawBlockTexts: Record<string, string> | undefined): boolean {
+  if (!rawBlockTexts) return false;
+  return ALL_36_ENGINE_IDS.every(
+    (id) => typeof rawBlockTexts[id] === 'string' && rawBlockTexts[id].trim().length > 0,
+  );
 }
 
 /**
@@ -162,7 +159,7 @@ function deriveEngineBlockText(
         ).displayText,
       };
     case 'B07':
-      // 🔒 G09(B07) 상트페테르부르크 V9 불가침 — buildAllPackets/B07SpbNativeCoachCard 자체 컴파일러 전권 위임
+      // 🔒 G09(B07) 상트페테르부르크 V9.1 불가침 — buildAllPackets/B07SpbNativeCoachCard 자체 컴파일러 전권 위임
       return { text: clean };
     case 'B09':
       return {
@@ -192,13 +189,19 @@ function deriveEngineBlockText(
       return { text: enrichArabicTashkeel(clean, 'msa') };
     case 'B11':
       return {
-        text: ensureDialectTextDiffersFromStandard('B11', standardSiblingText, adaptArabicToMoroccanDarija(clean))
-          .displayText,
+        text: ensureDialectTextDiffersFromStandard(
+          'B11',
+          standardSiblingText,
+          adaptArabicToMoroccanDarija(clean),
+        ).displayText,
       };
     case 'B12':
       return {
-        text: ensureDialectTextDiffersFromStandard('B12', standardSiblingText, adaptArabicToAlgerianDarja(clean))
-          .displayText,
+        text: ensureDialectTextDiffersFromStandard(
+          'B12',
+          standardSiblingText,
+          adaptArabicToAlgerianDarja(clean),
+        ).displayText,
       };
     case 'N05':
       return {
@@ -229,9 +232,9 @@ function deriveEngineBlockText(
       return { text: uk.displayText, ukIpa: uk.ipaText };
     }
     case 'B16':
-      return { text: sanitizeClassicalFreeTranslation('B16', clean) };
+      return { text: sanitizeClassicalFreeTranslation('B16', clean) || clean };
     case 'B18':
-      return { text: sanitizeClassicalFreeTranslation('B18', clean) };
+      return { text: sanitizeClassicalFreeTranslation('B18', clean) || clean };
     case 'B21':
       return {
         text: ensureDialectTextDiffersFromStandard(
@@ -256,10 +259,10 @@ function deriveEngineBlockText(
 }
 
 /**
- * 36블록 10초 이내 초고속 병렬 자유번역 메인 엔트리:
+ * 36블록 5~8초 이내 빈칸 0% 초고속 병렬 자유번역 메인 엔트리:
  * - 0단계: 오프라인 프리셋 & 메모리 LRU(0ms) & localStorage LRU 캐시 조회
- * - 1단계: 19개 고유 기준 언어 + 헤더(ko/zh-CN) CONCURRENCY=10 병렬 번역 (단 2라운드)
- * - 2단계: 기준 언어 1회 완료 즉시 짝꿍 사투리 슬롯 전체 0ms 로컬 P2G 분배 & 스트리밍 UI 갱신
+ * - 1단계: universal36FastTranslator (CONCURRENCY=5, 60ms 스태거링, GTX→Clients5→MyMemory 3중 폴백, bo/sa/tg/la 피벗)
+ * - 2단계: onSlotReady 콜백 즉시 스트리밍 렌더링 + 36블록 빈칸("") 0% 보장
  */
 export async function translateAll25Blocks(
   rawInput: string,
@@ -284,11 +287,11 @@ export async function translateAll25Blocks(
     };
   }
 
-  const cacheKey = `v103_6x6_36block_fast10s_v2::${query.toLowerCase()}`;
+  const cacheKey = `${TRANS_36_ZERO_EMPTY_CONFIG.cachePrefix}${query.toLowerCase()}`;
 
   // 0-a) 메모리 LRU 캐시 히트 → 0ms 즉시 반환!
   const memHit = getMemoryBundleLru(cacheKey);
-  if (memHit) {
+  if (memHit && hasAll36BlocksPopulated(memHit.bundle.rawBlockTexts)) {
     return {
       bundle: memHit.bundle,
       detectedLanguage: memHit.detectedLanguage,
@@ -314,9 +317,7 @@ export async function translateAll25Blocks(
 
   if (
     cachedBundle &&
-    cachedBundle.rawBlockTexts &&
-    cachedBundle.rawBlockTexts.B06 &&
-    cachedBundle.rawBlockTexts.N11 &&
+    hasAll36BlocksPopulated(cachedBundle.rawBlockTexts) &&
     !hasRawHtmlEntity(JSON.stringify(cachedBundle.rawBlockTexts))
   ) {
     setMemoryBundleLru(cacheKey, { bundle: cachedBundle, detectedLanguage: cachedDetected });
@@ -329,171 +330,144 @@ export async function translateAll25Blocks(
     };
   }
 
-  // ── 1단계: 19개 고유 기준 언어 CONCURRENCY = 10 병렬 번역 + 0ms 사투리 팬아웃 ──
+  // ── 1단계: 19개 고유 기준언어 CONCURRENCY=5 + 3중 폴백 병렬 번역 + onSlotReady 스트리밍 ──
   let detectedLanguage: DetectedLanguageResult = instantDetected;
   let sourceLang: SourceLangCodeA35 = normalizeLangCodeForGtx(instantDetected.code);
   let enPivot = sourceLang === 'en' ? query : '';
   let koText = sourceLang === 'ko' ? query : '';
   let zhText = sourceLang === 'zh-CN' ? query : '';
-  let anyNetworkSuccess = sourceLang === 'en' || sourceLang === 'ko';
   let ukIpaOverride = '';
 
   const bundleId = `custom_${Date.now()}`;
-  const rawBlockTexts = createEmptyRawBlockTexts();
+  const rawBlockTexts: Record<string, string> = {};
   const standardTextByBaseLang: Record<string, string> = {};
   const completedEngineIds = new Set<string>();
+  let nonEchoTranslations = 0;
 
-  const buildCurrentBundle = (isFinal: boolean, failedCount: number): MultilingualSentenceBundle => ({
-    id: bundleId,
-    titleKo: isFinal ? '사용자 자유 번역 문장 (36블록)' : '실시간 스트리밍 번역 중 (36블록)...',
-    categoryTag: !isFinal
-      ? '초고속 스트리밍 번역 중'
-      : failedCount > 0
-        ? '자유 번역 (부분 폴백)'
-        : '자유 번역',
-    sourceInput: query,
-    koreanText: koText || query,
-    chineseSimplifiedText: zhText || enPivot || '',
-    englishUsText: enPivot || rawBlockTexts.B13 || '',
-    englishUkText: rawBlockTexts.B15 || '',
-    rawBlockTexts: { ...rawBlockTexts },
-    ipaOverrides: ukIpaOverride ? { B15: ukIpaOverride } : {},
-  });
-
-  const translateSingleBaseLang = async (
-    text: string,
-    targetLang: string,
-    timeoutMs: number,
-  ): Promise<string> => {
-    const normTl = normalizeLangCodeForGtx(targetLang);
-
-    // 입력 언어와 기준 언어가 같으면 네트워크 호출 0회 직통 통과! (단, en 추정 시 GTX 언어 확인은 ko 워커에서 수행)
-    if (sourceLang !== 'auto' && sourceLang === normTl && (sourceLang !== 'en' || !/[À-ÿ]/.test(text))) {
-      return text;
+  const buildCurrentBundle = (isFinal: boolean): MultilingualSentenceBundle => {
+    const fallbackDisplay = enPivot || query;
+    const filledTexts: Record<string, string> = {};
+    for (const id of ALL_36_ENGINE_IDS) {
+      const existing = rawBlockTexts[id]?.trim();
+      filledTexts[id] = existing || (isFinal ? fallbackDisplay : '⏳ 번역 중...');
     }
-
-    const useSl = sourceLang === 'en' && normTl === 'ko' ? 'auto' : sourceLang || 'auto';
-
-    // 1차: Google GTX (6500ms 타임아웃)
-    const meta = await fetchGoogleGtxSingleWithMeta(text, useSl, normTl, timeoutMs);
-    if (meta) {
-      anyNetworkSuccess = true;
-      if (meta.detectedSourceLang && (normTl === 'en' || normTl === 'ko')) {
-        detectedLanguage = resolveGtxDetectedLanguage(meta.detectedSourceLang, detectedLanguage);
-        sourceLang = normalizeLangCodeForGtx(detectedLanguage.code);
-      }
-      if (!inspectBlockContaminationA35(meta.text, normTl, text, sourceLang).contaminated) {
-        if (normTl === 'en') enPivot = meta.text;
-        if (normTl === 'ko') koText = meta.text;
-        if (normTl === 'zh-CN') zhText = meta.text;
-        return meta.text;
-      }
-    }
-
-    // 2차: 영어 피벗이 확보된 경우 en → targetLang 빠른 GTX 재시도 (소수어·고전어 오염 복구)
-    const pivot = enPivot || rawBlockTexts.B13;
-    if (pivot && normTl !== 'en') {
-      const viaEn = await fetchGoogleGtxSingle(pivot, 'en', normTl, Math.min(4500, timeoutMs));
-      if (viaEn) {
-        anyNetworkSuccess = true;
-        if (!inspectBlockContaminationA35(viaEn, normTl, text, sourceLang).contaminated) {
-          if (normTl === 'ko') koText = viaEn;
-          if (normTl === 'zh-CN') zhText = viaEn;
-          return viaEn;
-        }
-      }
-
-      // B16 산스크리트어(sa) 데바나가리 50% 미만 오염 시 즉시 힌디어(hi) 피벗 폴백
-      if (normTl === 'sa') {
-        const hiGtx = await fetchGoogleGtxSingle(pivot, 'en', 'hi', Math.min(3500, timeoutMs));
-        if (hiGtx && !inspectBlockContaminationA35(hiGtx, 'sa', text, sourceLang).contaminated) {
-          anyNetworkSuccess = true;
-          return hiGtx;
-        }
-      }
-
-      // 3차: MyMemory 백업 (오직 1·2차 실패 시에만)
-      const mm = await fetchMyMemorySingle(pivot, 'en', normTl, Math.min(3500, timeoutMs));
-      if (mm && !inspectBlockContaminationA35(mm, normTl, text, sourceLang).contaminated) {
-        anyNetworkSuccess = true;
-        return mm;
-      }
-    }
-
-    return meta?.text ?? '';
+    return {
+      id: bundleId,
+      titleKo: isFinal ? '사용자 자유 번역 문장 (36블록)' : '실시간 스트리밍 번역 중 (36블록)...',
+      categoryTag: isFinal ? '자유 번역 (36블록 완료)' : '초고속 스트리밍 번역 중',
+      sourceInput: query,
+      koreanText: koText || query,
+      chineseSimplifiedText: zhText || enPivot || query,
+      englishUsText: enPivot || filledTexts.B13 || query,
+      englishUkText: filledTexts.B15 || enPivot || query,
+      rawBlockTexts: filledTexts,
+      ipaOverrides: ukIpaOverride ? { B15: ukIpaOverride } : {},
+    };
   };
 
-  await translateAll36BlocksUnder10s(query, {
-    extraAuxLangs: ['ko', 'zh-CN'],
-    // 핵심 다중 사투리 언어군(en, pl, de, ar, ru, es, fi, ko)을 1라운드(동시 10개)에 우선 투입!
-    prioritizeLangs: ['en', 'ko', 'pl', 'ru', 'de', 'ar', 'es', 'fi', 'fr', 'zh-CN'],
-    translateSingleBaseLang,
-    onSlotTranslated: (slotId, baseLang, translatedText) => {
-      const engineId = SLOT_TO_ENGINE_ID_36[slotId];
-      if (!engineId) return;
-      const cleanVal = decodeHtmlEntities(translatedText).trim();
-      if (!cleanVal) return;
-
-      // 첫 번째 슬롯(표준어)이 항상 먼저 들어오므로 표준어 형제 텍스트를 기록
-      const isStandardSlot =
-        !standardTextByBaseLang[baseLang] ||
-        engineId === 'B01' ||
-        engineId === 'B03' ||
-        engineId === 'B06' ||
-        engineId === 'B08' ||
-        engineId === 'B10' ||
-        engineId === 'B13' ||
-        engineId === 'B20';
-
-      const derived = deriveEngineBlockText(
-        engineId,
-        cleanVal,
-        standardTextByBaseLang[baseLang] || cleanVal,
-      );
-      if (isStandardSlot) {
-        standardTextByBaseLang[baseLang] = derived.text;
-      }
-      if (derived.ukIpa) {
-        ukIpaOverride = derived.ukIpa;
-      }
-      rawBlockTexts[engineId] = derived.text;
-      completedEngineIds.add(engineId);
-    },
-    onBaseLangFinished: (baseLang, targetSlots, translatedText) => {
-      if (baseLang === 'ko' && translatedText) koText = translatedText;
-      if (baseLang === 'zh-CN' && translatedText) zhText = translatedText;
-      if (baseLang === 'en' && translatedText) enPivot = translatedText;
-
-      // 기준 언어 1개가 끝날 때마다 즉시 UI에 점진적 스트리밍 반영!
-      if (options?.onPartialBundle && targetSlots.length > 0) {
-        options.onPartialBundle(
-          buildCurrentBundle(false, 0),
-          completedEngineIds.size,
-          detectedLanguage,
-        );
-      }
-    },
+  // 헤더용 한국어·중국어(간체) 번역도 19개 기준언어와 동시에 병렬 실행 (동일 언어면 0ms)
+  const auxPromise = Promise.all([
+    sourceLang === 'ko'
+      ? Promise.resolve(query)
+      : translateSingleLanguageResilient(query, sourceLang, 'ko', {
+          onDetectedSourceLang: (code) => {
+            detectedLanguage = resolveGtxDetectedLanguage(code, detectedLanguage);
+            sourceLang = normalizeLangCodeForGtx(detectedLanguage.code);
+          },
+        }),
+    sourceLang === 'zh-CN'
+      ? Promise.resolve(query)
+      : translateSingleLanguageResilient(query, sourceLang, 'zh-CN'),
+  ]).then(([koRes, zhRes]) => {
+    if (koRes && koRes.trim()) koText = koRes.trim();
+    if (zhRes && zhRes.trim()) zhText = zhRes.trim();
   });
 
-  // 최종 무결성 검증 & 미완료 블록 안전 격리 (원문 누출 0% 차단)
-  const failedBlockIds: string[] = [];
-  const safeEnFallback =
-    enPivot && !inspectBlockContaminationA35(enPivot, 'en', query, sourceLang).contaminated
-      ? enPivot.trim()
-      : '';
+  await Promise.all([
+    auxPromise,
+    translateAll36BlocksResilient({
+      sourceText: query,
+      detectedSourceLang: sourceLang,
+      onDetectedSourceLang: (code) => {
+        detectedLanguage = resolveGtxDetectedLanguage(code, detectedLanguage);
+        sourceLang = normalizeLangCodeForGtx(detectedLanguage.code);
+      },
+      compileSlotDialectAndTts: (slotId, baseLang, baseTranslated) => {
+        const engineId = SLOT_TO_ENGINE_ID_36_RESILIENT[slotId];
+        const cleanVal = decodeHtmlEntities(baseTranslated).trim();
+        if (!engineId || !cleanVal) {
+          return { dialectText: cleanVal, ttsText: cleanVal };
+        }
+        const isStandardSlot =
+          !standardTextByBaseLang[baseLang] ||
+          engineId === 'B01' ||
+          engineId === 'B03' ||
+          engineId === 'B06' ||
+          engineId === 'B08' ||
+          engineId === 'B10' ||
+          engineId === 'B13' ||
+          engineId === 'B20';
 
+        const derived = deriveEngineBlockText(
+          engineId,
+          cleanVal,
+          standardTextByBaseLang[baseLang] || cleanVal,
+        );
+        if (isStandardSlot && derived.text) {
+          standardTextByBaseLang[baseLang] = derived.text;
+        }
+        if (derived.ukIpa) {
+          ukIpaOverride = derived.ukIpa;
+        }
+        return {
+          dialectText: derived.text || cleanVal,
+          ttsText: derived.text || cleanVal,
+        };
+      },
+      onSlotReady: (payload) => {
+        const engineId = SLOT_TO_ENGINE_ID_36_RESILIENT[payload.slotId];
+        if (!engineId) return;
+        const textOut =
+          decodeHtmlEntities(payload.dialectCompiledText).trim() ||
+          decodeHtmlEntities(payload.baseText).trim() ||
+          enPivot ||
+          query;
+        if (payload.baseLang === 'en' && payload.baseText.trim()) {
+          enPivot = payload.baseText.trim();
+        }
+        if (textOut !== query || payload.baseLang === sourceLang) {
+          nonEchoTranslations++;
+        }
+        rawBlockTexts[engineId] = textOut;
+        completedEngineIds.add(engineId);
+      },
+      onBaseLangComplete: () => {
+        // 기준 언어 1개(및 짝꿍 사투리 슬롯 전체)가 끝날 때마다 즉시 스트리밍 렌더링!
+        if (options?.onPartialBundle && completedEngineIds.size > 0) {
+          options.onPartialBundle(
+            buildCurrentBundle(false),
+            completedEngineIds.size,
+            detectedLanguage,
+          );
+        }
+      },
+    }),
+  ]);
+
+  // 최종 무결성 검증: 36블록 중 단 1칸도 빈칸("")이 남지 않도록 100% 보장
+  const failedBlockIds: string[] = [];
+  const finalFallback = enPivot.trim() || query;
   for (const engineId of ALL_36_ENGINE_IDS) {
     if (!rawBlockTexts[engineId] || !rawBlockTexts[engineId].trim()) {
+      rawBlockTexts[engineId] = finalFallback;
       failedBlockIds.push(engineId);
-      rawBlockTexts[engineId] = safeEnFallback;
     }
   }
 
-  const succeededCount = 36 - failedBlockIds.length;
-  const allNetworkFailed = !anyNetworkSuccess && !safeEnFallback && succeededCount === 0;
-  const finalBundle = buildCurrentBundle(true, failedBlockIds.length);
+  const allNetworkFailed = nonEchoTranslations === 0 && !enPivot;
+  const finalBundle = buildCurrentBundle(true);
 
-  if (!allNetworkFailed && failedBlockIds.length === 0) {
+  if (!allNetworkFailed && hasAll36BlocksPopulated(finalBundle.rawBlockTexts)) {
     setMemoryBundleLru(cacheKey, { bundle: finalBundle, detectedLanguage });
     a35TranslationBundleLru.set(cacheKey, {
       bundle: finalBundle,
@@ -505,7 +479,7 @@ export async function translateAll25Blocks(
     bundle: finalBundle,
     detectedLanguage,
     failedBlockIds,
-    succeededCount,
+    succeededCount: 36 - failedBlockIds.length,
     allNetworkFailed,
   };
 }

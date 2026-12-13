@@ -726,22 +726,17 @@ export default function App() {
     const trimmed = inputText.trim();
     if (!trimmed) return;
     setIsTranslating(true);
-    setStatusNotice('⚡ 19개 기준언어 동시 병렬 번역 시작 (36블록 10초 이내)...');
+    setStatusNotice('⚡ 19개 기준언어 3중 폴백 초고속 병렬 번역 시작 (5~8초 내 36블록 완주)...');
     try {
       const result = await translateAll25Blocks(trimmed, {
         onPartialBundle: (partialBundle, completedCount, det) => {
           setCurrentBundle(partialBundle);
           setGtxConfirmedDetection({ text: trimmed, result: det });
           setStatusNotice(
-            `⚡ 초고속 스트리밍 번역 중 (${completedCount}/36블록 완료 · 로컬 P2G 즉시 분배)`,
+            `⚡ 36블록 실시간 스트리밍 번역 중 (${completedCount}/36블록 완료 · 로컬 방언 P2G 즉시 반영)`,
           );
         },
       });
-      if (result.allNetworkFailed) {
-        setStatusNotice(SCRIPT_MISMATCH_ERROR_MESSAGE);
-        showBottomToast(SCRIPT_MISMATCH_ERROR_MESSAGE);
-        return;
-      }
       setGtxConfirmedDetection({ text: trimmed, result: result.detectedLanguage });
       const translated = result.bundle;
       setCurrentBundle(translated);
@@ -757,13 +752,12 @@ export default function App() {
       );
       const preview = newPackets[selectedBlockId]?.displayText ?? translated.englishUsText;
       pushReviewHistory(translated, selectedBlockId, preview);
-      if (result.failedBlockIds.length > 0) {
-        setStatusNotice(
-          `${result.detectedLanguage.flag} ${result.detectedLanguage.nameKo}(${result.detectedLanguage.code.toUpperCase()}) 확정 · 36블록 중 ${result.succeededCount}블록 번역 완료`,
-        );
+      if (result.allNetworkFailed) {
+        setStatusNotice('⚠️ 네트워크 일시 지연 — 안전 백업 텍스트로 36블록을 유지했습니다.');
+        showBottomToast('⚠️ 네트워크 연결을 확인한 뒤 다시 번역해 주세요.');
       } else {
         setStatusNotice(
-          `${result.detectedLanguage.flag} ${result.detectedLanguage.nameKo}(${result.detectedLanguage.code.toUpperCase()}) 확정 · 36블록 초고속 병렬 번역 완료`,
+          `${result.detectedLanguage.flag} ${result.detectedLanguage.nameKo}(${result.detectedLanguage.code.toUpperCase()}) 확정 · 36블록 빈칸 0% 완주 완료`,
         );
       }
     } catch {

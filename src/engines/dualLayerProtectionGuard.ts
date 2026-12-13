@@ -473,13 +473,14 @@ export function guardBlockScriptIntegrity(
 ): string {
   let out = sanitizeClassicalFreeTranslation(blockId, displayText);
 
-  // 1) 비한국어 블록에 한글([가-힣])이 잔존하면 안전하게 영어 피벗으로 복구
+  // 1) 비한국어 블록에 한글([가-힣])이 잔존하면 안전하게 영어 피벗으로 복구 (단, 빈칸 "" 금지)
   if (HANGUL_RE.test(out)) {
     const cleanFallback = (fallbackEnglish || '').trim();
     if (cleanFallback && !HANGUL_RE.test(cleanFallback)) {
       out = cleanFallback;
-    } else {
-      out = out.replace(/[가-힣]+/g, '').replace(/\s{2,}/g, ' ').trim();
+    } else if (!out.includes('번역 중')) {
+      const stripped = out.replace(/[가-힣]+/g, '').replace(/\s{2,}/g, ' ').trim();
+      out = stripped || out;
     }
   }
 

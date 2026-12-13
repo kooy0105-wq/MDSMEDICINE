@@ -334,7 +334,11 @@ export function buildAllPackets(
   };
 
   for (const spec of MDS_BLOCKS) {
-    const raw = bundle.rawBlockTexts[spec.id] ?? bundle.englishUsText;
+    const rawCandidate = bundle.rawBlockTexts[spec.id];
+    const raw =
+      typeof rawCandidate === 'string' && rawCandidate.trim().length > 0
+        ? rawCandidate
+        : bundle.englishUsText || bundle.sourceInput || '';
     const slot = genders[spec.id] ?? 'primary';
 
     let displayText = raw.trim();
