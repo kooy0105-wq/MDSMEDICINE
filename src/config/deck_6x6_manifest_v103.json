@@ -1,0 +1,57 @@
+{
+  "appVersion": "V1.03",
+  "grid": { "rows": 6, "cols": 6, "totalBlocks": 36 },
+  "spbImmutableFirewall6": {
+    "lockedEngineId": "B07",
+    "gridSlot": "G09",
+    "forbidAnyModificationToPaths": [
+      "src/engines/spb/",
+      "src/components/B07SpbNativeCoachCard.tsx",
+      "src/config/b07SsotManifest.json"
+    ],
+    "preservedCachePrefix": "b07_v103_universal_living_v8::"
+  },
+  "blocks": [
+    { "slot": "G01", "engineId": "B01", "nameKo": "핀란드 표준어", "group": "standard", "family": "uralic", "langCode": "fi", "rate": 1.00, "p2g": false, "voices": ["fi-FI-HarriNeural", "fi-FI-NooraNeural"] },
+    { "slot": "G02", "engineId": "B02", "nameKo": "페래포흐욜라 사투리 ★", "group": "dialect_regional", "family": "uralic", "langCode": "fi", "rate": 0.92, "p2g": true, "voices": ["fi-FI-HarriNeural", "fi-FI-NooraNeural"] },
+    { "slot": "G03", "engineId": "B03", "nameKo": "폴란드 표준어", "group": "standard", "family": "slavic", "langCode": "pl", "rate": 1.00, "p2g": false, "voices": ["pl-PL-ZofiaNeural", "pl-PL-MarekNeural"] },
+    { "slot": "G04", "engineId": "B04", "nameKo": "비엘코폴스카 사투리 ★", "group": "dialect_regional", "family": "slavic", "langCode": "pl", "rate": 0.97, "p2g": true, "voices": ["pl-PL-MarekNeural", "pl-PL-ZofiaNeural"] },
+    { "slot": "G05", "engineId": "B05", "nameKo": "폴란드 구랄 사투리 ★", "group": "dialect_regional", "family": "slavic", "langCode": "pl", "rate": 0.97, "p2g": true, "voices": ["sk-SK-LukasNeural", "sk-SK-ViktoriaNeural"] },
+    { "slot": "G06", "engineId": "N01", "nameKo": "폴란드 실레시아 사투리 ★", "nativeLabel": "Ślōnsko godka", "group": "dialect_regional", "family": "slavic", "langCode": "pl", "rate": 0.96, "p2g": true, "voices": ["pl-PL-MarekNeural", "pl-PL-ZofiaNeural"] },
+
+    { "slot": "G07", "engineId": "N02", "nameKo": "폴란드 쿠야비 사투리 ★", "nativeLabel": "Gwara kujawska", "group": "dialect_regional", "family": "slavic", "langCode": "pl", "rate": 0.97, "p2g": true, "voices": ["pl-PL-MarekNeural", "pl-PL-ZofiaNeural"] },
+    { "slot": "G08", "engineId": "B06", "nameKo": "러시아 표준어 (모스크바)", "group": "standard", "family": "slavic", "langCode": "ru", "rate": 1.00, "p2g": true, "voices": ["ru-RU-SvetlanaNeural", "ru-RU-DmitryNeural"] },
+    { "slot": "G09", "engineId": "B07", "nameKo": "상트페테르부르크 사투리 ★", "group": "dialect_regional", "family": "slavic", "langCode": "ru", "rate": 0.98, "p2g": true, "lockedImmutable": true, "voices": ["ru-RU-SvetlanaNeural", "ru-RU-DmitryNeural"] },
+    { "slot": "G10", "engineId": "B08", "nameKo": "독일 표준어", "group": "standard", "family": "germanic", "langCode": "de", "rate": 1.00, "p2g": false, "voices": ["de-DE-ConradNeural", "de-DE-KatjaNeural"] },
+    { "slot": "G11", "engineId": "B09", "nameKo": "북독일 저지 방언 ★", "group": "dialect_regional", "family": "germanic", "langCode": "de", "rate": 0.96, "p2g": true, "voices": ["de-DE-KillianNeural", "de-DE-AmalaNeural"] },
+    { "slot": "G12", "engineId": "N03", "nameKo": "독일 바이에른 사투리 ★", "nativeLabel": "Bairisch", "group": "dialect_regional", "family": "germanic", "langCode": "de", "rate": 0.95, "p2g": true, "voices": ["de-AT-JonasNeural", "de-AT-IngridNeural"] },
+
+    { "slot": "G13", "engineId": "N04", "nameKo": "독일 슈바벤 사투리 ★", "nativeLabel": "Schwäbisch", "group": "dialect_regional", "family": "germanic", "langCode": "de", "rate": 0.96, "p2g": true, "voices": ["de-DE-KillianNeural", "de-DE-AmalaNeural"] },
+    { "slot": "G14", "engineId": "B10", "nameKo": "아랍 표준어 (MSA)", "group": "standard", "family": "semitic", "langCode": "ar", "rtl": true, "rate": 0.96, "p2g": true, "voices": ["ar-SA-HamedNeural", "ar-SA-ZariyahNeural"] },
+    { "slot": "G15", "engineId": "B11", "nameKo": "아랍 모로코 방언 ★", "group": "dialect_regional", "family": "semitic", "langCode": "ar", "rtl": true, "rate": 0.98, "p2g": true, "voices": ["ar-MA-JamalNeural", "ar-MA-MounaNeural"] },
+    { "slot": "G16", "engineId": "B12", "nameKo": "아랍 알제리 방언 ★", "group": "dialect_regional", "family": "semitic", "langCode": "ar", "rtl": true, "rate": 1.00, "p2g": true, "voices": ["ar-DZ-IsmaelNeural", "ar-DZ-AminaNeural"] },
+    { "slot": "G17", "engineId": "N05", "nameKo": "아랍 이집트 방언 ★", "nativeLabel": "المصرية / Masri", "group": "dialect_regional", "family": "semitic", "langCode": "ar", "rtl": true, "rate": 0.98, "p2g": true, "voices": ["ar-EG-ShakirNeural", "ar-EG-SalmaNeural"] },
+    { "slot": "G18", "engineId": "N06", "nameKo": "아랍 카타르 방언 ★", "nativeLabel": "القطرية / Khaliji", "group": "dialect_regional", "family": "semitic", "langCode": "ar", "rtl": true, "rate": 0.97, "p2g": true, "voices": ["ar-QA-MoazNeural", "ar-QA-AmalNeural"] },
+
+    { "slot": "G19", "engineId": "B13", "nameKo": "미국 뉴욕 사투리 ★", "group": "dialect_regional", "family": "germanic", "langCode": "en", "rate": 0.98, "p2g": true, "voices": ["en-US-GuyNeural", "en-US-MichelleNeural"] },
+    { "slot": "G20", "engineId": "B14", "nameKo": "캐나다식 영어", "group": "standard", "family": "germanic", "langCode": "en", "rate": 0.99, "p2g": true, "voices": ["en-CA-LiamNeural", "en-CA-ClaraNeural"] },
+    { "slot": "G21", "engineId": "B15", "nameKo": "영국식 영어", "group": "standard", "family": "germanic", "langCode": "en", "rate": 0.98, "p2g": true, "voices": ["en-GB-RyanNeural", "en-GB-SoniaNeural"] },
+    { "slot": "G22", "engineId": "B16", "nameKo": "산스크리트어 ★", "group": "classical_p2g", "family": "indic", "langCode": "sa", "rate": 0.93, "p2g": true, "voices": ["kn-IN-GaganNeural", "kn-IN-SapnaNeural"] },
+    { "slot": "G23", "engineId": "B17", "nameKo": "벵골어", "group": "standard", "family": "indic", "langCode": "bn", "rate": 0.98, "p2g": false, "voices": ["bn-IN-BashkarNeural", "bn-IN-TanishaaNeural"] },
+    { "slot": "G24", "engineId": "N07", "nameKo": "티베트어 ★", "nativeLabel": "བོད་སྐད་ (Lhasa / ne-NP P2G)", "group": "classical_p2g", "family": "sino_tibetan", "langCode": "bo", "rate": 0.92, "p2g": true, "voices": ["ne-NP-SagarNeural", "ne-NP-HemkalaNeural"] },
+
+    { "slot": "G25", "engineId": "N08", "nameKo": "태국어", "nativeLabel": "ภาษาไทย", "group": "standard", "family": "kra_dai", "langCode": "th", "rate": 0.98, "p2g": false, "voices": ["th-TH-NiwatNeural", "th-TH-PremwadeeNeural"] },
+    { "slot": "G26", "engineId": "N09", "nameKo": "크메르어", "nativeLabel": "ភាសាខ្មែរ", "group": "standard", "family": "austroasiatic", "langCode": "km", "rate": 0.97, "p2g": false, "voices": ["km-KH-PisethNeural", "km-KH-SreymomNeural"] },
+    { "slot": "G27", "engineId": "B18", "nameKo": "라틴어 ★", "group": "classical_p2g", "family": "romance", "langCode": "la", "rate": 0.95, "p2g": true, "voices": ["it-IT-DiegoNeural", "it-IT-ElsaNeural"] },
+    { "slot": "G28", "engineId": "B19", "nameKo": "프랑스어", "group": "standard", "family": "romance", "langCode": "fr", "rate": 0.98, "p2g": false, "voices": ["fr-FR-HenriNeural", "fr-FR-DeniseNeural"] },
+    { "slot": "G29", "engineId": "B20", "nameKo": "카스티야 스페인어", "group": "standard", "family": "romance", "langCode": "es", "rate": 1.00, "p2g": false, "voices": ["es-ES-AlvaroNeural", "es-ES-ElviraNeural"] },
+    { "slot": "G30", "engineId": "B21", "nameKo": "콜롬비아 스페인어 ★", "group": "dialect_regional", "family": "romance", "langCode": "es", "rate": 0.97, "p2g": true, "voices": ["es-CO-GonzaloNeural", "es-CO-SalomeNeural"] },
+
+    { "slot": "G31", "engineId": "B22", "nameKo": "아르헨티나 스페인어 ★", "group": "dialect_regional", "family": "romance", "langCode": "es", "rate": 1.00, "p2g": true, "voices": ["es-AR-TomasNeural", "es-AR-ElenaNeural"] },
+    { "slot": "G32", "engineId": "B23", "nameKo": "브라질 포르투갈어", "group": "standard", "family": "romance", "langCode": "pt", "rate": 1.00, "p2g": false, "voices": ["pt-BR-AntonioNeural", "pt-BR-FranciscaNeural"] },
+    { "slot": "G33", "engineId": "N10", "nameKo": "터키어", "nativeLabel": "Türkçe", "group": "standard", "family": "turkic", "langCode": "tr", "rate": 0.99, "p2g": false, "voices": ["tr-TR-AhmetNeural", "tr-TR-EmelNeural"] },
+    { "slot": "G34", "engineId": "N11", "nameKo": "타지키스탄어 ★", "nativeLabel": "Тоҷикӣ (fa-IR P2G)", "group": "classical_p2g", "family": "iranic", "langCode": "tg", "rate": 0.96, "p2g": true, "voices": ["fa-IR-FaridNeural", "fa-IR-DilaraNeural"] },
+    { "slot": "G35", "engineId": "B24", "nameKo": "우즈벡어", "group": "standard", "family": "turkic", "langCode": "uz", "rate": 0.98, "p2g": true, "voices": ["uz-UZ-SardorNeural", "uz-UZ-MadinaNeural"] },
+    { "slot": "G36", "engineId": "B25", "nameKo": "카자흐어", "group": "standard", "family": "turkic", "langCode": "kk", "rate": 0.98, "p2g": false, "voices": ["kk-KZ-DauletNeural", "kk-KZ-AigulNeural"] }
+  ]
+}

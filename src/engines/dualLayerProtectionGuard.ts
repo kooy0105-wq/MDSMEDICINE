@@ -139,8 +139,15 @@ export function inferDetailedRoleLabel(
     };
   }
 
-  // 3) 아랍어 형태소 추론 (B10~B12)
-  if (blockId === 'B10' || blockId === 'B11' || blockId === 'B12' || /[\u0600-\u06FF]/.test(clean)) {
+  // 3) 아랍어 형태소 추론 (B10~B12, N05~N06)
+  if (
+    blockId === 'B10' ||
+    blockId === 'B11' ||
+    blockId === 'B12' ||
+    blockId === 'N05' ||
+    blockId === 'N06' ||
+    /[\u0600-\u06FF]/.test(clean)
+  ) {
     if (/^(في|على|من|إلى|الى|عن|مع|ل|ب)$/.test(strippedAr)) {
       return { roleId: 'PREP', roleLabel: '전치사' };
     }
@@ -188,6 +195,62 @@ export function inferDetailedRoleLabel(
       roleId: tokenIndex === 0 ? 'SUBJ' : 'OBJ',
       roleLabel: tokenIndex === 0 ? '주어 명사구' : '목적·보어 명사',
     };
+  }
+  // 4-b) 티베트어(N07) · 태국어(N08) · 크메르어(N09)
+  if (blockId === 'N07' || /[\u0F00-\u0FFF]/.test(clean)) {
+    if (/(འདུག|རེད|ཡོད|ཡིན|བྱེད|སོང)[།་]?$/.test(clean)) {
+      return { roleId: 'VERB', roleLabel: '서술동사/계사' };
+    }
+    if (/(ལ|ནས|ཀྱི|གི|གྱི|འི|ཡི)[།་]?$/.test(clean) && clean.length <= 4) {
+      return { roleId: 'PREP', roleLabel: '격조사' };
+    }
+    if (/(ཞིམ་པོ|ཡག་པོ|ཚ་པོ|ཆེན་པོ)/.test(clean)) {
+      return { roleId: 'ADJ', roleLabel: '형용사' };
+    }
+    return {
+      roleId: tokenIndex === 0 ? 'SUBJ' : tokenIndex === totalTokens - 1 ? 'VERB' : 'OBJ',
+      roleLabel: tokenIndex === 0 ? '주어 명사구' : tokenIndex === totalTokens - 1 ? '서술동사' : '핵심 명사',
+    };
+  }
+  if (blockId === 'N08' || /[\u0E00-\u0E7F]/.test(clean)) {
+    if (/^(มาก|ตอนนี้|วันนี้|จริงๆ|แล้ว)$/.test(clean)) return { roleId: 'ADV', roleLabel: '부사' };
+    if (/^(อร่อย|ร้อน|ดี|ใหม่|หอม|สวย)$/.test(clean)) return { roleId: 'ADJ', roleLabel: '형용사' };
+    if (/^(และ|แต่|หรือ|เพราะ)$/.test(clean)) return { roleId: 'CONJ', roleLabel: '접속사' };
+    if (/^(ที่|ใน|จาก|กับ|ของ)$/.test(clean)) return { roleId: 'PREP', roleLabel: '전치사' };
+    return {
+      roleId: tokenIndex === 0 ? 'SUBJ' : 'OBJ',
+      roleLabel: tokenIndex === 0 ? '주어 명사구' : '핵심 명사',
+    };
+  }
+  if (blockId === 'N09' || /[\u1780-\u17FF]/.test(clean)) {
+    if (/^(ណាស់|ឥឡូវនេះ|ថ្ងៃនេះ)$/.test(clean)) return { roleId: 'ADV', roleLabel: '부사' };
+    if (/^(ឆ្ងាញ់|ក្តៅ|ល្អ|ថ្មី)$/.test(clean)) return { roleId: 'ADJ', roleLabel: '형용사' };
+    if (/^(និង|ប៉ុន្តែ|ឬ)$/.test(clean)) return { roleId: 'CONJ', roleLabel: '접속사' };
+    return {
+      roleId: tokenIndex === 0 ? 'SUBJ' : 'OBJ',
+      roleLabel: tokenIndex === 0 ? '주어 명사구' : '핵심 명사',
+    };
+  }
+  // 4-c) 터키어(N10) · 타지키스탄어(N11)
+  if (blockId === 'N10') {
+    if (/^(ve|ama|fakat|veya|çünkü)$/i.test(clean)) return { roleId: 'CONJ', roleLabel: '접속사' };
+    if (/^(çok|şimdi|bugün|gerçekten|daha|en)$/i.test(clean)) return { roleId: 'ADV', roleLabel: '부사' };
+    if (/^(bir|bu|şu|o)$/i.test(clean)) return { roleId: 'DET', roleLabel: '관사/지시사' };
+    if (/(yor|yorlar|dır|dir|dur|dür|tır|tir|mak|mek)$/i.test(clean) && clean.length >= 4) {
+      return { roleId: 'VERB', roleLabel: '서술동사' };
+    }
+    if (/(lı|li|lu|lü|sız|siz|güzel|sıcak|taze|lezzetli)$/i.test(clean)) {
+      return { roleId: 'ADJ', roleLabel: '형용사' };
+    }
+  }
+  if (blockId === 'N11') {
+    if (/^(ва|аммо|лекин|ё|ки)$/.test(clean)) return { roleId: 'CONJ', roleLabel: '접속사' };
+    if (/^(дар|ба|аз|бо|барои)$/.test(clean)) return { roleId: 'PREP', roleLabel: '전치사' };
+    if (/^(хеле|ҳоло|имрӯз|бениҳоят)$/.test(clean)) return { roleId: 'ADV', roleLabel: '부사' };
+    if (/^(аст|ҳаст|мешавад|мекунад|мехӯрад|дорад)$/.test(clean) || /ад$|анд$/.test(clean)) {
+      return { roleId: 'VERB', roleLabel: '서술동사' };
+    }
+    if (/^(болаззат|гарм|тару|тоза|хуб|зебо)$/.test(clean)) return { roleId: 'ADJ', roleLabel: '형용사' };
   }
 
   // 5) 영어·유럽어·슬라브어·튀르크어 형태소 및 문장 위치 기반 추론

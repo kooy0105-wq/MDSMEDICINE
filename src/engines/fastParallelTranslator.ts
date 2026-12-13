@@ -36,6 +36,14 @@ import {
   type DetectedLanguageResult,
 } from './translate/languageAutoDetector';
 import { ensureDialectTextDiffersFromStandard } from './translate/dialectDifferentiationGate';
+import {
+  buildArabicEgyptianPacket,
+  buildArabicQatariPacket,
+  buildGermanBavarianPacket,
+  buildGermanSwabianPacket,
+  buildPolishKuyavianPacket,
+  buildPolishSilesianPacket,
+} from './new_dialects/newDialectsP2gCompiler';
 
 const HANGUL_RE = /[가-힣]/;
 
@@ -78,13 +86,13 @@ export async function translateAll25Blocks(
       bundle: offlineHit,
       detectedLanguage: { ...instantDetected, confidence: 100, source: 'gtx_confirmed' },
       failedBlockIds: [],
-      succeededCount: 25,
+      succeededCount: 36,
       allNetworkFailed: false,
     };
   }
 
   // LRU-15 localStorage 번역 캐시 히트 (재입력 시 즉시 반환, 네트워크 0회)
-  const cacheKey = `v102_a35_any2any::${query.toLowerCase()}`;
+  const cacheKey = `v103_6x6_36block_any2any::${query.toLowerCase()}`;
   const cachedEntry = a35TranslationBundleLru.get(cacheKey) as
     | { bundle: MultilingualSentenceBundle; detectedLanguage?: DetectedLanguageResult }
     | MultilingualSentenceBundle
@@ -103,13 +111,14 @@ export async function translateAll25Blocks(
     cachedBundle &&
     cachedBundle.rawBlockTexts &&
     cachedBundle.rawBlockTexts.B06 &&
+    cachedBundle.rawBlockTexts.N11 &&
     !hasRawHtmlEntity(JSON.stringify(cachedBundle.rawBlockTexts))
   ) {
     return {
       bundle: cachedBundle,
       detectedLanguage: cachedDetected,
       failedBlockIds: [],
-      succeededCount: 25,
+      succeededCount: 36,
       allNetworkFailed: false,
     };
   }
@@ -173,8 +182,13 @@ export async function translateAll25Blocks(
   const ptClean = isCleanTarget(langTexts.pt, 'pt') ? langTexts.pt.trim() : null;
   const uzClean = isCleanTarget(langTexts.uz, 'uz') ? langTexts.uz.trim() : null;
   const kkClean = isCleanTarget(langTexts.kk, 'kk') ? langTexts.kk.trim() : null;
+  const boClean = isCleanTarget(langTexts.bo, 'bo') ? langTexts.bo.trim() : null;
+  const thClean = isCleanTarget(langTexts.th, 'th') ? langTexts.th.trim() : null;
+  const kmClean = isCleanTarget(langTexts.km, 'km') ? langTexts.km.trim() : null;
+  const trClean = isCleanTarget(langTexts.tr, 'tr') ? langTexts.tr.trim() : null;
+  const tgClean = isCleanTarget(langTexts.tg, 'tg') ? langTexts.tg.trim() : null;
 
-  // 방언 11블록은 오직 오염 0% 검증을 통과한 베이스 언어에서만 로컬 파생 + 차별화 게이트 통과!
+  // 방언 17블록은 오직 오염 0% 검증을 통과한 베이스 언어에서만 로컬 파생 + 차별화 게이트 통과!
   const b01 = safeOrFail('B01', fiClean, 'fi');
   const b02 = fiClean
     ? ensureDialectTextDiffersFromStandard('B02', b01, buildPerapohjolaPacket(fiClean).displayText)
@@ -191,9 +205,23 @@ export async function translateAll25Blocks(
     : safeOrFail('B04', null, 'pl');
   // B05 포드할레 구랄 V2는 buildAllPackets/B05PodhaleGoralCoachCard에서 자체 V2 컴파일러 실행
   const b05 = safeOrFail('B05', plClean, 'pl');
+  const n01 = plClean
+    ? ensureDialectTextDiffersFromStandard(
+        'N01',
+        b03,
+        buildPolishSilesianPacket(plClean).displayText,
+      ).displayText
+    : safeOrFail('N01', null, 'pl');
+  const n02 = plClean
+    ? ensureDialectTextDiffersFromStandard(
+        'N02',
+        b03,
+        buildPolishKuyavianPacket(plClean).displayText,
+      ).displayText
+    : safeOrFail('N02', null, 'pl');
 
   const b06 = safeOrFail('B06', ruClean, 'ru');
-  // B07 상트페테르부르크 V4는 buildAllPackets/B07SpbNativeCoachCard에서 자체 V4 4단계 컴파일러 실행
+  // B07 상트페테르부르크(G09)는 6중 불가침 방화벽 적용 — buildAllPackets/B07SpbNativeCoachCard 자체 컴파일러 전권 위임
   const b07 = safeOrFail('B07', ruClean, 'ru');
 
   const b08 = safeOrFail('B08', deClean, 'de');
@@ -201,6 +229,20 @@ export async function translateAll25Blocks(
     ? ensureDialectTextDiffersFromStandard('B09', b08, buildPlattdeutschPacket(deClean).displayText)
         .displayText
     : safeOrFail('B09', null, 'de');
+  const n03 = deClean
+    ? ensureDialectTextDiffersFromStandard(
+        'N03',
+        b08,
+        buildGermanBavarianPacket(deClean).displayText,
+      ).displayText
+    : safeOrFail('N03', null, 'de');
+  const n04 = deClean
+    ? ensureDialectTextDiffersFromStandard(
+        'N04',
+        b08,
+        buildGermanSwabianPacket(deClean).displayText,
+      ).displayText
+    : safeOrFail('N04', null, 'de');
 
   const b10 = arClean ? enrichArabicTashkeel(arClean, 'msa') : safeOrFail('B10', null, 'ar');
   const b11 = arClean
@@ -211,6 +253,20 @@ export async function translateAll25Blocks(
     ? ensureDialectTextDiffersFromStandard('B12', b10, adaptArabicToAlgerianDarja(arClean))
         .displayText
     : safeOrFail('B12', null, 'ar');
+  const n05 = arClean
+    ? ensureDialectTextDiffersFromStandard(
+        'N05',
+        b10,
+        buildArabicEgyptianPacket(arClean).displayText,
+      ).displayText
+    : safeOrFail('N05', null, 'ar');
+  const n06 = arClean
+    ? ensureDialectTextDiffersFromStandard(
+        'N06',
+        b10,
+        buildArabicQatariPacket(arClean).displayText,
+      ).displayText
+    : safeOrFail('N06', null, 'ar');
 
   const b13 = safeOrFail('B13', enPivot, 'en');
   const b14 = enPivot
@@ -227,6 +283,10 @@ export async function translateAll25Blocks(
     ? sanitizeClassicalFreeTranslation('B16', saClean)
     : safeOrFail('B16', null, 'sa');
   const b17 = safeOrFail('B17', bnClean, 'bn');
+  const n07 = safeOrFail('N07', boClean, 'bo');
+  const n08 = safeOrFail('N08', thClean, 'th');
+  const n09 = safeOrFail('N09', kmClean, 'km');
+
   const b18 = laClean
     ? sanitizeClassicalFreeTranslation('B18', laClean)
     : safeOrFail('B18', null, 'la');
@@ -250,16 +310,19 @@ export async function translateAll25Blocks(
 
   const b23 = safeOrFail('B23', ptClean, 'pt');
 
+  const n10 = safeOrFail('N10', trClean, 'tr');
+  const n11 = safeOrFail('N11', tgClean, 'tg');
+
   // B24 우즈벡어 보호: 비-러시아어 오염 검증(uzClean)을 완전 통과한 경우에만 키릴 변환 실행!
   const b24 = uzClean ? uzbekLatinToCyrillicDisplay(uzClean) : safeOrFail('B24', null, 'uz');
   const b25 = safeOrFail('B25', kkClean, 'kk');
 
-  const succeededCount = 25 - failedBlockIds.length;
+  const succeededCount = 36 - failedBlockIds.length;
   const allNetworkFailed = batch.allNetworkFailed && !enPivot && succeededCount === 0;
 
   const bundle: MultilingualSentenceBundle = {
     id: `custom_${Date.now()}`,
-    titleKo: '사용자 자유 번역 문장 (25블록)',
+    titleKo: '사용자 자유 번역 문장 (36블록)',
     categoryTag: failedBlockIds.length > 0 ? '자유 번역 (부분 폴백)' : '자유 번역',
     sourceInput: query,
     koreanText: koText,
@@ -272,24 +335,35 @@ export async function translateAll25Blocks(
       B03: b03,
       B04: b04,
       B05: b05,
+      N01: n01,
+      N02: n02,
       B06: b06,
       B07: b07,
       B08: b08,
       B09: b09,
+      N03: n03,
+      N04: n04,
       B10: b10,
       B11: b11,
       B12: b12,
+      N05: n05,
+      N06: n06,
       B13: b13,
       B14: b14,
       B15: b15,
       B16: b16,
       B17: b17,
+      N07: n07,
+      N08: n08,
+      N09: n09,
       B18: b18,
       B19: b19,
       B20: b20,
       B21: b21,
       B22: b22,
       B23: b23,
+      N10: n10,
+      N11: n11,
       B24: b24,
       B25: b25,
     },

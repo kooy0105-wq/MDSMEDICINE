@@ -30,10 +30,10 @@
     "stripFinalHardSignOnly": true
   },
   "aristocratProsodyProfile": {
-    "playbackRate": 0.965,
-    "preservesPitch": true,
-    "interChunkPoisePauseMs": 110,
-    "flatIntonationChunkRange": { "min": 45, "max": 75, "hardMax": 85 },
+    "playbackRate": 0.96,
+    "preservesPitch": false,
+    "interChunkPoisePauseMs": 130,
+    "flatIntonationChunkRange": { "min": 30, "max": 55, "hardMax": 85 },
     "webAudioEqFilter": {
       "enabled": true,
       "lowShelfHz": 180,
@@ -44,8 +44,8 @@
     },
     "optionalWorkerSsml": {
       "pitch": "-3Hz",
-      "rate": "-3%"
+      "rate": "-4%"
     }
   },
-  "cachePrefix": "b07_v103_living_aristocrat_v6::"
+  "cachePrefix": "b07_v103_universal_living_v8::"
 }

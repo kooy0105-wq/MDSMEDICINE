@@ -75,10 +75,10 @@ export function HeroBanner({
         <div className="mds-status-row">
           <div className="mds-status-left">
             <span className="mds-pastel-badge" style={{ backgroundColor: '#C7F2E3' }}>
-              {activeBlockCount} / 25블록 활성
+              {activeBlockCount} / 36블록 활성
             </span>
             <span className="mds-status-meta">
-              5×5 · 25블록 (핀란드·폴란드·러시아·독일·아랍·영미·고전·로망스·중앙아시아) · 캐시 {cacheCount}건
+              6×6 · 36블록 (우랄·슬라브·게르만·아랍·영미·남/동남아·로망스·튀르크/이란) · 캐시 {cacheCount}건
             </span>
           </div>
           <span className="mds-status-notice">{statusNotice}</span>

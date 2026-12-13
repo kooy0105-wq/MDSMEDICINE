@@ -161,7 +161,7 @@ export function EdgeExportTab({
       <section className="mds-panel" style={{ ['--card-pastel' as string]: '#FFE4C4' }}>
         <div className="mds-row-between mds-wrap-gap">
           <div>
-            <h2 className="mds-section-title">마스터 오디오 병합 내보내기 (25블록 MP3 · WAV)</h2>
+            <h2 className="mds-section-title">마스터 오디오 병합 내보내기 (36블록 MP3 · WAV)</h2>
             <p className="mds-helper-text">
               선택한 블록들을 블록 간 무음 {(interBlockSilenceMs / 1000).toFixed(3)}s 간격으로 하나의 파일로 병합 다운로드합니다.
             </p>
@@ -270,7 +270,7 @@ export function EdgeExportTab({
                 style={checked ? { backgroundColor: spec.pastelHex } : undefined}
                 onClick={() => toggleExportBlock(spec.id)}
               >
-                {checked ? '☑' : '☐'} {spec.id} {spec.deckTitle}
+                {checked ? '☑' : '☐'} {spec.gridSlot}·{spec.id} {spec.deckTitle}
               </button>
             );
           })}
@@ -302,13 +302,13 @@ export function EdgeExportTab({
         </div>
       </section>
 
-      {/* P2G Options (B07 SPb Classic + B18 Latin Classical/Ecclesiastical) + 25-Block Voice Table */}
+      {/* P2G Options (B07 SPb Classic + B18 Latin Classical/Ecclesiastical) + 36-Block Voice Table */}
       <section className="mds-panel" style={{ ['--card-pastel' as string]: '#A2D2FF' }}>
         <div className="mds-row-between mds-wrap-gap">
           <div>
-            <h2 className="mds-section-title">25블록 전용 단일언어 화자 ID · 배속 규격표</h2>
+            <h2 className="mds-section-title">36블록 전용 단일언어 화자 ID · 배속 규격표</h2>
             <p className="mds-helper-text">
-              B06 모스크바 [ʂn] 대비, B07 SPb 정통 에까니예(ьэ/йэ · ч-н · щ→шч · 23세 ♀ 원음 0.98x), B12 알제리 고역 EQ, B18 라틴어 고전/교회 토글 및 25개 블록 1·2순위 화자를 실시간 제어합니다.
+              G09/B07 SPb 불변 잠금(1841/1920/2026 · 5단계 에까니예), N01~N11 신규 11블록(티베트어 ne-NP P2G · 타지키스탄어 fa-IR P2G 포함), B12 알제리 고역 EQ, B18 라틴어 토글 및 전 36블록 1·2순위 화자를 실시간 제어합니다.
             </p>
           </div>
           <div className="mds-chip-row">
@@ -366,7 +366,7 @@ export function EdgeExportTab({
                   <tr key={spec.id}>
                     <td>
                       <span className="mds-pastel-badge" style={{ backgroundColor: spec.pastelHex }}>
-                        {spec.id}
+                        {spec.gridSlot}·{spec.id}
                       </span>
                     </td>
                     <td>

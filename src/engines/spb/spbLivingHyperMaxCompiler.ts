@@ -7,6 +7,7 @@
 
 import rulesV5 from './spb_living_hyper_max_rules_v5.json';
 import goldenV5 from './spb_living_hyper_max_golden_v5.json';
+import spbRulesJson from './spbRules.json';
 import {
   assertUniversalStressCoverage,
   enforceUniversalStressCoverage,
@@ -20,6 +21,12 @@ import {
   YAT_ARISTOCRAT_GOLDEN_V2,
 } from './spbYatSafeNormalizer';
 import { SPB_ARISTOCRAT_PLAYBACK_RATE } from './spbAristocratAudioShaper';
+import {
+  buildUniversalSpbFlatChunks,
+  SPB_UNIVERSAL_INTER_CHUNK_PAUSE_MS,
+  SPB_UNIVERSAL_LIVING_PRESERVES_PITCH,
+  type SpbUniversalWordToken,
+} from './spbUniversalLivingEngine';
 import type { SpbLexicalHit } from './spbLexicalInflectionAdapter';
 
 export const LIVING_SPB_HYPER_RULES_V5 = rulesV5;
@@ -45,9 +52,12 @@ export interface LivingSpbHyperResult {
   stressedText: string;
   ttsP2gText: string;
   playbackRate: number;
+  preservesPitch: boolean;
+  interChunkPauseMs: number;
   checklistPassedCount: number;
   chunks45To75: string[];
   wordTraces: LivingSpbHyperWordTrace[];
+  wordTokens: SpbUniversalWordToken[];
   syntacticHits: SpbLexicalHit[];
 }
 
@@ -74,6 +84,21 @@ const ASSIMILATION_CLUSTERS =
   rulesV5.axis4_consonantsLoanwordsAndSyntax.assimilationBlockClustersCoachOnly;
 const POST_TONIC_ENDINGS = rulesV5.axis1_lengthRatioAndTempo.preservePostTonicEndings;
 const PARENTHETICAL_PHRASES = rulesV5.axis2_flatDryIntonationIK.parentheticalMicroPausePhrases;
+const STAGE5_LOANWORD_CFG = spbRulesJson.stage5_loanword_hard_e_oov_capable;
+const NEVER_HARDEN_EXCEPTIONS_LIST = STAGE5_LOANWORD_CFG.neverHardenExceptions.map((w) =>
+  w.toLowerCase(),
+);
+const NEVER_HARDEN_EXCEPTIONS = new Set(NEVER_HARDEN_EXCEPTIONS_LIST);
+function isNeverHardenException(wordLow: string): boolean {
+  if (NEVER_HARDEN_EXCEPTIONS.has(wordLow)) return true;
+  return NEVER_HARDEN_EXCEPTIONS_LIST.some(
+    (exc) => exc.length >= 4 && wordLow.startsWith(exc) && wordLow.length <= exc.length + 3,
+  );
+}
+const OOV_LOANWORD_SUFFIX_REGEXES = STAGE5_LOANWORD_CFG.oovStressedLoanwordSuffixRules.map((r) => ({
+  ...r,
+  rx: new RegExp(r.pattern, 'i'),
+}));
 
 function preserveCase(orig: string, next: string): string {
   if (!orig || !next) return next;
@@ -543,12 +568,26 @@ export function compileLivingSpbHyperMax(
       }
     }
 
-    // 서구 외래어 17종 경음 е -> э
-    if (enableLoanword && !hasHardE) {
+    // 어두 [j] 탈락 규칙 (если → эсли)
+    if (enableEkanye && /^если$/i.test(outLow)) {
+      out = preserveCase(tok, 'эсли');
+      hasHardE = true;
+      tags.push({
+        ruleCode: '축3 어두 э',
+        shortTag: 'если→эсли',
+        detailKo: '어두 [j] 반모음을 빼고 단호한 상트페테르부르크식 [э́сли]로 개시합니다.',
+        pastelHex: '#FFD1DC',
+      });
+    }
+
+    // 서구 외래어 17종 + 확장 어간 + OOV 접미사 경음 е -> э (neverHardenExceptions 원형·굴절형 보호)
+    if (enableLoanword && !hasHardE && !isNeverHardenException(outLow)) {
+      let matchedLoan = false;
       for (const lw of rulesV5.axis4_consonantsLoanwordsAndSyntax.loanwordHardEExtended17) {
         if (outLow.startsWith(lw.stem)) {
           out = preserveCase(tok, lw.replace + out.slice(lw.stem.length));
           hasHardE = true;
+          matchedLoan = true;
           tags.push({
             ruleCode: '축4 외래어 경음 э',
             shortTag: `${lw.stem}→${lw.replace}`,
@@ -556,6 +595,40 @@ export function compileLivingSpbHyperMax(
             pastelHex: '#FFD1DC',
           });
           break;
+        }
+      }
+      if (!matchedLoan) {
+        for (const lw of STAGE5_LOANWORD_CFG.stemWhitelist) {
+          if (outLow.startsWith(lw.stem)) {
+            out = preserveCase(tok, lw.replace + out.slice(lw.stem.length));
+            hasHardE = true;
+            matchedLoan = true;
+            tags.push({
+              ruleCode: '축4 외래어 경음 э',
+              shortTag: `${lw.stem}→${lw.replace}`,
+              detailKo: `서구 외래어 어간(${lw.stem})에 경음 [э]를 고정해 연음화를 방지합니다.`,
+              pastelHex: '#FFD1DC',
+            });
+            break;
+          }
+        }
+      }
+      if (!matchedLoan) {
+        for (const suf of OOV_LOANWORD_SUFFIX_REGEXES) {
+          if (outLow.length >= suf.minLen && suf.rx.test(out)) {
+            const nextOut = out.replace(suf.rx, suf.replace);
+            if (nextOut !== out) {
+              out = preserveCase(tok, nextOut);
+              hasHardE = true;
+              tags.push({
+                ruleCode: '축4 OOV 외래어 э',
+                shortTag: `${suf.id.replace('suffix_', '-')}→э`,
+                detailKo: `미등록(OOV) 서구 외래어 접미사에 원어 경음 [э]를 범용 적용합니다.`,
+                pastelHex: '#FFD1DC',
+              });
+              break;
+            }
+          }
         }
       }
     }
@@ -641,7 +714,7 @@ export function compileLivingSpbHyperMax(
       coachTip:
         tags.length > 0
           ? `"${stressedWord}" → "${finalWord}": ${tags[0].detailKo}`
-          : `"${stressedWord}" — 0.97x 절제 리듬과 평탄 억양(IK-1)으로 어말까지 명료하게 닫아 주세요.`,
+          : `"${stressedWord}" — 0.96x 절제 리듬과 평탄 억양(IK-1)으로 어말까지 명료하게 닫아 주세요.`,
     });
   }
 
@@ -652,14 +725,26 @@ export function compileLivingSpbHyperMax(
     enforceUniversalStressCoverage(stressedParts.join('')),
   );
 
+  // [V8 SSOT] 하단 단어 칩 ↔ ③ TTS읽힘문장 100% 동일 단일 토큰 배열
+  const wordTokens: SpbUniversalWordToken[] = wordTraces.map((wt, idx) => ({
+    index: idx,
+    uiWord: wt.baseWord,
+    stressedWord: wt.stressedWord,
+    ttsWord: sanitizeForEdgeTtsFirewall5(wt.ttsWord),
+    ruleApplied: wt.triggeredTags.length > 0 || wt.ttsWord !== wt.baseWord,
+  }));
+
   return {
     displayText,
     stressedText: finalStressed,
     ttsP2gText: safeTts,
-    playbackRate: SPB_ARISTOCRAT_PLAYBACK_RATE, // 0.965x
+    playbackRate: SPB_ARISTOCRAT_PLAYBACK_RATE, // 0.96x
+    preservesPitch: SPB_UNIVERSAL_LIVING_PRESERVES_PITCH, // false
+    interChunkPauseMs: SPB_UNIVERSAL_INTER_CHUNK_PAUSE_MS, // 130ms
     checklistPassedCount: 10,
-    chunks45To75: splitFlatIntonationChunks(safeTts, 45, 75),
+    chunks45To75: buildUniversalSpbFlatChunks(safeTts),
     wordTraces,
+    wordTokens,
     syntacticHits,
   };
 }

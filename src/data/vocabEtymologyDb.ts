@@ -9,14 +9,18 @@ export interface VocabFamilyFilterOption {
 }
 
 export const VOCAB_FAMILY_FILTERS: VocabFamilyFilterOption[] = [
-  { id: 'all',      labelKo: '전체',       pastelHex: '#FFF3B0' },
-  { id: 'uralic',   labelKo: '우랄',       pastelHex: '#A8E6CF' },
-  { id: 'slavic',   labelKo: '슬라브',     pastelHex: '#FFD1DC' },
-  { id: 'germanic', labelKo: '게르만',     pastelHex: '#D4F0C7' },
-  { id: 'semitic',  labelKo: '셈·아랍',    pastelHex: '#FFE5B4' },
-  { id: 'indic',    labelKo: '인도아리아', pastelHex: '#FFDCA8' },
-  { id: 'romance',  labelKo: '로망스',     pastelHex: '#F4C2C2' },
-  { id: 'turkic',   labelKo: '튀르크',     pastelHex: '#B5E2FA' },
+  { id: 'all',           labelKo: '전체',       pastelHex: '#FFF3B0' },
+  { id: 'uralic',        labelKo: '우랄',       pastelHex: '#A8E6CF' },
+  { id: 'slavic',        labelKo: '슬라브',     pastelHex: '#FFD1DC' },
+  { id: 'germanic',      labelKo: '게르만',     pastelHex: '#D4F0C7' },
+  { id: 'semitic',       labelKo: '셈·아랍',    pastelHex: '#FFE5B4' },
+  { id: 'indic',         labelKo: '인도아리아', pastelHex: '#FFDCA8' },
+  { id: 'sino_tibetan',  labelKo: '티베트',     pastelHex: '#F3D5F9' },
+  { id: 'kra_dai',       labelKo: '크라다이',   pastelHex: '#C4FAF8' },
+  { id: 'austroasiatic', labelKo: '오스트로',   pastelHex: '#D9ED92' },
+  { id: 'romance',       labelKo: '로망스',     pastelHex: '#F4C2C2' },
+  { id: 'turkic',        labelKo: '튀르크',     pastelHex: '#B5E2FA' },
+  { id: 'iranic',        labelKo: '이란어군',   pastelHex: '#D8F3DC' },
 ];
 
 export interface EtymologyVocabItem {
@@ -313,6 +317,127 @@ export const BLOCK_ETYMOLOGY_DB: Record<string, BlockEtymologyProfile> = {
       { word: 'жылы', meaningKo: '따뜻한', meaningEn: 'warm', originTag: '고유 튀르크어', originHex: '#B5E2FA', etymologyNote: '원시 튀르크어 *yïlïg에서 킵차크 특유의 y→ж 음운 변화를 거친 고유어' },
       { word: 'қазір', meaningKo: '지금', meaningEn: 'now', originTag: '아랍어 차용', originHex: '#FFE5B4', etymologyNote: '아랍어 حاضِر(ḥāḍir)가 카자흐 모음조화에 맞춰 정착(우즈벡 hozir와 동원)' },
       { word: 'дәмді', meaningKo: '맛있는', meaningEn: 'delicious', originTag: '고유 튀르크어', originHex: '#B5E2FA', etymologyNote: 'дәм(맛) + 형용사 파생 접미사 -ді 결합' },
+    ],
+  },
+  N01: {
+    blockId: 'N01',
+    familyTree: '인도유럽어족 > 서슬라브어군 > 레흐어군 > 실레시아 방언 (Ślōnsko godka)',
+    substrates: '서슬라브 고유어 + 고지/중부 독일어 및 체코어 강한 접촉 층위',
+    items: [
+      { word: 'terozki', meaningKo: '지금', meaningEn: 'right now', originTag: '실레시아 구어', originHex: '#FBCFE8', etymologyNote: '폴란드어 teraz에 실레시아 특유 지소/강조 접미사 -ki 결합' },
+      { word: 'kreple', meaningKo: '도넛', meaningEn: 'donuts', originTag: '독일어 차용', originHex: '#D4F0C7', etymologyNote: '독일어 Krapfen에서 유입되어 실레시아 전역에서 pączki 대신 쓰임' },
+      { word: 'bekeraj', meaningKo: '빵집', meaningEn: 'bakery', originTag: '독일어 차용', originHex: '#D4F0C7', etymologyNote: '독일어 Bäckerei에서 직접 차용한 실레시아 생활 어휘' },
+      { word: 'godać', meaningKo: '말하다', meaningEn: 'to speak', originTag: '고유 슬라브어', originHex: '#FFD1DC', etymologyNote: '실레시아어 명칭 Ślōnsko godka의 핵심 동사 어근' },
+    ],
+  },
+  N02: {
+    blockId: 'N02',
+    familyTree: '인도유럽어족 > 서슬라브어군 > 폴란드어 > 쿠야비 방언 (Gwara kujawska)',
+    substrates: '비엘코폴스카·마조비아 전이대 슬라브 고유어 + 어두 순음화(o→ło)',
+    items: [
+      { word: 'tera', meaningKo: '지금', meaningEn: 'now', originTag: '쿠야비 축약형', originHex: '#F9A8D4', etymologyNote: '표준 teraz의 어말 -z가 탈락한 중북부 폴란드 대표 구어' },
+      { word: 'dzisioj', meaningKo: '오늘', meaningEn: 'today', originTag: '쿠야비 모음변이', originHex: '#F9A8D4', etymologyNote: '표준 dzisiaj의 a가 좁은 o로 기울어진 쿠야비 특유 어형' },
+      { word: 'tutajka', meaningKo: '여기', meaningEn: 'here', originTag: '쿠야비 지소사', originHex: '#F9A8D4', etymologyNote: 'tutaj에 친근한 지역 접미사 -ka가 결합한 형태' },
+      { word: 'łokno', meaningKo: '창문', meaningEn: 'window', originTag: '어두 순음화', originHex: '#F9A8D4', etymologyNote: '표준 okno의 어두 o 앞에 순음 ł이 덧나는 쿠야비 핵심 음운 규칙' },
+    ],
+  },
+  N03: {
+    blockId: 'N03',
+    familyTree: '인도유럽어족 > 서게르만어군 > 상부 독일어 > 바이에른 방언 (Bairisch)',
+    substrates: '고대 고지 독일어 + 오스트리아-바이에른 공통 어휘 및 이중모음',
+    items: [
+      { word: 'Servus', meaningKo: '안녕', meaningEn: 'hello / bye', originTag: '라틴어 차용', originHex: '#A7F3D0', etymologyNote: '라틴어 servus(당신의 종)에서 유래한 바이에른·오스트리아 대표 인사' },
+      { word: 'sakrisch', meaningKo: '엄청/매우', meaningEn: 'very / awfully', originTag: '바이에른 강조어', originHex: '#A7F3D0', etymologyNote: '라틴어 sacer(신성한)에서 파생된 남부 독일 특유 강조 부사' },
+      { word: 'guad', meaningKo: '좋은/맛있는', meaningEn: 'good', originTag: '상부독일 이중모음', originHex: '#A7F3D0', etymologyNote: '중세 고지 독일어 이중모음 uo가 바이에른어 ua로 보존된 어형' },
+      { word: 'Broud', meaningKo: '빵', meaningEn: 'bread', originTag: '바이에른 음운', originHex: '#A7F3D0', etymologyNote: '표준 Brot의 장모음 o가 ou 이중모음화되고 어말 자음이 연음화됨' },
+    ],
+  },
+  N04: {
+    blockId: 'N04',
+    familyTree: '인도유럽어족 > 서게르만어군 > 알레만어파 > 슈바벤 방언 (Schwäbisch)',
+    substrates: '알레만 고유어 + -le 지소사 + st→scht 구개음화',
+    items: [
+      { word: 'jetzetle', meaningKo: '바로 지금', meaningEn: 'right now', originTag: '슈바벤 -le 지소사', originHex: '#6EE7B7', etymologyNote: 'jetzt + 슈바벤 상징 지소 접미사 -le가 결합한 친근한 표현' },
+      { word: 'Brötle', meaningKo: '작은 빵', meaningEn: 'bread roll', originTag: '슈바벤 -le 지소사', originHex: '#6EE7B7', etymologyNote: '표준 Brötchen(-chen) 대신 남서부 특유 -le 접미사 사용' },
+      { word: 'isch', meaningKo: '~이다', meaningEn: 'is', originTag: 'st→scht 구개음화', originHex: '#6EE7B7', etymologyNote: '어중·어말 st가 scht/sch로 구개음화되는 슈바벤 대표 특징' },
+      { word: 'guat', meaningKo: '좋은/맛있는', meaningEn: 'good', originTag: '알레만 이중모음', originHex: '#6EE7B7', etymologyNote: '중세 고지 독일어 guot의 이중모음을 보존한 슈바벤 정통 발음' },
+    ],
+  },
+  N05: {
+    blockId: 'N05',
+    familyTree: '아프로아시아어족 > 셈어파 > 아랍어 > 이집트 구어 방언 (المصرية / Masri)',
+    substrates: '고전 아랍어 + 콥트어 기층 + 오스만 튀르크·프랑스·이탈리아 차용어',
+    items: [
+      { word: 'دلوقتي', meaningKo: '지금', meaningEn: 'now', originTag: '이집트 융합어', originHex: '#FDE68A', etymologyNote: '고전 아랍어 ذا الوقت(이 시간)이 카이로 구어에서 한 단어로 융합' },
+      { word: 'العيش', meaningKo: '빵', meaningEn: 'bread (life)', originTag: '이집트 고유 의미', originHex: '#FDE68A', etymologyNote: '표준 아랍어 عيش(삶·생명)가 이집트에서는 빵(خبز)을 뜻함' },
+      { word: 'قوي', meaningKo: '매우', meaningEn: 'very', originTag: '이집트 부사화', originHex: '#FDE68A', etymologyNote: '강한(قوي)이 이집트 구어에서 [ʔawi]로 발음되며 "매우"를 뜻함' },
+      { word: 'إزيك', meaningKo: '잘 지내?', meaningEn: 'how are you', originTag: '카이로 핵심 인사', originHex: '#FDE68A', etymologyNote: 'أي زيّك(네 상태가 어떠니)에서 유래한 이집트 대표 인사말' },
+    ],
+  },
+  N06: {
+    blockId: 'N06',
+    familyTree: '아프로아시아어족 > 셈어파 > 아랍어 > 걸프·카타르 방언 (القطرية / Khaliji)',
+    substrates: '아라비아 반도 베두인 아랍어 + 페르시아어·힌디어·영어 해사 무역 어휘',
+    items: [
+      { word: 'الحين', meaningKo: '지금', meaningEn: 'now', originTag: '걸프 아랍어', originHex: '#FCD34D', etymologyNote: 'الْحِين(이 시점)이 카타르·걸프 지역 표준 "지금" 표현으로 정착' },
+      { word: 'وايد', meaningKo: '매우/많이', meaningEn: 'very / much', originTag: '걸프 y-변이', originHex: '#FCD34D', etymologyNote: 'وَاجِد(풍부한)에서 걸프 특유 ج→ي(y) 음운 변이를 거친 대표 부사' },
+      { word: 'زين', meaningKo: '좋은/멋진', meaningEn: 'good / fine', originTag: '고유 셈어근', originHex: '#FCD34D', etymologyNote: 'زَيْن(아름다움·좋음)이 걸프 구어에서 만능 긍정 형용사로 사용됨' },
+      { word: 'شلونك', meaningKo: '어떻게 지내?', meaningEn: 'how are you', originTag: '걸프 축약구', originHex: '#FCD34D', etymologyNote: 'أي شيء لونك(네 빛깔이 어떠니)에서 온 걸프권 친근한 인사' },
+    ],
+  },
+  N07: {
+    blockId: 'N07',
+    familyTree: '중국티베트어족 > 티베트버마어파 > 중앙 티베트어 (라싸 방언 · བོད་སྐད་)',
+    substrates: '고전 티베트 문어 정서법(7세기 톤미 삼보타) + 라싸 현대 성조·음운',
+    items: [
+      { word: 'བཀྲ་ཤིས་བདེ་ལེགས', meaningKo: '안녕하세요 (길상)', meaningEn: 'Tashi Delek', originTag: '고전 티베트어', originHex: '#F3D5F9', etymologyNote: 'བཀྲ་ཤིས(길상) + བདེ་ལེགས(평안) — 묵음 접두자를 통해 라싸음 [tashi delek] 형성' },
+      { word: 'བག་ལེབ', meaningKo: '빵', meaningEn: 'bread', originTag: '티베트 생활어', originHex: '#F3D5F9', etymologyNote: '밀가루 반죽(བག) + 납작한 형태(ལེབ)에서 유래한 티베트 빵 명칭' },
+      { word: 'ཞིམ་པོ', meaningKo: '맛있는', meaningEn: 'delicious', originTag: '고유 티베트어', originHex: '#F3D5F9', etymologyNote: '어근 ཞིམ(맛있다) + 형용사 명사화 접미사 པོ 결합' },
+      { word: 'ད་ལྟ', meaningKo: '지금', meaningEn: 'now', originTag: '고유 티베트어', originHex: '#F3D5F9', etymologyNote: 'ད་(현재) + ལྟ(보다/시점)가 결합된 시간 부사 [tanta]' },
+    ],
+  },
+  N08: {
+    blockId: 'N08',
+    familyTree: '크라다이어족 > 따이어파 > 남서따이어군 > 표준 태국어 (ภาษาไทย)',
+    substrates: '원시 따이 고유어(5성조·SVO) + 팔리어·산스크리트어·고대 크메르어 차용',
+    items: [
+      { word: 'ขนมปัง', meaningKo: '빵', meaningEn: 'bread', originTag: '태국+프랑스 차용', originHex: '#C4FAF8', etymologyNote: 'ขนม(과자·떡) + 프랑스어 pain(빵)이 결합한 혼종 어휘' },
+      { word: 'อร่อย', meaningKo: '맛있는', meaningEn: 'delicious', originTag: '고유 태국어', originHex: '#C4FAF8', etymologyNote: '태국 일상 회화에서 가장 빈번히 쓰이는 미각 형용사 [a-roi]' },
+      { word: 'ตอนนี้', meaningKo: '지금', meaningEn: 'right now', originTag: '고유 따이어', originHex: '#C4FAF8', etymologyNote: 'ตอน(구간·때) + นี้(이)가 결합한 시간 표현 [ton-ni]' },
+      { word: 'มาก', meaningKo: '매우', meaningEn: 'very / much', originTag: '고유 따이어', originHex: '#C4FAF8', etymologyNote: '형용사 뒤에서 정도를 강조하는 태국어 핵심 부사 [mak]' },
+    ],
+  },
+  N09: {
+    blockId: 'N09',
+    familyTree: '오스트로아시아어족 > 몬크메르어파 > 크메르어 (ភាសាខ្មែរ)',
+    substrates: '고대 앙코르 크메르어(비성조·2레지스터 모음) + 산스크리트어·팔리어·프랑스어',
+    items: [
+      { word: 'នំប៉័ង', meaningKo: '빵', meaningEn: 'bread', originTag: '크메르+프랑스', originHex: '#D9ED92', etymologyNote: 'នំ(떡·빵) + 프랑스어 pain에서 유래한 캄보디아 바게트/빵 명칭' },
+      { word: 'ឆ្ងាញ់', meaningKo: '맛있는', meaningEn: 'delicious', originTag: '고유 크메르어', originHex: '#D9ED92', etymologyNote: '몬크메르 고유 어근으로 이중 자음군(ឆ្ង)과 경구개 비음 받침 보존' },
+      { word: 'ឥឡូវនេះ', meaningKo: '지금', meaningEn: 'now', originTag: '고유 크메르어', originHex: '#D9ED92', etymologyNote: 'ឥឡូវ(현재) + នេះ(이) 결합으로 "바로 지금"을 표현' },
+      { word: 'ណាស់', meaningKo: '매우', meaningEn: 'very', originTag: '고유 크메르어', originHex: '#D9ED92', etymologyNote: '형용사 뒤에서 최상 강조를 만드는 크메르 핵심 정도 부사' },
+    ],
+  },
+  N10: {
+    blockId: 'N10',
+    familyTree: '튀르크어족 > 오구즈어파 > 표준 터키어 (Türkçe)',
+    substrates: '원시 튀르크어(교착어·모음조화·SOV) + 아랍어·페르시아어·프랑스어 차용',
+    items: [
+      { word: 'ekmek', meaningKo: '빵', meaningEn: 'bread', originTag: '고유 튀르크어', originHex: '#93C5FD', etymologyNote: '고대 튀르크어 etmek(반죽·빵)에서 유래한 튀르키예 주식 명칭' },
+      { word: 'fırın', meaningKo: '빵집/화덕', meaningEn: 'bakery / oven', originTag: '그리스·라틴 차용', originHex: '#93C5FD', etymologyNote: '라틴어 furnus(오븐)가 비잔틴 그리스어를 거쳐 터키어에 정착' },
+      { word: 'şimdi', meaningKo: '지금', meaningEn: 'now', originTag: '고유 튀르크어', originHex: '#93C5FD', etymologyNote: '고대 튀르크어 *şu emdi(바로 이 때)가 융합된 시간 부사' },
+      { word: 'lezzetli', meaningKo: '맛있는', meaningEn: 'delicious', originTag: '아랍어+터키접미사', originHex: '#93C5FD', etymologyNote: '아랍어 لذة(맛·즐거움) + 터키어 소유 형용사 접미사 -li 결합' },
+    ],
+  },
+  N11: {
+    blockId: 'N11',
+    familyTree: '인도유럽어족 > 인도이란어파 > 서이란어군 > 타지크 페르시아어 (Тоҷикӣ)',
+    substrates: '고전 페르시아어(키릴 정서법) + 아랍어·튀르크(우즈벡)어·러시아어 접촉',
+    items: [
+      { word: 'нон', meaningKo: '빵', meaningEn: 'bread', originTag: '고유 이란어', originHex: '#D8F3DC', etymologyNote: '중세 페르시아어 nān에서 직계 계승되어 중앙아시아 전역으로 확산' },
+      { word: 'нонвойхона', meaningKo: '빵집', meaningEn: 'bakery', originTag: '페르시아 복합어', originHex: '#D8F3DC', etymologyNote: 'нонвой(제빵사) + хона(집) — 우즈벡어 новвойхона의 직접 기원' },
+      { word: 'болаззат', meaningKo: '맛있는', meaningEn: 'delicious', originTag: '페르시아+아랍어', originHex: '#D8F3DC', etymologyNote: '페르시아어 전치사 бо(~와 함께) + 아랍어 лаззат(맛) 결합' },
+      { word: 'ҳоло', meaningKo: '지금', meaningEn: 'now', originTag: '페르시아·아랍어', originHex: '#D8F3DC', etymologyNote: '페르시아어 حالا(hālā, 지금)의 타지크 키릴 정서법 표기' },
     ],
   },
 };

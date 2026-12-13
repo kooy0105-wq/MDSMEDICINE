@@ -30,6 +30,18 @@
           "name": "포드할레 구랄 사투리 (Tatra)",
           "mustDifferFromStandard": true,
           "diffChannels": ["mazurzenie", "initial_stress", "final_ch_to_k", "sk_SK_LukasNeural", "rate_0.97x"]
+        },
+        {
+          "blockId": "N01",
+          "name": "폴란드 실레시아 사투리 (Ślōnsko godka)",
+          "mustDifferFromStandard": true,
+          "diffChannels": ["silesian_lexical_terozki_fest_chlyb", "pochylone_o_p2g", "pl_PL_MarekNeural", "rate_0.96x"]
+        },
+        {
+          "blockId": "N02",
+          "name": "폴란드 쿠야비 사투리 (Gwara kujawska)",
+          "mustDifferFromStandard": true,
+          "diffChannels": ["kuyavian_labialization_o_to_lo", "tera_barzo_dzisioj_lexical", "pl_PL_MarekNeural", "rate_0.97x"]
         }
       ]
     },
@@ -54,6 +66,18 @@
           "name": "북독일 저지 방언 (Plattdeutsch)",
           "mustDifferFromStandard": true,
           "diffChannels": ["consonant_shift_reversal_p_t_k", "platt_lexical", "voice_de_Killian", "rate_0.96x"]
+        },
+        {
+          "blockId": "N03",
+          "name": "독일 바이에른 사투리 (Bairisch)",
+          "mustDifferFromStandard": true,
+          "diffChannels": ["bavarian_lexical_iatz_sakrisch_guad", "de_AT_JonasNeural", "rate_0.95x"]
+        },
+        {
+          "blockId": "N04",
+          "name": "독일 슈바벤 사투리 (Schwäbisch)",
+          "mustDifferFromStandard": true,
+          "diffChannels": ["swabian_st_to_scht_sp_to_schp", "diminutive_le_jetzetle_guat", "de_DE_KillianNeural", "rate_0.96x"]
         }
       ]
     },
@@ -66,6 +90,24 @@
           "name": "모로코 다리자 (Darija)",
           "mustDifferFromStandard": true,
           "diffChannels": ["darija_lexical_bzzaf_daba", "maghrebi_voice_ar_MA_Jamal", "short_vowel_reduction"]
+        },
+        {
+          "blockId": "B12",
+          "name": "알제리 다르자 (Darja)",
+          "mustDifferFromStandard": true,
+          "diffChannels": ["darja_lexical_bezzaf_dorka", "ar_DZ_IsmaelNeural", "rate_0.96x"]
+        },
+        {
+          "blockId": "N05",
+          "name": "아랍 이집트 방언 (المصرية / Masri)",
+          "mustDifferFromStandard": true,
+          "diffChannels": ["masri_lexical_dilwaqti_awi_aysh", "ar_EG_ShakirNeural", "rate_0.98x"]
+        },
+        {
+          "blockId": "N06",
+          "name": "아랍 카타르 방언 (القطرية / Khaliji)",
+          "mustDifferFromStandard": true,
+          "diffChannels": ["khaliji_lexical_alhin_wayid_zayn", "ar_QA_MoazNeural", "rate_0.97x"]
         }
       ]
     },

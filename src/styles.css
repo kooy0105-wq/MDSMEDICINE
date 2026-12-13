@@ -640,7 +640,7 @@ button {
   }
 }
 
-/* 5x5 Master LED 25-Block Deck (Strict 5 columns even on 360-412px mobile) */
+/* 6x6 Master LED 36-Block Deck (Strict 6 columns on mobile & desktop) */
 .mds-led25-wrapper {
   display: flex;
   flex-direction: column;
@@ -655,19 +655,19 @@ button {
 
 .mds-led-deck-25 {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 3px;
 }
 
 .mds-led25-pad {
   --pad-pastel: #a8e6cf;
-  border-radius: 10px;
-  padding: 5px 4px;
+  border-radius: 9px;
+  padding: 4px 3px;
   background: color-mix(in srgb, var(--pad-pastel) var(--mds-card-blend), var(--mds-surface));
   border: 1.5px solid color-mix(in srgb, var(--pad-pastel) var(--mds-card-border-alpha), transparent);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1.5px;
   min-width: 0;
   cursor: pointer;
   user-select: none;
@@ -694,35 +694,35 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 2px;
+  gap: 1.5px;
 }
 
 .mds-led25-id-group {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
 }
 
 .mds-led25-id {
-  font-size: 9.5px;
+  font-size: 8.5px;
   font-weight: 900;
   color: var(--mds-ink);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
 }
 
 .mds-led25-p2g {
   color: #1a1d24;
-  font-size: 7.5px;
+  font-size: 7px;
   font-weight: 900;
-  padding: 0 3px;
+  padding: 0 2.5px;
   border-radius: 3px;
-  line-height: 1.3;
+  line-height: 1.25;
   white-space: nowrap;
 }
 
 .mds-led25-name {
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 800;
   color: var(--mds-ink);
   white-space: nowrap;
@@ -732,24 +732,24 @@ button {
 }
 
 .mds-led25-sub {
-  font-size: 8.5px;
+  font-size: 7.5px;
   color: var(--mds-ink-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  line-height: 1.15;
+  line-height: 1.1;
 }
 
 .mds-led25-footer {
-  margin-top: 2px;
+  margin-top: 1.5px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 2px;
+  gap: 1.5px;
 }
 
 .mds-led25-rate {
-  font-size: 8.5px;
+  font-size: 7.5px;
   font-weight: 700;
   color: var(--mds-ink-muted);
 }
@@ -757,11 +757,11 @@ button {
 .mds-led25-gender-btn {
   border: 1px solid rgba(26, 29, 36, 0.22);
   color: #1a1d24;
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 900;
-  width: 20px;
-  height: 19px;
-  border-radius: 5px;
+  width: 18px;
+  height: 17px;
+  border-radius: 4px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -771,12 +771,12 @@ button {
 
 @media (min-width: 680px) {
   .mds-led-deck-25 {
-    gap: 7px;
+    gap: 6px;
   }
   .mds-led25-pad {
-    padding: 8px 7px;
-    border-radius: 12px;
-    gap: 3px;
+    padding: 7px 6px;
+    border-radius: 11px;
+    gap: 2.5px;
   }
   .mds-led25-id {
     font-size: 10.5px;

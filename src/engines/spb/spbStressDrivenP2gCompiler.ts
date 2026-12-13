@@ -73,6 +73,16 @@ import {
   SPB_ARISTOCRAT_PLAYBACK_RATE,
   SPB_INTER_CHUNK_POISE_MS,
 } from './spbAristocratAudioShaper';
+import {
+  applyUniversalSpbPlaybackProfile,
+  buildUniversalSpbFlatChunks,
+  SPB_UNIVERSAL_INTER_CHUNK_PAUSE_MS,
+  SPB_UNIVERSAL_LIVING_PLAYBACK_RATE,
+  SPB_UNIVERSAL_LIVING_PRESERVES_PITCH,
+  SPB_UNIVERSAL_LIVING_V8_CONFIG,
+  type SpbUniversalCompiledPacket,
+  type SpbUniversalWordToken,
+} from './spbUniversalLivingEngine';
 import type { SpbLexicalHit } from './spbLexicalInflectionAdapter';
 
 export type SpbDialectEra = SpbEraMode;
@@ -80,9 +90,11 @@ export type SpbDialectEra = SpbEraMode;
 export {
   applySpbAristocratAudioShaping,
   applySpbEraDialect,
+  applyUniversalSpbPlaybackProfile,
   assertUniversalStressCoverage,
   B07_SSOT_MANIFEST,
   buildSpbStage2RetryText,
+  buildUniversalSpbFlatChunks,
   chunkSpbTextForTts,
   compileLivingSpbHyperMax,
   compileSingleWordAntiDrift,
@@ -109,6 +121,10 @@ export {
   sanitizeForEdgeTtsFirewall5,
   SPB_ARISTOCRAT_PLAYBACK_RATE,
   SPB_INTER_CHUNK_POISE_MS,
+  SPB_UNIVERSAL_INTER_CHUNK_PAUSE_MS,
+  SPB_UNIVERSAL_LIVING_PLAYBACK_RATE,
+  SPB_UNIVERSAL_LIVING_PRESERVES_PITCH,
+  SPB_UNIVERSAL_LIVING_V8_CONFIG,
   splitFlatIntonationChunks,
   splitRussianTtsChunksSub85,
   SPB_3500_DICT_COUNT,
@@ -137,6 +153,8 @@ export {
   type SpbGoldenTestItemResult,
   type SpbJsonCompileOptions,
   type SpbJsonCompileResult,
+  type SpbUniversalCompiledPacket,
+  type SpbUniversalWordToken,
   type SpbWordStageTrace,
   type SpbYatGoldenItemResult,
   type UniversalStressSource,
@@ -197,10 +215,13 @@ export interface SpbCompiledSentencePacket {
   lexicalHits: SpbLexicalHit[];
   eraSubstitutions: SpbEraSubstitution[];
   wordBreakdowns: SpbWordCoachBreakdown[];
+  wordTokens: SpbUniversalWordToken[];
   activeRuleCount: number;
   ttsChunks: string[];
   boostLevel: EkanyeBoostLevel;
   playbackRate: number;
+  preservesPitch: boolean;
+  interChunkPauseMs: number;
 }
 
 function mapStageIdToBadge(stageId: string, trace: SpbWordStageTrace): SpbTriggeredRuleBadge | null {
@@ -584,6 +605,13 @@ export function compileSpbDialectSentence(
     }
 
     const activeRuleCount = wordBreakdowns.reduce((acc, w) => acc + w.rulesTriggered.length, 0);
+    const ssotWordTokens: SpbUniversalWordToken[] = wordBreakdowns.map((wb, idx) => ({
+      index: idx,
+      uiWord: wb.displayWord,
+      stressedWord: wb.stressedWord,
+      ttsWord: wb.ttsP2gWord,
+      ruleApplied: wb.rulesTriggered.length > 0 || wb.ttsP2gWord !== wb.displayWord,
+    }));
 
     return {
       eraMode: activeEra,
@@ -591,14 +619,17 @@ export function compileSpbDialectSentence(
       stressedText: stripDuplicateAcuteOnYo(finalStressedText),
       ttsP2gText: safeTtsText,
       safeFallbackP2gText: safeRetryText,
-      ipaSummary: `[SPb 초극강🔥 V2 · ${eraShortLabel} · 귀족EQ·110ms · 규칙 ${activeRuleCount}건 · ${hyper.playbackRate.toFixed(3)}x]`,
+      ipaSummary: `[SPb 초극강🔥 V8 · ${eraShortLabel} · 0.96x·130ms·평탄IK-1 · 규칙 ${activeRuleCount}건]`,
       lexicalHits: mergedLexicalHits,
       eraSubstitutions: eraResult.appliedEraSubstitutions,
       wordBreakdowns,
+      wordTokens: ssotWordTokens,
       activeRuleCount,
       ttsChunks: hyper.chunks45To75,
       boostLevel: 'living_spb_hyper_max',
       playbackRate: hyper.playbackRate,
+      preservesPitch: hyper.preservesPitch,
+      interChunkPauseMs: hyper.interChunkPauseMs,
     };
   }
 
@@ -664,20 +695,31 @@ export function compileSpbDialectSentence(
           ? '강화 ★'
           : '표준';
 
+  const ssotWordTokens: SpbUniversalWordToken[] = wordBreakdowns.map((wb, idx) => ({
+    index: idx,
+    uiWord: wb.displayWord,
+    stressedWord: wb.stressedWord,
+    ttsWord: wb.ttsP2gWord,
+    ruleApplied: wb.rulesTriggered.length > 0 || wb.ttsP2gWord !== wb.displayWord,
+  }));
+
   return {
     eraMode: activeEra,
     displayText: finalDisplayText,
-    stressedText: finalStressedText,
+    stressedText: stripDuplicateAcuteOnYo(finalStressedText),
     ttsP2gText: safeTtsText,
     safeFallbackP2gText: safeRetryText,
     ipaSummary: `[SPb ${B07_SSOT_MANIFEST.firewallVersion} · ${eraShortLabel} · ${boostLabel} · 규칙 ${activeRuleCount}건 · ${SPB_RULES_V4.voiceProfile.playbackRate}x]`,
     lexicalHits: mergedLexicalHits,
     eraSubstitutions: eraResult.appliedEraSubstitutions,
     wordBreakdowns,
+    wordTokens: ssotWordTokens,
     activeRuleCount,
     ttsChunks: splitRussianTtsChunksSub85(safeTtsText),
     boostLevel: compiled.boostLevel,
     playbackRate: SPB_RULES_V4.voiceProfile.playbackRate,
+    preservesPitch: true,
+    interChunkPauseMs: 0,
   };
 }
 

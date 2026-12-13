@@ -136,6 +136,47 @@ export function ensureDialectTextDiffersFromStandard(
     return { displayText: next, edgeTtsInputText: next, differentiatedByFallback: true };
   }
 
+  if (dialectBlockId === 'N01') {
+    // 폴란드 실레시아 사투리(Ślōnsko godka): "Jo, ..." + TTS ō→o 치환
+    const next = /^jo[,\s]/i.test(diaClean) ? diaClean : prependDiscourseMarker(diaClean, 'Jo');
+    const nextEdge = next.replace(/ō/g, 'o').replace(/Ō/g, 'O');
+    return { displayText: next, edgeTtsInputText: nextEdge, differentiatedByFallback: true };
+  }
+
+  if (dialectBlockId === 'N02') {
+    // 폴란드 쿠야비 사투리(Gwara kujawska): "Tera, ..."
+    const next = /^tera[,\s]/i.test(diaClean) ? diaClean : prependDiscourseMarker(diaClean, 'Tera');
+    return { displayText: next, edgeTtsInputText: next, differentiatedByFallback: true };
+  }
+
+  if (dialectBlockId === 'N03') {
+    // 독일 바이에른 사투리(Bairisch): "Servus, ..." (독일어 명사 대문자 유지)
+    const next = /^servus[,\s!]/i.test(diaClean) ? diaClean : `Servus, ${diaClean}`;
+    return { displayText: next, edgeTtsInputText: next, differentiatedByFallback: true };
+  }
+
+  if (dialectBlockId === 'N04') {
+    // 독일 슈바벤 사투리(Schwäbisch): "Grüß Gott, ..." (독일어 명사 대문자 유지)
+    const next = /^grüß gott[,\s!]/i.test(diaClean) ? diaClean : `Grüß Gott, ${diaClean}`;
+    return { displayText: next, edgeTtsInputText: next, differentiatedByFallback: true };
+  }
+
+  if (dialectBlockId === 'N05') {
+    // 아랍 이집트 방언(Masri): "بص، ..."
+    if (/[\u0600-\u06FF]/.test(diaClean) && !diaClean.includes('بص')) {
+      const next = `بص، ${diaClean}`;
+      return { displayText: next, edgeTtsInputText: next, differentiatedByFallback: true };
+    }
+  }
+
+  if (dialectBlockId === 'N06') {
+    // 아랍 카타르 방언(Khaliji): "والله، ..."
+    if (/[\u0600-\u06FF]/.test(diaClean) && !diaClean.includes('والله')) {
+      const next = `والله، ${diaClean}`;
+      return { displayText: next, edgeTtsInputText: next, differentiatedByFallback: true };
+    }
+  }
+
   return { displayText: diaClean, edgeTtsInputText: edgeClean, differentiatedByFallback: false };
 }
 

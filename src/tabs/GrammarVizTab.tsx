@@ -621,17 +621,33 @@ export function GrammarVizTab({
                   ? `UI 라틴 문자 유지 · 발화 시 it-IT ${latinMode === 'classical' ? '고전' : '교회'} P2G 전송:`
                   : selectedBlockId === 'B24'
                     ? 'UI 우즈벡 키릴 유지 · 발화 시 1:1 무손실 라틴 P2G 전송:'
-                    : 'Edge TTS P2G 전송:';
+                    : selectedBlockId === 'N01'
+                      ? 'UI 실레시아어(ō) 유지 · 발화 시 TTS o 치환 P2G 전송:'
+                      : selectedBlockId === 'N02'
+                        ? 'UI 쿠야비 방언(어두 o→ło) 유지 · 발화 시 P2G 전송:'
+                        : selectedBlockId === 'N03'
+                          ? 'UI 바이에른 방언 유지 · de-AT-JonasNeural P2G 전송:'
+                          : selectedBlockId === 'N04'
+                            ? 'UI 슈바벤 방언(st→scht) 유지 · de-DE-KillianNeural P2G 전송:'
+                            : selectedBlockId === 'N05'
+                              ? 'UI 이집트 방언 유지 · ar-EG-ShakirNeural P2G 전송:'
+                              : selectedBlockId === 'N06'
+                                ? 'UI 카타르 방언 유지 · ar-QA-MoazNeural P2G 전송:'
+                                : selectedBlockId === 'N07'
+                                  ? 'UI 순수 티베트 문자 유지 · 발화 시 ne-NP 데바나가리 P2G 전송:'
+                                  : selectedBlockId === 'N11'
+                                    ? 'UI 타지크 키릴 유지 · 발화 시 fa-IR 페르시아어 P2G 전송:'
+                                    : 'Edge TTS P2G 전송:';
 
   return (
     <div className="mds-tab-stack">
-      {/* Block Selector Bar (All 25 Blocks) + Polyglot Training Bar */}
+      {/* Block Selector Bar (All 36 Blocks G01~G36) + Polyglot Training Bar */}
       <section className="mds-panel" style={{ ['--card-pastel' as string]: '#F9D5E5' }}>
         <div className="mds-row-between mds-wrap-gap">
           <div>
-            <h2 className="mds-section-title">3단 9줄 문법 시각화 · 10배 크로스 하이라이트 (25블록)</h2>
+            <h2 className="mds-section-title">3단 9줄 문법 시각화 · 10배 크로스 하이라이트 (36블록)</h2>
             <p className="mds-helper-text">
-              B03~B05(폴란드 7격), B06~B07(러시아 6격), B16(산스크리트 8격), B18(라틴 6격)은 완전 단어(Full Word) 보존 · 캡슐 탭 시 단독 원어 발화!
+              미국식 영어 피벗(B13) 10대 표준 품사 색상표 SSOT 전 36블록 통일 · 캡슐 탭 시 단독 원어 발화!
             </p>
           </div>
           {hasHighlight && (
@@ -665,7 +681,7 @@ export function GrammarVizTab({
                   setSelectedCapsule(null);
                 }}
               >
-                {spec.id} {spec.deckTitle}
+                {spec.gridSlot} {spec.deckTitle}
               </button>
             );
           })}

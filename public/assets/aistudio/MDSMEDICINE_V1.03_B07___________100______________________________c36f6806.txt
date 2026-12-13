@@ -1,0 +1,175 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.03 — 블록 07 (상트페테르부르크 사투리 ★)
+[전 단어 · 전 문장 100% 범용 적용 — 살아숨쉰 상트페테르부르크 초극강모드 V8]
+================================================================================
+
+[0. 핵심 원칙: 예문 하드코딩 0% — 모든 자유입력 단어·문장 범용 적용]
+1) 어떤 러시아어 문장(단문, 장문, 무쉼표 문장, 감탄문, 의문문, 미등록 OOV 단어)이 들어와도
+   동일한 **단일 범용 파이프라인(SSOT)**을 통과한다.
+2) **전 단어 100% 강세 & 에까니예 범용 엔진:**
+   - 모든 2음절 이상 러시아어 단어는 `resolveUniversalRussianStressIndex()`로 강세 위치를 100% 확정(`-1` 반환 영구 금지).
+   - 확정된 강세 바로 앞 1음절(제1 강세전)에 대해서만 에까니예 발동:
+     * 어두 `е-/я-` → `йэ` (단, `если → эсли`)
+     * 경음 `ж, ш, ц` 및 단독 `ч` 뒤 `е/а` → `э` (`щ→шч` 중첩 금지)
+     * 연자음 뒤 `е/я` → `living_spb_hyper_max` / `enhanced`는 직결 `э`(강세 이탈 0%), `aristocrat_soft_e`는 `ьэ`
+     * 전접어 `не/без` + 첫음절 강세어 → `нэ / бэз` (2칸 이상 앞은 자동 차단)
+   - `и` 계열(`лиса́`, `пиро́г`, `вино́`, `при-`), 제2 강세전(2칸 이상 앞), 강세 음절 자체, 강세 후 음절은 **모든 단어에서 100% 자동 보호**.
+3) **전 문장 범용 평탄·건조 억양(IK-1) 자동 분절기 (`buildUniversalSpbFlatChunks`):**
+   - 특정 문장 길이에 상관없이 **모든 문장**에 적용:
+     ① `!` → `.`, `...` / `…` / `—` / `–` / `;` → `,` 정규화
+     ② 쉼표(`,`) 경계에서 1차 분할
+     ③ 쉼표가 없는 `45자 초과` 긴 구절도 **접속사·전치사 경계(`и, а, но, что, где, когда, чтобы, потому, в, на, с, у, к, от, для, при, через`)**를 자동 탐색해 `35~55자` 의미구로 2차 분할
+     ④ **모든 분할 청크 끝의 쉼표를 마침표(`.`)로 닫아** `SvetlanaNeural`의 모스크바식 쉼표 앞 피치 폭등(IK-3/IK-6)을 전 문장에서 원천 차단
+     ⑤ 청크 간 **`130ms` 귀족 호흡 휴지** + **`audio.preservesPitch = false` + `audio.playbackRate = 0.96`** 적용.
+4) **단어 칩 ↔ ③ TTS읽힘문장 100% SSOT 통일:**
+   - 하단 단어 칩은 별도 변환 함수를 절대 쓰지 않고, 단일 컴파일러가 생성한 `wordTokens[]`를 그대로 렌더링·발화한다 (`пое́дете → поэдэте` 같은 불일치·오변환 0%).
+
+================================================================================
+[1. JSON 파일: src/engines/spb/spb_universal_living_all_words_v8.json]
+================================================================================
+```json
+{
+  "schemaVersion": "8.0.0-universal-all-words-living-spb",
+  "appVersion": "V1.03",
+  "targetBlock": "B07",
+  "immutableBlocks": ["B01","B02","B03","B04","B05","B06","B08","B09","B10","B11","B12","B13","B14","B15","B16","B17","B18","B19","B20","B21","B22","B23","B24","B25"],
+  "audioProsodyLock": {
+    "livingHyperMax": {
+      "playbackRate": 0.96,
+      "preservesPitch": false,
+      "interChunkPoisePauseMs": 130
+    },
+    "otherSpbModes": {
+      "playbackRate": 0.98,
+      "preservesPitch": true,
+      "interChunkPoisePauseMs": 0
+    }
+  },
+  "universalFlatChunking": {
+    "enabledInLivingHyperMax": true,
+    "splitOnCommaAlways": true,
+    "replaceChunkTrailingCommaWithPeriod": true,
+    "autoSplitNoCommaPhraseAboveChars": 45,
+    "targetMinChars": 30,
+    "targetMaxChars": 55,
+    "hardMaxChars": 85,
+    "naturalBreakBeforeWords": [
+      "и", "а", "но", "или", "что", "чтобы", "где", "когда", "потому", "который",
+      "которая", "которое", "которые", "если", "хотя", "пока", "в", "во", "на",
+      "с", "со", "у", "к", "от", "из", "для", "при", "через", "после", "перед"
+    ]
+  },
+  "cachePrefix": "b07_v103_universal_living_v8::"
+}
+```
+
+================================================================================
+[2. 참고 구현 코드: src/engines/spb/spbUniversalLivingEngine.ts]
+(전 단어·전 문장 범용 컴파일러 + 무쉼표 장문 자동 의미구 분할 + 단어 칩 SSOT)
+================================================================================
+```ts
+import cfgV8 from './spb_universal_living_all_words_v8.json';
+import {
+  resolveUniversalRussianStressIndex,
+  formatWordWithAcuteStress,
+  sanitizeForEdgeTtsFirewall5,
+} from './spbUniversalStressCompiler';
+import {
+  normalizeOldOrthographyYatSafe,
+  stripDuplicateAcuteOnYo,
+} from './spbYatSafeNormalizer';
+
+export interface SpbUniversalWordToken {
+  index: number;
+  uiWord: string;         // ① 원문 단어
+  stressedWord: string;   // ② 강세 표기 단어 (ё 중복 강세 제거)
+  ttsWord: string;        // ③ 단일 SSOT TTS 발화 단어 (단어 칩과 100% 동일!)
+  ruleApplied: boolean;
+}
+
+export interface SpbUniversalCompiledPacket {
+  displayText: string;
+  stressedText: string;
+  ttsP2gText: string;
+  ttsChunks: string[];    // 모든 문장에 범용 적용되는 평탄억양 청크 배열
+  wordTokens: SpbUniversalWordToken[];
+  activeRuleCount: number;
+  playbackRate: number;
+  preservesPitch: boolean;
+  interChunkPauseMs: number;
+}
+
+// ── [전 문장 범용] 무쉼표 장문 포함 35~55자 의미구 자동 분할 + 끝 마침표화 ──────
+export function buildUniversalSpbFlatChunks(rawTtsText: string): string[] {
+  const normalized = rawTtsText
+    .replace(/!+/g, '.')
+    .replace(/\.{3,}|…/g, ',')
+    .replace(/\s*[—–;]\s*/g, ', ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!normalized) return [];
+
+  // 1) 문장 종결(. ?) 및 쉼표(,) 기준 1차 분할
+  const primaryClauses = normalized
+    .split(/(?<=[.?,])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const breakWords = new Set(cfgV8.universalFlatChunking.naturalBreakBeforeWords);
+  const maxChars = cfgV8.universalFlatChunking.autoSplitNoCommaPhraseAboveChars; // 45자
+  const finalChunks: string[] = [];
+
+  for (const clause of primaryClauses) {
+    // 끝 쉼표를 마침표로 바꿔 모스크바식 쉼표 앞 피치 도약(IK-3/IK-6) 원천 차단
+    const closedClause = clause.replace(/,+$/, '.') + (/[.?]$/.test(clause.replace(/,+$/, '.')) ? '' : '.');
+
+    if (closedClause.length <= maxChars) {
+      finalChunks.push(closedClause);
+      continue;
+    }
+
+    // 2) 쉼표가 없는 45자 초과 장문은 접속사·전치사 앞에서 자동 의미구 분할
+    const words = closedClause.replace(/\.$/, '').split(/\s+/);
+    let buf = '';
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i];
+      const low = w.toLowerCase();
+      const wouldExceed = buf.length + 1 + w.length > maxChars;
+      const isNaturalBreak = buf.length >= 22 && breakWords.has(low);
+
+      if (buf && (wouldExceed || isNaturalBreak)) {
+        finalChunks.push(buf.replace(/[,]+$/, '') + '.');
+        buf = w;
+      } else {
+        buf = buf ? `${buf} ${w}` : w;
+      }
+    }
+    if (buf) {
+      finalChunks.push(buf.replace(/[,]+$/, '') + (/[.?]$/.test(buf) ? '' : '.'));
+    }
+  }
+
+  return finalChunks;
+}
+
+// ── [오디오 엘리먼트 범용 귀족 피치·속도 적용] ──────────────────────────────────
+export function applyUniversalSpbPlaybackProfile(
+  audioEl: HTMLAudioElement,
+  isLivingHyperMax: boolean
+): void {
+  const profile = isLivingHyperMax
+    ? cfgV8.audioProsodyLock.livingHyperMax
+    : cfgV8.audioProsodyLock.otherSpbModes;
+
+  const anyAudio = audioEl as HTMLAudioElement & {
+    mozPreservesPitch?: boolean;
+    webkitPreservesPitch?: boolean;
+  };
+  anyAudio.preservesPitch = profile.preservesPitch;
+  anyAudio.mozPreservesPitch = profile.preservesPitch;
+  anyAudio.webkitPreservesPitch = profile.preservesPitch;
+  audioEl.playbackRate = profile.playbackRate;
+}
+```
+================================================================================

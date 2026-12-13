@@ -7,6 +7,9 @@
     { "code": "ar", "nameKo": "아랍어", "nativeName": "العربية", "script": "arabic", "flag": "🇸🇦", "scriptRegex": "[\\u0600-\\u06FF]" },
     { "code": "bn", "nameKo": "벵골어", "nativeName": "বাংলা", "script": "bengali", "flag": "🇧🇩", "scriptRegex": "[\\u0980-\\u09FF]" },
     { "code": "sa", "nameKo": "산스크리트/힌디어", "nativeName": "संस्कृतम् / हिन्दी", "script": "devanagari", "flag": "🇮🇳", "scriptRegex": "[\\u0900-\\u097F]" },
+    { "code": "bo", "nameKo": "티베트어", "nativeName": "བོད་སྐད་", "script": "tibetan", "flag": "🏔️", "scriptRegex": "[\\u0F00-\\u0FFF]" },
+    { "code": "th", "nameKo": "태국어", "nativeName": "ภาษาไทย", "script": "thai", "flag": "🇹🇭", "scriptRegex": "[\\u0E00-\\u0E7F]" },
+    { "code": "km", "nameKo": "크메르어", "nativeName": "ភាសាខ្មែរ", "script": "khmer", "flag": "🇰🇭", "scriptRegex": "[\\u1780-\\u17FF]" },
     {
       "code": "kk",
       "nameKo": "카자흐어",
@@ -24,6 +27,15 @@
       "flag": "🇺🇿",
       "uniqueCharsRegex": "[ўқғҳЎҚҒҲ]",
       "stopwords": ["учун", "билан", "ва", "бу", "бир", "uchun", "bilan", "va", "o'zbek"]
+    },
+    {
+      "code": "tg",
+      "nameKo": "타지키스탄어",
+      "nativeName": "Тоҷикӣ",
+      "script": "cyrillic",
+      "flag": "🇹🇯",
+      "uniqueCharsRegex": "[ҷқғҳӯӣҶҚҒҲӮӢ]",
+      "stopwords": ["ва", "дар", "ба", "аз", "ки", "ин", "аст", "хеле", "ҳоло", "ман", "шумо", "барои", "бо"]
     },
     {
       "code": "ru",
@@ -87,6 +99,15 @@
       "flag": "🇧🇷",
       "uniqueCharsRegex": "[ãõçÃÕÇ]",
       "stopwords": ["não", "uma", "para", "com", "os", "as", "dos", "das", "que", "em", "um", "por", "mais", "como"]
+    },
+    {
+      "code": "tr",
+      "nameKo": "터키어",
+      "nativeName": "Türkçe",
+      "script": "latin",
+      "flag": "🇹🇷",
+      "uniqueCharsRegex": "[ğışçöüĞİŞÇÖÜ]",
+      "stopwords": ["ve", "bir", "bu", "da", "de", "için", "çok", "ile", "ben", "sen", "şimdi", "güzel", "ekmek", "ne", "var"]
     },
     {
       "code": "la",

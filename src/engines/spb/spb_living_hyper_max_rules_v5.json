@@ -11,15 +11,15 @@
     {
       "id": "living_spb_hyper_max",
       "label": "🔥 살아숨쉰 상트페테르부르크 초극강모드",
-      "subtitle": "4대 축(0.965x·귀족EQ·110ms호흡·IK평탄억양·음운어 에까니예·야트정음) + 10문항 완전 규범",
-      "playbackRate": 0.965,
-      "preservesPitch": true,
+      "subtitle": "전 단어·전 문장 100% 범용(0.96x·평탄IK-1·130ms호흡·음운어 에까니예·야트정음)",
+      "playbackRate": 0.96,
+      "preservesPitch": false,
       "fullWidthUnderAristocrat": true
     }
   ],
   "axis1_lengthRatioAndTempo": {
-    "playbackRate": 0.965,
-    "preservesPitch": true,
+    "playbackRate": 0.96,
+    "preservesPitch": false,
     "moscowBaselineRatio": "1 : 0.45",
     "spbTargetRatio": "1 : 0.72",
     "preservePostTonicEndings": ["-ого", "-его", "-ому", "-ему", "-ыми", "-ими", "-ете", "-ите", "-ся", "-сь"],
@@ -79,7 +79,11 @@
       "целый": 0,
       "цена": 1,
       "цэлый": 0,
-      "цэна": 1
+      "цэна": 1,
+      "поедете": 1,
+      "едете": 0,
+      "приедете": 1,
+      "если": 0
     }
   },
   "axis2_flatDryIntonationIK": {
@@ -187,5 +191,5 @@
       { "match": "\\bтёплый батон\\b", "replace": "тёплая булка" }
     ]
   },
-  "cachePrefix": "b07_v103_living_aristocrat_v6::"
+  "cachePrefix": "b07_v103_universal_living_v8::"
 }

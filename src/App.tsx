@@ -183,7 +183,7 @@ export default function App() {
     IDLE_SHADOWING_PROGRESS,
   );
   const [activeShadowChunk, setActiveShadowChunk] = useState<SemanticChunk | null>(null);
-  const [statusNotice, setStatusNotice] = useState<string>('25블록 5×5 Edge TTS 준비 완료');
+  const [statusNotice, setStatusNotice] = useState<string>('36블록 6×6 Edge TTS 준비 완료');
   const [bottomToast, setBottomToast] = useState<string | null>(null);
   const [copiedAllBlocks, setCopiedAllBlocks] = useState<boolean>(false);
   const [copiedCompact28, setCopiedCompact28] = useState<boolean>(false);
@@ -678,7 +678,7 @@ export default function App() {
     const trimmed = inputText.trim();
     if (!trimmed) return;
     setIsTranslating(true);
-    setStatusNotice('25개 언어·사투리·고전 블록 온라인 병렬 번역 중...');
+    setStatusNotice('36개 언어·사투리·고전 블록 온라인 병렬 번역 중...');
     try {
       const result = await translateAll25Blocks(trimmed);
       if (result.allNetworkFailed) {
@@ -703,11 +703,11 @@ export default function App() {
       pushReviewHistory(translated, selectedBlockId, preview);
       if (result.failedBlockIds.length > 0) {
         setStatusNotice(
-          `${result.detectedLanguage.flag} ${result.detectedLanguage.nameKo}(${result.detectedLanguage.code.toUpperCase()}) 확정 · 25블록 중 ${result.succeededCount}블록 번역 완료`,
+          `${result.detectedLanguage.flag} ${result.detectedLanguage.nameKo}(${result.detectedLanguage.code.toUpperCase()}) 확정 · 36블록 중 ${result.succeededCount}블록 번역 완료`,
         );
       } else {
         setStatusNotice(
-          `${result.detectedLanguage.flag} ${result.detectedLanguage.nameKo}(${result.detectedLanguage.code.toUpperCase()}) 확정 · 25블록 표준어/사투리 차별화 번역 완료`,
+          `${result.detectedLanguage.flag} ${result.detectedLanguage.nameKo}(${result.detectedLanguage.code.toUpperCase()}) 확정 · 36블록 표준어/사투리 차별화 번역 완료`,
         );
       }
     } catch {
@@ -738,7 +738,7 @@ export default function App() {
       setIsTranslating(true);
       setSelectedBlockId(resolvedTargetId);
       setInputText(cleanTranscript);
-      setStatusNotice(`"${cleanTranscript}" → 25블록 실시간 병렬 번역 중...`);
+      setStatusNotice(`"${cleanTranscript}" → 36블록 실시간 병렬 번역 중...`);
       try {
         // 반드시 25블록 온라인 병렬 번역(translateAll25Blocks)을 await로 완전 완료한 뒤 재생!
         const result = await translateAll25Blocks(cleanTranscript);
@@ -825,8 +825,8 @@ export default function App() {
     setGenders(nextMap);
     setStatusNotice(
       nextSlot === 'primary'
-        ? '전 25블록 1순위 화자로 일괄 전환'
-        : '전 25블록 2순위 화자로 일괄 전환',
+        ? '전 36블록 1순위 화자로 일괄 전환'
+        : '전 36블록 2순위 화자로 일괄 전환',
     );
   }, [isBatchSecondary]);
 
@@ -854,7 +854,7 @@ export default function App() {
     const eraLabel = SPB_ERA_META[era].shortLabel;
     const boostLabel =
       boost === 'living_spb_hyper_max'
-        ? '🔥 살아숨쉰 초극강모드 (0.965x · 귀족EQ·110ms)'
+        ? '🔥 살아숨쉰 초극강모드 (0.96x · 평탄IK-1 · 130ms)'
         : boost === 'aristocrat_soft_e'
           ? '모든 ьэ 귀족극강 👑'
           : boost === 'ultra_classic'
@@ -974,8 +974,8 @@ export default function App() {
     void copyTextToClipboardSafe(formatted).then((ok) => {
       if (ok) {
         setCopiedAllBlocks(true);
-        setStatusNotice('✅ 25블록 전체 번역본 및 IPA 클립보드 복사 완료!');
-        showBottomToast('✅ 25블록 복사 완료!');
+        setStatusNotice('✅ 36블록 전체 번역본 및 IPA 클립보드 복사 완료!');
+        showBottomToast('✅ 36블록 복사 완료!');
         if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
         copyTimerRef.current = window.setTimeout(() => {
           setCopiedAllBlocks(false);
@@ -1004,8 +1004,8 @@ export default function App() {
     void copyTextToClipboardSafe(compact).then((ok) => {
       if (ok) {
         setCopiedCompact28(true);
-        setStatusNotice('✅ 간략 28줄 복사 완료! (한·영·중 3줄 + 25개 원문)');
-        showBottomToast('✅ 간략 28줄 복사 완료!');
+        setStatusNotice('✅ 간략 39줄 복사 완료! (한·영·중 3줄 + 36개 원문)');
+        showBottomToast('✅ 간략 39줄 복사 완료!');
         if (compactCopyTimerRef.current) window.clearTimeout(compactCopyTimerRef.current);
         compactCopyTimerRef.current = window.setTimeout(() => {
           setCopiedCompact28(false);
@@ -1256,7 +1256,7 @@ export default function App() {
           {activeTab === 'language_engine' && (
             <A35ErrorBoundary
               key="tab_language_engine"
-              sectionTitle="25블록 언어 엔진 탭"
+              sectionTitle="36블록 언어 엔진 탭"
               onReset={stopPlayback}
             >
               <LanguageEngineTab

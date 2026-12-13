@@ -18,12 +18,22 @@ export type MdsTabId =
   | 'review_history'
   | 'edge_export';
 
+export type GridSlot =
+  | 'G01' | 'G02' | 'G03' | 'G04' | 'G05' | 'G06'
+  | 'G07' | 'G08' | 'G09' | 'G10' | 'G11' | 'G12'
+  | 'G13' | 'G14' | 'G15' | 'G16' | 'G17' | 'G18'
+  | 'G19' | 'G20' | 'G21' | 'G22' | 'G23' | 'G24'
+  | 'G25' | 'G26' | 'G27' | 'G28' | 'G29' | 'G30'
+  | 'G31' | 'G32' | 'G33' | 'G34' | 'G35' | 'G36';
+
 export type BlockId =
   | 'B01' | 'B02' | 'B03' | 'B04' | 'B05'
   | 'B06' | 'B07' | 'B08' | 'B09' | 'B10'
   | 'B11' | 'B12' | 'B13' | 'B14' | 'B15'
   | 'B16' | 'B17' | 'B18' | 'B19' | 'B20'
-  | 'B21' | 'B22' | 'B23' | 'B24' | 'B25';
+  | 'B21' | 'B22' | 'B23' | 'B24' | 'B25'
+  | 'N01' | 'N02' | 'N03' | 'N04' | 'N05'
+  | 'N06' | 'N07' | 'N08' | 'N09' | 'N10' | 'N11';
 
 export type GenderSlot = 'primary' | 'secondary';
 export type BlockFilterMode = 'all' | 'standard' | 'dialect_regional' | 'classical_p2g';
@@ -46,8 +56,26 @@ export const MDS_TABS: MdsTabSpec[] = [
   { id: 'edge_export', labelKo: 'Edge·내보내기', shortLabelKo: '내보내기', icon: '📤', activePastelHex: '#D6E6F2' },
 ];
 
+export type RegionFamilyId =
+  | 'uralic'
+  | 'slavic'
+  | 'germanic'
+  | 'semitic'
+  | 'indic'
+  | 'sino_tibetan'
+  | 'kra_dai'
+  | 'austroasiatic'
+  | 'romance'
+  | 'turkic'
+  | 'iranic';
+
 export interface LanguageBlockSpec {
+  /** 내부 엔진 키 (B01~B25 | N01~N11). B07(SPb)는 6중 불가침 방화벽으로 영구 고정 */
   id: BlockId;
+  /** 명시적 엔진 ID (id와 동일) */
+  engineId: BlockId;
+  /** 6×6 데크 화면 표시 순번 (G01~G36) */
+  gridSlot: GridSlot;
   order: number;
   nameKo: string;
   nativeSubtitle: string;
@@ -55,7 +83,7 @@ export interface LanguageBlockSpec {
   deckSubtitle: string;
   scriptLabel: string;
   group: Exclude<BlockFilterMode, 'all'>;
-  regionFamily: 'uralic' | 'slavic' | 'germanic' | 'semitic' | 'indic' | 'romance' | 'turkic';
+  regionFamily: RegionFamilyId;
   pastelHex: string;
   primaryVoice: string;
   secondaryVoice: string;
@@ -68,8 +96,11 @@ export interface LanguageBlockSpec {
   fullWordInflection: boolean;
   usesP2gEngine: boolean;
   useSharpCrispEq?: boolean;
+  lockedImmutable?: boolean;
   p2gBadgeText?: string;
 }
+
+export type BlockSpec = LanguageBlockSpec;
 
 export const AUX_VOICES = {
   koPrimary: 'ko-KR-SunHiNeural',
@@ -90,9 +121,11 @@ export function assertMonolingualEdgeVoice(voiceId: string): string {
 }
 
 export const MDS_BLOCKS: LanguageBlockSpec[] = [
-  // ── ROW 1 (B01 ~ B05): 핀란드 2 + 폴란드 3 ──────────────────────────────────
+  // ── ROW 1 (G01 ~ G06): 우랄 2 + 폴란드 4 ─────────────────────────────────────
   {
     id: 'B01',
+    engineId: 'B01',
+    gridSlot: 'G01',
     order: 1,
     nameKo: '핀란드 표준어',
     nativeSubtitle: 'Yleiskieli',
@@ -115,6 +148,8 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
   },
   {
     id: 'B02',
+    engineId: 'B02',
+    gridSlot: 'G02',
     order: 2,
     nameKo: '페래포흐욜라 사투리 ★',
     nativeSubtitle: 'Peräpohjola (Lapland)',
@@ -138,6 +173,8 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
   },
   {
     id: 'B03',
+    engineId: 'B03',
+    gridSlot: 'G03',
     order: 3,
     nameKo: '폴란드 표준어',
     nativeSubtitle: 'Polszczyzna ogólna',
@@ -160,6 +197,8 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
   },
   {
     id: 'B04',
+    engineId: 'B04',
+    gridSlot: 'G04',
     order: 4,
     nameKo: '비엘코폴스카 사투리 ★',
     nativeSubtitle: 'Gwara wielkopolska (Poznań)',
@@ -183,6 +222,8 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
   },
   {
     id: 'B05',
+    engineId: 'B05',
+    gridSlot: 'G05',
     order: 5,
     nameKo: '폴란드 구랄 사투리 ★',
     nativeSubtitle: 'Gwara góralska (sk-SK P2G)',
@@ -204,11 +245,63 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
     usesP2gEngine: true,
     p2gBadgeText: '폴란드 표기 → sk-SK 첫음절 강세 P2G',
   },
+  {
+    id: 'N01',
+    engineId: 'N01',
+    gridSlot: 'G06',
+    order: 6,
+    nameKo: '폴란드 실레시아 사투리 ★',
+    nativeSubtitle: 'Ślōnsko godka',
+    deckTitle: '실레시아★',
+    deckSubtitle: 'PL-실레',
+    scriptLabel: '실레시아 Ślōnsko godka P2G (7격)',
+    group: 'dialect_regional',
+    regionFamily: 'slavic',
+    pastelHex: '#FFCAD4',
+    primaryVoice: 'pl-PL-MarekNeural',
+    secondaryVoice: 'pl-PL-ZofiaNeural',
+    primarySymbol: '♂',
+    secondarySymbol: '♀',
+    fallbackLang: 'pl-PL',
+    defaultRate: 0.96,
+    isDialect: true,
+    isRtl: false,
+    fullWordInflection: true,
+    usesP2gEngine: true,
+    p2gBadgeText: 'terozki/fest/chlyb/kreple · ō→o P2G',
+  },
 
-  // ── ROW 2 (B06 ~ B10): 러시아 2 + 독일 2 + 아랍 표준 1 ──────────────────────
+  // ── ROW 2 (G07 ~ G12): 폴란드 1 + 러시아 2 + 독일 3 ──────────────────────────
+  {
+    id: 'N02',
+    engineId: 'N02',
+    gridSlot: 'G07',
+    order: 7,
+    nameKo: '폴란드 쿠야비 사투리 ★',
+    nativeSubtitle: 'Gwara kujawska',
+    deckTitle: '쿠야비★',
+    deckSubtitle: 'PL-쿠야',
+    scriptLabel: '쿠야비 Gwara kujawska P2G (7격)',
+    group: 'dialect_regional',
+    regionFamily: 'slavic',
+    pastelHex: '#FDE2E4',
+    primaryVoice: 'pl-PL-MarekNeural',
+    secondaryVoice: 'pl-PL-ZofiaNeural',
+    primarySymbol: '♂',
+    secondarySymbol: '♀',
+    fallbackLang: 'pl-PL',
+    defaultRate: 0.97,
+    isDialect: true,
+    isRtl: false,
+    fullWordInflection: true,
+    usesP2gEngine: true,
+    p2gBadgeText: 'tera/barzo/tutajka/dzisioj · 어두 o-→ło-',
+  },
   {
     id: 'B06',
-    order: 6,
+    engineId: 'B06',
+    gridSlot: 'G08',
+    order: 8,
     nameKo: '러시아 표준어 (모스크바)',
     nativeSubtitle: 'Московская · Иканье [ʂn]',
     deckTitle: '러시아표준',
@@ -231,7 +324,9 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
   },
   {
     id: 'B07',
-    order: 7,
+    engineId: 'B07',
+    gridSlot: 'G09',
+    order: 9,
     nameKo: '상트페테르부르크 사투리 ★',
     nativeSubtitle: 'Петербургская · Эканье (23세 ♀)',
     deckTitle: 'SPb사투리★',
@@ -250,11 +345,14 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
     isRtl: false,
     fullWordInflection: true,
     usesP2gEngine: true,
+    lockedImmutable: true,
     p2gBadgeText: '정통 에까니예(ьэ/йэ) · ч-н · шч · 23세♀',
   },
   {
     id: 'B08',
-    order: 8,
+    engineId: 'B08',
+    gridSlot: 'G10',
+    order: 10,
     nameKo: '독일 표준어',
     nativeSubtitle: 'Hochdeutsch',
     deckTitle: '독일표준',
@@ -276,7 +374,9 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
   },
   {
     id: 'B09',
-    order: 9,
+    engineId: 'B09',
+    gridSlot: 'G11',
+    order: 11,
     nameKo: '북독일 저지 방언 ★',
     nativeSubtitle: 'Plattdeutsch (Niederdeutsch)',
     deckTitle: '북독일저지★',
@@ -298,8 +398,62 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
     p2gBadgeText: 'Moin/wat/dat/ik · sp/st 비구개음화',
   },
   {
+    id: 'N03',
+    engineId: 'N03',
+    gridSlot: 'G12',
+    order: 12,
+    nameKo: '독일 바이에른 사투리 ★',
+    nativeSubtitle: 'Bairisch (de-AT P2G)',
+    deckTitle: '바이에른★',
+    deckSubtitle: 'DE-BY',
+    scriptLabel: '남독일 바이에른 Bairisch · de-AT P2G',
+    group: 'dialect_regional',
+    regionFamily: 'germanic',
+    pastelHex: '#B7E4C7',
+    primaryVoice: 'de-AT-JonasNeural',
+    secondaryVoice: 'de-AT-IngridNeural',
+    primarySymbol: '♂',
+    secondarySymbol: '♀',
+    fallbackLang: 'de-AT',
+    defaultRate: 0.95,
+    isDialect: true,
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: true,
+    p2gBadgeText: 'Servus/iatz/sakrisch/guad/Broud/ned',
+  },
+
+  // ── ROW 3 (G13 ~ G18): 독일 1 + 아랍 5 ──────────────────────────────────────
+  {
+    id: 'N04',
+    engineId: 'N04',
+    gridSlot: 'G13',
+    order: 13,
+    nameKo: '독일 슈바벤 사투리 ★',
+    nativeSubtitle: 'Schwäbisch',
+    deckTitle: '슈바벤★',
+    deckSubtitle: 'DE-SW',
+    scriptLabel: '독일 슈바벤 Schwäbisch P2G',
+    group: 'dialect_regional',
+    regionFamily: 'germanic',
+    pastelHex: '#D8F3DC',
+    primaryVoice: 'de-DE-KillianNeural',
+    secondaryVoice: 'de-DE-AmalaNeural',
+    primarySymbol: '♂',
+    secondarySymbol: '♀',
+    fallbackLang: 'de-DE',
+    defaultRate: 0.96,
+    isDialect: true,
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: true,
+    p2gBadgeText: 'jetzetle/guat/Brötle/isch · st→scht',
+  },
+  {
     id: 'B10',
-    order: 10,
+    engineId: 'B10',
+    gridSlot: 'G14',
+    order: 14,
     nameKo: '아랍 표준어 (MSA)',
     nativeSubtitle: 'العربية الفصحى (MSA)',
     deckTitle: '아랍표준',
@@ -320,11 +474,11 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
     usesP2gEngine: true,
     p2gBadgeText: 'Tashkeel · جِدَّنْ 문말 P2G',
   },
-
-  // ── ROW 3 (B11 ~ B15): 아랍 마그레브 2 + 영미권 3 ───────────────────────────
   {
     id: 'B11',
-    order: 11,
+    engineId: 'B11',
+    gridSlot: 'G15',
+    order: 15,
     nameKo: '아랍 모로코 방언 ★',
     nativeSubtitle: 'الدارجة المغربية (Darija)',
     deckTitle: '모로코★',
@@ -347,7 +501,9 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
   },
   {
     id: 'B12',
-    order: 12,
+    engineId: 'B12',
+    gridSlot: 'G16',
+    order: 16,
     nameKo: '아랍 알제리 방언 (날카롭게) ★',
     nativeSubtitle: 'الدارجة الجزائرية (Sharp Darja)',
     deckTitle: '알제리⚡★',
@@ -370,8 +526,62 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
     p2gBadgeText: '알제리 다르자 · 날카로운 고역 스타카토',
   },
   {
+    id: 'N05',
+    engineId: 'N05',
+    gridSlot: 'G17',
+    order: 17,
+    nameKo: '아랍 이집트 방언 ★',
+    nativeSubtitle: 'المصرية (Masri)',
+    deckTitle: '이집트★',
+    deckSubtitle: 'AR-EG',
+    scriptLabel: '이집트 아랍어 Masri P2G (RTL)',
+    group: 'dialect_regional',
+    regionFamily: 'semitic',
+    pastelHex: '#FCE1B6',
+    primaryVoice: 'ar-EG-ShakirNeural',
+    secondaryVoice: 'ar-EG-SalmaNeural',
+    primarySymbol: '♂',
+    secondarySymbol: '♀',
+    fallbackLang: 'ar-EG',
+    defaultRate: 0.98,
+    isDialect: true,
+    isRtl: true,
+    fullWordInflection: false,
+    usesP2gEngine: true,
+    p2gBadgeText: 'دلوقتي/قوي/العيش/ده·دي/إزيك/عايز',
+  },
+  {
+    id: 'N06',
+    engineId: 'N06',
+    gridSlot: 'G18',
+    order: 18,
+    nameKo: '아랍 카타르 방언 ★',
+    nativeSubtitle: 'القطرية (Khaliji)',
+    deckTitle: '카타르★',
+    deckSubtitle: 'AR-QA',
+    scriptLabel: '카타르 걸프 아랍어 Khaliji P2G (RTL)',
+    group: 'dialect_regional',
+    regionFamily: 'semitic',
+    pastelHex: '#F3D5FF',
+    primaryVoice: 'ar-QA-MoazNeural',
+    secondaryVoice: 'ar-QA-AmalNeural',
+    primarySymbol: '♂',
+    secondarySymbol: '♀',
+    fallbackLang: 'ar-QA',
+    defaultRate: 0.97,
+    isDialect: true,
+    isRtl: true,
+    fullWordInflection: false,
+    usesP2gEngine: true,
+    p2gBadgeText: 'الحين/وايد/زين/شلونك/شنو/أبي',
+  },
+
+  // ── ROW 4 (G19 ~ G24): 영미권 3 + 인도아리아 2 + 티베트 1 ─────────────────────
+  {
     id: 'B13',
-    order: 13,
+    engineId: 'B13',
+    gridSlot: 'G19',
+    order: 19,
     nameKo: '미국 뉴욕 사투리 ★',
     nativeSubtitle: 'New York English (NYC)',
     deckTitle: '뉴욕영어★',
@@ -394,7 +604,9 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
   },
   {
     id: 'B14',
-    order: 14,
+    engineId: 'B14',
+    gridSlot: 'G20',
+    order: 20,
     nameKo: '캐나다식 영어',
     nativeSubtitle: 'Canadian English (Raising · eh)',
     deckTitle: '캐나다영어',
@@ -417,7 +629,9 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
   },
   {
     id: 'B15',
-    order: 15,
+    engineId: 'B15',
+    gridSlot: 'G21',
+    order: 21,
     nameKo: '영국식 영어 (영국 시민)',
     nativeSubtitle: 'British English (Everyday UK)',
     deckTitle: '영국시민',
@@ -438,11 +652,11 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
     usesP2gEngine: true,
     p2gBadgeText: '영국 시민 · RyanNeural · 0.98x',
   },
-
-  // ── ROW 4 (B16 ~ B20): 인도아리아 2 + 고전/로망스 3 ───────────────────────────
   {
     id: 'B16',
-    order: 16,
+    engineId: 'B16',
+    gridSlot: 'G22',
+    order: 22,
     nameKo: '산스크리트어 ★',
     nativeSubtitle: 'संस्कृतम् (kn-IN P2G)',
     deckTitle: '산스크리트★',
@@ -465,7 +679,9 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
   },
   {
     id: 'B17',
-    order: 17,
+    engineId: 'B17',
+    gridSlot: 'G23',
+    order: 23,
     nameKo: '벵골어',
     nativeSubtitle: 'বাংলা (Bengali)',
     deckTitle: '벵골어',
@@ -486,8 +702,85 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
     usesP2gEngine: false,
   },
   {
+    id: 'N07',
+    engineId: 'N07',
+    gridSlot: 'G24',
+    order: 24,
+    nameKo: '티베트어 ★',
+    nativeSubtitle: 'བོད་སྐད་ (Lhasa / ne-NP P2G)',
+    deckTitle: '티베트어★',
+    deckSubtitle: 'BO→NE',
+    scriptLabel: '티베트 문자 유지 / ne-NP 데바나가리 P2G',
+    group: 'classical_p2g',
+    regionFamily: 'sino_tibetan',
+    pastelHex: '#FFE4B5',
+    primaryVoice: 'ne-NP-SagarNeural',
+    secondaryVoice: 'ne-NP-HemkalaNeural',
+    primarySymbol: '♂',
+    secondarySymbol: '♀',
+    fallbackLang: 'ne-NP',
+    defaultRate: 0.92,
+    isDialect: false,
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: true,
+    p2gBadgeText: '티베트 문자 UI → ne-NP 데바나가리 음가 P2G',
+  },
+
+  // ── ROW 5 (G25 ~ G30): 동남아 2 + 고전/로망스 4 ──────────────────────────────
+  {
+    id: 'N08',
+    engineId: 'N08',
+    gridSlot: 'G25',
+    order: 25,
+    nameKo: '태국어',
+    nativeSubtitle: 'ภาษาไทย (Thai)',
+    deckTitle: '태국어',
+    deckSubtitle: 'TH-TH',
+    scriptLabel: '태국 문자 (5성조)',
+    group: 'standard',
+    regionFamily: 'kra_dai',
+    pastelHex: '#C1F0F6',
+    primaryVoice: 'th-TH-NiwatNeural',
+    secondaryVoice: 'th-TH-PremwadeeNeural',
+    primarySymbol: '♂',
+    secondarySymbol: '♀',
+    fallbackLang: 'th-TH',
+    defaultRate: 0.98,
+    isDialect: false,
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: false,
+  },
+  {
+    id: 'N09',
+    engineId: 'N09',
+    gridSlot: 'G26',
+    order: 26,
+    nameKo: '크메르어',
+    nativeSubtitle: 'ភាសាខ្មែរ (Khmer)',
+    deckTitle: '크메르어',
+    deckSubtitle: 'KM-KH',
+    scriptLabel: '크메르 문자 (Khmer)',
+    group: 'standard',
+    regionFamily: 'austroasiatic',
+    pastelHex: '#D5E8D4',
+    primaryVoice: 'km-KH-PisethNeural',
+    secondaryVoice: 'km-KH-SreymomNeural',
+    primarySymbol: '♂',
+    secondarySymbol: '♀',
+    fallbackLang: 'km-KH',
+    defaultRate: 0.97,
+    isDialect: false,
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: false,
+  },
+  {
     id: 'B18',
-    order: 18,
+    engineId: 'B18',
+    gridSlot: 'G27',
+    order: 27,
     nameKo: '라틴어 ★',
     nativeSubtitle: 'Latina (it-IT P2G)',
     deckTitle: '라틴어★',
@@ -510,7 +803,9 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
   },
   {
     id: 'B19',
-    order: 19,
+    engineId: 'B19',
+    gridSlot: 'G28',
+    order: 28,
     nameKo: '프랑스어',
     nativeSubtitle: 'Français standard',
     deckTitle: '프랑스어',
@@ -532,7 +827,9 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
   },
   {
     id: 'B20',
-    order: 20,
+    engineId: 'B20',
+    gridSlot: 'G29',
+    order: 29,
     nameKo: '카스티야 스페인어',
     nativeSubtitle: 'Español castellano',
     deckTitle: '카스티야',
@@ -552,11 +849,11 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
     fullWordInflection: false,
     usesP2gEngine: false,
   },
-
-  // ── ROW 5 (B21 ~ B25): 중남미 3 + 중앙아시아 튀르크 2 ─────────────────────────
   {
     id: 'B21',
-    order: 21,
+    engineId: 'B21',
+    gridSlot: 'G30',
+    order: 30,
     nameKo: '콜롬비아 스페인어 (강화) ★',
     nativeSubtitle: 'Español colombiano (Bogotá/Paisa)',
     deckTitle: '콜롬비아★',
@@ -577,9 +874,13 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
     usesP2gEngine: true,
     p2gBadgeText: '콜롬비아 강화 · ahorita/buñuelos/bacano',
   },
+
+  // ── ROW 6 (G31 ~ G36): 중남미 2 + 튀르크/이란 4 ──────────────────────────────
   {
     id: 'B22',
-    order: 22,
+    engineId: 'B22',
+    gridSlot: 'G31',
+    order: 31,
     nameKo: '아르헨티나 스페인어 (강화) ★',
     nativeSubtitle: 'Español rioplatense (Voseo/Che)',
     deckTitle: '아르헨★',
@@ -602,7 +903,9 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
   },
   {
     id: 'B23',
-    order: 23,
+    engineId: 'B23',
+    gridSlot: 'G32',
+    order: 32,
     nameKo: '브라질 포르투갈어',
     nativeSubtitle: 'Português do Brasil',
     deckTitle: '브라질어',
@@ -623,8 +926,59 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
     usesP2gEngine: false,
   },
   {
+    id: 'N10',
+    engineId: 'N10',
+    gridSlot: 'G33',
+    order: 33,
+    nameKo: '터키어',
+    nativeSubtitle: 'Türkçe (Turkish)',
+    deckTitle: '터키어',
+    deckSubtitle: 'TR-TR',
+    scriptLabel: '터키어 라틴 (교착·모음조화)',
+    group: 'standard',
+    regionFamily: 'turkic',
+    pastelHex: '#FFCBC1',
+    primaryVoice: 'tr-TR-AhmetNeural',
+    secondaryVoice: 'tr-TR-EmelNeural',
+    primarySymbol: '♂',
+    secondarySymbol: '♀',
+    fallbackLang: 'tr-TR',
+    defaultRate: 0.99,
+    isDialect: false,
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: false,
+  },
+  {
+    id: 'N11',
+    engineId: 'N11',
+    gridSlot: 'G34',
+    order: 34,
+    nameKo: '타지키스탄어 ★',
+    nativeSubtitle: 'Тоҷикӣ (fa-IR P2G)',
+    deckTitle: '타지크어★',
+    deckSubtitle: 'TG→FA',
+    scriptLabel: '타지크 키릴 UI / fa-IR 페르시아 P2G',
+    group: 'classical_p2g',
+    regionFamily: 'iranic',
+    pastelHex: '#E8D5FF',
+    primaryVoice: 'fa-IR-FaridNeural',
+    secondaryVoice: 'fa-IR-DilaraNeural',
+    primarySymbol: '♂',
+    secondarySymbol: '♀',
+    fallbackLang: 'fa-IR',
+    defaultRate: 0.96,
+    isDialect: false,
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: true,
+    p2gBadgeText: '타지크 키릴 UI → fa-IR 페르시아 1:1 P2G',
+  },
+  {
     id: 'B24',
-    order: 24,
+    engineId: 'B24',
+    gridSlot: 'G35',
+    order: 35,
     nameKo: '우즈벡어',
     nativeSubtitle: 'Ўзбек тили',
     deckTitle: '우즈벡어',
@@ -647,7 +1001,9 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
   },
   {
     id: 'B25',
-    order: 25,
+    engineId: 'B25',
+    gridSlot: 'G36',
+    order: 36,
     nameKo: '카자흐어',
     nativeSubtitle: 'Қазақ тілі',
     deckTitle: '카자흐어',
@@ -688,8 +1044,13 @@ const LEGACY_V101_TO_V102_BLOCK_ID: Record<string, BlockId> = {
   B16: 'B25',
 };
 
+const GRID_SLOT_TO_ENGINE_ID: Record<string, BlockId> = Object.fromEntries(
+  MDS_BLOCKS.map((b) => [b.gridSlot, b.engineId]),
+);
+
 export function normalizeLegacyBlockId(blockId: string): string {
   if (MDS_BLOCKS.some((b) => b.id === blockId)) return blockId;
+  if (GRID_SLOT_TO_ENGINE_ID[blockId]) return GRID_SLOT_TO_ENGINE_ID[blockId];
   return LEGACY_V101_TO_V102_BLOCK_ID[blockId] ?? blockId;
 }
 
@@ -715,7 +1076,7 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
   {
     id: 'bakery',
     titleKo: '대표 예문 1: 따뜻한 빵집과 도넛',
-    categoryTag: '25블록 핵심',
+    categoryTag: '36블록 핵심',
     sourceInput: '지금 이 빵집에는 따뜻한 빵과 갓 구운 도넛이 정말 맛있습니다.',
     koreanText: '지금 이 빵집에는 따뜻한 빵과 갓 구운 도넛이 정말 맛있습니다.',
     chineseSimplifiedText: '现在这家面包店里温热的面包和新鲜的甜甜圈真的非常好吃。',
@@ -727,24 +1088,35 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
       B03: 'Teraz w tej piekarni wszystko jest bardzo smaczne, ciepły chleb i świeże pączki.',
       B04: 'Tej, tera w tej piekarni wszytko jest fest smaczne, cieplutki chlyb i świeżutkie pączki.',
       B05: 'Teraz w tej piekarni wszystko jest bardzo smaczne, ciepły chleb i świeże pączki.',
+      N01: 'Terozki w tyj bekeraju wszyjsko je fest szmakowite, ciepły chlyb i świyże kreple.',
+      N02: 'Tera w tyj piekarni wszytko jest barzo smaczne, ciepły chlyb i świyże pączki.',
       B06: 'Сейчас в этой булочной тёплый батон и свежие пончики очень вкусные.',
       B07: 'Сейчас в этой булочной тёплый батон и свежие пончики очень вкусные.',
       B08: 'Gerade jetzt schmecken das warme Brot und die frischen Berliner in dieser Bäckerei sehr gut.',
       B09: 'Moin, jüst nu smeckt dat warme Broot un de frischen Berliner in disse Bäckeree bannig good.',
+      N03: 'Servus, iatz schmecka des warme Broud und de frischen Krapfen in dera Bäckarei sakrisch guad.',
+      N04: 'Jetzetle schmecket des warme Brötle ond die frische Berlinerle en dera Bäckerei saumäßig guat.',
       B10: 'الآنَ الخُبْزُ الدّافِئُ والكَعْكُ الطّازَجُ في هذا المَخْبَزِ لَذيذٌ جِدًّا.',
       B11: 'دابَا الْخُبْزُ السْخونْ وَالسْفَنْجْ الْجْديدْ فْ هادْ الْمَخْبَزَة بْنينْ بَزّافْ.',
       B12: 'دوكْ الْخُبْزُ السْخونْ وَالسْفَنْجْ الْجْديدْ في هاذْ الْكوشَة بْنينْ بَزّافْ.',
+      N05: 'دلوقتي العيش السخن والدوناتس الطازة في المخبز ده طعمهم تحفة قوي.',
+      N06: 'الحين الخبز الدافي والدونات الطازج في هالمخبز لذيذ وايد وزين.',
       B13: 'Right now the warm bread and fresh donuts at this bakery taste really good.',
       B14: 'Right now, the warm bread and fresh doughnuts at this bakery are super good, eh — real beauty.',
       B15: 'Right now the warm bread and fresh doughnuts at this bakery taste really lovely.',
       B16: 'अधुना अस्मिन् आपणे उष्णा रोटिका नवं मोदकं च अतीव स्वादु अस्ति।',
       B17: 'এই মুহূর্তে এই বেকারির গরম রুটি আর তাজা ডোনাট সত্যিই খুব সুস্বাদু।',
+      N07: 'ད་ལྟ་བག་ལེབ་དྲོན་པོ་དང་གསར་པ་ཞིམ་པོ་ཞེ་དྲགས་འདུག།',
+      N08: 'ตอนนี้ขนมปังอุ่นๆ และโดนัทสดใหม่ที่ร้านเบเกอรี่นี้อร่อยมากจริงๆ',
+      N09: 'ឥឡូវនេះនំប៉័ងក្តៅៗ និងដូណាត់ថ្មីៗនៅហាងនំប៉័ងនេះពិតជាឆ្ងាញ់ណាស់។',
       B18: 'Nunc in hoc pistorio panis calidus et crustula recentia valde dulcia sunt.',
       B19: 'En ce moment, le pain chaud et les beignets frais de cette boulangerie sont vraiment délicieux.',
       B20: 'Ahora mismo el pan caliente y las rosquillas recién hechas de esta panadería están buenísimas.',
       B21: 'Ahorita mismo, vea, el pan calentico y los buñuelos recién hechos de esta panadería están deliciosísimos.',
       B22: 'Che, ahora mismo el pan calentito y las facturas recién salidas de esta panadería están re ricas, bárbaras.',
       B23: 'Agora mesmo o pão quentinho e os sonhos fresquinhos desta padaria estão deliciosos.',
+      N10: 'Şu anda bu fırındaki sıcak ekmek ve taze çörekler gerçekten çok lezzetli.',
+      N11: 'Ҳозир дар ин нонвойхона нони гарм ва пончикҳои тару тоза хеле бомазза ҳастанд.',
       B24: 'Ҳозир айнан шу новвойхонадаги иссиқ нон ва янги пишган пончиклар жуда мазали.',
       B25: 'Дәл қазір осы наубайханадағы жылы нан мен жаңа піскен бауырсақтар өте дәмді.',
     },
@@ -754,24 +1126,35 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
       B03: '/ˈtɛras f tɛj pjɛˈkarɲi ˈfʂɨstkɔ jɛst ˈbardzɔ ˈsmatʂnɛ ˈtɕɛpwɨ xlɛp i ˈɕfjɛʐɛ ˈpɔntʂkʲi/',
       B04: '/tɛj | ˈtɛra f tɛj pjɛˈkarɲi ˈfʂɨtkɔ jɛst fɛst ˈsmatʂnɛ ˈtɕɛplutkʲi xlɨp i ɕfjɛˈʐutkʲɛ ˈpɔntʂkʲi/ [Poznań · 0.97x]',
       B05: '/ˈtɛrɔs v tɛj ˈpjɛkarɲi ˈsɨtɕkɔ jɛst barz ˈsmatsnɛ ˈtɕɛpwɨ xlɨp i ˈɕfjɛzɛ ˈpɔntskʲi/ [Góralska · 첫음절 강세]',
+      N01: '/tɛˈrɔskʲi f tɨj bɛkɛˈraju ˈfʂɨjskɔ jɛ fɛst ʂmakɔˈvitɛ ˈtɕɛpwɨ xlɨp i ˈɕfʲijʐɛ ˈkrɛplɛ/ [Ślōnsko godka · 0.96x]',
+      N02: '/ˈtɛra f tɨj pjɛˈkarɲi ˈfʂɨtkɔ jɛst ˈbarzɔ ˈsmatʂnɛ ˈtɕɛpwɨ xlɨp i ˈɕfʲijʐɛ ˈpɔntʂkʲi/ [Gwara kujawska · 0.97x]',
       B06: '/sʲɪjˈtɕas v ˈɛtəj ˈbuɫəʂnəj ˈtʲɵpɫɨj bɐˈton i ˈsvʲeʐɨjə ˈpontɕɪkʲɪ ˈotɕɪnʲ ˈfkusnɨjə/ [모스크바 이까니예 · [ʂn]]',
       B07: '/ˈnɨnʲtɕe | v ˈɛtəj ˈbuɫətɕnəj ˈtʲɵpɫəjə ˈbuɫkə i ˈsvʲeʐɨje ˈpɨʂkʲi | vʲesʲˈma ˈfkusnɨje ↘/ [SPb 정통 에까니예 · 23세♀]',
       B08: '/ɡəˈʁaːdə jɛt͡st ˈʃmɛkn̩ das ˈvaʁmə bʁoːt ʊnt diː ˈfʁɪʃn̩ bɛʁˈliːnɐ ɪn ˈdiːzɐ bɛkəˈʁaɪ̯ zeːɐ̯ ɡuːt/',
       B09: '/mɔɪ̯n | jʏst nuː smɛkt dat ˈvaʁmə bʁoːt ʊn də ˈfʁɪʃn̩ bɛʁˈliːnɐ ɪn ˈdɪsə bɛkəˈʁeː ˈbanɪç ɡoːt/ [Plattdeutsch · 0.96x]',
+      N03: '/ˈsɛɐ̯vʊs | i̯at͡s ˈʃmɛkɐ dɛs ˈvaʁmə bʁoʊ̯d ʊnd də ˈfʁɪʃn̩ ˈkʁap͡fn̩ ɪn ˈdɛɐ̯ɐ bɛkɐˈʁaɪ̯ ˈsakʁɪʃ ɡu̯ad/ [Bairisch · de-AT 0.95x]',
+      N04: '/ˈjɛt͡sətlə ˈʃmɛkət dɛs ˈvaʁmə ˈbʁøːtlə ɔnd di ˈfʁɪʃə bɛʁˈliːnɐlə ɛn ˈdɛɐ̯ɐ bɛkəˈʁaɪ̯ ˈsaʊ̯mɛːsɪç ɡu̯at/ [Schwäbisch · 0.96x]',
       B10: '/ʔalˈʔaːna lˈxubzu dˈdaːfiʔu walˈkaʕku tˤˈtˤaːzadʒu fiː ˈhaːðaː lˈmaxbazi laˈðiːðun ˈdʒiddan/',
       B11: '/ˈdaːba lˈxubz sˈsxuːn w sˈsfəndʒ lʒˈdiːd f haːd lˈməxbaza bˈniːn bəzˈzaːf/ [Darija · MA · Tashkeel]',
       B12: '/duːk lˈxubz sˈsxuːn w sˈsfəndʒ lʒˈdiːd fi haːð lˈkuːʃa bˈniːn bəzˈzaːf/ [Sharp Darja · DZ · +2.5dB 2.8kHz]',
+      N05: '/dɪlˈwaʔti lˈʕeːʃ ɪsˈsʊxn w ɪdˈdoːnats ɪtˈtˤaːza fɪ lˈmaxbaz da tˤaʕˈmʊhʊm ˈtʊħfa ˈʔawi/ [Masri · ar-EG 0.98x]',
+      N06: '/ʔalˈħiːn ɪlˈxʊbz ɪdˈdaːfi w ɪdˈdoːnaːt ɪtˤˈtˤaːzɪdʒ fiː halˈmaxbaz laˈðiːð ˈwaːjɪd w zeːn/ [Khaliji · ar-QA 0.97x]',
       B13: '/ɹaɪt naʊ ðə wɔəm bɹɛd ən fɹɛʃ ˈdoʊnʌts æt ðɪs ˈbeɪkəɹi teɪst ɹɪəl ɡʊd/ [NYC Non-rhotic · aw-raising]',
       B14: '/ɹʌɪt nʌʊ ðə wɔɹm bɹɛd ænd fɹɛʃ ˈdoʊnʌts æt ðɪs ˈbeɪkəɹi ɑɹ ˈsuːpɚ ɡʊd eɪ | ɹɪəl ˈbjuːti/ [Canadian Raising · 현지화 강화]',
       B15: '/ɹaɪt naʊ ðə wɔːm bɹɛd ənd fɹɛʃ ˈdəʊnʌts æt ðɪs ˈbeɪkəɹi teɪst ˈɹɪəli ˈlʌvli/ [Everyday UK · RyanNeural 0.98x]',
       B16: '/ɐdʱʊˈnɑː ɐsˈmɪn ɑːpɐˈɳeː ˈʊʂɳɑː roːʈɪˈkɑː ˈnɐʋɐm moːdɐˈkɐm tɕɐ ɐˈtiːʋɐ sʋɑːˈdʊ ˈɐstɪ/ [kn-IN 슈와보존]',
       B17: '/ei muˈhurt̪e ei ˈbekarir ˈɡɔrom ˈruʈi ar ˈt̪adʒa ˈɖonaʈ ˈʃot̪ːi kʰub ʃuʃˈʃad̪u/',
+      N07: '/tʰaːnˈta pʰaˈlep tʰø̃ːˈpo tʰaŋ saːˈpa ɕimˈpo ɕeˈtak tuʔ/ [Lhasa Tibetan · ne-NP 데바나가리 P2G 0.92x]',
+      N08: '/tɔːn níː kʰà.nǒm.paŋ ùn ùn lɛ́ʔ doː.nát sòt màj tʰîː ráːn beː.kɤː.rîː níː à.rɔ̀j mâːk tɕiŋ tɕiŋ/ [Thai · 5성조]',
+      N09: '/ʔəj.ləw nih num.paŋ kɗaw kɗaw nɨŋ doː.nat tʰməj tʰməj nəw haːŋ num.paŋ nih pɨt tɕiə tɕʰŋaɲ nah/ [Khmer]',
       B18: '/nʊŋk ɪn hoːk pɪsˈtoːrioː ˈpaːnɪs ˈkalɪdʊs ɛt ˈkrʊstʊla rɛˈkɛntia ˈwaldɛ ˈdʊlkia sʊnt/ [Classical it-IT]',
       B19: '/ɑ̃ sə mɔ.mɑ̃ lə pɛ̃ ʃo e le bɛ.ɲɛ fʁɛ də sɛt bu.lɑ̃ʒ.ʁi sɔ̃ vʁɛ.mɑ̃ de.li.sjø/',
       B20: '/aˈoɾa ˈmizmo el paŋ kaˈljente i laz rosˈkiʎaz reˈθjen ˈetʃaz ðe ˈesta panaðeˈɾia esˈtam bweˈnisimas/',
       B21: '/aoˈɾita ˈmizmo ˈβea el paŋ kalenˈtiko i loz βuˈɲweloz reˈsjen ˈetʃoz ðe ˈesta panaðeˈɾia esˈtan delisjoˈsisimos/ [CO 강화]',
       B22: '/tʃe aˈoɾa ˈmizmo el paŋ kalenˈtito i las fakˈtuɾas reˈsjen saˈliðaz ðe ˈesta panaðeˈɾia esˈtan re ˈrikas ˈbaɾβaɾas/ [AR Voseo/Che]',
       B23: '/aˈɡɔɾɐ ˈmezmu u pɐ̃w̃ kẽˈtʃĩɲu i us ˈsõɲus fɾesˈkĩɲus ˈdɛstɐ padaˈɾiɐ isˈtɐ̃w̃ delisiˈɔzus/',
+      N10: '/ʃu anˈda bu fɯɾɯndaˈci sɯˈdʒak ecˈmec ve taˈze tʃøɾecˈleɾ ɟeɾtʃecˈten tʃok lezzeˈtli/ [Türkçe · 0.99x]',
+      N11: '/hɒˈzir dar in nɒnvɒjxɒˈna ˈnɒni ɡarm va pɒntʃikˈhɒji ˈtaru tɒˈza ˈxele bɒmazˈza hasˈtand/ [Тоҷикӣ → fa-IR P2G 0.96x]',
       B24: '/hɒˈzɪr ɑjˈnæn ʃu nɒvvɒjxɒnædæˈɡɪ ɪsˈsɪq nɒn væ jæŋˈɡɪ pɪʃˈɡæn pɒntʃɪkˈlær dʒuˈdæ mæzæˈlɪ/ [Ўзбек 키릴 → 라틴 P2G]',
       B25: '/dæl qɑˈzɪr woˈsə nɑwbɑjxɑnɑdɑˈʁə ʒəˈlə nɑn mʲen ʒɑˈŋɑ pɪsˈkʲen bɑwərsɑqˈtɑr wøˈtʲe dæmˈdɪ/',
     },
@@ -791,24 +1174,35 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
       B03: 'Przed wejściem na krawężnik pada deszcz, ale wciąż został ciepły chleb i barszcz.',
       B04: 'Tej, przed wejściem na krawężnik pada deszcz, ale wciąż został cieplutki chlyb i barszcz.',
       B05: 'Przed wejściem na krawężnik pada deszcz, ale jeszcze został ciepły chleb i barszcz.',
+      N01: 'Przed wejściem na krawężnik padze dyszcz, ale jeszcze łostoł ciepły chlyb i barszcz.',
+      N02: 'Przed wejściem na krawężnik pada dyszcz, ale jesce został ciepły chlyb i barszcz.',
       B06: 'У подъезда на бордюр идёт дождь, но ещё остались тёплый батон и борщ.',
       B07: 'У подъезда на бордюр идёт дождь, но ещё остались тёплый батон и борщ.',
       B08: 'Am Eingang fällt Regen auf den Bordstein, aber es gibt noch warmes Brot und Borschtsch.',
       B09: 'Am Ingang fallt Regen op den Bordsteen, ober dat gifft noch warm Broot un Borschtsch.',
+      N03: 'Am Eigang foit Reng aufn Bordstoa, oba es gibt no warms Broud und Borschtsch.',
+      N04: 'Am Eigang fällt Rega uff da Bordschtoi, aber es geit no warms Brötle ond Borschtsch.',
       B10: 'يَنْزِلُ المَطَرُ على الرَّصيفِ أَمامَ المَدْخَلِ، وَلَكِنْ لا يَزالُ هُناكَ خُبْزٌ دافِئٌ جِدًّا.',
       B11: 'الشّْتَا كَاتْطِيحْ عْلَى الطّْرُوطْوَارْ قْدَّامْ الْبَابْ، وَلَاكِنْ بَاقِي الْخُبْزْ السّْخُونْ بَزَّافْ.',
       B12: 'الشّْتَا رَاهِي تْطِيحْ عْلَى الرّْصِيفْ قْدَّامْ الْبَابْ، بَصَّحْ مَازَالْ الْخُبْزْ السّْخُونْ بَزَّافْ.',
+      N05: 'المطر بينزل على الرصيف قدام المدخل، بس لسه فيه عيش سخن قوي.',
+      N06: 'المطر يطيح على الرصيف قدام المدخل، بس للحين فيه خبز دافي وايد.',
       B13: 'Rain is falling on the curb outside the entrance, yet warm bread and borscht still remain.',
       B14: 'Rain is falling on the curb outside the entrance, yet warm bread and borscht still remain.',
       B15: 'Rain is falling on the kerb outside the entrance, yet warm bread and borscht still remain.',
       B16: 'द्वारस्य पुरतः वृष्टिः पतति तथापि उष्णा रोटिका अद्यापि अवशिष्टा अस्ति।',
       B17: 'প্রবেশদ্বারের বাইরে রাস্তার ধারে বৃষ্টি পড়ছে, তবুও এখনো গরম রুটি আর বর্শট আছে।',
+      N07: 'སྒོ་འགྲམ་ལ་ཆར་པ་བབས་ཀྱང་ད་ལྟ་བག་ལེབ་དྲོན་པོ་ལྷག་འདུག།',
+      N08: 'ฝนกำลังตกบนขอบทางหน้าทางเข้า แต่ก็ยังมีขนมปังอุ่นๆ และซุปบอร์ชเหลืออยู่',
+      N09: 'ភ្លៀងកំពុងធ្លាក់នៅលើចិញ្ចើមផ្លូវមុខច្រកចូល ប៉ុន្តែនៅតែមាននំប៉័ងក្តៅៗ និងស៊ុបប៊័រស្តិ៍។',
       B18: 'Pluvia ante ianuam cadit, sed adhuc panis calidus et ius calidum manent.',
       B19: 'La pluie tombe sur le trottoir devant l’entrée, mais il reste encore du pain chaud et du bortsch.',
       B20: 'Está lloviendo sobre el bordillo frente a la entrada, pero aún quedan pan caliente y borsch.',
       B21: 'Vea, está lloviendo en el andén frente a la entrada, pero todavía quedan pan calentico y borsch.',
       B22: 'Che, está lloviendo sobre el cordón frente a la entrada, pero todavía quedan pan calentito y borsch.',
       B23: 'Está chovendo na calçada em frente à entrada, mas ainda há pão quentinho e borscht.',
+      N10: 'Girişin önündeki kaldırıma yağmur yağıyor ama hâlâ sıcak ekmek ve borç çorbası var.',
+      N11: 'Дар назди даромадгоҳ борон меборад, вале ҳанӯз нони гарм ва борш боқӣ мондааст.',
       B24: 'Кириш олдидаги йўл четига ёмғир ёғмоқда, лекин иссиқ нон ва борш ҳали ҳам бор.',
       B25: 'Кіреберіс алдындағы жиектасқа жаңбыр жауып тұр, бірақ жылы нан мен борщ әлі бар.',
     },
@@ -855,24 +1249,35 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
       B03: 'W cichy poranek prawda zawsze budzi umysł jak czyste światło.',
       B04: 'Tej, w cichy poranek prawda zawsze budzi umysł jak czyste światło.',
       B05: 'W cichy poranek prowda zawse budzi umysł jak cyste światło.',
+      N01: 'W cichy rano prowda zowsze budzi umysł jak czyste światło.',
+      N02: 'W cichy poranek prowda zawse budzi umysł jak czyste światło.',
       B06: 'Тихим утром истина всегда пробуждает разум, словно чистый свет.',
       B07: 'Тихим утром истина всегда пробуждает разум, точно чистый свет.',
       B08: 'An einem stillen Morgen weckt die Wahrheit den Geist immer wie klares Licht.',
       B09: 'An en stillen Morgen weckt de Wahrheit den Geist jümmers as klaar Licht.',
+      N03: 'An am stilln Morgn weckt de Wohrheit den Geist imma wia kloars Liacht.',
+      N04: 'An am schtilla Morga weckt d Wohrheit da Geischt emmer wia klars Liacht.',
       B10: 'في الصَّباحِ الهادِئِ تُوقِظُ الحَقيقَةُ العَقْلَ دائِمًا كالنُّورِ الصّافي.',
       B11: 'فْ الصّْبَاحْ الْهَادِئْ، الْحَقِيقَة دِيمَا كَاتْفَيَّقْ الْعْقَلْ بْحَالْ الضّْو الصَّافِي.',
       B12: 'فِي الصّْبَاحْ الْهَادِي، الْحَقِيقَة دَايْمًا تْفَيَّقْ الْعْقَلْ كِيمَا الضّْو الصَّافِي.',
+      N05: 'في الصبح الهادي الحقيقة دايماً بتصحي العقل زي النور الصافي.',
+      N06: 'في الصبح الهادي الحقيقة دايم تصحي العقل مثل النور الصافي.',
       B13: 'In the quiet morning, truth always awakens the mind like clear light.',
       B14: 'In the quiet morning, truth always awakens the mind like clear light.',
       B15: 'In the quiet morning, truth always awakens the mind like clear light.',
       B16: 'शान्ते प्रभाते सत्यं सदैव निर्मलप्रकाशः इव मनः प्रबोधयति।',
       B17: 'নীরব সকালে সত্য সর্বদা স্বচ্ছ আলোর মতো মনকে জাগিয়ে তোলে।',
+      N07: 'ཞི་བའི་ཞོགས་པར་བདེན་པས་རྟག་ཏུ་འོད་གསལ་བཞིན་སེམས་སད་པར་བྱེད།',
+      N08: 'ในยามเช้าที่เงียบสงบ ความจริงปลุกจิตใจให้ตื่นขึ้นเสมอราวกับแสงอันบริสุทธิ์',
+      N09: 'នៅព្រឹកដ៏ស្ងប់ស្ងាត់ សេចក្តីពិតតែងតែដាស់ចិត្តដូចជាពន្លឺដ៏ភ្លឺថ្លា។',
       B18: 'Mane tranquillo veritas semper mentem sicut lux clara excitat.',
       B19: 'Par un matin calme, la vérité éveille toujours l’esprit comme une lumière claire.',
       B20: 'En una mañana tranquila, la verdad siempre despierta la mente como una luz clara.',
       B21: 'En una mañana tranquila, la verdad siempre despierta la mente como una luz clarita.',
       B22: 'Che, en una mañana tranquila, la verdad siempre despierta la mente como una luz clara.',
       B23: 'Em uma manhã tranquila, a verdade sempre desperta a mente como uma luz clara.',
+      N10: 'Sessiz bir sabahta hakikat, berrak bir ışık gibi zihni daima uyandırır.',
+      N11: 'Дар субҳи ором ҳақиқат ҳамеша мисли нури равшан ақлро бедор мекунад.',
       B24: 'Сокин тонгда ҳақиқат ҳар доим тиниқ нурдек онгни уйғотади.',
       B25: 'Тыныш таңда шындық әрқашан мөлдір нұрдай сананы оятады.',
     },
@@ -919,24 +1324,35 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
       B03: 'Jutro rano sprawdzę harmonogram w aptece i pojadę windą do mieszkania.',
       B04: 'Tej, jutro rano sprawdzę harmonogram w aptece i pojadę windą do chaty.',
       B05: 'Jutro rano sprawdzę harmonogram w aptece i pojadę windą do mojego domu.',
+      N01: 'Jutro rano sprawdze harmonogram w aptyce i pojada windōm do chałupy.',
+      N02: 'Jutro rano sprawdza harmonogram w aptece i pojada windom do domu.',
       B06: 'Завтра утром я проверю расписание в аптеке и поднимусь на лифте в квартиру.',
       B07: 'Завтра утром я проверю расписание в аптеке и поднимусь на лифте через подъезд в квартиру.',
       B08: 'Morgen früh prüfe ich meinen Zeitplan in der Apotheke und fahre mit dem Aufzug in meine Wohnung.',
       B09: 'Morgen froh kiek ik na mien Tiedplan in de Aftheek un fahr mit den Fohrstohl in mien Wahnung.',
+      N03: 'Morgn friah schau i mein Zeitplan in dera Apothekn und foar mitm Lift in mei Wohnung.',
+      N04: 'Morga früah guck i mein Zeitplan en dera Apothek ond fahr mitm Aufzug en mei Wohnong.',
       B10: 'غَدًا صَبَاحًا أَتَحَقَّقُ مِنْ جَدْوَلِي فِي الصَّيْدَلِيَّةِ وَأَصْعَدُ بِالْمِصْعَدِ إِلَى شَقَّتِي.',
       B11: 'غدا الصباح غادي نشوف الموعد ديالي ف الفرماسيان ونطلع ف السانسور للدار.',
       B12: 'غدوة الصباح نشوف الرونديفو تاعي في الفرماسي ونطلع بالسانسور للدار.',
+      N05: 'بكره الصبح هشوف الميعاد بتاعي في الصيدلية وهطلع بالأسانسير لشقتي.',
+      N06: 'باجر الصبح بشوف جدولي في الصيدلية وبركب المصعد لين شقتي.',
       B13: 'Tomorrow morning I check my schedule at the pharmacy and take the elevator to my apartment.',
       B14: 'Tomorrow morning I check my schedule at the pharmacy and take the elevator to my apartment.',
       B15: 'Tomorrow morning I check my schedule at the chemist and take the lift to my flat.',
       B16: 'श्वः प्रभाते औषधालये समयपत्रं पश्यामि ततः गृहमन्दिरे आरोहामि।',
       B17: 'আগামীকাল সকালে আমি ফার্মেসিতে আমার সময়সূচী দেখব এবং লিফটে করে ফ্ল্যাটে উঠব।',
+      N07: 'སང་ཉིན་ཞོགས་པར་སྨན་ཁང་ནས་སྨན་བླངས་ཏེ་ཁང་པར་ལོག་གི་ཡིན།',
+      N08: 'พรุ่งนี้เช้าฉันจะตรวจตารางเวลาที่ร้านขายยาแล้วขึ้นลิฟต์กลับไปที่อพาร์ตเมนต์',
+      N09: 'ព្រឹកស្អែកខ្ញុំនឹងពិនិត្យកាលវិភាគនៅឱសថស្ថាន ហើយជិះជណ្តើរយន្តឡើងទៅផ្ទះល្វែង។',
       B18: 'Cras mane in apotheca rationem meam inspicio et ad domum meam ascendo.',
       B19: 'Demain matin, je vérifie mon emploi du temps à la pharmacie et je prends l’ascenseur jusqu’à mon appartement.',
       B20: 'Mañana por la mañana reviso mi horario en la farmacia y subo en ascensor a mi piso.',
       B21: 'Mañana por la mañana reviso mi horario en la droguería y subo en ascensor a mi apartamento.',
       B22: 'Che, mañana a la mañana reviso mi horario en la farmacia y subo en ascensor a mi departamento.',
       B23: 'Amanhã de manhã verifico meu horário na farmácia e subo de elevador até o meu apartamento.',
+      N10: 'Yarın sabah eczanede programımı kontrol edip asansörle daireme çıkacağım.',
+      N11: 'Пагоҳ пагоҳӣ дар дорухона ҷадвали худро месанҷам ва бо лифт ба хонаам мебароям.',
       B24: 'Эртага эрталаб дорихонада жадвалимни текшираман ва лифтда квартирамга чиқаман.',
       B25: 'Ертең таңертең дәріханада кестемді тексеріп, лифтпен пәтеріме көтерілемін.',
     },

@@ -17,11 +17,11 @@ export function GrammarCompareTab({
 }: GrammarCompareTabProps) {
   return (
     <div className="mds-tab-stack">
-      {/* Live Current Sentence Contrast Report (SSOT: ALL 9 Families / ALL 25 Blocks B01..B25) */}
+      {/* Live Current Sentence Contrast Report (SSOT: ALL 9 Families / ALL 36 Blocks G01..G36) */}
       <section className="mds-panel" style={{ ['--card-pastel' as string]: '#D5E8D4' }}>
-        <h2 className="mds-section-title">현재 문장 실시간 대조 리포트 (전 25블록 · 9개 어군)</h2>
+        <h2 className="mds-section-title">현재 문장 실시간 대조 리포트 (전 36블록 · 9개 어군)</h2>
         <p className="mds-helper-text">
-          모든 문장·화자·배속·P2G가 현재 엔진 상태와 100% 실시간 동기화됩니다. 표준어 ↔ 사투리·지역 변이 및 고전 P2G(B16 산스크리트, B18 라틴어 {latinMode === 'classical' ? '고전' : '교회'}, B24 우즈벡 키릴)를 한눈에 비교·청취하세요.
+          모든 문장·화자·배속·P2G가 현재 엔진 상태와 100% 실시간 동기화됩니다. 표준어 ↔ 사투리·지역 변이(N01~N06 포함) 및 고전·특수 P2G(N07 티베트어, N11 타지키스탄어, B16 산스크리트, B18 라틴어 {latinMode === 'classical' ? '고전' : '교회'}, B24 우즈벡 키릴)를 한눈에 비교·청취하세요.
         </p>
 
         <div className="mds-live-compare-grid">
@@ -95,7 +95,7 @@ export function GrammarCompareTab({
         </div>
       </section>
 
-      {/* 9 Language-Family Parallel Comparison Cards (SSOT: ALL 25 Blocks B01..B25, ZERO Hardcoded Stale Text) */}
+      {/* 9 Language-Family Parallel Comparison Cards (SSOT: ALL 36 Blocks G01..G36, ZERO Hardcoded Stale Text) */}
       <div className="mds-compare-cards-grid">
         {COMPARE_FAMILY_GROUPS.map((group) => (
           <article
@@ -135,7 +135,7 @@ export function GrammarCompareTab({
                         style={{ backgroundColor: spec.pastelHex }}
                         dir="ltr"
                       >
-                        {spec.id} {spec.nameKo}
+                        {spec.gridSlot}·{spec.id} {spec.nameKo}
                       </span>
                       <button
                         type="button"

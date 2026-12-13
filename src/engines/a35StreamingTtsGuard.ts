@@ -2,8 +2,8 @@
 
 import {
   buildSpbSafeFallbackP2gText,
+  buildUniversalSpbFlatChunks,
   SPB_INTER_CHUNK_POISE_MS,
-  splitFlatIntonationChunks,
   splitRussianTtsChunksSub85,
 } from './spb/spbStressDrivenP2gCompiler';
 import {
@@ -276,9 +276,9 @@ export async function playStreamingTtsWithA35Guard(
   const isB07LivingHyperMax =
     isB07 && getActiveB07BoostLevelForCache() === 'living_spb_hyper_max';
 
-  // B07 초극강모드는 45~75자 평탄 억양 의미구 분절(splitFlatIntonationChunks), 일반 B07은 85자 서브분할 적용
+  // B07 초극강모드는 전 문장 범용 평탄억양 분할(buildUniversalSpbFlatChunks: 모든 쉼표 + 45자 초과 무쉼표 자동 분할 + 끝 마침표화)
   const primaryChunks = isB07LivingHyperMax
-    ? splitFlatIntonationChunks(primaryText, 45, 75)
+    ? buildUniversalSpbFlatChunks(primaryText)
     : isB07
       ? splitRussianTtsChunksSub85(primaryText, A35_STREAMING_THRESHOLD_CHARS)
       : splitTextForStreamingTts(primaryText);
@@ -287,13 +287,13 @@ export async function playStreamingTtsWithA35Guard(
   }
 
   const displayChunks = isB07LivingHyperMax
-    ? splitFlatIntonationChunks(displayText, 45, 75)
+    ? buildUniversalSpbFlatChunks(displayText)
     : isB07
       ? splitRussianTtsChunksSub85(displayText, A35_STREAMING_THRESHOLD_CHARS)
       : splitTextForStreamingTts(displayText);
   const safeChunks = safeFallbackText
     ? isB07LivingHyperMax
-      ? splitFlatIntonationChunks(safeFallbackText, 45, 75)
+      ? buildUniversalSpbFlatChunks(safeFallbackText)
       : isB07
         ? splitRussianTtsChunksSub85(safeFallbackText, A35_STREAMING_THRESHOLD_CHARS)
         : splitTextForStreamingTts(safeFallbackText)

@@ -55,7 +55,7 @@ export function LiveVoiceTab({
   const [autoTranslatePending, setAutoTranslatePending] = useState(false);
   const [micFallbackWarning, setMicFallbackWarning] = useState<string | null>(null);
   const [micMessage, setMicMessage] = useState(
-    '마이크(🎙️)를 누르거나 아래 입력창에 말씀·입력하시면 1.2초 뒤 자동 25블록 번역·발화됩니다.',
+    '마이크(🎙️)를 누르거나 아래 입력창에 말씀·입력하시면 1.2초 뒤 자동 36블록 번역·발화됩니다.',
   );
 
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
@@ -136,7 +136,7 @@ export function LiveVoiceTab({
       lastSubmittedKeyRef.current = submissionKey;
       setMicFallbackWarning(null);
       setMicMessage(
-        `⏱️ 1.2초 입력 완료 감지: "${clean}" → 25블록 자동 번역 및 ${selectedBlockId} (${targetSpec.nameKo}) 즉시 발화 중...`,
+        `⏱️ 1.2초 입력 완료 감지: "${clean}" → 36블록 자동 번역 및 ${targetSpec.gridSlot}·${selectedBlockId} (${targetSpec.nameKo}) 즉시 발화 중...`,
       );
       void onTranslateAndSpeakLive(clean, selectedBlockId);
     }, 1200);
@@ -237,7 +237,7 @@ export function LiveVoiceTab({
         userEditedRef.current = false;
         lastSubmittedKeyRef.current = `${selectedBlockId}::${spoken}`;
         setMicMessage(
-          `인식 완료: "${spoken}" → 25블록 번역 및 ${selectedBlockId} 즉시 재생 중...`,
+          `인식 완료: "${spoken}" → 36블록 번역 및 ${targetSpec.gridSlot}·${selectedBlockId} 즉시 재생 중...`,
         );
         void onTranslateAndSpeakLive(spoken, selectedBlockId);
       } else {
@@ -267,7 +267,7 @@ export function LiveVoiceTab({
     lastSubmittedKeyRef.current = `${selectedBlockId}::${clean}`;
     setMicFallbackWarning(null);
     setMicMessage(
-      `"${clean}" → 25블록 온라인 번역 완료 후 ${selectedBlockId} (${targetSpec.nameKo}) 발화 중...`,
+      `"${clean}" → 36블록 온라인 번역 완료 후 ${targetSpec.gridSlot}·${selectedBlockId} (${targetSpec.nameKo}) 발화 중...`,
     );
     await onTranslateAndSpeakLive(clean, selectedBlockId);
     setMicMessage(
@@ -280,7 +280,7 @@ export function LiveVoiceTab({
       <section className="mds-panel" style={{ ['--card-pastel' as string]: '#C1F0F6' }}>
         <div className="mds-row-between mds-wrap-gap">
           <div>
-            <h2 className="mds-section-title">실시간 음성 인식 · 즉시 25블록 번역·발화</h2>
+            <h2 className="mds-section-title">실시간 음성 인식 · 즉시 36블록 번역·발화</h2>
             <p className="mds-helper-text">{micMessage}</p>
           </div>
           <div className="mds-chip-row">
@@ -315,7 +315,7 @@ export function LiveVoiceTab({
                 style={active ? { backgroundColor: spec.pastelHex } : undefined}
                 onClick={() => onSelectTargetBlock(spec.id)}
               >
-                {spec.id} {spec.nameKo}
+                {spec.gridSlot}·{spec.id} {spec.nameKo}
               </button>
             );
           })}
@@ -348,7 +348,7 @@ export function LiveVoiceTab({
 
         {autoTranslatePending && !isTranslating && (
           <div className="mds-mic-guide-box" role="status" aria-live="polite">
-            ⏱️ 입력 감지 — 1.2초 뒤 자동 25블록 번역·{targetSpec.id} 발화가 실행됩니다...
+            ⏱️ 입력 감지 — 1.2초 뒤 자동 36블록 번역·{targetSpec.gridSlot}({targetSpec.id}) 발화가 실행됩니다...
           </div>
         )}
 
@@ -362,7 +362,7 @@ export function LiveVoiceTab({
             setTranscript(e.target.value);
             transcriptLatestRef.current = e.target.value;
           }}
-          placeholder="스마트폰 키보드 마이크(🎙️)로 말씀하시거나 직접 입력하시면 1.2초 뒤 자동으로 25블록 번역·발화됩니다."
+          placeholder="스마트폰 키보드 마이크(🎙️)로 말씀하시거나 직접 입력하시면 1.2초 뒤 자동으로 36블록 번역·발화됩니다."
           aria-label="실시간 음성 전사 또는 직접 입력 텍스트"
         />
 

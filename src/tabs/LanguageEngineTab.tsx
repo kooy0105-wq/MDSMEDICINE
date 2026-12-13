@@ -157,18 +157,26 @@ export function LanguageEngineTab({
     if (blockId === 'B21') return 'es-CO 콜롬비아식 강화(ahorita/vea/buñuelos/deliciosísimos) 입력:';
     if (blockId === 'B22') return 'es-AR 아르헨티나식 강화(Che/Voseo/facturas/re ricas) 입력:';
     if (blockId === 'B24') return '우즈벡 키릴 UI → 1:1 무손실 라틴 Edge TTS P2G 입력:';
+    if (blockId === 'N01') return '실레시아 사투리(Ślōnsko godka) UI ō 유지 · TTS o 치환 P2G 입력:';
+    if (blockId === 'N02') return '쿠야비 사투리(Gwara kujawska · 어두 o→ło 순음화) P2G 입력:';
+    if (blockId === 'N03') return '바이에른 사투리(Bairisch · de-AT-JonasNeural 0.95x) P2G 입력:';
+    if (blockId === 'N04') return '슈바벤 사투리(Schwäbisch · st→scht · -le 지소사) P2G 입력:';
+    if (blockId === 'N05') return '이집트 방언(Masri · ar-EG-ShakirNeural 0.98x) 구어 P2G 입력:';
+    if (blockId === 'N06') return '카타르 방언(Khaliji · ar-QA-MoazNeural 0.97x) 걸프 P2G 입력:';
+    if (blockId === 'N07') return '티베트어 UI(བོད་སྐད་) 유지 · 음성 ne-NP 데바나가리 P2G 자동 전송:';
+    if (blockId === 'N11') return '타지키스탄어 키릴 UI(Тоҷикӣ) 유지 · 음성 fa-IR 페르시아어 P2G 전송:';
     return 'Edge TTS P2G 입력:';
   };
 
   return (
     <div className="mds-tab-stack">
-      {/* Free KO/EN Input & 25-Block Parallel Translation */}
+      {/* Free KO/EN Input & 36-Block Parallel Translation */}
       <section className="mds-panel" style={{ ['--card-pastel' as string]: '#FFE4C4' }}>
         <div className="mds-row-between">
           <div>
-            <h2 className="mds-section-title">자유 입력 · 전언어 25블록 실시간 병렬 번역</h2>
+            <h2 className="mds-section-title">자유 입력 · 전언어 36블록 (6×6) 실시간 병렬 번역</h2>
             <p className="mds-helper-text">
-              한국어·영어·러시아어·스페인어·폴란드어·아랍어 등 어떤 언어든 입력 즉시 자동 감지되며, 표준어 13 + 사투리·고전 12 블록이 100% 차별화 변환됩니다.
+              한국어·영어·러시아어·티베트어·태국어·크메르어·터키어·타지크어 등 어떤 언어든 자동 감지되며, 36블록(표준 17 + 사투리·고전·특수 P2G 19)이 100% 차별화 변환됩니다.
             </p>
           </div>
           <span className="mds-pastel-badge" style={{ backgroundColor: '#FFE4C4' }}>
@@ -200,7 +208,7 @@ export function LanguageEngineTab({
             onClick={onTranslateSubmit}
             disabled={isTranslating || !inputText.trim()}
           >
-            {isTranslating ? '⏳ 25블록 번역 중...' : '🌐 25블록 번역 적용'}
+            {isTranslating ? '⏳ 36블록 번역 중...' : '🌐 36블록 번역 적용'}
           </button>
 
           <button
@@ -239,9 +247,9 @@ export function LanguageEngineTab({
             className="mds-pastel-btn"
             style={{ backgroundColor: '#C4FAF8' }}
             onClick={onCopyAll25Blocks}
-            aria-label="현재 25블록 전체 번역본과 IPA를 클립보드에 복사"
+            aria-label="현재 36블록 전체 번역본과 IPA를 클립보드에 복사"
           >
-            {copiedAllBlocks ? '✅ 25블록 복사 완료!' : '📋 25블록 전체 복사'}
+            {copiedAllBlocks ? '✅ 36블록 복사 완료!' : '📋 36블록 전체 복사'}
           </button>
 
           <button
@@ -249,9 +257,9 @@ export function LanguageEngineTab({
             className="mds-pastel-btn"
             style={{ backgroundColor: '#FFF3B0' }}
             onClick={onCopyCompact28Lines}
-            aria-label="한국어 영어 중국어 3줄과 25개 번역 원문만 순수 28줄로 간략 복사"
+            aria-label="한국어 영어 중국어 3줄과 36개 번역 원문만 순수 39줄로 간략 복사"
           >
-            {copiedCompact28 ? '✅ 간략 28줄 복사 완료!' : '📄 간략 복사'}
+            {copiedCompact28 ? '✅ 간략 39줄 복사 완료!' : '📄 간략 복사'}
           </button>
         </div>
 
@@ -392,8 +400,8 @@ export function LanguageEngineTab({
         />
       </section>
 
-      {/* 25-Block Detailed Cards */}
-      <section className="mds-block-cards-grid" aria-label="25개 언어 블록 상세 카드">
+      {/* 36-Block Detailed Cards */}
+      <section className="mds-block-cards-grid" aria-label="36개 언어 블록 상세 카드">
         {filteredBlocks.map((spec) => {
           const packet = packets[spec.id];
           if (!packet) return null;

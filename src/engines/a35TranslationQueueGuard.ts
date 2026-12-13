@@ -14,7 +14,7 @@ import {
 export const A35_TRANSLATION_CONCURRENCY = 4;
 export const A35_RECOVERY_BACKOFF_MS = 250;
 
-export const UNIQUE_TARGET_LANGS_14 = [
+export const UNIQUE_TARGET_LANGS_19 = [
   'fi',
   'pl',
   'ru',
@@ -23,32 +23,66 @@ export const UNIQUE_TARGET_LANGS_14 = [
   'en',
   'sa',
   'bn',
+  'bo',
+  'th',
+  'km',
   'la',
   'fr',
   'es',
   'pt',
+  'tr',
+  'tg',
   'uz',
   'kk',
 ] as const;
 
-export type UniqueTargetLang14 = (typeof UNIQUE_TARGET_LANGS_14)[number];
+export const UNIQUE_TARGET_LANGS_14 = UNIQUE_TARGET_LANGS_19;
+
+export type UniqueTargetLang19 = (typeof UNIQUE_TARGET_LANGS_19)[number];
+export type UniqueTargetLang14 = UniqueTargetLang19;
 export type SourceLangCodeA35 = string;
 
 // 소수어·고전어·비주요 언어 목록: 비영어 원문 직접 번역 실패/오염 시 즉시 영어 피벗(sl=en) 우선 재시도
-export const MINORITY_PIVOT_LANGS = new Set<string>(['sa', 'la', 'uz', 'kk', 'fi', 'pl', 'bn']);
+export const MINORITY_PIVOT_LANGS = new Set<string>([
+  'sa',
+  'la',
+  'uz',
+  'kk',
+  'fi',
+  'pl',
+  'bn',
+  'bo',
+  'th',
+  'km',
+  'tg',
+]);
 
-// 키릴 문자를 합법적으로 쓰는 타깃 언어 (B06/B07 ru, B24 uz, B25 kk)
-const CYRILLIC_ALLOWED_TARGETS = new Set<string>(['ru', 'uz', 'kk']);
-const LATIN_SCRIPT_LANGS = new Set<string>(['en', 'fi', 'pl', 'de', 'la', 'fr', 'es', 'pt', 'uz']);
+// 키릴 문자를 합법적으로 쓰는 타깃 언어 (B06/B07 ru, N11 tg, B24 uz, B25 kk)
+const CYRILLIC_ALLOWED_TARGETS = new Set<string>(['ru', 'tg', 'uz', 'kk']);
+const LATIN_SCRIPT_LANGS = new Set<string>([
+  'en',
+  'fi',
+  'pl',
+  'de',
+  'la',
+  'fr',
+  'es',
+  'pt',
+  'tr',
+  'uz',
+]);
 
 const HANGUL_RE = /[가-힣]/;
 const KANA_GLOBAL_RE = /[\u3040-\u30FF]/g;
-const CYRILLIC_GLOBAL_RE = /[А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіЎўҲҳ]/g;
+const CYRILLIC_GLOBAL_RE = /[А-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіЎўҲҳҶҷӮӯӢӣ]/g;
 const DEVANAGARI_GLOBAL_RE = /[\u0900-\u097F]/g;
 const BENGALI_GLOBAL_RE = /[\u0980-\u09FF]/g;
+const TIBETAN_GLOBAL_RE = /[\u0F00-\u0FFF]/g;
+const THAI_GLOBAL_RE = /[\u0E00-\u0E7F]/g;
+const KHMER_GLOBAL_RE = /[\u1780-\u17FF]/g;
 const ARABIC_GLOBAL_RE = /[\u0600-\u06FF]/g;
 const CJK_GLOBAL_RE = /[\u4E00-\u9FFF]/g;
-const LETTER_GLOBAL_RE = /[A-Za-zÀ-ÖØ-öø-ÿĀ-žА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіЎўҲҳ\u0600-\u06FF\u0900-\u097F\u0980-\u09FF\u3040-\u30FF\u4E00-\u9FFF가-힣]/g;
+const LETTER_GLOBAL_RE = /[A-Za-zÀ-ÖØ-öø-ÿĀ-žА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІіЎўҲҳҶҷӮӯӢӣ\u0600-\u06FF\u0900-\u097F\u0980-\u09FF\u0E00-\u0E7F\u0F00-\u0FFF\u1780-\u17FF\u3040-\u30FF\u4E00-\u9FFF가-힣]/g;
 
 export function detectSourceLangCodeA35(text: string): SourceLangCodeA35 {
   const detected = detectInputLanguageInstant(text);
@@ -151,6 +185,20 @@ export function isSentenceContaminatedA35(
     return true;
   }
 
+  // 2-f) 비티베트/비태국/비크메르 타깃에 해당 고유 문자 2글자 이상이면 누출 오염!
+  const boCountTotal = (clean.match(TIBETAN_GLOBAL_RE) ?? []).length;
+  const thCountTotal = (clean.match(THAI_GLOBAL_RE) ?? []).length;
+  const kmCountTotal = (clean.match(KHMER_GLOBAL_RE) ?? []).length;
+  if (normTargetLang !== 'bo' && boCountTotal >= 2) {
+    return true;
+  }
+  if (normTargetLang !== 'th' && thCountTotal >= 2) {
+    return true;
+  }
+  if (normTargetLang !== 'km' && kmCountTotal >= 2) {
+    return true;
+  }
+
   // 3) B16 산스크리트어(sa): 데바나가리([\u0900-\u097F]) 비율이 전체 문자의 50% 미만이면 오염!
   if (normTargetLang === 'sa') {
     const totalLetters = (clean.match(LETTER_GLOBAL_RE) ?? []).length;
@@ -167,7 +215,31 @@ export function isSentenceContaminatedA35(
     }
   }
 
-  // 5) B10~B12 아랍어(ar): 아랍 문자 비율 < 45%면 오염
+  // 4-b) N07 티베트어(bo): 티베트 문자 비율 < 40%면 오염
+  if (normTargetLang === 'bo') {
+    const totalLetters = (clean.match(LETTER_GLOBAL_RE) ?? []).length;
+    if (totalLetters === 0 || boCountTotal / totalLetters < 0.4) {
+      return true;
+    }
+  }
+
+  // 4-c) N08 태국어(th): 태국 문자 비율 < 45%면 오염
+  if (normTargetLang === 'th') {
+    const totalLetters = (clean.match(LETTER_GLOBAL_RE) ?? []).length;
+    if (totalLetters === 0 || thCountTotal / totalLetters < 0.45) {
+      return true;
+    }
+  }
+
+  // 4-d) N09 크메르어(km): 크메르 문자 비율 < 45%면 오염
+  if (normTargetLang === 'km') {
+    const totalLetters = (clean.match(LETTER_GLOBAL_RE) ?? []).length;
+    if (totalLetters === 0 || kmCountTotal / totalLetters < 0.45) {
+      return true;
+    }
+  }
+
+  // 5) B10~B12·N05~N06 아랍어(ar): 아랍 문자 비율 < 45%면 오염
   if (normTargetLang === 'ar') {
     const totalLetters = (clean.match(LETTER_GLOBAL_RE) ?? []).length;
     if (totalLetters === 0 || arCountTotal / totalLetters < 0.45) {

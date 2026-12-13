@@ -30,9 +30,12 @@ const EXTRA_GTX_LANGUAGE_META: Record<string, { nameKo: string; nativeName: stri
   it: { nameKo: '이탈리아어', nativeName: 'Italiano', flag: '🇮🇹' },
   nl: { nameKo: '네덜란드어', nativeName: 'Nederlands', flag: '🇳🇱' },
   sv: { nameKo: '스웨덴어', nativeName: 'Svenska', flag: '🇸🇪' },
-  tr: { nameKo: '튀르키예어', nativeName: 'Türkçe', flag: '🇹🇷' },
+  tr: { nameKo: '터키어', nativeName: 'Türkçe', flag: '🇹🇷' },
   vi: { nameKo: '베트남어', nativeName: 'Tiếng Việt', flag: '🇻🇳' },
-  th: { nameKo: '태국어', nativeName: 'ไทย', flag: '🇹🇭' },
+  th: { nameKo: '태국어', nativeName: 'ภาษาไทย', flag: '🇹🇭' },
+  bo: { nameKo: '티베트어', nativeName: 'བོད་སྐད་', flag: '🏔️' },
+  km: { nameKo: '크메르어', nativeName: 'ភាសាខ្មែរ', flag: '🇰🇭' },
+  tg: { nameKo: '타지키스탄어', nativeName: 'Тоҷикӣ', flag: '🇹🇯' },
   id: { nameKo: '인도네시아어', nativeName: 'Bahasa Indonesia', flag: '🇮🇩' },
   el: { nameKo: '그리스어', nativeName: 'Ελληνικά', flag: '🇬🇷' },
   he: { nameKo: '히브리어', nativeName: 'עברית', flag: '🇮🇱' },
@@ -41,7 +44,7 @@ const EXTRA_GTX_LANGUAGE_META: Record<string, { nameKo: string; nativeName: stri
   sk: { nameKo: '슬로바키아어', nativeName: 'Slovenčina', flag: '🇸🇰' },
 };
 
-// 보조 라틴 언어 단서 (특수문자가 없는 평문에서도 스페인어·프랑스어·핀란드어·독일어·우즈벡어 오판 방지)
+// 보조 라틴 언어 단서 (특수문자가 없는 평문에서도 스페인어·프랑스어·핀란드어·독일어·터키어·우즈벡어 오판 방지)
 const LATIN_SECONDARY_HINTS: Record<string, string[]> = {
   es: ['hola', 'gracias', 'quiero', 'estoy', 'está', 'están', 'hoy', 'muy', 'más', 'también', 'dónde', 'cómo', 'buenos', 'días', 'tengo', 'pan', 'café', 'caliente', 'rico', 'rica', 'agua', 'tiempo', 'amigo', 'ciudad', 'ahora', 'mismo', 'porque'],
   fr: ['bonjour', 'merci', 'je', 'tu', 'nous', 'vous', 'avec', 'très', 'aussi', 'être', 'avoir', 'suis', 'sont', 'fait', 'tout', 'bien', 'chaud', 'pain', 'café'],
@@ -49,6 +52,7 @@ const LATIN_SECONDARY_HINTS: Record<string, string[]> = {
   fi: ['moi', 'hei', 'kiitos', 'minä', 'sinä', 'tänään', 'hyvä', 'hyvää', 'todella', 'paljon', 'nyt', 'myös', 'tässä', 'kanssa', 'leipä', 'kahvi', 'vesi'],
   pl: ['cześć', 'dziękuję', 'bardzo', 'dzisiaj', 'teraz', 'dobry', 'dobre', 'ciepły', 'chleb', 'kawa', 'woda', 'tylko', 'wszystko', 'tutaj', 'można'],
   pt: ['olá', 'obrigado', 'muito', 'hoje', 'agora', 'bom', 'boa', 'quente', 'pão', 'café', 'água', 'também', 'você', 'estou', 'está', 'estão'],
+  tr: ['merhaba', 'teşekkürler', 'bugün', 'şimdi', 'çok', 'güzel', 'lezzetli', 'sıcak', 'ekmek', 'kahve', 'çay', 'su', 'evet', 'hayır', 'nerede', 'nasıl', 'fırında'],
   uz: ['salom', 'rahmat', 'men', 'sen', 'biz', 'siz', 'bugun', 'juda', 'yaxshi', 'non', 'suv', 'choy', 'qahva', "o'zbek", "g'"],
   en: ['hello', 'thanks', 'today', 'very', 'good', 'warm', 'bread', 'coffee', 'water', 'now', 'have', 'want', 'like', 'would', 'could', 'please', 'from', 'they', 'there', 'here'],
 };
@@ -66,8 +70,8 @@ export function detectInputLanguageInstant(rawText: string): DetectedLanguageRes
     };
   }
 
-  // 1) 비라틴·비키릴 고유 문자셋 즉시 판별 (한글, 일본어, 중국어, 아랍어, 벵골어, 데바나가리)
-  const nonLatinDirect = ['ko', 'ja', 'zh', 'ar', 'bn', 'sa'];
+  // 1) 비라틴·비키릴 고유 문자셋 즉시 판별 (한글, 일본어, 중국어, 아랍어, 벵골어, 데바나가리, 티베트어, 태국어, 크메르어)
+  const nonLatinDirect = ['ko', 'ja', 'zh', 'ar', 'bn', 'sa', 'bo', 'th', 'km'];
   for (const code of nonLatinDirect) {
     const prof = PROFILES.find((p) => p.code === code);
     if (prof?.scriptRegex && new RegExp(prof.scriptRegex).test(text)) {
@@ -82,14 +86,14 @@ export function detectInputLanguageInstant(rawText: string): DetectedLanguageRes
     }
   }
 
-  // 2) 키릴 문자 판별 (카자흐어 vs 우즈벡어 vs 러시아어)
+  // 2) 키릴 문자 판별 (카자흐어 vs 우즈벡어 vs 타지키스탄어 vs 러시아어)
   if (/[\u0400-\u04FF]/.test(text)) {
-    const cyrillicCodes = ['kk', 'uz', 'ru'];
+    const cyrillicCodes = ['kk', 'uz', 'tg', 'ru'];
     let bestCode = 'ru';
     let bestScore = 0;
     const words = text
       .toLowerCase()
-      .split(/[^а-яёәғқңөұүһіўҳ]+/)
+      .split(/[^а-яёәғқңөұүһіўҳҷӯӣ]+/)
       .filter(Boolean);
 
     for (const code of cyrillicCodes) {
@@ -121,12 +125,12 @@ export function detectInputLanguageInstant(rawText: string): DetectedLanguageRes
     };
   }
 
-  // 3) 라틴 문자 언어 정밀 판별 (폴란드어, 스페인어, 프랑스어, 독일어, 핀란드어, 포르투갈어, 우즈벡어, 라틴어, 영어)
-  const latinCodes = ['pl', 'es', 'fr', 'de', 'fi', 'pt', 'uz', 'la', 'en'];
+  // 3) 라틴 문자 언어 정밀 판별 (폴란드어, 스페인어, 프랑스어, 독일어, 핀란드어, 포르투갈어, 터키어, 우즈벡어, 라틴어, 영어)
+  const latinCodes = ['pl', 'es', 'fr', 'de', 'fi', 'pt', 'tr', 'uz', 'la', 'en'];
   const normalizedApostrophe = text.replace(/[‘’`ʻʼ]/g, "'");
   const words = normalizedApostrophe
     .toLowerCase()
-    .split(/[^a-zà-öø-ÿąćęłńóśźż']+/)
+    .split(/[^a-zà-öø-ÿąćęłńóśźżğış']+/)
     .filter(Boolean);
   let bestLatin = 'en';
   let bestScore = -1;
@@ -138,15 +142,23 @@ export function detectInputLanguageInstant(rawText: string): DetectedLanguageRes
     if (prof.uniqueCharsRegex) {
       const matches = normalizedApostrophe.match(new RegExp(prof.uniqueCharsRegex, 'g'));
       if (matches) {
-        // 독일어와 핀란드어가 ä/ö를 공유하므로 ß·ü는 독일에만 강가중, ä/ö는 중가중으로 두어 stopwords와 균형 판별
+        // 독일어·핀란드어·터키어가 ö/ü/ä를 공유하므로 각 언어 고유 문자(ß, ğ/ı/ş/İ)에 강가중
         const weight =
           code === 'fi'
             ? 4
             : code === 'de'
-              ? /[ßüÜ]/.test(normalizedApostrophe)
-                ? 9
-                : 4
-              : 8;
+              ? /[ß]/.test(normalizedApostrophe)
+                ? 10
+                : /[ğışĞİŞ]/.test(normalizedApostrophe)
+                  ? 2
+                  : /[üÜ]/.test(normalizedApostrophe)
+                    ? 6
+                    : 4
+              : code === 'tr'
+                ? /[ğışĞİŞ]/.test(normalizedApostrophe)
+                  ? 11
+                  : 4
+                : 8;
         score += matches.length * weight;
       }
     }

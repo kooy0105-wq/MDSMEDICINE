@@ -520,7 +520,11 @@ function runStage6FourTierEkanye(
         ARISTOCRAT_RULES.forbidShchPlusEInSameSyllable &&
         ((prevChar === 'ч' && prev2Char === 'ш') || tok.convertedShch)
       ) &&
-      (hasClosedOrYo || sylCount >= 3 || boostLevel === 'ultra_classic' || isAristocrat)
+      (hasClosedOrYo ||
+        sylCount >= 3 ||
+        boostLevel === 'ultra_classic' ||
+        boostLevel === 'living_spb_hyper_max' ||
+        isAristocrat)
     ) {
       tok.text = preserveInitialCase(
         tok.baseWord,
@@ -547,6 +551,7 @@ function runStage6FourTierEkanye(
         const isSafeTwoSyl = CONFIRMED_BOOST_SAFE_TWO_SYLLABLES.has(tok.baseLower);
         const allowDirectBoost =
           boostLevel === 'ultra_classic' ||
+          boostLevel === 'living_spb_hyper_max' ||
           (boostLevel === 'enhanced' &&
             (sylCount >= 3 || tok.baseLower.includes('ё') || isSafeTwoSyl));
 

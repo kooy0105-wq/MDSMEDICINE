@@ -54,6 +54,16 @@ import {
   compilePodhaleGoralSentence,
 } from '../engines/goral/podhaleGoralCompiler';
 import { ensureDialectTextDiffersFromStandard } from '../engines/translate/dialectDifferentiationGate';
+import {
+  buildArabicEgyptianPacket,
+  buildArabicQatariPacket,
+  buildGermanBavarianPacket,
+  buildGermanSwabianPacket,
+  buildPolishKuyavianPacket,
+  buildPolishSilesianPacket,
+  buildTajikFaIrPacket,
+  buildTibetanNeNpPacket,
+} from '../engines/new_dialects/newDialectsP2gCompiler';
 
 const FORBIDDEN_SLOVAK_DISPLAY_RE = /[ľĽôÔäÄŕŔťŤďĎžŽšŠňŇ]/;
 
@@ -254,6 +264,32 @@ export function convertTextForBlockP2g(
   if (resolvedId === 'B24') {
     return { primary: buildUzbekCyrillicPacket(text).edgeTtsInputText };
   }
+  if (resolvedId === 'N01') {
+    return { primary: buildPolishSilesianPacket(text).edgeTtsInputText };
+  }
+  if (resolvedId === 'N02') {
+    return { primary: buildPolishKuyavianPacket(text).edgeTtsInputText };
+  }
+  if (resolvedId === 'N03') {
+    return { primary: buildGermanBavarianPacket(text).edgeTtsInputText };
+  }
+  if (resolvedId === 'N04') {
+    return { primary: buildGermanSwabianPacket(text).edgeTtsInputText };
+  }
+  if (resolvedId === 'N05') {
+    return { primary: buildArabicEgyptianPacket(text).edgeTtsInputText };
+  }
+  if (resolvedId === 'N06') {
+    return { primary: buildArabicQatariPacket(text).edgeTtsInputText };
+  }
+  if (resolvedId === 'N07') {
+    const bo = buildTibetanNeNpPacket(text);
+    return { primary: bo.edgeTtsInputText, safeFallback: bo.safeFallbackP2gText };
+  }
+  if (resolvedId === 'N11') {
+    const tg = buildTajikFaIrPacket(text);
+    return { primary: tg.edgeTtsInputText, safeFallback: tg.safeFallbackP2gText };
+  }
   return { primary: text.trim() };
 }
 
@@ -421,6 +457,76 @@ export function buildAllPackets(
       const uz = buildUzbekCyrillicPacket(raw);
       displayText = uz.displayText;
       edgeTtsInputText = uz.edgeTtsInputText;
+    } else if (spec.id === 'N01') {
+      const sil = buildPolishSilesianPacket(raw);
+      const diffed = ensureDialectTextDiffersFromStandard(
+        'N01',
+        result.B03?.displayText ?? bundle.rawBlockTexts.B03 ?? '',
+        sil.displayText,
+        sil.edgeTtsInputText,
+      );
+      displayText = diffed.displayText;
+      edgeTtsInputText = diffed.edgeTtsInputText;
+    } else if (spec.id === 'N02') {
+      const kuj = buildPolishKuyavianPacket(raw);
+      const diffed = ensureDialectTextDiffersFromStandard(
+        'N02',
+        result.B03?.displayText ?? bundle.rawBlockTexts.B03 ?? '',
+        kuj.displayText,
+        kuj.edgeTtsInputText,
+      );
+      displayText = diffed.displayText;
+      edgeTtsInputText = diffed.edgeTtsInputText;
+    } else if (spec.id === 'N03') {
+      const bav = buildGermanBavarianPacket(raw);
+      const diffed = ensureDialectTextDiffersFromStandard(
+        'N03',
+        result.B08?.displayText ?? bundle.rawBlockTexts.B08 ?? '',
+        bav.displayText,
+        bav.edgeTtsInputText,
+      );
+      displayText = diffed.displayText;
+      edgeTtsInputText = diffed.edgeTtsInputText;
+    } else if (spec.id === 'N04') {
+      const swa = buildGermanSwabianPacket(raw);
+      const diffed = ensureDialectTextDiffersFromStandard(
+        'N04',
+        result.B08?.displayText ?? bundle.rawBlockTexts.B08 ?? '',
+        swa.displayText,
+        swa.edgeTtsInputText,
+      );
+      displayText = diffed.displayText;
+      edgeTtsInputText = diffed.edgeTtsInputText;
+    } else if (spec.id === 'N05') {
+      const eg = buildArabicEgyptianPacket(raw);
+      const diffed = ensureDialectTextDiffersFromStandard(
+        'N05',
+        result.B10?.displayText ?? bundle.rawBlockTexts.B10 ?? '',
+        eg.displayText,
+        eg.edgeTtsInputText,
+      );
+      displayText = diffed.displayText;
+      edgeTtsInputText = diffed.edgeTtsInputText;
+    } else if (spec.id === 'N06') {
+      const qa = buildArabicQatariPacket(raw);
+      const diffed = ensureDialectTextDiffersFromStandard(
+        'N06',
+        result.B10?.displayText ?? bundle.rawBlockTexts.B10 ?? '',
+        qa.displayText,
+        qa.edgeTtsInputText,
+      );
+      displayText = diffed.displayText;
+      edgeTtsInputText = diffed.edgeTtsInputText;
+    } else if (spec.id === 'N07') {
+      const bo = buildTibetanNeNpPacket(raw);
+      displayText = bo.displayText;
+      edgeTtsInputText = bo.edgeTtsInputText;
+      safeFallbackP2gText = bo.safeFallbackP2gText;
+    } else if (spec.id === 'N11') {
+      const tg = buildTajikFaIrPacket(raw);
+      displayText = tg.displayText;
+      edgeTtsInputText = tg.edgeTtsInputText;
+      safeFallbackP2gText = tg.safeFallbackP2gText;
     }
 
     // 제2보호층(전 탭·전 블록 문자계 무결성 가드): 한글 누출·B05 슬로바키아 문자·B10~B12 아랍 단모음·B24 우즈벡 키릴 강제 보정
@@ -441,6 +547,22 @@ export function buildAllPackets(
         edgeTtsInputText = displayText;
       } else if (spec.id === 'B12') {
         edgeTtsInputText = buildAlgerianSharpPacket(displayText).edgeTtsInputText;
+      } else if (spec.id === 'N01') {
+        edgeTtsInputText = buildPolishSilesianPacket(displayText).edgeTtsInputText;
+      } else if (spec.id === 'N02') {
+        edgeTtsInputText = buildPolishKuyavianPacket(displayText).edgeTtsInputText;
+      } else if (spec.id === 'N03') {
+        edgeTtsInputText = buildGermanBavarianPacket(displayText).edgeTtsInputText;
+      } else if (spec.id === 'N04') {
+        edgeTtsInputText = buildGermanSwabianPacket(displayText).edgeTtsInputText;
+      } else if (spec.id === 'N05') {
+        edgeTtsInputText = buildArabicEgyptianPacket(displayText).edgeTtsInputText;
+      } else if (spec.id === 'N06') {
+        edgeTtsInputText = buildArabicQatariPacket(displayText).edgeTtsInputText;
+      } else if (spec.id === 'N07') {
+        edgeTtsInputText = buildTibetanNeNpPacket(displayText).edgeTtsInputText;
+      } else if (spec.id === 'N11') {
+        edgeTtsInputText = buildTajikFaIrPacket(displayText).edgeTtsInputText;
       } else if (spec.id !== 'B07' && spec.id !== 'B16' && spec.id !== 'B18') {
         edgeTtsInputText = displayText;
       }
@@ -449,13 +571,13 @@ export function buildAllPackets(
     const voice = assertMonolingualEdgeVoice(
       slot === 'primary' ? spec.primaryVoice : spec.secondaryVoice,
     );
-    // B07 초극강모드 활성화 시 0.965x 자동 고정 (preservesPitch=true, B06 1.00x 대비 3.5% 차분한 귀족 템포)
+    // B07 초극강모드 활성화 시 0.96x 자동 고정 (preservesPitch=false, B06 1.00x 대비 차분·건조한 귀족 음색)
     const slotBaseRate =
       spec.id === 'B07' && b07RateOverride !== undefined ? b07RateOverride : spec.defaultRate;
     // Strict <= 1.00x upper clamp to eliminate Android WebView >1.0x mute bug across all 25 blocks
     const playbackRate =
       spec.id === 'B07' && resolvedSpbOptions.ekanyeBoostLevel === 'living_spb_hyper_max'
-        ? 0.965
+        ? 0.96
         : Math.min(
             1.0,
             Math.max(0.75, Number((slotBaseRate * (1 + rateOffsetPercent / 100)).toFixed(2))),

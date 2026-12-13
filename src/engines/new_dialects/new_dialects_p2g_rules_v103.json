@@ -1,0 +1,178 @@
+{
+  "schemaVersion": "1.0.3-new11-p2g-enhanced",
+  "N01_polish_silesian": {
+    "name": "Ślōnsko godka (폴란드 실레시아 사투리)",
+    "voice": "pl-PL-MarekNeural",
+    "rate": 0.96,
+    "lexicalPairs": [
+      { "match": "\\bteraz\\b", "replace": "terozki" },
+      { "match": "\\bbardzo\\b", "replace": "fest" },
+      { "match": "\\bchleb\\b", "replace": "chlyb" },
+      { "match": "\\bpączki\\b", "replace": "kreple" },
+      { "match": "\\bpączek\\b", "replace": "krepel" },
+      { "match": "\\bpiekarni\\b", "replace": "bekeraju" },
+      { "match": "\\bświeże\\b", "replace": "świyże" },
+      { "match": "\\bsmaczne\\b", "replace": "szmakowite" },
+      { "match": "\\bmówić\\b", "replace": "godać" },
+      { "match": "\\bdzisiaj\\b", "replace": "dzisioj" },
+      { "match": "\\btutaj\\b", "replace": "sam" },
+      { "match": "\\bw tej\\b", "replace": "w tyj" }
+    ],
+    "phonologyRules": [
+      { "pattern": "ą$", "replace": "ōm", "ttsReplace": "om", "note": "어말 비모음 실레시아 순음화" },
+      { "pattern": "ę$", "replace": "a", "ttsReplace": "a", "note": "어말 -ę 비음탈락" },
+      { "pattern": "ej$", "replace": "yj", "ttsReplace": "yj" },
+      { "pattern": "ō", "ttsReplace": "o", "note": "pl-PL TTS 안전 정규화" }
+    ]
+  },
+  "N02_polish_kuyavian": {
+    "name": "Gwara kujawska (폴란드 쿠야비 사투리)",
+    "voice": "pl-PL-MarekNeural",
+    "rate": 0.97,
+    "lexicalPairs": [
+      { "match": "\\bteraz\\b", "replace": "tera" },
+      { "match": "\\bbardzo\\b", "replace": "barzo" },
+      { "match": "\\btutaj\\b", "replace": "tutajka" },
+      { "match": "\\bdzisiaj\\b", "replace": "dzisioj" },
+      { "match": "\\bchleb\\b", "replace": "chlyb" },
+      { "match": "\\bświeże\\b", "replace": "świyże" },
+      { "match": "\\bw tej\\b", "replace": "w tyj" },
+      { "match": "\\bwszystko\\b", "replace": "wszytko" }
+    ],
+    "phonologyRules": [
+      { "pattern": "^o(?=[a-z])", "replace": "ło", "note": "쿠야비 어두 o- 순음화" },
+      { "pattern": "ej$", "replace": "yj" },
+      { "pattern": "ą(?=[pb])", "replace": "om" }
+    ]
+  },
+  "N03_german_bavarian": {
+    "name": "Bairisch (독일 바이에른 사투리)",
+    "voice": "de-AT-JonasNeural",
+    "rate": 0.95,
+    "lexicalPairs": [
+      { "match": "\\bjetzt\\b", "replace": "iatz" },
+      { "match": "\\bsehr\\b", "replace": "sakrisch" },
+      { "match": "\\bgut\\b", "replace": "guad" },
+      { "match": "\\bBrot\\b", "replace": "Broud" },
+      { "match": "\\bBerliner\\b", "replace": "Krapfen" },
+      { "match": "\\bBäckerei\\b", "replace": "Bäckarei" },
+      { "match": "\\bund\\b", "replace": "und" },
+      { "match": "\\bin dieser\\b", "replace": "in dera" },
+      { "match": "\\bschmecken\\b", "replace": "schmecka" },
+      { "match": "\\bich\\b", "replace": "i" },
+      { "match": "\\bnicht\\b", "replace": "ned" },
+      { "match": "\\bwas\\b", "replace": "wos" },
+      { "match": "\\bHallo\\b", "replace": "Servus" }
+    ],
+    "phonologyRules": [
+      { "pattern": "ei", "replace": "oa", "whitelist": ["klein->kloa", "Stein->Stoa", "ein->oa"] },
+      { "pattern": "en$", "replace": "a", "minLen": 6, "note": "바이에른 어말 -en -> -a 약화" }
+    ]
+  },
+  "N04_german_swabian": {
+    "name": "Schwäbisch (독일 슈바벤 사투리)",
+    "voice": "de-DE-KillianNeural",
+    "rate": 0.96,
+    "lexicalPairs": [
+      { "match": "\\bjetzt\\b", "replace": "jetzetle" },
+      { "match": "\\bsehr\\b", "replace": "saumäßig" },
+      { "match": "\\bgut\\b", "replace": "guat" },
+      { "match": "\\bBrot\\b", "replace": "Brötle" },
+      { "match": "\\bBerliner\\b", "replace": "Berlinerle" },
+      { "match": "\\bBäckerei\\b", "replace": "Bäckerei" },
+      { "match": "\\bschmecken\\b", "replace": "schmecket" },
+      { "match": "\\bich\\b", "replace": "i" },
+      { "match": "\\bnicht\\b", "replace": "net" },
+      { "match": "\\bist\\b", "replace": "isch" },
+      { "match": "\\bdas\\b", "replace": "des" },
+      { "match": "\\bHallo\\b", "replace": "Grüß Gott" }
+    ],
+    "phonologyRules": [
+      { "pattern": "st", "replace": "scht", "note": "슈바벤 모든 위치 st -> scht (ist->isch, fest->fescht)" },
+      { "pattern": "sp", "replace": "schp", "note": "슈바벤 sp -> schp" }
+    ]
+  },
+  "N05_arabic_egyptian": {
+    "name": "المصرية (아랍 이집트 방언 / Masri)",
+    "voice": "ar-EG-ShakirNeural",
+    "rate": 0.98,
+    "rtl": true,
+    "lexicalPairs": [
+      { "match": "الآن", "replace": "دلوقتي" },
+      { "match": "جداً|جدا", "replace": "قوي" },
+      { "match": "لذيذ", "replace": "طعمه تحفة" },
+      { "match": "الخبز", "replace": "العيش" },
+      { "match": "هذا", "replace": "ده" },
+      { "match": "هذه", "replace": "دي" },
+      { "match": "كيف حالك", "replace": "إزيك" },
+      { "match": "ماذا", "replace": "إيه" },
+      { "match": "أريد", "replace": "عايز" },
+      { "match": "كثير", "replace": "كتير" }
+    ]
+  },
+  "N06_arabic_qatari": {
+    "name": "القطرية (아랍 카타르 방언 / Khaliji)",
+    "voice": "ar-QA-MoazNeural",
+    "rate": 0.97,
+    "rtl": true,
+    "lexicalPairs": [
+      { "match": "الآن", "replace": "الحين" },
+      { "match": "جداً|جدا", "replace": "وايد" },
+      { "match": "لذيذ", "replace": "لذيذ وايد" },
+      { "match": "جيد", "replace": "زين" },
+      { "match": "كيف حالك", "replace": "شلونك" },
+      { "match": "ماذا", "replace": "شنو" },
+      { "match": "أريد", "replace": "أبي" },
+      { "match": "كثير", "replace": "وايد" },
+      { "match": "نعم", "replace": "إي والله" }
+    ]
+  },
+  "N07_tibetan_lhasa_ne_np_p2g": {
+    "name": "བོད་སྐད་ (라싸 티베트어 · ne-NP-SagarNeural 데바나가리 P2G)",
+    "voice": "ne-NP-SagarNeural",
+    "fallbackVoice": "ne-NP-HemkalaNeural",
+    "rate": 0.92,
+    "uiScript": "Tibetan Unicode (U+0F00-U+0FFF)",
+    "ttsScript": "Devanagari Nepali Phonetic P2G (U+0900-U+097F)",
+    "whyNeNp": "티베트 문자는 굽타/데바나가리 계열이며 네팔어 화자(ne-NP)가 히말라야 티베트어 유기음·무기음·권설음·비음(ny/ng)을 Edge TTS 중 가장 정확하게 발화함",
+    "syllableMapTibetanToDevanagari": {
+      "ཀ": "क", "ཁ": "ख", "ག": "ग", "ང": "ङ",
+      "ཅ": "च", "ཆ": "छ", "ཇ": "ज", "ཉ": "ञ",
+      "ཏ": "त", "ཐ": "थ", "ད": "द", "ན": "न",
+      "པ": "प", "ཕ": "फ", "བ": "ब", "མ": "म",
+      "ཙ": "च", "ཚ": "छ", "ཛ": "ज", "ཝ": "व",
+      "ཞ": "श", "ཟ": "स", "འ": "", "ཡ": "य",
+      "ར": "र", "ལ": "ल", "ཤ": "श", "ས": "स",
+      "ཧ": "ह", "ཨ": "अ",
+      "ི": "ि", "ུ": "ु", "ེ": "े", "ོ": "ो",
+      "་": " ", "།": "।", "༎": "।"
+    },
+    "lhasaPhraseOverrides": {
+      "བཀྲ་ཤིས་བདེ་ལེགས": "ताशि देलेक",
+      "ཐུགས་རྗེ་ཆེ": "थुजे छे",
+      "ད་ལྟ": "थान्ता",
+      "བག་ལེབ": "भालेप",
+      "ཞིམ་པོ": "शिम्पो",
+      "ཞེ་དྲགས": "शेताक",
+      "དྲོན་པོ": "थ्रोन्पो",
+      "གསར་པ": "सारपा"
+    }
+  },
+  "N11_tajik_fa_ir_p2g": {
+    "name": "Тоҷикӣ (타지키스탄어 · fa-IR-FaridNeural 페르시아어 P2G)",
+    "voice": "fa-IR-FaridNeural",
+    "fallbackVoice": "fa-IR-DilaraNeural",
+    "rate": 0.96,
+    "uiScript": "Tajik Cyrillic (Тоҷикӣ)",
+    "ttsScript": "Perso-Arabic Phonetic P2G (for fa-IR-FaridNeural)",
+    "whyFaIr": "타지크어는 키릴 문자로 적는 동부 페르시아어이므로, UI는 키릴 원문(Тоҷикӣ)을 유지하고 TTS만 페르시아 문자로 1:1 음역하면 fa-IR 화자가 원어민급으로 발화함",
+    "cyrillicToPersianMap": {
+      "а": "ا", "б": "ب", "в": "و", "г": "گ", "ғ": "غ", "д": "د",
+      "е": "ی", "ё": "یا", "ж": "ژ", "з": "ز", "и": "ی", "ӣ": "ی",
+      "й": "ی", "к": "ک", "қ": "ق", "л": "ل", "м": "م", "н": "ن",
+      "о": "آ", "п": "پ", "р": "ر", "с": "س", "т": "ت", "у": "و",
+      "ӯ": "و", "ф": "ف", "х": "خ", "ҳ": "ه", "ч": "چ", "ҷ": "ج",
+      "ш": "ش", "ъ": "ع", "э": "ا", "ю": "یو", "я": "یا"
+    }
+  }
+}

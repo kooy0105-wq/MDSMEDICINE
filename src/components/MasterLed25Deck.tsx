@@ -24,9 +24,9 @@ export function MasterLed25Deck({
   return (
     <div className="mds-led25-wrapper">
       <div className="mds-led25-heading">
-        5×5 마스터 LED 오디오 데크 (B01~B25 · 단일언어 Neural 25블록 · 탭 즉시 발화)
+        6×6 마스터 LED 오디오 데크 (G01~G36 · 단일언어 Neural 36블록 · G09/B07 🔒 6중 불가침 · 탭 즉시 발화)
       </div>
-      <div className="mds-led-deck-25" role="grid" aria-label="5×5 25블록 마스터 오디오 데크">
+      <div className="mds-led-deck-25" role="grid" aria-label="6×6 36블록 마스터 오디오 데크">
         {blocks.map((spec) => {
           const isSelected = selectedBlockId === spec.id;
           const isPlaying = playingBlockId === spec.id;
@@ -49,7 +49,8 @@ export function MasterLed25Deck({
                   onSelectAndPlay(spec.id);
                 }
               }}
-              aria-label={`${spec.id} ${spec.nameKo} 선택 및 재생`}
+              title={`${spec.gridSlot} (${spec.engineId}) · ${spec.nameKo}`}
+              aria-label={`${spec.gridSlot} ${spec.id} ${spec.nameKo} 선택 및 재생`}
             >
               <div className="mds-led25-top">
                 <span className="mds-led25-id-group">
@@ -57,9 +58,17 @@ export function MasterLed25Deck({
                     className={`mds-led-dot ${isPlaying ? 'lit' : isCached ? 'cached' : ''}`}
                     aria-hidden="true"
                   />
-                  <span className="mds-led25-id">{spec.id}</span>
+                  <span className="mds-led25-id">{spec.gridSlot}</span>
                 </span>
-                {spec.useSharpCrispEq ? (
+                {spec.lockedImmutable ? (
+                  <span
+                    className="mds-led25-p2g"
+                    style={{ backgroundColor: spec.pastelHex }}
+                    title="G09 · engineId: B07 상트페테르부르크 6중 불가침 방화벽 잠금"
+                  >
+                    🔒
+                  </span>
+                ) : spec.useSharpCrispEq ? (
                   <span
                     className="mds-led25-p2g"
                     style={{ backgroundColor: spec.pastelHex }}

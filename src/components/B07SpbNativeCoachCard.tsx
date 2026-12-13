@@ -165,7 +165,7 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
         : '① 번역본 전광판 (2026 현대체 · SPb 원문)';
 
   const isLivingHyperMax = opts.enableEkanye && currentBoostLevel === 'living_spb_hyper_max';
-  const effectivePlaybackRate = isLivingHyperMax ? 0.965 : playbackRate;
+  const effectivePlaybackRate = isLivingHyperMax ? 0.96 : playbackRate;
 
   return (
     <article
@@ -184,9 +184,9 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
           </div>
           <p className="mds-b07-subtitle">
             {isLivingHyperMax
-              ? '🔥 살아숨쉰 초극강모드(귀족EQ·110ms호흡·야트정음)'
+              ? '🔥 살아숨쉰 초극강모드(전 단어 범용 · 평탄IK-1 · 130ms호흡)'
               : eraMeta.subtitle}{' '}
-            · {voiceShort} ({isLivingHyperMax ? effectivePlaybackRate.toFixed(3) : effectivePlaybackRate.toFixed(2)}x)
+            · {voiceShort} ({effectivePlaybackRate.toFixed(2)}x)
           </p>
         </div>
 
@@ -369,10 +369,10 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
           data-testid="b07_ekanye_level_living_hyper_max"
         >
           <span>
-            🔥 살아숨쉰 상트페테르부르크 초극강모드 {isLivingHyperMax ? '· ON (0.965x)' : ''}
+            🔥 살아숨쉰 상트페테르부르크 초극강모드 {isLivingHyperMax ? '· ON (0.96x)' : ''}
           </span>
           <span style={{ fontSize: '0.72rem', opacity: 0.88, fontWeight: 600 }}>
-            4대 축(0.965x·귀족EQ·110ms호흡·IK평탄억양·음운어 에까니예·야트정음) + 10문항 완전 규범
+            전 단어·전 문장 100% 범용(0.96x·평탄IK-1·130ms호흡·음운어 에까니예·야트정음)
           </span>
         </button>
       </div>
@@ -495,27 +495,26 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
             🎓 피테르 현지인(23세 ♀) 단어별 강세·사투리 1:1 레슨 — 단어를 누르면 해당 단어만 SPb 발음으로 들려줍니다
           </div>
 
-          {/* 단어 칩 목록 */}
+          {/* 단어 칩 목록 — [V8 SSOT] 단일 컴파일러의 packet.wordTokens[]만 직접 렌더링·발화 (중복 변환 0%) */}
           <div className="mds-b07-word-chips">
-            {packet.wordBreakdowns.map((wb, idx) => {
-              const hasRule = wb.rulesTriggered.length > 0;
+            {packet.wordTokens.map((wt, idx) => {
               const isChipSelected = idx === selectedWordIdx;
               return (
                 <button
-                  key={`${wb.displayWord}_${idx}`}
+                  key={`${wt.uiWord}_${idx}`}
                   type="button"
                   onClick={() => {
                     setSelectedWordIdx(idx);
-                    void onSpeakSpbText(wb.ttsP2gWord, wb.displayWord);
+                    void onSpeakSpbText(wt.ttsWord, wt.uiWord);
                   }}
                   className={`mds-b07-word-chip ${
-                    isChipSelected ? 'chip-selected' : hasRule ? 'chip-rule' : 'chip-plain'
+                    isChipSelected ? 'chip-selected' : wt.ruleApplied ? 'chip-rule' : 'chip-plain'
                   }`}
                   lang="ru"
                 >
-                  <span>{wb.stressedWord}</span>
-                  {wb.ttsP2gWord !== wb.displayWord && (
-                    <span className="mds-b07-word-arrow"> → {wb.ttsP2gWord}</span>
+                  <span>{wt.stressedWord}</span>
+                  {wt.ttsWord !== wt.uiWord && (
+                    <span className="mds-b07-word-arrow"> → {wt.ttsWord}</span>
                   )}
                 </button>
               );

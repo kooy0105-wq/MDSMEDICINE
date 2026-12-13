@@ -51,16 +51,22 @@ export function getSourceLangCodeForBlock(blockId: string): string {
     case 'B03':
     case 'B04':
     case 'B05':
+    case 'N01':
+    case 'N02':
       return 'pl';
     case 'B06':
     case 'B07':
       return 'ru';
     case 'B08':
     case 'B09':
+    case 'N03':
+    case 'N04':
       return 'de';
     case 'B10':
     case 'B11':
     case 'B12':
+    case 'N05':
+    case 'N06':
       return 'ar';
     case 'B13':
     case 'B14':
@@ -70,6 +76,12 @@ export function getSourceLangCodeForBlock(blockId: string): string {
       return 'sa';
     case 'B17':
       return 'bn';
+    case 'N07':
+      return 'bo';
+    case 'N08':
+      return 'th';
+    case 'N09':
+      return 'km';
     case 'B18':
       return 'la';
     case 'B19':
@@ -80,6 +92,10 @@ export function getSourceLangCodeForBlock(blockId: string): string {
       return 'es';
     case 'B23':
       return 'pt';
+    case 'N10':
+      return 'tr';
+    case 'N11':
+      return 'tg';
     case 'B24':
       return 'uz';
     case 'B25':
@@ -357,7 +373,7 @@ export const LANG_SCOPED_DICT: Record<string, Record<string, InstantWordGlossEnt
 
 function resolveLangNamespace(blockIdOrLang?: string): string {
   if (!blockIdOrLang) return 'auto';
-  if (blockIdOrLang.startsWith('B') && blockIdOrLang.length === 3) {
+  if ((blockIdOrLang.startsWith('B') || blockIdOrLang.startsWith('N')) && blockIdOrLang.length === 3) {
     return getSourceLangCodeForBlock(blockIdOrLang);
   }
   if (blockIdOrLang === 'MID_KO' || blockIdOrLang === 'KO') return 'ko';

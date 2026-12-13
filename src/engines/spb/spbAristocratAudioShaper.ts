@@ -1,9 +1,14 @@
-// MDSMEDICINE · 쥐룡기어 V1.03 — B07 '🔥 살아숨쉰 상트페테르부르크 초극강모드' 전용 귀족 오디오 셰이퍼
-// - 배속 0.965x (preservesPitch = true, B06 1.00x 대비 3.5% 차분·절제된 귀족 템포)
-// - 45~75자 의미구 청크 간 110ms 귀족 호흡 휴지 (SPB_INTER_CHUNK_POISE_MS)
+// MDSMEDICINE · 쥐룡기어 V1.03 — B07 '🔥 살아숨쉰 상트페테르부르크 초극강모드' V8 귀족 오디오 셰이퍼
+// - 전 문장·전 단어 칩 범용 귀족 피치·속도: playbackRate = 0.96, preservesPitch = false (moz/webkit 포함)
+// - 청크 간 130ms 귀족 호흡 휴지 (SPB_INTER_CHUNK_POISE_MS)
 // - Web Audio API 미세 EQ: lowshelf(180Hz, +1.5dB) + peaking(3200Hz, +2.0dB, Q=1.2) — 안전 try/catch 무중단 폴백
 
 import prosodyCfg from './spb_yat_and_aristocrat_prosody_v2.json';
+import {
+  applyUniversalSpbPlaybackProfile,
+  SPB_UNIVERSAL_INTER_CHUNK_PAUSE_MS,
+  SPB_UNIVERSAL_LIVING_PLAYBACK_RATE,
+} from './spbUniversalLivingEngine';
 
 let sharedAudioCtx: AudioContext | null = null;
 
@@ -20,31 +25,16 @@ function getAudioContextSafe(): AudioContext | null {
   return sharedAudioCtx;
 }
 
-export const SPB_ARISTOCRAT_PLAYBACK_RATE = prosodyCfg.aristocratProsodyProfile.playbackRate; // 0.965
-export const SPB_INTER_CHUNK_POISE_MS = prosodyCfg.aristocratProsodyProfile.interChunkPoisePauseMs; // 110
+export const SPB_ARISTOCRAT_PLAYBACK_RATE = SPB_UNIVERSAL_LIVING_PLAYBACK_RATE; // 0.96
+export const SPB_INTER_CHUNK_POISE_MS = SPB_UNIVERSAL_INTER_CHUNK_PAUSE_MS; // 130
 
-// B07 'living_spb_hyper_max' 재생 시 HTMLAudioElement에 귀족 배속(0.965x) 및 미세 EQ 필터 적용
+// B07 'living_spb_hyper_max' 재생 시(문장·단어 칩 모두) 0.96x + preservesPitch=false + 미세 EQ 필터 일괄 적용
 export function applySpbAristocratAudioShaping(
   audioEl: HTMLAudioElement,
   isLivingHyperMax: boolean,
 ): void {
   const cfg = prosodyCfg.aristocratProsodyProfile;
-  const targetRate = isLivingHyperMax ? cfg.playbackRate : 0.98;
-
-  const applyRateAndPitch = () => {
-    const pitchAware = audioEl as HTMLAudioElement & {
-      preservesPitch?: boolean;
-      mozPreservesPitch?: boolean;
-      webkitPreservesPitch?: boolean;
-    };
-    pitchAware.preservesPitch = true;
-    pitchAware.mozPreservesPitch = true;
-    pitchAware.webkitPreservesPitch = true;
-    audioEl.playbackRate = targetRate;
-  };
-
-  applyRateAndPitch();
-  audioEl.onplaying = applyRateAndPitch;
+  applyUniversalSpbPlaybackProfile(audioEl, isLivingHyperMax);
 
   if (!isLivingHyperMax || !cfg.webAudioEqFilter.enabled) return;
 

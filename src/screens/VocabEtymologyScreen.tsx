@@ -109,8 +109,12 @@ export function VocabEtymologyScreen({
       germanic: 0,
       semitic: 0,
       indic: 0,
+      sino_tibetan: 0,
+      kra_dai: 0,
+      austroasiatic: 0,
       romance: 0,
       turkic: 0,
+      iranic: 0,
     };
     for (const b of MDS_BLOCKS) {
       counts[b.regionFamily] += 1;
@@ -174,15 +178,15 @@ export function VocabEtymologyScreen({
       <section className="mds-panel" style={{ ['--card-pastel' as string]: '#FFF3B0' }}>
         <div className="mds-row-between mds-wrap-gap">
           <div>
-            <h2 className="mds-section-title">📖 25블록 어휘 · 뿌리찾기 · 어원 탐색기</h2>
+            <h2 className="mds-section-title">📖 36블록 어휘 · 뿌리찾기 · 어원 탐색기</h2>
             <p className="mds-helper-text">
-              현재 번역 문장(프리셋·자유 입력 모두 지원)의 단어별 어근·유래·25블록 동원어를 실시간 분석하고 즉시 Edge TTS로 발화합니다.
+              현재 번역 문장(프리셋·자유 입력 모두 지원)의 단어별 어근·유래·36블록 동원어를 실시간 분석하고 즉시 Edge TTS로 발화합니다.
             </p>
           </div>
           <span className="mds-pastel-badge" style={{ backgroundColor: '#FFF3B0' }}>
             {vocabMode === 'dynamic_roots'
               ? `실시간 뿌리찾기 · ${dynamicRoots.length}어절`
-              : '25블록 대표 어원 DB'}
+              : '36블록 대표 어원 DB'}
           </span>
         </div>
 
@@ -234,8 +238,8 @@ export function VocabEtymologyScreen({
           })}
         </div>
 
-        {/* B01~B25 가로 스크롤 선택 바 */}
-        <div className="mds-block-scroll-row" role="group" aria-label="B01~B25 어휘 블록 선택">
+        {/* G01~G36 가로 스크롤 선택 바 */}
+        <div className="mds-block-scroll-row" role="group" aria-label="G01~G36 어휘 블록 선택">
           {filteredBlocks.map((b) => {
             const isSelected = b.id === activeSpec.id;
             return (
@@ -246,7 +250,7 @@ export function VocabEtymologyScreen({
                 style={{ backgroundColor: b.pastelHex }}
                 onClick={() => onSelectBlock(b.id)}
               >
-                <strong>{b.id}</strong> {b.deckTitle}
+                <strong>{b.gridSlot}</strong> {b.deckTitle}
               </button>
             );
           })}

@@ -57,7 +57,7 @@ export const LanguageBlockCard: React.FC<LanguageBlockCardProps> = React.memo(
         <div className="mds-row-between mds-wrap-gap">
           <div className="mds-card-title-group">
             <span className="mds-pastel-badge" style={{ backgroundColor: spec.pastelHex }}>
-              {spec.id}
+              {spec.gridSlot} · {spec.id}
             </span>
             <strong>{spec.nameKo}</strong>
             <span className="mds-muted-tag">{spec.nativeSubtitle}</span>
