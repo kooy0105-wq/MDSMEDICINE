@@ -27,10 +27,22 @@ import {
   SPB_UNIVERSAL_LIVING_PRESERVES_PITCH,
   type SpbUniversalWordToken,
 } from './spbUniversalLivingEngine';
+import {
+  injectStrongUnstressedSoftE,
+  SPB_LIVING_SOFT_E_GOLDEN_V9,
+  SPB_LIVING_SOFT_E_V9_CONFIG,
+  SPB_LIVING_V9_CACHE_PREFIX,
+} from './spbLivingSoftECompilerV9';
 import type { SpbLexicalHit } from './spbLexicalInflectionAdapter';
 
 export const LIVING_SPB_HYPER_RULES_V5 = rulesV5;
 export const LIVING_SPB_HYPER_GOLDEN_V5 = goldenV5;
+export {
+  injectStrongUnstressedSoftE,
+  SPB_LIVING_SOFT_E_GOLDEN_V9,
+  SPB_LIVING_SOFT_E_V9_CONFIG,
+  SPB_LIVING_V9_CACHE_PREFIX,
+};
 
 export interface LivingSpbHyperWordTrace {
   baseWord: string;
@@ -326,8 +338,8 @@ export function compileLivingSpbHyperMax(
     string,
     string
   >;
-  const procliticEkanyeMap = rulesV5.axis3_phoneticWordAndEkanye.proclitics
-    .ekanyeCapableAtDist1 as Record<string, string>;
+  const procliticSoftEMap = SPB_LIVING_SOFT_E_V9_CONFIG.unstressedSoftERules
+    .procliticSoftEMap as Record<string, string>;
 
   for (let i = 0; i < tokens.length; i++) {
     const tok = tokens[i];
@@ -400,17 +412,16 @@ export function compileLivingSpbHyperMax(
       continue;
     }
 
-    // [축 3 — 전접어(не, без)] 음운어 제1 강세전 판별
-    if (Object.prototype.hasOwnProperty.call(procliticEkanyeMap, lower) && nextWord) {
-      const nextStress = resolveHyperStress(nextWord);
-      if (enableEkanye && nextStress.stressSylIdx === 0) {
-        const replaced = preserveCase(tok, procliticEkanyeMap[lower]);
+    // [V9 축 3 — 전접어(не, без)] 'ньэ / бьэз' 전면 적용 (강세 없는 е 귀족 정음 주입)
+    if (Object.prototype.hasOwnProperty.call(procliticSoftEMap, lower)) {
+      if (enableEkanye) {
+        const replaced = injectStrongUnstressedSoftE(tok, normalizedTok, 0);
         ttsParts.push(replaced);
         tags.push({
-          ruleCode: '축3 음운어 전접어',
-          shortTag: `${tok}→${replaced} (거리1)`,
-          detailKo: `뒤 단어("${nextWord}") 첫 음절 강세 바로 앞(제1 강세전)이므로 음운어 에까니예 '${replaced}'를 발동합니다.`,
-          pastelHex: '#A8E6CF',
+          ruleCode: '축3 V9 전접어 ьэ',
+          shortTag: `${tok}→${replaced}`,
+          detailKo: `V9 강세 없는 전접어 규칙에 따라 "${tok}"를 상트페테르부르크 귀족 정음 '${replaced}'로 전면 발현합니다.`,
+          pastelHex: '#FDBA74',
         });
         wordTraces.push({
           baseWord: tok,
@@ -419,17 +430,11 @@ export function compileLivingSpbHyperMax(
           syllableCount: stressInfo.vowelIndices.length,
           stressSylIdx: 0,
           triggeredTags: tags,
-          coachTip: `"${tok} ${nextWord}" → "${replaced} ${nextWord}": 제1 강세전 음운어 결합으로 열린 [э]를 발현합니다.`,
+          coachTip: `"${tok}${nextWord ? ` ${nextWord}` : ''}" → "${replaced}${nextWord ? ` ${nextWord}` : ''}": 전접어 강세 없는 е에 귀족 정음 '${replaced}'를 전면 주입합니다.`,
         });
         continue;
       } else {
         ttsParts.push(tok);
-        tags.push({
-          ruleCode: '축3 전접어 거리차단',
-          shortTag: `거리 ${nextStress.stressSylIdx + 1} 차단`,
-          detailKo: `뒤 단어("${nextWord}") 강세가 2음절 이후이므로 2칸 이상 앞 전접어 에까니예를 차단합니다.`,
-          pastelHex: '#E5D9F2',
-        });
         wordTraces.push({
           baseWord: tok,
           stressedWord,
@@ -437,7 +442,7 @@ export function compileLivingSpbHyperMax(
           syllableCount: stressInfo.vowelIndices.length,
           stressSylIdx: 0,
           triggeredTags: tags,
-          coachTip: `"${tok} ${nextWord}" — 강세에서 2칸 이상 떨어져 있어 원형 '${tok}'을 유지합니다.`,
+          coachTip: `"${tok}" — 에까니예 비활성화 상태로 원형을 유지합니다.`,
         });
         continue;
       }
@@ -633,44 +638,64 @@ export function compileLivingSpbHyperMax(
       }
     }
 
-    // [축 3] 제1 강세전 1칸 엄수 에까니예 (직결 э로 강세이탈 0% + 음절응집; и 완전 분리)
-    if (enableEkanye && stressInfo.stressSylIdx >= 1 && !hasHardE) {
-      const preIdx = stressInfo.stressSylIdx - 1;
-      const outVowels = getRussianVowelIndices(out);
-      const vPos = outVowels[preIdx];
-      if (vPos !== undefined && vPos >= 0 && vPos < out.length) {
-        const vChar = out[vPos].toLowerCase();
-        const prevChar = vPos > 0 ? out[vPos - 1].toLowerCase() : '';
-        const prev2Char = vPos > 1 ? out[vPos - 2].toLowerCase() : '';
+    // [V9 축 3] 강세 없는 모든 'е' (강세 전·후 전체) -> 'ьэ / йэ / э' 전면 주입 (강세 'е́' 100% 보호)
+    // + 제1 강세전 'и' 분리 유지 및 'я / ча' 에까니예 보존
+    if (enableEkanye) {
+      if (stressInfo.stressSylIdx >= 1 && !hasHardE) {
+        const preIdx = stressInfo.stressSylIdx - 1;
+        const outVowels = getRussianVowelIndices(out);
+        const vPos = outVowels[preIdx];
+        if (vPos !== undefined && vPos >= 0 && vPos < out.length) {
+          const vChar = out[vPos].toLowerCase();
+          const prevChar = vPos > 0 ? out[vPos - 1].toLowerCase() : '';
+          const prev2Char = vPos > 1 ? out[vPos - 2].toLowerCase() : '';
 
-        if (vChar === 'и') {
-          tags.push({
-            ruleCode: '축3 и 분리엄수',
-            shortTag: 'и [ɪ] 분리',
-            detailKo: '제1 강세전 и는 е/я와 합류시키지 않고 순수 [ɪ]로 분리 유지합니다.',
-            pastelHex: '#D6ECFF',
-          });
-        } else if (vPos === 0 && (vChar === 'е' || vChar === 'я')) {
-          out = 'йэ' + out.slice(1);
-          tags.push({
-            ruleCode: '축3 어두 에까니예',
-            shortTag: '제1강세전 йэ',
-            detailKo: '어두 제1 강세전 음절을 선명한 [йэ]로 엽니다.',
-            pastelHex: '#A8E6CF',
-          });
-        } else if (
-          (vChar === 'е' || vChar === 'я' || (prevChar === 'ч' && vChar === 'а')) &&
-          !(prevChar === 'ч' && prev2Char === 'ш') &&
-          !convertedShch
-        ) {
-          out = out.slice(0, vPos) + 'э' + out.slice(vPos + 1);
-          tags.push({
-            ruleCode: '축3 초극강 에까니예',
-            shortTag: '제1강세전 직결 э',
-            detailKo: `제1 강세전(거리 1)을 ь 분리 없는 직결 'э'로 치환해 강세 이탈 없이 상트페테르부르크 열린 [e]를 구현합니다.`,
-            pastelHex: '#FDBA74',
-          });
+          if (vChar === 'и') {
+            tags.push({
+              ruleCode: '축3 и 분리엄수',
+              shortTag: 'и [ɪ] 분리',
+              detailKo: '제1 강세전 и는 е/я와 합류시키지 않고 순수 [ɪ]로 분리 유지합니다.',
+              pastelHex: '#D6ECFF',
+            });
+          } else if (vPos === 0 && vChar === 'я') {
+            out = 'йэ' + out.slice(1);
+            tags.push({
+              ruleCode: '축3 어두 에까니예',
+              shortTag: '제1강세전 йэ',
+              detailKo: '어두 제1 강세전 я를 선명한 [йэ]로 엽니다.',
+              pastelHex: '#A8E6CF',
+            });
+          } else if (
+            (vChar === 'я' || (prevChar === 'ч' && vChar === 'а')) &&
+            !(prevChar === 'ч' && prev2Char === 'ш') &&
+            !convertedShch
+          ) {
+            out = out.slice(0, vPos) + 'э' + out.slice(vPos + 1);
+            tags.push({
+              ruleCode: '축3 초극강 에까니예',
+              shortTag: '제1강세전 я/ча→э',
+              detailKo: '제1 강세전 я/ча를 열린 상트페테르부르크 [e]로 조음합니다.',
+              pastelHex: '#FDBA74',
+            });
+          }
         }
+      }
+
+      // ★ V9 핵심: 기존 직결 э 대신 injectStrongUnstressedSoftE()로 강세 없는 모든 е에 ьэ/йэ/э 전면 주입
+      const beforeSoftE = out;
+      const afterSoftE = injectStrongUnstressedSoftE(
+        beforeSoftE,
+        stressInfo.restoredWord,
+        stressInfo.stressSylIdx,
+      );
+      if (afterSoftE !== beforeSoftE) {
+        out = afterSoftE;
+        tags.push({
+          ruleCode: '축3 V9 강세없는 е→ьэ',
+          shortTag: 'V9 ьэ 전면주입',
+          detailKo: `강세 없는 모든 'е'(강세 전·후 전체)에 상트페테르부르크 귀족 정음 'ьэ/йэ/э'를 전면 주입하고 강세 'е́'는 보호합니다 ("${tok}" → "${afterSoftE}").`,
+          pastelHex: '#FDBA74',
+        });
       }
     }
 
@@ -870,6 +895,92 @@ export function runSpbYatAristocratV2GoldenSelfTest(): {
   const passedCount = results.filter((r) => r.passed).length;
   return {
     suiteName: YAT_ARISTOCRAT_GOLDEN_V2.suiteName,
+    total: results.length,
+    passedCount,
+    failedCount: results.length - passedCount,
+    allPassed: passedCount === results.length,
+    results,
+  };
+}
+
+export interface SpbLivingSoftEV9GoldenItemResult {
+  id: string;
+  input: string;
+  actualTts: string;
+  failures: string[];
+  passed: boolean;
+}
+
+/**
+ * [V9 골든 회귀 검증기] spb_living_unstressed_soft_e_golden_v9.json (V9_01~V9_04) 100% 검증
+ */
+export function runSpbLivingSoftEV9GoldenSelfTest(): {
+  suiteName: string;
+  total: number;
+  passedCount: number;
+  failedCount: number;
+  allPassed: boolean;
+  results: SpbLivingSoftEV9GoldenItemResult[];
+} {
+  const tests = SPB_LIVING_SOFT_E_GOLDEN_V9.tests as ReadonlyArray<{
+    id: string;
+    input: string;
+    expectedTts?: string;
+    expectedTtsContains?: readonly string[];
+    mustContain?: readonly string[];
+    mustNotContain?: readonly string[];
+  }>;
+
+  const results: SpbLivingSoftEV9GoldenItemResult[] = tests.map((tc) => {
+    const compiled = compileLivingSpbHyperMax(tc.input);
+    const failures: string[] = [];
+
+    if (tc.expectedTts && compiled.ttsP2gText !== tc.expectedTts) {
+      failures.push(`expectedTts mismatch: expected "${tc.expectedTts}", got "${compiled.ttsP2gText}"`);
+    }
+    for (const sub of tc.expectedTtsContains ?? []) {
+      if (!compiled.ttsP2gText.includes(sub)) {
+        failures.push(`missing expectedTtsContains "${sub}"`);
+      }
+    }
+    for (const req of tc.mustContain ?? []) {
+      if (!compiled.ttsP2gText.includes(req)) {
+        failures.push(`missing mustContain "${req}"`);
+      }
+    }
+    for (const bad of tc.mustNotContain ?? []) {
+      if (compiled.ttsP2gText.includes(bad)) {
+        failures.push(`forbidden token "${bad}" leaked into ttsP2gText`);
+      }
+    }
+    if (Math.abs(compiled.playbackRate - SPB_LIVING_SOFT_E_V9_CONFIG.audioProsodyLock.playbackRate) > 0.0001) {
+      failures.push(`playbackRate mismatch: ${compiled.playbackRate}`);
+    }
+    if (compiled.preservesPitch !== SPB_LIVING_SOFT_E_V9_CONFIG.audioProsodyLock.preservesPitch) {
+      failures.push(`preservesPitch mismatch: ${compiled.preservesPitch}`);
+    }
+    if (compiled.interChunkPauseMs !== SPB_LIVING_SOFT_E_V9_CONFIG.audioProsodyLock.interChunkPoisePauseMs) {
+      failures.push(`interChunkPauseMs mismatch: ${compiled.interChunkPauseMs}`);
+    }
+    if (!assertUniversalStressCoverage(compiled.stressedText)) {
+      failures.push('universal stress coverage failed');
+    }
+    if (/\u0301|[ѣѢіІѳѲѵѴ]/.test(compiled.ttsP2gText)) {
+      failures.push('unsanitized acute or old orthography leaked into ttsP2gText');
+    }
+
+    return {
+      id: tc.id,
+      input: tc.input,
+      actualTts: compiled.ttsP2gText,
+      failures,
+      passed: failures.length === 0,
+    };
+  });
+
+  const passedCount = results.filter((r) => r.passed).length;
+  return {
+    suiteName: SPB_LIVING_SOFT_E_GOLDEN_V9.suiteName,
     total: results.length,
     passedCount,
     failedCount: results.length - passedCount,

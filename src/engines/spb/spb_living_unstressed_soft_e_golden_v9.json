@@ -1,0 +1,29 @@
+{
+  "suiteName": "B07_LIVING_SPB_UNSTRESSED_SOFT_E_GOLDEN_V9",
+  "mode": "living_spb_hyper_max",
+  "tests": [
+    {
+      "id": "V9_01_screenshot_bakery_sentence",
+      "input": "Сейчас в этой булочной тёплая булка и свежие пончики очень вкусные.",
+      "expectedTts": "Сьэйчас в этой булоч-ной тёплая булка и свежыйэ пончики очьэнь вкусныйэ.",
+      "mustContain": ["Сьэйчас", "очьэнь", "свежыйэ", "вкусныйэ"],
+      "mustNotContain": ["Сэйчас", "ььэ", "ъьэ", "ыьэ", "иьэ"]
+    },
+    {
+      "id": "V9_02_pretonic_and_posttonic_soft_e",
+      "input": "Ветер сушил слезу на щеке, перекрёсток у берегов.",
+      "expectedTtsContains": ["Ветьэр", "сльэзу", "пьэрьэкрёсток", "бьэрьэгов"]
+    },
+    {
+      "id": "V9_03_proclitics_ne_bez_soft_e",
+      "input": "Он не спал и не понимал без дела.",
+      "expectedTtsContains": ["ньэ спал", "ньэ понимал", "бьэз дела"]
+    },
+    {
+      "id": "V9_04_stressed_e_protected",
+      "input": "белый хлеб и ветер",
+      "expectedTts": "белый хлеб и ветьэр",
+      "mustNotContain": ["бьэлый", "хльэб", "вьэтер"]
+    }
+  ]
+}

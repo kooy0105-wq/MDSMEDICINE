@@ -1,0 +1,196 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.03 — 블록 G09 (engineId: B07 상트페테르부르크 사투리 ★)
+[🔥 살아숨쉰 상트페테르부르크 초극강모드 V9 — 강세 없는 모든 `е → ьэ` 전면 주입 마스터본]
+================================================================================
+
+[0. V9 핵심 업그레이드 및 절대 불가침 영역 (SCOPE LOCK)]
+1) 스크린샷(`1000184283.jpg`) 기준 변경 핵심:
+   - 기존 V8 `🔥 살아숨쉰 상트페테르부르크 초극강모드`에서는 `Сейча́с → Сэйчас`, `о́чень → очень`,
+     `све́жие → свежые`, `вку́сные → вкусные`처럼 직결 `э`를 쓰거나 강세 후 `е`를 그대로 두었음.
+   - **V9 업그레이드 (`living_spb_hyper_max` 전용 강세 없는 `е → ьэ` 전면 주입):**
+     * **강세 없는 모든 `е` (제1 강세전 + 제2 강세전 + 강세 후 음절 전체)**에 귀족 정음 `ьэ`를 강하게 박아 넣음!
+     * **자음·모음 환경별 502 원천 차단 안전 분기:**
+       1) 연자음(`б, в, г, д, з, к, л, м, н, п, р, с, т, ф, х, ч`) 뒤 강세 없는 `е` → **`ьэ`**
+          - 예: `Сейча́с → Сьэйчас`, `о́чень → очьэнь`, `ве́тер → ветьэр`, `обретя́ → обрьэтя`,
+                `перекрёсток → пьэрьэкрёсток`, `берего́в → бьэрьэгов`, `тепе́рь → тьэперь`
+       2) 전접어(`не`, `без`) → **`ньэ`**, **`бьэз`** 전면 적용
+       3) 경음 치찰음(`ж, ш, ц`) 뒤 강세 없는 `е` → **`э`** (`пешехо́д → пьэшэход`, `жени́х → жэних`)
+       4) 어두(`vPos === 0`) 또는 모음(`а, е, ё, и, о, у, ы, э, ю, я`) 뒤 강세 없는 `е` → **`йэ`**
+          - 예: `ещё → йэшчё`, `све́жие → свежыйэ`, `вку́сные → вкусныйэ` (`иьэ`·`ыьэ` 같은 TTS 502 유발 조합 원천 차단!)
+       5) 이미 `ь` 또는 `ъ`가 바로 앞에 있는 강세 없는 `е` → **`э`** (`ььэ`·`ъьэ` 중복 크래시 차단!)
+     * **강세 있는 `е́` (예: `све́жие`의 `све`, `ве́тер`의 `ве`, `тепе́рь`의 `пе`)는 원강세 보호 (`е` 유지, 외래어 경음 17종만 `э`).**
+     * **야트(`Ѣ`) 정음 철칙 유지:** `цѣ → цэ`, 나머지 `ѣ → е` 정규화 후 위 강세 없는 `е → ьэ` 규칙 통과.
+
+2) 기존 초극강모드 4대 축 & 7중 방화벽 100% 유지:
+   - `audio.playbackRate = 0.96`, `audio.preservesPitch = false` (`moz/webkit` 포함).
+   - 전 문장 범용 평탄 IK-1 분절(`! → .`, `... / — → ,`, 쉼표·45자 초과 의미구 끝 마침표화 + `130ms` 휴지).
+   - 앱 버전 **`V1.03`**, 6×6(36블록) 구조, 나머지 35개 블록(폴란드 4대 사투리 7중 보호막 포함), 7개 메인 탭,
+     문법 탭 SSOT, Edge TTS 워커 규격(`POST`, `{ text, voice }` ONLY, `7500ms` 워치독),
+     `.github/workflows/build-apk.yml`은 일절 수정 금지.
+
+================================================================================
+[1. JSON 파일 1: src/engines/spb/spb_living_unstressed_soft_e_v9.json]
+================================================================================
+```json
+{
+  "schemaVersion": "9.0.0-living-spb-unstressed-soft-e",
+  "appVersion": "V1.03",
+  "targetEngineId": "B07",
+  "gridSlot": "G09",
+  "modeId": "living_spb_hyper_max",
+  "unstressedSoftERules": {
+    "enabled": true,
+    "applyToAllUnstressedE": true,
+    "applyToPreTonicAndPostTonic": true,
+    "protectStressedE": true,
+    "softConsonantsInsertSoftSignE": [
+      "б", "в", "г", "д", "з", "к", "л", "м", "н", "п", "р", "с", "т", "ф", "х", "ч"
+    ],
+    "hardConsonantsInsertPlainE": ["ж", "ш", "ц"],
+    "vowelsInsertYotE": ["а", "е", "ё", "и", "о", "у", "ы", "э", "ю", "я"],
+    "signsInsertPlainE": ["ь", "ъ"],
+    "procliticSoftEMap": {
+      "не": "ньэ",
+      "без": "бьэз"
+    },
+    "forbidAfterShchCluster": true
+  },
+  "audioProsodyLock": {
+    "playbackRate": 0.96,
+    "preservesPitch": false,
+    "interChunkPoisePauseMs": 130,
+    "splitCommaToPeriod": true,
+    "autoSplitAboveChars": 45
+  },
+  "ttsWorkerLock": {
+    "endpoint": "https://cloudflare-edge-tts.kooy0105.workers.dev/tts",
+    "method": "POST",
+    "payloadKeysOnly": ["text", "voice"],
+    "maxChunkChars": 85,
+    "watchdogTimeoutMs": 7500
+  },
+  "cachePrefix": "b07_v103_living_soft_e_v9::"
+}
+```
+
+================================================================================
+[2. JSON 파일 2: src/engines/spb/spb_living_unstressed_soft_e_golden_v9.json]
+(스크린샷 문장 + 전 단어 강세 없는 е→ьэ 검증 골든 테스트)
+================================================================================
+```json
+{
+  "suiteName": "B07_LIVING_SPB_UNSTRESSED_SOFT_E_GOLDEN_V9",
+  "mode": "living_spb_hyper_max",
+  "tests": [
+    {
+      "id": "V9_01_screenshot_bakery_sentence",
+      "input": "Сейчас в этой булочной тёплая булка и свежие пончики очень вкусные.",
+      "expectedTts": "Сьэйчас в этой булоч-ной тёплая булка и свежыйэ пончики очьэнь вкусныйэ.",
+      "mustContain": ["Сьэйчас", "очьэнь", "свежыйэ", "вкусныйэ"],
+      "mustNotContain": ["Сэйчас", "ььэ", "ъьэ", "ыьэ", "иьэ"]
+    },
+    {
+      "id": "V9_02_pretonic_and_posttonic_soft_e",
+      "input": "Ветер сушил слезу на щеке, перекрёсток у берегов.",
+      "expectedTtsContains": ["Ветьэр", "сльэзу", "пьэрьэкрёсток", "бьэрьэгов"]
+    },
+    {
+      "id": "V9_03_proclitics_ne_bez_soft_e",
+      "input": "Он не спал и не понимал без дела.",
+      "expectedTtsContains": ["ньэ спал", "ньэ понимал", "бьэз дела"]
+    },
+    {
+      "id": "V9_04_stressed_e_protected",
+      "input": "белый хлеб и ветер",
+      "expectedTts": "белый хлеб и ветьэр",
+      "mustNotContain": ["бьэлый", "хльэб", "вьэтер"]
+    }
+  ]
+}
+```
+
+================================================================================
+[3. 참고 구현 코드: src/engines/spb/spbLivingSoftECompilerV9.ts]
+(강세 없는 모든 `е → ьэ` 전면 주입 + 모음/어두 `йэ` + 경음 `э` + 강세 `е́` 보호 순수 함수)
+================================================================================
+```ts
+import cfgV9 from './spb_living_unstressed_soft_e_v9.json';
+import {
+  resolveUniversalRussianStressIndex,
+  getRussianVowelIndices,
+} from './spbUniversalStressCompiler';
+
+const SOFT_C = new Set(cfgV9.unstressedSoftERules.softConsonantsInsertSoftSignE);
+const HARD_C = new Set(cfgV9.unstressedSoftERules.hardConsonantsInsertPlainE);
+const VOWELS = new Set(cfgV9.unstressedSoftERules.vowelsInsertYotE);
+const SIGNS = new Set(cfgV9.unstressedSoftERules.signsInsertPlainE);
+
+function preserveCase(orig: string, next: string): string {
+  if (!orig || !next) return next;
+  const isCap = orig[0] === orig[0].toUpperCase() && orig[0] !== orig[0].toLowerCase();
+  return isCap ? next[0].toUpperCase() + next.slice(1) : next;
+}
+
+/**
+ * [V9 핵심] 강세 없는 모든 'е' 자리에 'ьэ'를 강하게 주입하는 순수 컴파일러
+ * - 강세 음절(sylIdx === stressSylIdx)의 'е́'는 절대 건드리지 않고 보호
+ * - 연자음/ч 뒤 강세 없는 'е' -> 'ьэ' (단, шч 직후 중복 방지)
+ * - 경음(ж/ш/ц) 및 ь/ъ 뒤 강세 없는 'е' -> 'э'
+ * - 어두/모음 뒤 강세 없는 'е' -> 'йэ' (TTS 502 및 비정상 철자 원천 차단)
+ */
+export function injectStrongUnstressedSoftE(
+  compiledWord: string,
+  originalWordForStress: string
+): string {
+  const lowOrig = originalWordForStress.replace(/\u0301/g, '').toLowerCase();
+
+  // 1) 전접어(не, без) 즉시 'ньэ / бьэз' 변환
+  const procMap = cfgV9.unstressedSoftERules.procliticSoftEMap as Record<string, string>;
+  if (lowOrig in procMap) {
+    return preserveCase(compiledWord, procMap[lowOrig]);
+  }
+
+  // 2) 원단어 기준 강세 음절 인덱스 확정 (100% 보장)
+  const { stressSylIdx } = resolveUniversalRussianStressIndex(originalWordForStress);
+  const vowelPositions = getRussianVowelIndices(compiledWord);
+  if (vowelPositions.length <= 1 || stressSylIdx < 0) return compiledWord;
+
+  // 뒤에서 앞으로 치환해야 인덱스 밀림이 발생하지 않음
+  let out = compiledWord;
+  for (let sylIdx = vowelPositions.length - 1; sylIdx >= 0; sylIdx--) {
+    // 강세 음절 자체는 100% 보호!
+    if (sylIdx === stressSylIdx) continue;
+
+    const pos = vowelPositions[sylIdx];
+    const ch = out[pos];
+    if (!ch || ch.toLowerCase() !== 'е') continue;
+
+    const prev = pos > 0 ? out[pos - 1].toLowerCase() : '';
+    const prev2 = pos > 1 ? out[pos - 2].toLowerCase() : '';
+
+    let replacement = 'е';
+    if (pos === 0 || VOWELS.has(prev)) {
+      // 어두 또는 모음 뒤 -> 'йэ' (свежыйэ, вкусныйэ, йэшчё)
+      replacement = 'йэ';
+    } else if (SIGNS.has(prev) || HARD_C.has(prev)) {
+      // ь, ъ 또는 경음(ж, ш, ц) 뒤 -> 'э' (중복 ььэ 방지)
+      replacement = 'э';
+    } else if (SOFT_C.has(prev)) {
+      // шч 직후는 파찰음 강세 이탈 방지를 위해 'е' 보호
+      if (prev === 'ч' && prev2 === 'ш' && cfgV9.unstressedSoftERules.forbidAfterShchCluster) {
+        replacement = 'е';
+      } else {
+        // ★ 핵심: 연자음 + 강세 없는 е -> 'ьэ' 강력 주입!
+        replacement = 'ьэ';
+      }
+    }
+
+    if (replacement !== 'е') {
+      out = out.slice(0, pos) + replacement + out.slice(pos + 1);
+    }
+  }
+
+  return preserveCase(compiledWord, out);
+}
+```
+================================================================================
