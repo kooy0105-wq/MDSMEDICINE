@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "1.0.3-fast-translate-19base",
+  "concurrency": 10,
+  "perRequestTimeoutMs": 6500,
+  "maxTotalBudgetMs": 9500,
+  "baseLanguageFanOutMap": {
+    "fi": ["G01", "G02"],
+    "pl": ["G03", "G04", "G05", "G06", "G07"],
+    "ru": ["G08", "G09"],
+    "de": ["G10", "G11", "G12", "G13"],
+    "ar": ["G14", "G15", "G16", "G17", "G18"],
+    "en": ["G19", "G20", "G21"],
+    "sa": ["G22"],
+    "bn": ["G23"],
+    "bo": ["G24"],
+    "th": ["G25"],
+    "km": ["G26"],
+    "la": ["G27"],
+    "fr": ["G28"],
+    "es": ["G29", "G30", "G31"],
+    "pt": ["G32"],
+    "tr": ["G33"],
+    "tg": ["G34"],
+    "uz": ["G35"],
+    "kk": ["G36"]
+  }
+}

@@ -3,14 +3,20 @@ import {
   type LanguageBlockSpec,
 } from '../engine/mdsSpecs';
 import {
+  beginTrackedFetchAbortController,
   getCurrentPlaybackGeneration,
+  makeEdgeCacheKey,
   playAudioUrlWithGeneration,
-  speakBrowserFallback,
+  resolveWorkerUrl,
   stopAllVoicePlayback,
   type CachedAudioEntry,
 } from '../engine/edgeAudioService';
 import type { SemanticChunk } from '../engines/polyglotChunker';
-import { isPolishExtremeDialectBlock } from '../engines/polish/polishExtremeDialectCompiler';
+import {
+  getPolishDialectAudioProfile,
+  isPolishExtremeDialectBlock,
+} from '../engines/polish/polishExtremeDialectCompiler';
+import { playZeroFallbackEdgeTts } from './universalZeroFallbackEdgeTts';
 
 export type BlindRecallMode = 'off' | 'hide_target' | 'hide_gloss';
 export type EchoSilenceMs = 1000 | 1500 | 2000;
@@ -85,61 +91,50 @@ async function speakUtteranceInSession(
 ): Promise<boolean> {
   if (mySession !== trainingSessionId) return false;
 
-  const upperCap = isPolishExtremeDialectBlock(params.blockId) ? 1.15 : 1.0;
+  const polishProfile = getPolishDialectAudioProfile(params.blockId);
+  const upperCap = polishProfile ? 1.15 : 1.0;
   const clampedRate = Math.min(upperCap, Math.max(0.75, params.playbackRate));
   const myGen = getCurrentPlaybackGeneration();
+  const abortCtrl = beginTrackedFetchAbortController();
 
-  if (params.edgeEnabled) {
-    const candidates: Array<{ label: string; text: string }> = [
-      { label: '1차 P2G', text: params.ttsText },
-    ];
-    if (
-      params.safeFallbackP2gText &&
-      params.safeFallbackP2gText !== params.ttsText
-    ) {
-      candidates.push({ label: '2차 안전 P2G', text: params.safeFallbackP2gText });
-    }
-    if (
-      params.displayText &&
-      !candidates.some((c) => c.text === params.displayText)
-    ) {
-      candidates.push({ label: '3차 원문', text: params.displayText });
-    }
-
-    let lastError = '알 수 없는 오류';
-    for (let i = 0; i < candidates.length; i++) {
-      if (mySession !== trainingSessionId) return false;
-      try {
-        const entry = await params.getOrFetchEdgeEntry(candidates[i].text, params.voice, true);
-        if (mySession !== trainingSessionId) return false;
+  try {
+    await playZeroFallbackEdgeTts({
+      text: params.ttsText || params.displayText,
+      voice: params.voice,
+      blockId: params.blockId,
+      workerUrl: resolveWorkerUrl(),
+      playbackRate: clampedRate,
+      preservesPitch: polishProfile ? polishProfile.preservesPitch : true,
+      interChunkPauseMs: polishProfile ? polishProfile.interChunkPauseMs : 0,
+      signal: abortCtrl.signal,
+      customCacheKey: (chunkText, v) => makeEdgeCacheKey(v, chunkText, params.blockId),
+      onStatusNotice: params.onNotice,
+      customPlayUrl: async (objectUrl) => {
+        if (mySession !== trainingSessionId) {
+          abortCtrl.abort();
+          return;
+        }
         await playAudioUrlWithGeneration(
-          entry.objectUrl,
+          objectUrl,
           clampedRate,
           myGen,
           Boolean(params.useSharpCrispEq),
           false,
-          isPolishExtremeDialectBlock(params.blockId) ? params.blockId : undefined,
+          polishProfile ? params.blockId : undefined,
         );
-        return mySession === trainingSessionId;
-      } catch (err) {
-        if (
-          mySession !== trainingSessionId ||
-          (err instanceof Error && err.name === 'AbortError')
-        ) {
-          return false;
-        }
-        lastError = err instanceof Error ? err.message : String(err);
-      }
+      },
+    });
+  } catch (err) {
+    if (
+      mySession !== trainingSessionId ||
+      (err instanceof Error && err.name === 'AbortError')
+    ) {
+      return false;
     }
-
-    if (mySession !== trainingSessionId) return false;
-    const failMsg = `[${params.blockId}] Edge TTS 오류(${lastError}) → 시스템 TTS 폴백`;
-    params.onNotice?.(failMsg);
-    params.onErrorToast?.(failMsg);
+    const detail = err instanceof Error ? err.message : String(err);
+    params.onNotice?.(`[${params.blockId}] Edge TTS 일시 오류(${detail})`);
   }
 
-  if (mySession !== trainingSessionId) return false;
-  await speakBrowserFallback(params.displayText, params.fallbackLang, clampedRate);
   return mySession === trainingSessionId;
 }
 

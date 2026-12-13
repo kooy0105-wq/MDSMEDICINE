@@ -46,11 +46,11 @@ import {
   saveWorkerUrl,
   setActiveB07BoostLevelForCache,
   setActiveB07EraModeForCache,
-  speakBrowserFallback,
   triggerBlobDownload,
   type CachedAudioEntry,
   type PolyglotCycleAudioTrackPair,
 } from './engine/edgeAudioService';
+import { playZeroFallbackEdgeTts } from './services/universalZeroFallbackEdgeTts';
 import type { SemanticChunk } from './engines/polyglotChunker';
 import {
   IDLE_SHADOWING_PROGRESS,
@@ -432,6 +432,7 @@ export default function App() {
           playbackRate: packet.playbackRate,
           useSharpCrispEq: Boolean(packet.spec.useSharpCrispEq),
           edgeEnabled,
+          workerUrl: edgeWorkerUrl,
           primaryText: packet.edgeTtsInputText,
           safeFallbackText: packet.safeFallbackP2gText,
           displayText: packet.displayText,
@@ -439,7 +440,6 @@ export default function App() {
           getCurrentSeqId: () => playbackSeqRef.current,
           fetchEntry: getOrFetchEdgeEntry,
           playUrl: playAudioUrl,
-          speakBrowser: speakBrowserFallback,
           onStatusNotice: setStatusNotice,
           onToast: showBottomToast,
         });
@@ -456,13 +456,14 @@ export default function App() {
           return;
         }
         const msg = err instanceof Error ? err.message : String(err);
-        setStatusNotice(`[${packet.spec.id}] 재생 오류(${msg}) → 안전 복구`);
+        setStatusNotice(`[${packet.spec.id}] Edge TTS 일시 오류(${msg})`);
         showBottomToast(`[${packet.spec.id}] ${msg}`);
       }
     },
     [
       currentBundle,
       edgeEnabled,
+      edgeWorkerUrl,
       getOrFetchEdgeEntry,
       playAudioUrl,
       pushReviewHistory,
@@ -627,7 +628,7 @@ export default function App() {
       label: string,
       text: string,
       voice: string,
-      fallbackLang: string,
+      _fallbackLang: string,
       rate: number,
       useSharpCrispEq = false,
     ) => {
@@ -640,36 +641,56 @@ export default function App() {
       setActivePlayingLabel(label);
 
       void (async () => {
-        if (edgeEnabled) {
-          try {
-            setStatusNotice(`${label} Edge TTS 합성 중...`);
-            const entry = await getOrFetchEdgeEntry(text, voice, true);
-            if (playbackSeqRef.current !== seqId) return;
-            setStatusNotice(
-              `${label} 재생 중 (${adjustedRate.toFixed(2)}x${useSharpCrispEq ? ' · ⚡ EQ' : ''})`,
-            );
-            await playAudioUrl(entry.objectUrl, adjustedRate, seqId, useSharpCrispEq);
+        const abortCtrl = beginTrackedFetchAbortController();
+        try {
+          await playZeroFallbackEdgeTts({
+            text,
+            voice,
+            workerUrl: edgeWorkerUrl,
+            playbackRate: adjustedRate,
+            preservesPitch: true,
+            signal: abortCtrl.signal,
+            onChunkProgress: (cur, tot) => {
+              if (playbackSeqRef.current !== seqId) {
+                abortCtrl.abort();
+                return;
+              }
+              setStatusNotice(
+                tot > 1
+                  ? `${label} Edge TTS (${cur}/${tot}청크 · ${adjustedRate.toFixed(2)}x${
+                      useSharpCrispEq ? ' · ⚡ EQ' : ''
+                    })`
+                  : `${label} Edge TTS 재생 중 (${adjustedRate.toFixed(2)}x${
+                      useSharpCrispEq ? ' · ⚡ EQ' : ''
+                    })`,
+              );
+            },
+            onStatusNotice: setStatusNotice,
+            customPlayUrl: async (objectUrl) => {
+              if (playbackSeqRef.current !== seqId) {
+                abortCtrl.abort();
+                return;
+              }
+              await playAudioUrl(objectUrl, adjustedRate, seqId, useSharpCrispEq);
+            },
+          });
+        } catch (err) {
+          if (
+            playbackSeqRef.current !== seqId ||
+            (err instanceof Error && err.name === 'AbortError')
+          ) {
             return;
-          } catch (err) {
-            if (
-              playbackSeqRef.current !== seqId ||
-              (err instanceof Error && err.name === 'AbortError')
-            ) {
-              return;
-            }
-            if (err instanceof Error && err.name === 'ScriptMismatchError') {
-              setStatusNotice(SCRIPT_MISMATCH_ERROR_MESSAGE);
-              showBottomToast(SCRIPT_MISMATCH_ERROR_MESSAGE);
-              return;
-            }
-            const msg = err instanceof Error ? err.message : String(err);
-            const failNote = `${label} Edge TTS 오류(${msg}) → 시스템 TTS 폴백`;
-            setStatusNotice(failNote);
-            showBottomToast(failNote);
           }
+          if (err instanceof Error && err.name === 'ScriptMismatchError') {
+            setStatusNotice(SCRIPT_MISMATCH_ERROR_MESSAGE);
+            showBottomToast(SCRIPT_MISMATCH_ERROR_MESSAGE);
+            return;
+          }
+          const msg = err instanceof Error ? err.message : String(err);
+          const failNote = `${label} Edge TTS 일시 오류(${msg})`;
+          setStatusNotice(failNote);
+          showBottomToast(failNote);
         }
-        if (playbackSeqRef.current !== seqId) return;
-        await speakBrowserFallback(text, fallbackLang, adjustedRate);
       })().finally(() => {
         if (playbackSeqRef.current === seqId) {
           setPlayingBlockId(null);
@@ -678,8 +699,7 @@ export default function App() {
       });
     },
     [
-      edgeEnabled,
-      getOrFetchEdgeEntry,
+      edgeWorkerUrl,
       playAudioUrl,
       rateOffsetPercent,
       showBottomToast,
@@ -691,9 +711,17 @@ export default function App() {
     const trimmed = inputText.trim();
     if (!trimmed) return;
     setIsTranslating(true);
-    setStatusNotice('36개 언어·사투리·고전 블록 온라인 병렬 번역 중...');
+    setStatusNotice('⚡ 19개 기준언어 동시 병렬 번역 시작 (36블록 10초 이내)...');
     try {
-      const result = await translateAll25Blocks(trimmed);
+      const result = await translateAll25Blocks(trimmed, {
+        onPartialBundle: (partialBundle, completedCount, det) => {
+          setCurrentBundle(partialBundle);
+          setGtxConfirmedDetection({ text: trimmed, result: det });
+          setStatusNotice(
+            `⚡ 초고속 스트리밍 번역 중 (${completedCount}/36블록 완료 · 로컬 P2G 즉시 분배)`,
+          );
+        },
+      });
       if (result.allNetworkFailed) {
         setStatusNotice(SCRIPT_MISMATCH_ERROR_MESSAGE);
         showBottomToast(SCRIPT_MISMATCH_ERROR_MESSAGE);
@@ -720,7 +748,7 @@ export default function App() {
         );
       } else {
         setStatusNotice(
-          `${result.detectedLanguage.flag} ${result.detectedLanguage.nameKo}(${result.detectedLanguage.code.toUpperCase()}) 확정 · 36블록 표준어/사투리 차별화 번역 완료`,
+          `${result.detectedLanguage.flag} ${result.detectedLanguage.nameKo}(${result.detectedLanguage.code.toUpperCase()}) 확정 · 36블록 초고속 병렬 번역 완료`,
         );
       }
     } catch {

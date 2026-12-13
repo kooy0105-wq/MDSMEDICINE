@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "1.0.3-zero-fallback-36blocks",
+  "appVersion": "V1.03",
+  "disableSystemSpeechSynthesisFallback": true,
+  "workerLock": {
+    "endpoint": "https://cloudflare-edge-tts.kooy0105.workers.dev/tts",
+    "method": "POST",
+    "payloadKeysOnly": ["text", "voice"]
+  },
+  "chunkingPolicy": {
+    "defaultMaxChars": 75,
+    "rtlArabicMaxChars": 65,
+    "thaiKhmerTibetanMaxChars": 60,
+    "minChunkChars": 12,
+    "prefetchLookaheadChunks": 2,
+    "perChunkTimeoutMs": 12000,
+    "maxRetriesPerChunk": 3,
+    "retryBackoffMs": [350, 800, 1500],
+    "autoBisectOnRetry2": true
+  },
+  "cachePrefix": "edge_tts_zerofallback_36_v103::"
+}

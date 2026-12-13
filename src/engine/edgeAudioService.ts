@@ -192,14 +192,6 @@ export function stopAllVoicePlayback(): number {
     }
   }
 
-  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-    try {
-      window.speechSynthesis.cancel();
-    } catch {
-      // ignore speechSynthesis errors
-    }
-  }
-
   return playbackGenerationId;
 }
 
@@ -570,26 +562,6 @@ export function playAudioUrlWithGeneration(
       }
       finishErr(err instanceof Error ? err : new Error(String(err)));
     });
-  });
-}
-
-export function speakBrowserFallback(
-  displayText: string,
-  langTag: string,
-  rate: number,
-): Promise<void> {
-  return new Promise((resolve) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      resolve();
-      return;
-    }
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(decodeHtmlEntities(displayText));
-    utter.lang = langTag;
-    utter.rate = Math.min(1.0, Math.max(0.75, rate));
-    utter.onend = () => resolve();
-    utter.onerror = () => resolve();
-    window.speechSynthesis.speak(utter);
   });
 }
 

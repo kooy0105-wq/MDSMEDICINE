@@ -11,8 +11,8 @@ import {
   type DetectedLanguageResult,
 } from './translate/languageAutoDetector';
 
-export const A35_TRANSLATION_CONCURRENCY = 4;
-export const A35_RECOVERY_BACKOFF_MS = 250;
+export const A35_TRANSLATION_CONCURRENCY = 10;
+export const A35_RECOVERY_BACKOFF_MS = 180;
 
 export const UNIQUE_TARGET_LANGS_19 = [
   'fi',
@@ -396,7 +396,7 @@ export async function fetchGoogleGtxSingleWithMeta(
   text: string,
   sourceLang: string,
   targetLang: string,
-  timeoutMs = 5500,
+  timeoutMs = 6500,
 ): Promise<GtxSingleMetaResponse | null> {
   const cleanInput = decodeHtmlEntities(text).trim();
   if (!cleanInput) return null;
@@ -443,7 +443,7 @@ export async function fetchGoogleGtxSingle(
   text: string,
   sourceLang: string,
   targetLang: string,
-  timeoutMs = 5500,
+  timeoutMs = 6500,
 ): Promise<string | null> {
   const res = await fetchGoogleGtxSingleWithMeta(text, sourceLang, targetLang, timeoutMs);
   return res ? res.text : null;
@@ -453,7 +453,7 @@ export async function fetchMyMemorySingle(
   text: string,
   sourceLang: string,
   targetLang: string,
-  timeoutMs = 5500,
+  timeoutMs = 6500,
 ): Promise<string | null> {
   const cleanInput = decodeHtmlEntities(text).trim();
   if (!cleanInput) return null;
