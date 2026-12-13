@@ -20,11 +20,17 @@ import {
   getPolishDialectKeyForBlockId,
   POLISH_4DIALECTS_CACHE_PREFIX,
 } from '../engines/polish/polishExtremeDialectCompiler';
+import {
+  applyTajikDushanbeAudioProfile,
+  buildG34TajikCacheKey,
+  G34_TAJIK_CACHE_PREFIX,
+} from '../engines/tajik/tajikToUzbekIpaCompiler';
 
 const WORKER_STORAGE_KEY = 'mdsmedicine_edge_worker_url_v100';
 export const EDGE_TTS_CACHE_PREFIX = 'v102_5x5_25block_v1::';
 export const B05_AUDIO_CACHE_PREFIX = POLISH_4DIALECTS_CACHE_PREFIX;
 export const B07_AUDIO_CACHE_PREFIX = B07_SSOT_MANIFEST.cachePrefix;
+export const G34_AUDIO_CACHE_PREFIX = G34_TAJIK_CACHE_PREFIX;
 
 let activeB07EraModeForCache = 'era_2026';
 let activeB07BoostLevelForCache = 'enhanced';
@@ -484,6 +490,8 @@ export function playAudioUrlWithGeneration(
         playbackRate: rate,
         preservesPitch: polishProfile.preservesPitch,
       });
+    } else if (polishDialectBlockId === 'N11') {
+      applyTajikDushanbeAudioProfile(audio, rate);
     } else if (shouldApplySpbAristocrat) {
       applySpbAristocratAudioShaping(audio, true);
     } else {
@@ -815,6 +823,9 @@ export function makeEdgeCacheKey(
   const polishDialectKey = getPolishDialectKeyForBlockId(blockId);
   if (polishDialectKey) {
     return buildPolishShield7CacheKey(polishDialectKey, cleanText, voice);
+  }
+  if (blockId === 'N11') {
+    return buildG34TajikCacheKey(voice, cleanText);
   }
   return `${EDGE_TTS_CACHE_PREFIX}${voice}::${cleanText}`;
 }

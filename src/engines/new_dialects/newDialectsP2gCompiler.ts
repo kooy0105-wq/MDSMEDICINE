@@ -2,10 +2,11 @@
 // - N01 폴란드 실레시아(Ślōnsko godka) · N02 폴란드 쿠야비(Gwara kujawska)
 // - N03 독일 바이에른(Bairisch / de-AT) · N04 독일 슈바벤(Schwäbisch)
 // - N05 아랍 이집트(Masri / ar-EG) · N06 아랍 카타르(Khaliji / ar-QA)
-// - N07 티베트어(Lhasa / ne-NP P2G) · N11 타지키스탄어(Тоҷикӣ / fa-IR P2G)
+// - N07 티베트어(Lhasa / ne-NP P2G) · N11 타지키스탄어(Тоҷикӣ / uz-UZ 1:1 IPA P2G)
 
 import newRules from './new_dialects_p2g_rules_v103.json';
-import { compileTajikToFaIrP2g, compileTibetanToNeNpP2g } from './tibetanAndTajikP2gCompiler';
+import { compileTibetanToNeNpP2g } from './tibetanAndTajikP2gCompiler';
+import { compileTajikToUzbekIpaTts } from '../tajik/tajikToUzbekIpaCompiler';
 
 export interface NewDialectPacketResult {
   displayText: string;
@@ -223,12 +224,12 @@ export function buildTibetanNeNpPacket(rawTibetan: string): NewDialectPacketResu
   return { displayText, edgeTtsInputText };
 }
 
-// ── [G34 / N11] 타지키스탄어 (Тоҷикӣ · UI 키릴 유지 / TTS fa-IR 페르시아) ─────────
-export function buildTajikFaIrPacket(rawTajik: string): NewDialectPacketResult {
+// ── [G34 / N11] 타지키스탄어 (Тоҷикӣ · UI 키릴 유지 / TTS uz-UZ 1:1 IPA) ───────
+export function buildTajikUzIpaPacket(rawTajik: string): NewDialectPacketResult {
   const displayText = (rawTajik || '').trim();
   if (!displayText) return { displayText: '', edgeTtsInputText: '' };
-  const edgeTtsInputText = compileTajikToFaIrP2g(displayText) || displayText;
+  const edgeTtsInputText = compileTajikToUzbekIpaTts(displayText) || displayText;
   return { displayText, edgeTtsInputText };
 }
 
-export { compileTibetanToNeNpP2g, compileTajikToFaIrP2g };
+export { compileTibetanToNeNpP2g, compileTajikToUzbekIpaTts };

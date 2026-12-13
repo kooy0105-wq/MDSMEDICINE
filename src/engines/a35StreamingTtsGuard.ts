@@ -29,6 +29,10 @@ import {
   playZeroFallbackEdgeTts,
   splitTextIntoSafeEdgeChunks,
 } from '../services/universalZeroFallbackEdgeTts';
+import {
+  G34_TAJIK_INTER_CHUNK_PAUSE_MS,
+  G34_TAJIK_PRESERVES_PITCH,
+} from './tajik/tajikToUzbekIpaCompiler';
 
 export const A35_STREAMING_THRESHOLD_CHARS = 75;
 export const A35_OBJECT_URL_LRU_MAX = 12;
@@ -203,6 +207,7 @@ export async function playStreamingTtsWithA35Guard(
   const clampedRate = polishProfile ? Math.min(playbackRate, 1.15) : Math.min(playbackRate, 1.0);
   const isB07 = blockId === 'B07';
   const isB05 = blockId === 'B05';
+  const isG34Tajik = blockId === 'N11';
   const isB07LivingHyperMax =
     isB07 && getActiveB07BoostLevelForCache() === 'living_spb_hyper_max';
 
@@ -221,7 +226,9 @@ export async function playStreamingTtsWithA35Guard(
     ? SPB_INTER_CHUNK_POISE_MS
     : polishProfile
       ? polishProfile.interChunkPauseMs
-      : 0;
+      : isG34Tajik
+        ? G34_TAJIK_INTER_CHUNK_PAUSE_MS
+        : 0;
 
   const safeChunkTransform = isB07
     ? (chunk: string) => stripB07InternalHyphensAndSafeP2g(chunk)
@@ -240,7 +247,11 @@ export async function playStreamingTtsWithA35Guard(
     blockId,
     workerUrl: activeWorkerUrl,
     playbackRate: clampedRate,
-    preservesPitch: polishProfile ? polishProfile.preservesPitch : !isB07LivingHyperMax,
+    preservesPitch: polishProfile
+      ? polishProfile.preservesPitch
+      : isG34Tajik
+        ? G34_TAJIK_PRESERVES_PITCH
+        : !isB07LivingHyperMax,
     interChunkPauseMs,
     maxCharsOverride: maxChars,
     preSplitChunks,
@@ -273,7 +284,7 @@ export async function playStreamingTtsWithA35Guard(
         clampedRate,
         seqId,
         useSharpCrispEq,
-        polishProfile ? blockId : undefined,
+        polishProfile || isG34Tajik ? blockId : undefined,
       );
     },
   });

@@ -164,7 +164,7 @@ export function LanguageEngineTab({
     if (blockId === 'N05') return '이집트 방언(Masri · ar-EG-ShakirNeural 0.98x) 구어 P2G 입력:';
     if (blockId === 'N06') return '카타르 방언(Khaliji · ar-QA-MoazNeural 0.97x) 걸프 P2G 입력:';
     if (blockId === 'N07') return '티베트어 UI(བོད་སྐད་) 유지 · 음성 ne-NP 데바나가리 P2G 자동 전송:';
-    if (blockId === 'N11') return '타지키스탄어 키릴 UI(Тоҷикӣ) 유지 · 음성 fa-IR 페르시아어 P2G 전송:';
+    if (blockId === 'N11') return '타지크 키릴 UI → uz-UZ 1:1 IPA & 두샨베 억양 P2G:';
     return 'Edge TTS P2G 입력:';
   };
 

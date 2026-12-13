@@ -50,7 +50,7 @@
     { "slot": "G31", "engineId": "B22", "nameKo": "아르헨티나 스페인어 ★", "group": "dialect_regional", "family": "romance", "langCode": "es", "rate": 1.00, "p2g": true, "voices": ["es-AR-TomasNeural", "es-AR-ElenaNeural"] },
     { "slot": "G32", "engineId": "B23", "nameKo": "브라질 포르투갈어", "group": "standard", "family": "romance", "langCode": "pt", "rate": 1.00, "p2g": false, "voices": ["pt-BR-AntonioNeural", "pt-BR-FranciscaNeural"] },
     { "slot": "G33", "engineId": "N10", "nameKo": "터키어", "nativeLabel": "Türkçe", "group": "standard", "family": "turkic", "langCode": "tr", "rate": 0.99, "p2g": false, "voices": ["tr-TR-AhmetNeural", "tr-TR-EmelNeural"] },
-    { "slot": "G34", "engineId": "N11", "nameKo": "타지키스탄어 ★", "nativeLabel": "Тоҷикӣ (fa-IR P2G)", "group": "classical_p2g", "family": "iranic", "langCode": "tg", "rate": 0.96, "p2g": true, "voices": ["fa-IR-FaridNeural", "fa-IR-DilaraNeural"] },
+    { "slot": "G34", "engineId": "N11", "nameKo": "타지키스탄어 ★", "nativeLabel": "Тоҷикӣ (uz-UZ IPA)", "group": "classical_p2g", "family": "iranic", "langCode": "tg", "rate": 0.94, "p2g": true, "voices": ["uz-UZ-MadinaNeural", "uz-UZ-SardorNeural"] },
     { "slot": "G35", "engineId": "B24", "nameKo": "우즈벡어", "group": "standard", "family": "turkic", "langCode": "uz", "rate": 0.98, "p2g": true, "voices": ["uz-UZ-SardorNeural", "uz-UZ-MadinaNeural"] },
     { "slot": "G36", "engineId": "B25", "nameKo": "카자흐어", "group": "standard", "family": "turkic", "langCode": "kk", "rate": 0.98, "p2g": false, "voices": ["kk-KZ-DauletNeural", "kk-KZ-AigulNeural"] }
   ]

@@ -61,7 +61,7 @@ import {
   buildGermanSwabianPacket,
   buildPolishKuyavianPacket,
   buildPolishSilesianPacket,
-  buildTajikFaIrPacket,
+  buildTajikUzIpaPacket,
   buildTibetanNeNpPacket,
 } from '../engines/new_dialects/newDialectsP2gCompiler';
 import {
@@ -308,7 +308,7 @@ export function convertTextForBlockP2g(
     return { primary: bo.edgeTtsInputText, safeFallback: bo.safeFallbackP2gText };
   }
   if (resolvedId === 'N11') {
-    const tg = buildTajikFaIrPacket(text);
+    const tg = buildTajikUzIpaPacket(text);
     return { primary: tg.edgeTtsInputText, safeFallback: tg.safeFallbackP2gText };
   }
   return { primary: text.trim() };
@@ -554,7 +554,7 @@ export function buildAllPackets(
       edgeTtsInputText = bo.edgeTtsInputText;
       safeFallbackP2gText = bo.safeFallbackP2gText;
     } else if (spec.id === 'N11') {
-      const tg = buildTajikFaIrPacket(raw);
+      const tg = buildTajikUzIpaPacket(raw);
       displayText = tg.displayText;
       edgeTtsInputText = tg.edgeTtsInputText;
       safeFallbackP2gText = tg.safeFallbackP2gText;
@@ -595,7 +595,7 @@ export function buildAllPackets(
       } else if (spec.id === 'N07') {
         edgeTtsInputText = buildTibetanNeNpPacket(displayText).edgeTtsInputText;
       } else if (spec.id === 'N11') {
-        edgeTtsInputText = buildTajikFaIrPacket(displayText).edgeTtsInputText;
+        edgeTtsInputText = buildTajikUzIpaPacket(displayText).edgeTtsInputText;
       } else if (spec.id !== 'B07' && spec.id !== 'B16' && spec.id !== 'B18') {
         edgeTtsInputText = displayText;
       }

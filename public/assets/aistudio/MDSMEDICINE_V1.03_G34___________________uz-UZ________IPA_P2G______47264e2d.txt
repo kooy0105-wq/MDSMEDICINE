@@ -1,0 +1,189 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.03 — 블록 G34 (engineId: N11 타지키스탄어 ★ Тоҷикӣ)
+[페르시아어(fa-IR) 완전 제거 ➔ uz-UZ-MadinaNeural 기반 타지크어 1:1 IPA & 억양 튜닝 마스터본]
+================================================================================
+
+[0. 개편 목표 및 절대 불가침 영역 (SCOPE LOCK)]
+1) 왜 `fa-IR`(페르시아어)을 제거하고 `uz-UZ`(우즈베크어)로 교체하는가?
+   - `fa-IR`은 아랍 아브자드(단모음 생략) 기반이라 타지크어 고유 어휘·차용어에서 모음 오독이 심하고,
+     타지크어의 핵심 음소인 `ӯ [ɵ]`, `о [ɔ]`, `қ [q]` vs `ғ [ʁ]` 분리를 구현하지 못함.
+   - `uz-UZ`는 타지크어와 동일한 중앙아시아 언어동조대(부하라·사마르칸트·두샨베 권역)에 속해
+     **6모음(`а·о·у·ӯ·и·е`)과 핵심 자음(`қ·ғ·х·ҳ·ҷ·ъ`)이 1:1로 일치**하며, 100% 모음 표기 라틴 문자로
+     미등록 단어(OOV)까지 오독 없이 결정론적 IPA 발화가 가능함.
+
+2) `G35` 우즈베크어와의 완벽한 차별화 & 타지크어 억양(두샨베 표준) 튜닝:
+   - **화자 분리:** `G35` 우즈베크어는 `uz-UZ-SardorNeural`(♂, `0.98x`) 유지,
+     **`G34` 타지키스탄어는 `uz-UZ-MadinaNeural`(♀)로 성별·음색 완전 분리!**
+   - **타지크 억양·운율 튜닝:**
+     * `playbackRate: 0.94`, `preservesPitch: false` (우즈베크어보다 한 톤 차분하고 유려한 페르시아계 타지크 낭독 결 형성)
+     * `interChunkPauseMs: 90` (타지크어 이조파(Izofa) 구절과 어말 강세 리듬을 살리는 호흡 휴지)
+     * **타지크어 특화 P2G 규칙:**
+       - `ӯ → oʻ` (`[ɵ]` 완벽 재현), `о → o` (`[ɔ]` 완벽 재현), `а → a` (`[a]`)
+       - `қ → q` (`[q]`), `ғ → gʻ` (`[ʁ]`), `х → x` (`[χ]`), `ҳ → h` (`[h]`), `ҷ → j` (`[dʒ]`), `ъ → ʼ` (`U+02BC` 성문 파열)
+       - `е → ye` (어두·모음·ъ·ь 뒤) / `e` (자음 뒤) — 이란식 `i` 합류 원천 차단
+       - 타지크어 동사 부정 접두사 `на-`, 진행 접두사 `ме-`, 계사 `аст` 경계 정돈
+
+3) 절대 불가침 영역 (7중 방화벽 잠금):
+   - 앱 버전 **`V1.03`**, 6×6(36블록) 구조 유지.
+   - **🔒 `G09 (engineId: B07)` 상트페테르부르크 사투리(귀족 낭독 V9.1 `ьэ` · `О`강세 보호 · `0.96x`) 및
+     `src/engines/spb/`, `B07SpbNativeCoachCard.tsx`, `b07SsotManifest.json` 절대 수정 금지!**
+   - `G35` 우즈베크어(`uz-UZ-SardorNeural`), 폴란드 4대 사투리 7중 보호막, 36블록 Zero-Fallback Edge TTS,
+     36블록 Zero-Empty 번역 파이프라인, 7개 메인 탭, 문법 탭 SSOT, Edge TTS 워커 규격(`POST`, `{ text, voice }` ONLY),
+     `.github/workflows/build-apk.yml` 일절 수정 금지.
+
+================================================================================
+[1. JSON 파일 1: src/engines/tajik/g34_tajik_uz_ipa_manifest.json]
+(G34 타지키스탄어 uz-UZ 전환 매니페스트 · 페르시아어 fa-IR 완전 제거)
+================================================================================
+```json
+{
+  "schemaVersion": "1.0.3-g34-tajik-uz-ipa",
+  "appVersion": "V1.03",
+  "slotId": "G34",
+  "engineId": "N11",
+  "displayNameKo": "타지키스탄어 ★",
+  "nativeName": "Тоҷикӣ (uz-UZ IPA)",
+  "badgeText": "타지크 키릴 UI → uz-UZ 1:1 IPA & 두샨베 억양 P2G",
+  "removeLegacyPersianFaIr": true,
+  "ttsConfig": {
+    "voice": "uz-UZ-MadinaNeural",
+    "fallbackVoice": "uz-UZ-SardorNeural",
+    "playbackRate": 0.94,
+    "preservesPitch": false,
+    "interChunkPauseMs": 90
+  },
+  "cachePrefix": "g34_tajik_uz_ipa_v103::"
+}
+```
+
+================================================================================
+[2. TypeScript 소스 파일: src/engines/tajik/tajikToUzbekIpaCompiler.ts]
+(※ .ts 비디오 오인 방지용 텍스트 내장 코드 — 그대로 src/engines/tajik/tajikToUzbekIpaCompiler.ts에 반영)
+================================================================================
+```ts
+const TAJIK_VOWELS = new Set(['а', 'е', 'ё', 'и', 'ӣ', 'о', 'у', 'ӯ', 'э', 'ю', 'я']);
+
+const TAJIK_CYRILLIC_TO_UZ_LATIN: Record<string, string> = {
+  'а': 'a',
+  'б': 'b',
+  'в': 'v',
+  'г': 'g',
+  'ғ': 'gʻ',
+  'д': 'd',
+  'ё': 'yo',
+  'ж': 'j',
+  'з': 'z',
+  'и': 'i',
+  'ӣ': 'i',
+  'й': 'y',
+  'к': 'k',
+  'қ': 'q',
+  'л': 'l',
+  'м': 'm',
+  'н': 'n',
+  'о': 'o',
+  'п': 'p',
+  'р': 'r',
+  'с': 's',
+  'т': 't',
+  'у': 'u',
+  'ӯ': 'oʻ',
+  'ф': 'f',
+  'х': 'x',
+  'ҳ': 'h',
+  'ц': 'ts',
+  'ч': 'ch',
+  'ҷ': 'j',
+  'ш': 'sh',
+  'щ': 'shch',
+  'ъ': 'ʼ',
+  'ы': 'i',
+  'ь': '',
+  'э': 'e',
+  'ю': 'yu',
+  'я': 'ya',
+};
+
+function preserveWordCase(orig: string, mapped: string): string {
+  if (!orig || !mapped) return mapped;
+  const isFirstUpper = orig[0] === orig[0].toUpperCase() && orig[0] !== orig[0].toLowerCase();
+  return isFirstUpper ? mapped[0].toUpperCase() + mapped.slice(1) : mapped;
+}
+
+/**
+ * 단일 타지크어 키릴 단어를 우즈베크어 TTS(uz-UZ)가 타지크어 IPA로 정확히 발화하도록 변환
+ */
+export function convertTajikWordToUzbekIpa(word: string): string {
+  const lower = word.toLowerCase();
+  let out = '';
+
+  for (let i = 0; i < lower.length; i++) {
+    const ch = lower[i];
+    const prev = i > 0 ? lower[i - 1] : '';
+
+    if (ch === 'е') {
+      // 어두, 모음 뒤, ъ/ь 뒤의 е는 'ye', 자음 뒤의 е는 'e' (타지크 정음 [je]/[e])
+      if (i === 0 || TAJIK_VOWELS.has(prev) || prev === 'ъ' || prev === 'ь') {
+        out += 'ye';
+      } else {
+        out += 'e';
+      }
+      continue;
+    }
+
+    if (ch in TAJIK_CYRILLIC_TO_UZ_LATIN) {
+      out += TAJIK_CYRILLIC_TO_UZ_LATIN[ch];
+    } else {
+      out += ch;
+    }
+  }
+
+  // 타지크어 억양·발음 미세 보정 (성문 파열음 중복 및 비정상 모음 연쇄 정리)
+  out = out
+    .replace(/ʼʼ+/g, 'ʼ')
+    .replace(/oʻoʻ/g, 'oʻ');
+
+  return preserveWordCase(word, out);
+}
+
+/**
+ * 타지크어 전체 문장 ➔ uz-UZ-MadinaNeural용 타지크 IPA & 두샨베 억양 P2G 컴파일러
+ */
+export function compileTajikToUzbekIpaTts(tajikCyrillicText: string): string {
+  const clean = (tajikCyrillicText || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
+
+  // 키릴 단어 토큰만 1:1 치환하고 구두점·공백은 그대로 유지해 타지크 문장 호흡 보존
+  return clean.replace(/[А-Яа-яЁёҒғӢӣҚқӮӯҲҳҶҷ]+/g, (token) =>
+    convertTajikWordToUzbekIpa(token)
+  );
+}
+```
+
+================================================================================
+[3. JSON 파일 2: src/engines/tajik/g34_tajik_uz_ipa_golden.json]
+(타지크어 6모음 · қ/ғ · х/ҳ · ҷ · ъ · е 검증 골든 테스트)
+================================================================================
+```json
+{
+  "suiteName": "G34_TAJIK_UZ_IPA_GOLDEN_V103",
+  "tests": [
+    {
+      "id": "TJ01_core_vowels_and_uvulars",
+      "input": "Салом, дӯсти азиз! Биёед вохӯрем ва сӯҳбат кунем.",
+      "expectedTts": "Salom, doʻsti aziz! Biyoyed voxoʻrem va soʻhbat kunem."
+    },
+    {
+      "id": "TJ02_q_gh_j_glottal_stop",
+      "input": "Тоҷикистон ватани маъно ва қалби гарм аст.",
+      "expectedTts": "Tojikiston vatani maʼno va qalbi garm ast."
+    },
+    {
+      "id": "TJ03_gh_and_e_distinction",
+      "input": "Ғам нахӯред, ҳамааш нағз мешавад.",
+      "expectedTts": "Gʻam naxoʻred, hamaash nagʻz meshavad."
+    }
+  ]
+}
+```
+================================================================================

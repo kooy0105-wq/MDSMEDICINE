@@ -1,4 +1,4 @@
-// MDSMEDICINE · 쥐룡기어 V1.03 — 티베트어(G24/N07 → ne-NP 데바나가리 P2G) & 타지키스탄어(G34/N11 → fa-IR 페르시아 P2G) 컴파일러
+// MDSMEDICINE · 쥐룡기어 V1.03 — 티베트어(G24/N07 → ne-NP 데바나가리 P2G) 컴파일러
 
 import newRules from './new_dialects_p2g_rules_v103.json';
 
@@ -75,30 +75,6 @@ export function compileTibetanToNeNpP2g(tibetanUnicode: string): string {
     .replace(/(^|\s)[िुेो]+/g, '$1अ')
     .replace(/\s+([।,.!?])/g, '$1')
     .replace(/।+/g, '।')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-// ── [G34 / N11] 타지키스탄어(Тоҷикӣ) → fa-IR-FaridNeural 페르시아어 P2G ────────
-export function compileTajikToFaIrP2g(tajikCyrillic: string): string {
-  const raw = (tajikCyrillic || '').trim();
-  if (!raw) return '';
-
-  const map = newRules.N11_tajik_fa_ir_p2g.cyrillicToPersianMap as Record<string, string>;
-  const lower = raw.toLowerCase();
-  let out = '';
-  for (const ch of lower) {
-    if (Object.prototype.hasOwnProperty.call(map, ch)) {
-      out += map[ch];
-    } else if (/[а-яёҷқғҳӯӣ]/i.test(ch)) {
-      continue;
-    } else {
-      out += ch;
-    }
-  }
-
-  return out
-    .replace(/\s+([.,!?؟،])/g, '$1')
     .replace(/\s+/g, ' ')
     .trim();
 }

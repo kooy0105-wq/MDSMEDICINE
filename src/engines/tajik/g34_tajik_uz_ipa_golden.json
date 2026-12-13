@@ -1,0 +1,20 @@
+{
+  "suiteName": "G34_TAJIK_UZ_IPA_GOLDEN_V103",
+  "tests": [
+    {
+      "id": "TJ01_core_vowels_and_uvulars",
+      "input": "Салом, дӯсти азиз! Биёед вохӯрем ва сӯҳбат кунем.",
+      "expectedTts": "Salom, doʻsti aziz! Biyoyed voxoʻrem va soʻhbat kunem."
+    },
+    {
+      "id": "TJ02_q_gh_j_glottal_stop",
+      "input": "Тоҷикистон ватани маъно ва қалби гарм аст.",
+      "expectedTts": "Tojikiston vatani maʼno va qalbi garm ast."
+    },
+    {
+      "id": "TJ03_gh_and_e_distinction",
+      "input": "Ғам нахӯред, ҳамааш нағз мешавад.",
+      "expectedTts": "Gʻam naxoʻred, hamaash nagʻz meshavad."
+    }
+  ]
+}

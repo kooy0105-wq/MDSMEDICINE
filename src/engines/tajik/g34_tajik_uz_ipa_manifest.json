@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "1.0.3-g34-tajik-uz-ipa",
+  "appVersion": "V1.03",
+  "slotId": "G34",
+  "engineId": "N11",
+  "displayNameKo": "타지키스탄어 ★",
+  "nativeName": "Тоҷикӣ (uz-UZ IPA)",
+  "badgeText": "타지크 키릴 UI → uz-UZ 1:1 IPA & 두샨베 억양 P2G",
+  "removeLegacyPersianFaIr": true,
+  "ttsConfig": {
+    "voice": "uz-UZ-MadinaNeural",
+    "fallbackVoice": "uz-UZ-SardorNeural",
+    "playbackRate": 0.94,
+    "preservesPitch": false,
+    "interChunkPauseMs": 90
+  },
+  "cachePrefix": "g34_tajik_uz_ipa_v103::"
+}
