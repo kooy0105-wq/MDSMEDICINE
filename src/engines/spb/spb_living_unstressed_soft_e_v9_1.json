@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "9.1.0-living-spb-o-stress-gate",
+  "appVersion": "V1.03",
+  "targetEngineId": "B07",
+  "gridSlot": "G09",
+  "modeId": "living_spb_hyper_max",
+  "unstressedSoftERules": {
+    "enabled": true,
+    "applyToAllUnstressedE": true,
+    "applyToPreTonicAndPostTonic": true,
+    "protectStressedE": true,
+    "blockWhenStressedVowelIsO": true,
+    "allowedStressedVowels": ["а", "е", "и", "у", "я", "ы", "ю"],
+    "allowOnStressedYo": true,
+    "softConsonantsInsertSoftSignE": [
+      "б", "в", "г", "д", "з", "к", "л", "м", "н", "п", "р", "с", "т", "ф", "х", "ч"
+    ],
+    "hardConsonantsInsertPlainE": ["ж", "ш", "ц"],
+    "vowelsInsertYotE": ["а", "е", "ё", "и", "о", "у", "ы", "э", "ю", "я"],
+    "signsInsertPlainE": ["ь", "ъ"],
+    "procliticSoftEMap": {
+      "не": "ньэ",
+      "без": "бьэз"
+    },
+    "forbidAfterShchCluster": true
+  },
+  "audioProsodyLock": {
+    "playbackRate": 0.96,
+    "preservesPitch": false,
+    "interChunkPoisePauseMs": 130,
+    "splitCommaToPeriod": true,
+    "autoSplitAboveChars": 45
+  },
+  "ttsWorkerLock": {
+    "endpoint": "https://cloudflare-edge-tts.kooy0105.workers.dev/tts",
+    "method": "POST",
+    "payloadKeysOnly": ["text", "voice"],
+    "maxChunkChars": 85,
+    "watchdogTimeoutMs": 7500
+  },
+  "cachePrefix": "b07_v103_living_soft_e_v9_1::"
+}

@@ -1,0 +1,293 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.03 — 블록 G09 (engineId: B07 상트페테르부르크 사투리 ★)
+[🔥 살아숨쉰 상트페테르부르크 초극강모드 V9.1 — 강세 'О' 보호 게이트 통합 마스터본]
+(※ .ts 파일 업로드 시 비디오 파일(MPEG-TS) 오인 방지용 단일 .txt 통합 패키지)
+================================================================================
+
+[0. V9.1 핵심 수정 사항 및 절대 불가침 영역 (SCOPE LOCK)]
+1) 왜 V9.1 게이트가 필요한가?
+   - 러시아어 신경망 TTS(`ru-RU-SvetlanaNeural`)는 단어 안에 `э`/`ьэ`가 들어가면
+     그쪽으로 강세를 끌어당기는 성향이 있음.
+   - 따라서 **`о`가 강세인 단어(`о́чень`, `мо́жет`, `о́сень`, `перево́д`, `берего́в`)**에
+     비강세 `е → ьэ`를 주입하면, 본래 강세였던 `о́`가 강세를 잃고 아카니예(`а`)로 무너짐.
+2) V9.1 강세 모음 판별 철칙 (`living_spb_hyper_max` 전용):
+   - **강세 모음이 `о` (`о́`)인 경우:** 해당 단어의 비강세 `е`는 절대 `ьэ`/`йэ`/`э`로 바꾸지 않고 **원형 `е` 그대로 유지!**
+     * `о́чень → очень` (기존 `очьэнь` ❌ → `очень` ✅)
+     * `мо́жет → может`, `хо́чет → хочет`, `о́сень → осень`, `по́сле → после`
+     * `перево́д → перевод`, `берего́в → берегов`
+   - **강세 모음이 `а, е, и, у, я, ы, ю`인 경우:** 기존 V9대로 해당 단어 안의 강세 없는 모든 `е`를
+     **`ьэ`**(연자음 뒤), **`йэ`**(어두·모음 뒤), **`э`**(경음 `ж/ш/ц`·`ь/ъ` 뒤)로 강력하게 강화!
+     * `Сейча́с(а́) → Сьэйчас`
+     * `све́жие(е́) → свежыйэ`, `ве́тер(е́) → ветьэр`
+     * `вку́сные(у́) → вкусныйэ`
+     * `семья́(я́) → сьэмья`
+   - **강세 모음이 `ё`인 경우:** `ё`는 고유 강세 모음이라 절대 `а`로 변질되지 않으므로
+     기본 강화 유지(`ещё → йэшчё`, `перекрёсток → пьэрьэкрёсток`).
+   - **강세 있는 `е́` 자체는 항상 보호** (`бе́лый`, `хле́б`, `све́жие`의 `све` 유지).
+3) 절대 불가침 영역 (SCOPE LOCK):
+   - 앱 버전 **`V1.03`**, 6×6(36블록) 구조, 나머지 35개 블록, B07의 다른 4개 에까니예 버튼
+     (표준/강화/극강/모든 ьэ 귀족극강), 7개 메인 탭, 문법 탭 SSOT,
+     Edge TTS 워커 규격(`https://cloudflare-edge-tts.kooy0105.workers.dev/tts`, POST, `{ text, voice }` ONLY),
+     `.github/workflows/build-apk.yml`은 일절 수정 금지.
+
+================================================================================
+[1. JSON 파일 1: src/engines/spb/spb_living_unstressed_soft_e_v9_1.json]
+================================================================================
+```json
+{
+  "schemaVersion": "9.1.0-living-spb-o-stress-gate",
+  "appVersion": "V1.03",
+  "targetEngineId": "B07",
+  "gridSlot": "G09",
+  "modeId": "living_spb_hyper_max",
+  "unstressedSoftERules": {
+    "enabled": true,
+    "applyToAllUnstressedE": true,
+    "applyToPreTonicAndPostTonic": true,
+    "protectStressedE": true,
+    "blockWhenStressedVowelIsO": true,
+    "allowedStressedVowels": ["а", "е", "и", "у", "я", "ы", "ю"],
+    "allowOnStressedYo": true,
+    "softConsonantsInsertSoftSignE": [
+      "б", "в", "г", "д", "з", "к", "л", "м", "н", "п", "р", "с", "т", "ф", "х", "ч"
+    ],
+    "hardConsonantsInsertPlainE": ["ж", "ш", "ц"],
+    "vowelsInsertYotE": ["а", "е", "ё", "и", "о", "у", "ы", "э", "ю", "я"],
+    "signsInsertPlainE": ["ь", "ъ"],
+    "procliticSoftEMap": {
+      "не": "ньэ",
+      "без": "бьэз"
+    },
+    "forbidAfterShchCluster": true
+  },
+  "audioProsodyLock": {
+    "playbackRate": 0.96,
+    "preservesPitch": false,
+    "interChunkPoisePauseMs": 130,
+    "splitCommaToPeriod": true,
+    "autoSplitAboveChars": 45
+  },
+  "ttsWorkerLock": {
+    "endpoint": "https://cloudflare-edge-tts.kooy0105.workers.dev/tts",
+    "method": "POST",
+    "payloadKeysOnly": ["text", "voice"],
+    "maxChunkChars": 85,
+    "watchdogTimeoutMs": 7500
+  },
+  "cachePrefix": "b07_v103_living_soft_e_v9_1::"
+}
+```
+
+================================================================================
+[2. TypeScript 소스 파일: src/engines/spb/spbLivingSoftECompilerV9.ts]
+(※ 이 코드 블록 전체를 그대로 src/engines/spb/spbLivingSoftECompilerV9.ts에 반영하세요)
+================================================================================
+```ts
+import cfgV91 from './spb_living_unstressed_soft_e_v9_1.json';
+import {
+  resolveUniversalRussianStressIndex,
+  getRussianVowelIndices,
+} from './spbUniversalStressCompiler';
+
+const RU_VOWEL_RE = /[аеёиоуыэюя]/i;
+const ALLOWED_STRESSED_VOWELS = new Set(cfgV91.unstressedSoftERules.allowedStressedVowels);
+const SOFT_C = new Set(cfgV91.unstressedSoftERules.softConsonantsInsertSoftSignE);
+const HARD_C = new Set(cfgV91.unstressedSoftERules.hardConsonantsInsertPlainE);
+const VOWELS = new Set(cfgV91.unstressedSoftERules.vowelsInsertYotE);
+const SIGNS = new Set(cfgV91.unstressedSoftERules.signsInsertPlainE);
+
+export interface SoftEInjectionResult {
+  word: string;
+  applied: boolean;
+  blockedByOStress: boolean;
+  stressedVowel: string;
+  reasonKo: string;
+}
+
+function preserveCase(orig: string, next: string): string {
+  if (!orig || !next) return next;
+  const isCap = orig[0] === orig[0].toUpperCase() && orig[0] !== orig[0].toLowerCase();
+  return isCap ? next[0].toUpperCase() + next.slice(1) : next;
+}
+
+/**
+ * 단어와 강세 음절 인덱스로부터 실제 강세 모음 문자(а, е, ё, и, о, у, ы, э, ю, я) 추출
+ */
+export function getStressedVowelChar(word: string, stressSylIdx: number): string {
+  const clean = word.replace(/\u0301/g, '').toLowerCase();
+  const vowelChars: string[] = [];
+  for (let i = 0; i < clean.length; i++) {
+    if (RU_VOWEL_RE.test(clean[i])) {
+      vowelChars.push(clean[i]);
+    }
+  }
+  return vowelChars[stressSylIdx] ?? '';
+}
+
+/**
+ * [V9.1 핵심 게이트]
+ * - О가 강세일 때: false (비강세 е를 ьэ로 바꾸지 않고 원형 유지 -> 강세 О가 '아'로 무너지는 아카니예 방지)
+ * - А, Е, И, У, Я, Ы, Ю가 강세일 때: true (비강세 е -> ьэ 전면 강화)
+ * - Ё가 강세일 때: cfgV91.unstressedSoftERules.allowOnStressedYo 따름 (기본 true)
+ */
+export function shouldInjectUnstressedSoftE(
+  originalWordForStress: string,
+  stressSylIdx: number
+): { allowed: boolean; blockedByOStress: boolean; stressedVowel: string } {
+  const stressedVowel = getStressedVowelChar(originalWordForStress, stressSylIdx);
+
+  if (stressedVowel === 'о' && cfgV91.unstressedSoftERules.blockWhenStressedVowelIsO) {
+    return { allowed: false, blockedByOStress: true, stressedVowel };
+  }
+  if (stressedVowel === 'ё') {
+    return {
+      allowed: cfgV91.unstressedSoftERules.allowOnStressedYo,
+      blockedByOStress: false,
+      stressedVowel,
+    };
+  }
+  return {
+    allowed: ALLOWED_STRESSED_VOWELS.has(stressedVowel),
+    blockedByOStress: false,
+    stressedVowel,
+  };
+}
+
+/**
+ * [V9.1 상세 결과 반환형 — 단어 칩 배지 설명 및 ③ TTS읽힘문장 단일 SSOT용]
+ */
+export function injectStrongUnstressedSoftEWithMeta(
+  compiledWord: string,
+  originalWordForStress: string
+): SoftEInjectionResult {
+  const lowOrig = originalWordForStress.replace(/\u0301/g, '').toLowerCase();
+
+  // 1) 전접어(не, без) 즉시 'ньэ / бьэз' 변환
+  const procMap = cfgV91.unstressedSoftERules.procliticSoftEMap as Record<string, string>;
+  if (lowOrig in procMap) {
+    return {
+      word: preserveCase(compiledWord, procMap[lowOrig]),
+      applied: true,
+      blockedByOStress: false,
+      stressedVowel: '',
+      reasonKo: '전접어 е→ьэ 강화',
+    };
+  }
+
+  // 2) 원단어 기준 강세 음절 인덱스 확정
+  const { stressSylIdx } = resolveUniversalRussianStressIndex(originalWordForStress);
+  const vowelPositions = getRussianVowelIndices(compiledWord);
+  if (vowelPositions.length <= 1 || stressSylIdx < 0) {
+    return {
+      word: compiledWord,
+      applied: false,
+      blockedByOStress: false,
+      stressedVowel: getStressedVowelChar(originalWordForStress, Math.max(0, stressSylIdx)),
+      reasonKo: '단음절/미적용',
+    };
+  }
+
+  // 3) [V9.1 강세 모음 게이트] О 강세 보호 & 7대 모음(А, Е, И, У, Я, Ы, Ю) 허용 판별
+  const gate = shouldInjectUnstressedSoftE(originalWordForStress, stressSylIdx);
+  if (!gate.allowed) {
+    return {
+      word: compiledWord,
+      applied: false,
+      blockedByOStress: gate.blockedByOStress,
+      stressedVowel: gate.stressedVowel,
+      reasonKo: gate.blockedByOStress
+        ? 'О강세 보호: е 원형 유지 (아카니예 방지)'
+        : `강세 모음(${gate.stressedVowel}) 유지`,
+    };
+  }
+
+  // 4) 뒤에서 앞으로 비강세 'е' 전면 치환 (인덱스 밀림 방지)
+  let out = compiledWord;
+  let changed = false;
+
+  for (let sylIdx = vowelPositions.length - 1; sylIdx >= 0; sylIdx--) {
+    // 강세 음절 자체의 'е́'는 100% 보호
+    if (sylIdx === stressSylIdx) continue;
+
+    const pos = vowelPositions[sylIdx];
+    const ch = out[pos];
+    if (!ch || ch.toLowerCase() !== 'е') continue;
+
+    const prev = pos > 0 ? out[pos - 1].toLowerCase() : '';
+    const prev2 = pos > 1 ? out[pos - 2].toLowerCase() : '';
+
+    let replacement = 'е';
+    if (pos === 0 || VOWELS.has(prev)) {
+      replacement = 'йэ';
+    } else if (SIGNS.has(prev) || HARD_C.has(prev)) {
+      replacement = 'э';
+    } else if (SOFT_C.has(prev)) {
+      if (prev === 'ч' && prev2 === 'ш' && cfgV91.unstressedSoftERules.forbidAfterShchCluster) {
+        replacement = 'е';
+      } else {
+        replacement = 'ьэ';
+      }
+    }
+
+    if (replacement !== 'е') {
+      out = out.slice(0, pos) + replacement + out.slice(pos + 1);
+      changed = true;
+    }
+  }
+
+  return {
+    word: preserveCase(compiledWord, out),
+    applied: changed,
+    blockedByOStress: false,
+    stressedVowel: gate.stressedVowel,
+    reasonKo: changed ? `V9.1 (${gate.stressedVowel.toUpperCase()}강세) 비강세 е→ьэ 강화` : '변경 없음',
+  };
+}
+
+/**
+ * [호환 래퍼] 기존 문자열 반환 시그니처 100% 유지
+ */
+export function injectStrongUnstressedSoftE(
+  compiledWord: string,
+  originalWordForStress: string
+): string {
+  return injectStrongUnstressedSoftEWithMeta(compiledWord, originalWordForStress).word;
+}
+```
+
+================================================================================
+[3. JSON 파일 2: src/engines/spb/spb_living_unstressed_soft_e_golden_v9_1.json]
+(V9.1 О강세 보호 + 7대 모음 강화 골든 회귀 테스트 6건)
+================================================================================
+```json
+{
+  "suiteName": "B07_LIVING_SPB_V9_1_O_STRESS_GATE_GOLDEN",
+  "mode": "living_spb_hyper_max",
+  "tests": [
+    {
+      "id": "V91_01_screenshot_bakery_o_protected",
+      "input": "Сейчас в этой булочной тёплая булка и свежие пончики очень вкусные.",
+      "expectedTts": "Сьэйчас в этой булоч-ной тёплая булка и свежыйэ пончики очень вкусныйэ.",
+      "mustContain": ["Сьэйчас", "очень", "свежыйэ", "вкусныйэ"],
+      "mustNotContain": ["очьэнь", "Сэйчас"]
+    },
+    {
+      "id": "V91_02_o_stressed_words_keep_e",
+      "input": "может хочет осень после перевод берегов",
+      "expectedTts": "может хочет осень после перевод берегов",
+      "mustNotContain": ["можьэт", "хочьэт", "осьэнь", "посльэ", "пьэрьэвод", "бьэрьэгов"]
+    },
+    {
+      "id": "V91_03_allowed_7_vowels_strengthened",
+      "input": "Сейчас ветер семья вкусные перемена",
+      "expectedTtsContains": ["Сьэйчас", "ветьэр", "сьэмья", "вкусныйэ", "пьэрьэмена"]
+    },
+    {
+      "id": "V91_04_yo_stressed_still_strengthened",
+      "input": "ещё перекрёсток",
+      "expectedTtsContains": ["йэшчё", "пьэрьэкрёсток"]
+    }
+  ]
+}
+```
+================================================================================

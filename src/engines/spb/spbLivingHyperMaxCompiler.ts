@@ -28,20 +28,34 @@ import {
   type SpbUniversalWordToken,
 } from './spbUniversalLivingEngine';
 import {
+  getStressedVowelChar,
   injectStrongUnstressedSoftE,
+  injectStrongUnstressedSoftEWithMeta,
+  shouldInjectUnstressedSoftE,
   SPB_LIVING_SOFT_E_GOLDEN_V9,
+  SPB_LIVING_SOFT_E_GOLDEN_V9_1,
   SPB_LIVING_SOFT_E_V9_CONFIG,
+  SPB_LIVING_SOFT_E_V9_1_CONFIG,
   SPB_LIVING_V9_CACHE_PREFIX,
+  SPB_LIVING_V9_1_CACHE_PREFIX,
+  type SoftEInjectionResult,
 } from './spbLivingSoftECompilerV9';
 import type { SpbLexicalHit } from './spbLexicalInflectionAdapter';
 
 export const LIVING_SPB_HYPER_RULES_V5 = rulesV5;
 export const LIVING_SPB_HYPER_GOLDEN_V5 = goldenV5;
 export {
+  getStressedVowelChar,
   injectStrongUnstressedSoftE,
+  injectStrongUnstressedSoftEWithMeta,
+  shouldInjectUnstressedSoftE,
   SPB_LIVING_SOFT_E_GOLDEN_V9,
+  SPB_LIVING_SOFT_E_GOLDEN_V9_1,
   SPB_LIVING_SOFT_E_V9_CONFIG,
+  SPB_LIVING_SOFT_E_V9_1_CONFIG,
   SPB_LIVING_V9_CACHE_PREFIX,
+  SPB_LIVING_V9_1_CACHE_PREFIX,
+  type SoftEInjectionResult,
 };
 
 export interface LivingSpbHyperWordTrace {
@@ -412,15 +426,16 @@ export function compileLivingSpbHyperMax(
       continue;
     }
 
-    // [V9 축 3 — 전접어(не, без)] 'ньэ / бьэз' 전면 적용 (강세 없는 е 귀족 정음 주입)
+    // [V9.1 축 3 — 전접어(не, без)] 'ньэ / бьэз' 전면 적용 (강세 없는 е 귀족 정음 주입)
     if (Object.prototype.hasOwnProperty.call(procliticSoftEMap, lower)) {
       if (enableEkanye) {
-        const replaced = injectStrongUnstressedSoftE(tok, normalizedTok, 0);
+        const procMeta = injectStrongUnstressedSoftEWithMeta(tok, normalizedTok);
+        const replaced = procMeta.word;
         ttsParts.push(replaced);
         tags.push({
-          ruleCode: '축3 V9 전접어 ьэ',
+          ruleCode: '축3 V9.1 전접어 ьэ',
           shortTag: `${tok}→${replaced}`,
-          detailKo: `V9 강세 없는 전접어 규칙에 따라 "${tok}"를 상트페테르부르크 귀족 정음 '${replaced}'로 전면 발현합니다.`,
+          detailKo: `V9.1 강세 없는 전접어 규칙(${procMeta.reasonKo})에 따라 "${tok}"를 상트페테르부르크 귀족 정음 '${replaced}'로 전면 발현합니다.`,
           pastelHex: '#FDBA74',
         });
         wordTraces.push({
@@ -430,7 +445,7 @@ export function compileLivingSpbHyperMax(
           syllableCount: stressInfo.vowelIndices.length,
           stressSylIdx: 0,
           triggeredTags: tags,
-          coachTip: `"${tok}${nextWord ? ` ${nextWord}` : ''}" → "${replaced}${nextWord ? ` ${nextWord}` : ''}": 전접어 강세 없는 е에 귀족 정음 '${replaced}'를 전면 주입합니다.`,
+          coachTip: `"${tok}${nextWord ? ` ${nextWord}` : ''}" → "${replaced}${nextWord ? ` ${nextWord}` : ''}": ${procMeta.reasonKo}`,
         });
         continue;
       } else {
@@ -681,20 +696,23 @@ export function compileLivingSpbHyperMax(
         }
       }
 
-      // ★ V9 핵심: 기존 직결 э 대신 injectStrongUnstressedSoftE()로 강세 없는 모든 е에 ьэ/йэ/э 전면 주입
+      // ★ V9.1 핵심: О강세 보호 게이트 + 7대 모음(А,Е,И,У,Я,Ы,Ю) 및 Ё 강세 단어 비강세 е→ьэ 전면 주입
       const beforeSoftE = out;
-      const afterSoftE = injectStrongUnstressedSoftE(
-        beforeSoftE,
-        stressInfo.restoredWord,
-        stressInfo.stressSylIdx,
-      );
-      if (afterSoftE !== beforeSoftE) {
-        out = afterSoftE;
+      const softEMeta = injectStrongUnstressedSoftEWithMeta(beforeSoftE, stressInfo.restoredWord);
+      if (softEMeta.applied && softEMeta.word !== beforeSoftE) {
+        out = softEMeta.word;
         tags.push({
-          ruleCode: '축3 V9 강세없는 е→ьэ',
-          shortTag: 'V9 ьэ 전면주입',
-          detailKo: `강세 없는 모든 'е'(강세 전·후 전체)에 상트페테르부르크 귀족 정음 'ьэ/йэ/э'를 전면 주입하고 강세 'е́'는 보호합니다 ("${tok}" → "${afterSoftE}").`,
+          ruleCode: '축3 V9.1',
+          shortTag: softEMeta.reasonKo,
+          detailKo: `${softEMeta.reasonKo}: 강세 없는 'е'에 상트페테르부르크 귀족 정음 'ьэ/йэ/э'를 주입하고 강세 모음은 보호합니다 ("${tok}" → "${softEMeta.word}").`,
           pastelHex: '#FDBA74',
+        });
+      } else if (softEMeta.blockedByOStress && /е/i.test(beforeSoftE)) {
+        tags.push({
+          ruleCode: '축3 V9.1',
+          shortTag: softEMeta.reasonKo,
+          detailKo: `${softEMeta.reasonKo} — 강세 모음이 'О'(о́)인 단어("${tok}")는 비강세 'е'를 원형 그대로 유지해 강세 О가 '아'(а)로 무너지는 아카니예를 원천 차단합니다.`,
+          pastelHex: '#D6ECFF',
         });
       }
     }
@@ -980,7 +998,7 @@ export function runSpbLivingSoftEV9GoldenSelfTest(): {
 
   const passedCount = results.filter((r) => r.passed).length;
   return {
-    suiteName: SPB_LIVING_SOFT_E_GOLDEN_V9.suiteName,
+    suiteName: SPB_LIVING_SOFT_E_GOLDEN_V9_1.suiteName,
     total: results.length,
     passedCount,
     failedCount: results.length - passedCount,
@@ -988,3 +1006,6 @@ export function runSpbLivingSoftEV9GoldenSelfTest(): {
     results,
   };
 }
+
+export const runSpbLivingSoftEV9_1GoldenSelfTest = runSpbLivingSoftEV9GoldenSelfTest;
+

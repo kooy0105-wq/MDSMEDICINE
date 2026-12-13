@@ -1,0 +1,29 @@
+{
+  "suiteName": "B07_LIVING_SPB_V9_1_O_STRESS_GATE_GOLDEN",
+  "mode": "living_spb_hyper_max",
+  "tests": [
+    {
+      "id": "V91_01_screenshot_bakery_o_protected",
+      "input": "Сейчас в этой булочной тёплая булка и свежие пончики очень вкусные.",
+      "expectedTts": "Сьэйчас в этой булоч-ной тёплая булка и свежыйэ пончики очень вкусныйэ.",
+      "mustContain": ["Сьэйчас", "очень", "свежыйэ", "вкусныйэ"],
+      "mustNotContain": ["очьэнь", "Сэйчас"]
+    },
+    {
+      "id": "V91_02_o_stressed_words_keep_e",
+      "input": "может хочет осень после перевод берегов",
+      "expectedTts": "может хочет осень после перевод берегов",
+      "mustNotContain": ["можьэт", "хочьэт", "осьэнь", "посльэ", "пьэрьэвод", "бьэрьэгов"]
+    },
+    {
+      "id": "V91_03_allowed_7_vowels_strengthened",
+      "input": "Сейчас ветер семья вкусные перемена",
+      "expectedTtsContains": ["Сьэйчас", "ветьэр", "сьэмья", "вкусныйэ", "пьэрьэмена"]
+    },
+    {
+      "id": "V91_04_yo_stressed_still_strengthened",
+      "input": "ещё перекрёсток",
+      "expectedTtsContains": ["йэшчё", "пьэрьэкрёсток"]
+    }
+  ]
+}
