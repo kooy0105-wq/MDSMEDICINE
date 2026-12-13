@@ -25,6 +25,7 @@ import {
   SPB_ERA_META,
   type SpbCompilerOptions,
 } from './engines/spb/spbStressDrivenP2gCompiler';
+import { resolveB07EdgeVoice } from './engines/spb/spbVoiceGenderResolver';
 import {
   assertPurePolishGoralUi,
   buildGoralAsciiSafeRetryText,
@@ -511,17 +512,27 @@ export default function App() {
   );
 
   const handleSpeakB07CustomText = useCallback(
-    async (p2gText: string, displayText: string) => {
+    async (p2gText: string, displayText: string, explicitVoiceId?: string) => {
       const b07Pkt = packets.B07;
       if (!b07Pkt) return;
       const cleanP2g = p2gText.trim();
       const cleanDisplay = displayText.trim() || cleanP2g;
       if (!cleanP2g) return;
+      const resolvedB07Voice = resolveB07EdgeVoice(
+        explicitVoiceId
+          ? explicitVoiceId.toLowerCase().includes('dmitr')
+            ? 'male'
+            : 'female'
+          : genders.B07 === 'secondary'
+            ? 'male'
+            : 'female',
+      ).voiceId;
       setSelectedBlockId('B07');
       stopPlayback();
       const seqId = playbackSeqRef.current;
       const customPacket: RenderedBlockPacket = {
         ...b07Pkt,
+        voice: resolvedB07Voice,
         displayText: cleanDisplay,
         edgeTtsInputText: cleanP2g,
         safeFallbackP2gText: buildSpbSafeFallbackP2gText(cleanP2g),
@@ -535,31 +546,47 @@ export default function App() {
         },
       );
     },
-    [packets, speakPacketInternal, stopPlayback],
+    [genders.B07, packets, speakPacketInternal, stopPlayback],
   );
 
-  const handleCompareMoscowVsSpb = useCallback(async () => {
-    const moscowPkt = packets.B06;
-    const spbPkt = packets.B07;
-    if (!moscowPkt || !spbPkt) return;
-    setSelectedBlockId('B07');
-    stopPlayback();
-    const seqId = playbackSeqRef.current;
-    try {
-      setStatusNotice('⚖️ 귀비교 1/2: B06 모스크바 표준어 재생 중...');
-      await speakPacketInternal(moscowPkt, seqId, false);
-      if (playbackSeqRef.current !== seqId) return;
-      await new Promise<void>((resolve) => window.setTimeout(resolve, 450));
-      if (playbackSeqRef.current !== seqId) return;
-      setStatusNotice('⚖️ 귀비교 2/2: B07 상트페테르부르크 사투리 재생 중...');
-      await speakPacketInternal(spbPkt, seqId, true);
-    } finally {
-      if (playbackSeqRef.current === seqId) {
-        setPlayingBlockId(null);
-        setActivePlayingLabel(null);
+  const handleCompareMoscowVsSpb = useCallback(
+    async (explicitSpbVoiceId?: string) => {
+      const moscowPkt = packets.B06;
+      const spbPkt = packets.B07;
+      if (!moscowPkt || !spbPkt) return;
+      const resolvedSpbVoice = resolveB07EdgeVoice(
+        explicitSpbVoiceId
+          ? explicitSpbVoiceId.toLowerCase().includes('dmitr')
+            ? 'male'
+            : 'female'
+          : genders.B07 === 'secondary'
+            ? 'male'
+            : 'female',
+      ).voiceId;
+      const syncedSpbPkt: RenderedBlockPacket = {
+        ...spbPkt,
+        voice: resolvedSpbVoice,
+      };
+      setSelectedBlockId('B07');
+      stopPlayback();
+      const seqId = playbackSeqRef.current;
+      try {
+        setStatusNotice('⚖️ 귀비교 1/2: B06 모스크바 표준어 재생 중...');
+        await speakPacketInternal(moscowPkt, seqId, false);
+        if (playbackSeqRef.current !== seqId) return;
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 450));
+        if (playbackSeqRef.current !== seqId) return;
+        setStatusNotice(`⚖️ 귀비교 2/2: B07 상트페테르부르크 사투리 재생 중 (${resolvedSpbVoice})...`);
+        await speakPacketInternal(syncedSpbPkt, seqId, true);
+      } finally {
+        if (playbackSeqRef.current === seqId) {
+          setPlayingBlockId(null);
+          setActivePlayingLabel(null);
+        }
       }
-    }
-  }, [packets, speakPacketInternal, stopPlayback]);
+    },
+    [genders.B07, packets, speakPacketInternal, stopPlayback],
+  );
 
   const handleSpeakB05CustomText = useCallback(
     async (p2gText: string, displayText: string) => {
@@ -861,14 +888,29 @@ export default function App() {
     ],
   );
 
-  const handleToggleGender = useCallback((blockId: string) => {
-    setGenders((prev) => ({
-      ...prev,
-      [blockId]: prev[blockId] === 'primary' ? 'secondary' : 'primary',
-    }));
-  }, []);
+  const handleToggleGender = useCallback(
+    (blockId: string) => {
+      if (blockId === 'B07') {
+        // 성별 전환 시 진행 중이던 오디오·AbortController를 즉시 중단해 전환 직후 남성/여성 재생 보장
+        stopPlayback();
+      }
+      setGenders((prev) => {
+        const nextSlot: GenderSlot = prev[blockId] === 'primary' ? 'secondary' : 'primary';
+        if (blockId === 'B07') {
+          const voiceMeta = resolveB07EdgeVoice(nextSlot === 'secondary' ? 'male' : 'female');
+          setStatusNotice(`B07 화자 전환: ${voiceMeta.badgeLabel} (${voiceMeta.voiceId})`);
+        }
+        return {
+          ...prev,
+          [blockId]: nextSlot,
+        };
+      });
+    },
+    [stopPlayback],
+  );
 
   const handleToggleBatchGender = useCallback(() => {
+    stopPlayback();
     const nextSlot: GenderSlot = isBatchSecondary ? 'primary' : 'secondary';
     const nextMap: Record<string, GenderSlot> = {};
     for (const b of MDS_BLOCKS) nextMap[b.id] = nextSlot;
@@ -878,7 +920,7 @@ export default function App() {
         ? '전 36블록 1순위 화자로 일괄 전환'
         : '전 36블록 2순위 화자로 일괄 전환',
     );
-  }, [isBatchSecondary]);
+  }, [isBatchSecondary, stopPlayback]);
 
   const handleToggleLatinMode = useCallback(() => {
     setLatinMode((prev) => {
@@ -1122,9 +1164,33 @@ export default function App() {
   );
 
   const handleStart3StepCycle = useCallback(
-    (blockId: string) => {
+    (
+      blockId: string,
+      b07Override?: { p2gText?: string; displayText?: string; voiceId?: string },
+    ) => {
       const pkt = packets[blockId];
       if (!pkt) return;
+      const resolvedVoiceId =
+        blockId === 'B07'
+          ? resolveB07EdgeVoice(
+              b07Override?.voiceId
+                ? b07Override.voiceId.toLowerCase().includes('dmitr')
+                  ? 'male'
+                  : 'female'
+                : genders.B07 === 'secondary'
+                  ? 'male'
+                  : 'female',
+            ).voiceId
+          : pkt.voice;
+      const resolvedP2gText =
+        blockId === 'B07' && b07Override?.p2gText?.trim()
+          ? b07Override.p2gText.trim()
+          : pkt.edgeTtsInputText;
+      const resolvedDisplayText =
+        blockId === 'B07' && b07Override?.displayText?.trim()
+          ? b07Override.displayText.trim()
+          : pkt.displayText;
+
       setSelectedBlockId(blockId);
       setActiveShadowChunk(null);
       setPlayingBlockId(blockId);
@@ -1133,11 +1199,14 @@ export default function App() {
       void runPolyglot3StepCycle({
         koreanText: currentBundle.koreanText,
         block: pkt.spec,
-        voiceId: pkt.voice,
+        voiceId: resolvedVoiceId,
         normalPlaybackRate: pkt.playbackRate,
-        displayText: pkt.displayText,
-        p2gText: pkt.edgeTtsInputText,
-        safeFallbackP2gText: pkt.safeFallbackP2gText,
+        displayText: resolvedDisplayText,
+        p2gText: resolvedP2gText,
+        safeFallbackP2gText:
+          blockId === 'B07'
+            ? buildSpbSafeFallbackP2gText(resolvedP2gText)
+            : pkt.safeFallbackP2gText,
         echoSilenceMs,
         edgeEnabled,
         getOrFetchEdgeEntry: (text, voice, trackAbort) =>
@@ -1145,7 +1214,7 @@ export default function App() {
             text,
             voice,
             trackAbort,
-            voice === pkt.voice ? blockId : undefined,
+            voice === resolvedVoiceId ? blockId : undefined,
           ),
         onProgress: (p) => {
           setTrainingProgress(p);
@@ -1162,6 +1231,7 @@ export default function App() {
       currentBundle.koreanText,
       echoSilenceMs,
       edgeEnabled,
+      genders.B07,
       getOrFetchEdgeEntry,
       packets,
       showBottomToast,

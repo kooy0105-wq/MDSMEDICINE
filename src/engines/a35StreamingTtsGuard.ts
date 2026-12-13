@@ -9,6 +9,7 @@ import {
   SPB_INTER_CHUNK_POISE_MS,
   splitRussianTtsChunksSub85,
 } from './spb/spbStressDrivenP2gCompiler';
+import { resolveB07EdgeVoice } from './spb/spbVoiceGenderResolver';
 import { buildGoralAsciiSafeRetryText } from './goral/podhaleGoralCompiler';
 import {
   beginTrackedFetchAbortController,
@@ -208,10 +209,13 @@ export async function playStreamingTtsWithA35Guard(
   const isB07 = blockId === 'B07';
   const isB05 = blockId === 'B05';
   const isG34Tajik = blockId === 'N11';
+  const resolvedVoice = isB07
+    ? resolveB07EdgeVoice(voice.toLowerCase().includes('dmitr') ? 'male' : 'female').voiceId
+    : voice;
   const isB07LivingHyperMax =
     isB07 && getActiveB07BoostLevelForCache() === 'living_spb_hyper_max';
 
-  const maxChars = getSafeMaxCharsForBlock(blockId, voice);
+  const maxChars = getSafeMaxCharsForBlock(blockId, resolvedVoice);
 
   // 사전 분할 청크: B07 초극강모드 평탄억양 / 폴란드 4대 사투리 Shield 4 존중
   const preSplitChunks = isB07LivingHyperMax
@@ -243,7 +247,7 @@ export async function playStreamingTtsWithA35Guard(
 
   const result = await playZeroFallbackEdgeTts({
     text: primaryText,
-    voice,
+    voice: resolvedVoice,
     blockId,
     workerUrl: activeWorkerUrl,
     playbackRate: clampedRate,

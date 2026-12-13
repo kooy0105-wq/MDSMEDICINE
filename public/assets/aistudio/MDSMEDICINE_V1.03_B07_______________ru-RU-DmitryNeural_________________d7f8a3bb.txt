@@ -1,0 +1,114 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.03 — 블록 G09 (engineId: B07 상트페테르부르크 사투리 ★)
+[남성모드(ru-RU-DmitryNeural) 미재생 버그 긴급 수정 마스터본]
+================================================================================
+
+[0. 원인 진단 및 절대 불가침 영역 (SCOPE LOCK)]
+1) 여성(`ru-RU-SvetlanaNeural`)은 정상 재생되는데 남성모드만 안 나오는 4대 원인:
+   - 원인 A (화자 ID 불일치/오타): Microsoft Edge TTS 러시아어 남성 공식 ShortName은
+     정확히 **`ru-RU-DmitryNeural`** (대소문자 엄격 구분)인데, `DmitriiNeural` 등 오타나
+     빈 문자열이 전달되어 워커에서 400/502 에러 발생.
+   - 원인 B (재생기 하드코딩): `B07SpbNativeCoachCard.tsx`의 재생 버튼(`피테르 현지인 듣기`,
+     `3단 체화`, `모스크바→SPb 귀비교`, 하단 1:1 단어 칩) 일부에 `'ru-RU-SvetlanaNeural'`이
+     고정(하드코딩)되어 있거나 성별 상태(`gender`)가 재생 함수로 전달되지 않음.
+   - 원인 C (캐시 키 충돌): B07 오디오 캐시 키에 `voice`(성별)가 빠져 있어, 여성으로 먼저
+     재생한 문장을 남성으로 바꿔 눌러도 여성 캐시가 잡히거나 재생이 무시됨.
+   - 원인 D (성별 전환 시 이전 오디오 Abort 누락): 성별 토글 전환 시 직전 재생 AbortController를
+     정리하지 않아 남성 클릭이 무시됨.
+
+2) 해결 원칙 (V9.1 귀족 낭독 음운 엔진 100% 무손상 유지):
+   - **러시아어 공식 화자 2종 엄격 매핑:**
+     * 여성(`female`): **`ru-RU-SvetlanaNeural`**
+     * 남성(`male`): **`ru-RU-DmitryNeural`**
+   - **전 버튼 100% 성별 단일 SSOT 연동:**
+     * `▶ 피테르 현지인 듣기`, `🧠 3단 체화`, `⚖️ 모스크바→SPb 귀비교`, 하단 `1:1 단어 칩` 모두
+       동일한 `resolveB07EdgeVoice(spbGender)` 값을 사용.
+   - **캐시 키 화자 격리:** `b07_v103_v9_2::${voice}::${mode}::${text}` 형식으로 남/여 캐시 완전 분리.
+
+3) 절대 불가침 영역 (SCOPE LOCK):
+   - 앱 버전 **`V1.03`**, 6×6(36블록) 구조, 나머지 35개 블록(`G34` 타지크 `uz-UZ` 포함) 일절 수정 금지.
+   - **🔒 B07의 음운·에까니예 V9.1(`ьэ` · `О`강세 보호 · `0.96x` · `preservesPitch = false` · `130ms` 호흡 ·
+     평탄 IK-1 · 3대 시대 어휘) 로직은 단 1글자도 변경하지 말고 그대로 유지!**
+   - Edge TTS 워커 규격(`https://cloudflare-edge-tts.kooy0105.workers.dev/tts`, POST, `{ text, voice }` ONLY),
+     7개 메인 탭, 문법 탭 SSOT, `.github/workflows/build-apk.yml` 변경 금지.
+
+================================================================================
+[1. JSON 파일: src/engines/spb/spb_voice_gender_lock_v9_2.json]
+================================================================================
+```json
+{
+  "schemaVersion": "9.2.0-b07-male-voice-fix",
+  "appVersion": "V1.03",
+  "targetEngineId": "B07",
+  "gridSlot": "G09",
+  "voices": {
+    "female": {
+      "voiceId": "ru-RU-SvetlanaNeural",
+      "shortLabel": "ru-RU-Svetlana",
+      "badgeLabel": "♀ 23세 여"
+    },
+    "male": {
+      "voiceId": "ru-RU-DmitryNeural",
+      "shortLabel": "ru-RU-Dmitry",
+      "badgeLabel": "♂ 남성"
+    }
+  },
+  "ttsWorkerLock": {
+    "endpoint": "https://cloudflare-edge-tts.kooy0105.workers.dev/tts",
+    "method": "POST",
+    "payloadKeysOnly": ["text", "voice"]
+  },
+  "cacheKeyFormat": "b07_v103_v9_2::{voice}::{mode}::{text}"
+}
+```
+
+================================================================================
+[2. TypeScript 소스 파일: src/engines/spb/spbVoiceGenderResolver.ts]
+(※ .ts 비디오 오인 방지용 텍스트 내장 코드 — 그대로 src/engines/spb/spbVoiceGenderResolver.ts에 반영)
+================================================================================
+```ts
+import voiceCfg from './spb_voice_gender_lock_v9_2.json';
+
+export type SpbVoiceGender = 'female' | 'male';
+
+export interface SpbVoiceMeta {
+  gender: SpbVoiceGender;
+  voiceId: 'ru-RU-SvetlanaNeural' | 'ru-RU-DmitryNeural';
+  shortLabel: string;
+  badgeLabel: string;
+}
+
+/**
+ * B07 성별 상태에 따라 정확한 Microsoft Edge TTS 공식 ShortName 반환
+ * - female -> ru-RU-SvetlanaNeural
+ * - male   -> ru-RU-DmitryNeural
+ */
+export function resolveB07EdgeVoice(gender: SpbVoiceGender): SpbVoiceMeta {
+  if (gender === 'male') {
+    return {
+      gender: 'male',
+      voiceId: voiceCfg.voices.male.voiceId as 'ru-RU-DmitryNeural',
+      shortLabel: voiceCfg.voices.male.shortLabel,
+      badgeLabel: voiceCfg.voices.male.badgeLabel,
+    };
+  }
+  return {
+    gender: 'female',
+    voiceId: voiceCfg.voices.female.voiceId as 'ru-RU-SvetlanaNeural',
+    shortLabel: voiceCfg.voices.female.shortLabel,
+    badgeLabel: voiceCfg.voices.female.badgeLabel,
+  };
+}
+
+/**
+ * 남/여 캐시 충돌 원천 차단용 캐시 키 생성기
+ */
+export function buildB07AudioCacheKey(
+  voiceId: string,
+  boostMode: string,
+  ttsText: string
+): string {
+  return `b07_v103_v9_2::${voiceId}::${boostMode}::${ttsText}`;
+}
+```
+================================================================================

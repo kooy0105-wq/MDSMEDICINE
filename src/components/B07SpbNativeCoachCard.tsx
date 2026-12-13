@@ -13,7 +13,12 @@ import type { GenderSlot } from '../engine/mdsSpecs';
 import {
   setActiveB07BoostLevelForCache,
   setActiveB07EraModeForCache,
+  stopAllVoicePlayback,
 } from '../engine/edgeAudioService';
+import {
+  resolveB07EdgeVoice,
+  type SpbVoiceGender,
+} from '../engines/spb/spbVoiceGenderResolver';
 
 export interface B07SpbNativeCoachCardProps {
   russianSourceText: string;            // 번역된 러시아어 문장 (프리셋 & 자유입력 모두)
@@ -27,11 +32,11 @@ export interface B07SpbNativeCoachCardProps {
   isPlaying?: boolean;
   isCached?: boolean;
   onToggleGender?: () => void;
-  onSpeakSpbText: (p2gText: string, displayText: string) => Promise<void> | void;
+  onSpeakSpbText: (p2gText: string, displayText: string, voiceId?: string) => Promise<void> | void;
   onSpeakMoscowCompare?: (moscowText: string) => Promise<void> | void;
-  onCompareMoscowVsSpb?: () => Promise<void> | void;
+  onCompareMoscowVsSpb?: (spbVoiceId?: string) => Promise<void> | void;
   onOpenGrammarTab?: () => void;
-  onRun3StepCycle?: (p2gText: string, displayText: string) => Promise<void> | void;
+  onRun3StepCycle?: (p2gText: string, displayText: string, voiceId?: string) => Promise<void> | void;
 }
 
 export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React.memo(({
@@ -40,7 +45,6 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
   options,
   onChangeOptions,
   genderSlot = 'primary',
-  activeVoice = 'ru-RU-SvetlanaNeural',
   playbackRate = 0.98,
   isSelected = false,
   isPlaying = false,
@@ -60,12 +64,21 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
   const [isComparing, setIsComparing] = useState<boolean>(false);
   const [isDirectSpbLoading, setIsDirectSpbLoading] = useState<boolean>(false);
 
+  const spbGender: SpbVoiceGender = genderSlot === 'secondary' ? 'male' : 'female';
+  const voiceMeta = resolveB07EdgeVoice(spbGender);
+
   const currentEraMode: SpbDialectEra = opts.eraMode ?? 'era_2026';
   const currentBoostLevel: EkanyeBoostLevel = opts.ekanyeBoostLevel ?? 'enhanced';
 
   useEffect(() => {
     setSelectedWordIdx(0);
   }, [russianSourceText, currentEraMode]);
+
+  useEffect(() => {
+    // 성별 전환 즉시 이전 로딩/비교 잠금 상태를 해제해 남성/여성 전환 직후 즉시 재생 보장
+    setIsDirectSpbLoading(false);
+    setIsComparing(false);
+  }, [genderSlot]);
 
   useEffect(() => {
     setActiveB07EraModeForCache(currentEraMode);
@@ -121,13 +134,21 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
     }
   };
 
+  const handleGenderToggleClick = () => {
+    // 성별 전환 시 진행 중이던 이전 음성·AbortController를 즉시 정리
+    stopAllVoicePlayback();
+    setIsDirectSpbLoading(false);
+    setIsComparing(false);
+    onToggleGender?.();
+  };
+
   const handleDirectSpbClick = async () => {
     if (isComparing) return;
     setActiveB07EraModeForCache(currentEraMode);
     setActiveB07BoostLevelForCache(currentBoostLevel);
     setIsDirectSpbLoading(true);
     try {
-      await onSpeakSpbText(packet.ttsP2gText, packet.displayText);
+      await onSpeakSpbText(packet.ttsP2gText, packet.displayText, voiceMeta.voiceId);
     } finally {
       setIsDirectSpbLoading(false);
     }
@@ -140,11 +161,11 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
     setIsComparing(true);
     try {
       if (onCompareMoscowVsSpb) {
-        await onCompareMoscowVsSpb();
+        await onCompareMoscowVsSpb(voiceMeta.voiceId);
       } else if (onSpeakMoscowCompare && moscowReferenceText) {
         await onSpeakMoscowCompare(moscowReferenceText);
         await new Promise((r) => window.setTimeout(r, 450));
-        await onSpeakSpbText(packet.ttsP2gText, packet.displayText);
+        await onSpeakSpbText(packet.ttsP2gText, packet.displayText, voiceMeta.voiceId);
       }
     } finally {
       setIsComparing(false);
@@ -154,8 +175,8 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
   // 두 버튼이 동시에 '재생 중...'으로 바뀌지 않도록 재생 상태를 완전히 분리
   const isDirectSpbPlaying = !isComparing && (isDirectSpbLoading || isPlaying);
 
-  const genderLabel = genderSlot === 'primary' ? '♀ 23세 여' : '♂ 남';
-  const voiceShort = activeVoice.replace('Neural', '');
+  const genderLabel = voiceMeta.badgeLabel;
+  const voiceShort = voiceMeta.shortLabel;
   const eraMeta = SPB_ERA_META[currentEraMode];
   const displayStageLabel =
     currentEraMode === 'era_1841'
@@ -198,8 +219,9 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
             <button
               type="button"
               className="mds-b07-gender-btn"
-              onClick={onToggleGender}
-              title="B07 화자 성별 전환 (SvetlanaNeural ♀ / DmitryNeural ♂)"
+              onClick={handleGenderToggleClick}
+              title="B07 화자 성별 전환 (ru-RU-SvetlanaNeural ♀ / ru-RU-DmitryNeural ♂)"
+              data-testid="b07_gender_toggle_btn"
             >
               {genderLabel}
             </button>
@@ -453,8 +475,9 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
         {onRun3StepCycle && (
           <button
             type="button"
-            onClick={() => void onRun3StepCycle(packet.ttsP2gText, packet.displayText)}
+            onClick={() => void onRun3StepCycle(packet.ttsP2gText, packet.displayText, voiceMeta.voiceId)}
             className="mds-b07-action-btn btn-cycle"
+            data-testid="b07_3step_cycle_btn"
           >
             🧠 3단 체화
           </button>
@@ -492,7 +515,7 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
       {showCoachDrawer && (
         <div className="mds-b07-coach-drawer">
           <div className="mds-b07-coach-heading">
-            🎓 피테르 현지인(23세 ♀) 단어별 강세·사투리 1:1 레슨 — 단어를 누르면 해당 단어만 SPb 발음으로 들려줍니다
+            🎓 피테르 현지인({voiceMeta.badgeLabel}) 단어별 강세·사투리 1:1 레슨 — 단어를 누르면 해당 단어만 SPb 발음으로 들려줍니다
           </div>
 
           {/* 단어 칩 목록 — [V8 SSOT] 단일 컴파일러의 packet.wordTokens[]만 직접 렌더링·발화 (중복 변환 0%) */}
@@ -505,7 +528,7 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
                   type="button"
                   onClick={() => {
                     setSelectedWordIdx(idx);
-                    void onSpeakSpbText(wt.ttsWord, wt.uiWord);
+                    void onSpeakSpbText(wt.ttsWord, wt.uiWord, voiceMeta.voiceId);
                   }}
                   className={`mds-b07-word-chip ${
                     isChipSelected ? 'chip-selected' : wt.ruleApplied ? 'chip-rule' : 'chip-plain'

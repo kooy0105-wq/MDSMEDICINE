@@ -23,6 +23,7 @@ import {
   DEFAULT_SPB_COMPILER_OPTIONS,
   type SpbCompilerOptions,
 } from '../engines/spb/spbStressDrivenP2gCompiler';
+import { resolveB07EdgeVoice } from '../engines/spb/spbVoiceGenderResolver';
 import {
   buildAlgerianSharpPacket,
   buildArgentineEnhancedPacket,
@@ -601,9 +602,12 @@ export function buildAllPackets(
       }
     }
 
-    const voice = assertMonolingualEdgeVoice(
-      slot === 'primary' ? spec.primaryVoice : spec.secondaryVoice,
-    );
+    const voice =
+      spec.id === 'B07'
+        ? resolveB07EdgeVoice(slot === 'secondary' ? 'male' : 'female').voiceId
+        : assertMonolingualEdgeVoice(
+            slot === 'primary' ? spec.primaryVoice : spec.secondaryVoice,
+          );
     // B07 초극강모드 활성화 시 0.96x 자동 고정 (preservesPitch=false, B06 1.00x 대비 차분·건조한 귀족 음색)
     const slotBaseRate =
       spec.id === 'B07' && b07RateOverride !== undefined ? b07RateOverride : spec.defaultRate;

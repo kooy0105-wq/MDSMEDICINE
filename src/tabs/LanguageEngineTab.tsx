@@ -55,11 +55,14 @@ interface LanguageEngineTabProps {
   onChangeSpbCompilerOptions: (next: SpbCompilerOptions) => void;
   onSpeakB05CustomText: (p2gText: string, displayText: string) => Promise<void>;
   onComparePolishVsGoral: () => Promise<void>;
-  onSpeakB07CustomText: (p2gText: string, displayText: string) => Promise<void>;
-  onCompareMoscowVsSpb: () => Promise<void>;
+  onSpeakB07CustomText: (p2gText: string, displayText: string, voiceId?: string) => Promise<void>;
+  onCompareMoscowVsSpb: (spbVoiceId?: string) => Promise<void>;
   onSelectAndPlay: (blockId: string) => void;
   onPlayPacket: (blockId: string) => void;
-  onStart3StepCycle: (blockId: string) => void;
+  onStart3StepCycle: (
+    blockId: string,
+    b07Override?: { p2gText?: string; displayText?: string; voiceId?: string },
+  ) => void;
   onToggleGender: (blockId: string) => void;
   onPlayAllFiltered: () => void;
   onStopPlayback: () => void;
@@ -467,7 +470,9 @@ export function LanguageEngineTab({
                   onSpeakSpbText={onSpeakB07CustomText}
                   onCompareMoscowVsSpb={onCompareMoscowVsSpb}
                   onOpenGrammarTab={() => onOpenGrammarForBlock('B07')}
-                  onRun3StepCycle={() => onStart3StepCycle('B07')}
+                  onRun3StepCycle={(p2gText, displayText, voiceId) =>
+                    onStart3StepCycle('B07', { p2gText, displayText, voiceId })
+                  }
                 />
               </A35ErrorBoundary>
             );

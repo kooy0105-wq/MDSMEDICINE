@@ -14,6 +14,10 @@ import {
   SPB_ARISTOCRAT_PLAYBACK_RATE,
 } from '../engines/spb/spbAristocratAudioShaper';
 import {
+  buildB07AudioCacheKey,
+  resolveB07EdgeVoice,
+} from '../engines/spb/spbVoiceGenderResolver';
+import {
   applyPolishDialectAudioProfile,
   buildPolishShield7CacheKey,
   getPolishDialectAudioProfile,
@@ -818,7 +822,10 @@ export function makeEdgeCacheKey(
   if (blockId === 'B07') {
     const eraTag = b07EraMode || activeB07EraModeForCache || 'era_2026';
     const levelTag = b07BoostLevel || activeB07BoostLevelForCache || 'enhanced';
-    return `${B07_AUDIO_CACHE_PREFIX}${eraTag}::${levelTag}::${voice}::${cleanText}`;
+    const resolvedB07Voice = resolveB07EdgeVoice(
+      voice.toLowerCase().includes('dmitr') ? 'male' : 'female',
+    ).voiceId;
+    return buildB07AudioCacheKey(resolvedB07Voice, `${eraTag}::${levelTag}`, cleanText);
   }
   const polishDialectKey = getPolishDialectKeyForBlockId(blockId);
   if (polishDialectKey) {

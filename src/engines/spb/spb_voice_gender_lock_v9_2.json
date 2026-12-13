@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "9.2.0-b07-male-voice-fix",
+  "appVersion": "V1.03",
+  "targetEngineId": "B07",
+  "gridSlot": "G09",
+  "voices": {
+    "female": {
+      "voiceId": "ru-RU-SvetlanaNeural",
+      "shortLabel": "ru-RU-Svetlana",
+      "badgeLabel": "♀ 23세 여"
+    },
+    "male": {
+      "voiceId": "ru-RU-DmitryNeural",
+      "shortLabel": "ru-RU-Dmitry",
+      "badgeLabel": "♂ 남성"
+    }
+  },
+  "ttsWorkerLock": {
+    "endpoint": "https://cloudflare-edge-tts.kooy0105.workers.dev/tts",
+    "method": "POST",
+    "payloadKeysOnly": ["text", "voice"]
+  },
+  "cacheKeyFormat": "b07_v103_v9_2::{voice}::{mode}::{text}"
+}

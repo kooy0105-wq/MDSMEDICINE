@@ -16,6 +16,8 @@ import {
   getPolishDialectAudioProfile,
   isPolishExtremeDialectBlock,
 } from '../engines/polish/polishExtremeDialectCompiler';
+import { resolveB07EdgeVoice } from '../engines/spb/spbVoiceGenderResolver';
+import { stripB07InternalHyphensAndSafeP2g } from '../engines/a35StreamingTtsGuard';
 import { playZeroFallbackEdgeTts } from './universalZeroFallbackEdgeTts';
 
 export type BlindRecallMode = 'off' | 'hide_target' | 'hide_gloss';
@@ -91,6 +93,10 @@ async function speakUtteranceInSession(
 ): Promise<boolean> {
   if (mySession !== trainingSessionId) return false;
 
+  const isB07 = params.blockId === 'B07';
+  const resolvedVoice = isB07
+    ? resolveB07EdgeVoice(params.voice.toLowerCase().includes('dmitr') ? 'male' : 'female').voiceId
+    : params.voice;
   const polishProfile = getPolishDialectAudioProfile(params.blockId);
   const upperCap = polishProfile ? 1.15 : 1.0;
   const clampedRate = Math.min(upperCap, Math.max(0.75, params.playbackRate));
@@ -100,12 +106,13 @@ async function speakUtteranceInSession(
   try {
     await playZeroFallbackEdgeTts({
       text: params.ttsText || params.displayText,
-      voice: params.voice,
+      voice: resolvedVoice,
       blockId: params.blockId,
       workerUrl: resolveWorkerUrl(),
       playbackRate: clampedRate,
       preservesPitch: polishProfile ? polishProfile.preservesPitch : true,
       interChunkPauseMs: polishProfile ? polishProfile.interChunkPauseMs : 0,
+      safeChunkTransform: isB07 ? (chunk) => stripB07InternalHyphensAndSafeP2g(chunk) : undefined,
       signal: abortCtrl.signal,
       customCacheKey: (chunkText, v) => makeEdgeCacheKey(v, chunkText, params.blockId),
       onStatusNotice: params.onNotice,
