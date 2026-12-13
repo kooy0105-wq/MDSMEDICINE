@@ -10,6 +10,7 @@ import {
   type CachedAudioEntry,
 } from '../engine/edgeAudioService';
 import type { SemanticChunk } from '../engines/polyglotChunker';
+import { isPolishExtremeDialectBlock } from '../engines/polish/polishExtremeDialectCompiler';
 
 export type BlindRecallMode = 'off' | 'hide_target' | 'hide_gloss';
 export type EchoSilenceMs = 1000 | 1500 | 2000;
@@ -84,7 +85,8 @@ async function speakUtteranceInSession(
 ): Promise<boolean> {
   if (mySession !== trainingSessionId) return false;
 
-  const clampedRate = Math.min(1.0, Math.max(0.75, params.playbackRate));
+  const upperCap = isPolishExtremeDialectBlock(params.blockId) ? 1.15 : 1.0;
+  const clampedRate = Math.min(upperCap, Math.max(0.75, params.playbackRate));
   const myGen = getCurrentPlaybackGeneration();
 
   if (params.edgeEnabled) {
@@ -115,6 +117,8 @@ async function speakUtteranceInSession(
           clampedRate,
           myGen,
           Boolean(params.useSharpCrispEq),
+          false,
+          isPolishExtremeDialectBlock(params.blockId) ? params.blockId : undefined,
         );
         return mySession === trainingSessionId;
       } catch (err) {

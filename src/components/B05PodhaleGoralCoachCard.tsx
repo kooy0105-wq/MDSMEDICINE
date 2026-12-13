@@ -26,7 +26,7 @@ export const B05PodhaleGoralCoachCard: React.FC<B05PodhaleGoralCoachCardProps> =
   standardPolishReferenceText,
   genderSlot = 'primary',
   activeVoice = 'sk-SK-LukasNeural',
-  playbackRate = 0.97,
+  playbackRate = 0.92,
   isSelected = false,
   isPlaying = false,
   isCached = false,

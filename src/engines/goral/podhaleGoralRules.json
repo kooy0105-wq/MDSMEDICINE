@@ -5,8 +5,8 @@
   "voiceProfile": {
     "primary": "sk-SK-LukasNeural",
     "fallback": "sk-SK-ViktoriaNeural",
-    "playbackRate": 0.97,
-    "preservesPitch": true,
+    "playbackRate": 0.92,
+    "preservesPitch": false,
     "maxChunkChars": 85
   },
   "uiScriptIroncladGuards": {
@@ -59,6 +59,10 @@
       { "match": "^kupiłam$", "replace": "kupiłak" }
     ],
     "modernGoralPairs": [
+      { "match": "^deszcz$", "replace": "dysc" },
+      { "match": "^barszcz$", "replace": "borsc" },
+      { "match": "^wciąż$", "replace": "wciąz" },
+      { "match": "^tylko$", "replace": "ino" },
       { "match": "^bardzo$", "replace": "fest" },
       { "match": "^wszystko$", "replace": "syćko" },
       { "match": "^teraz$", "replace": "teroz" },
@@ -130,9 +134,11 @@
     "oovPodhaleLocativeChToK": [
       { "id": "loc_pl_ach_to_ak", "pattern": "ach$", "replace": "ak", "minLen": 5, "example": "górach->górak, rękach->renkak, lasach->lasak" },
       { "id": "loc_pl_ych_to_yk", "pattern": "ych$", "replace": "yk", "minLen": 5, "example": "dobrych->dobryk" },
-      { "id": "loc_pl_ich_to_ik", "pattern": "ich$", "replace": "ik", "minLen": 5, "example": "moich->moik" }
+      { "id": "loc_pl_ich_to_ik", "pattern": "ich$", "replace": "ik", "minLen": 5, "example": "moich->moik" },
+      { "id": "oov_final_ch_to_k", "pattern": "ch$", "replace": "k", "minLen": 3, "example": "mech->mek, dach->dak, nogach->nogak" }
     ],
     "oovSafeMorphologicalVowels": [
+      { "id": "oov_past_al_to_ol", "pattern": "al$", "replace": "ol", "minLen": 4, "example": "pisał->pisol, czytał->cytol" },
       { "id": "final_aj_to_ej", "pattern": "(?<!ch)aj$", "replace": "ej", "minLen": 4, "example": "czekaj->cekej, szukaj->sukej" },
       { "id": "fem_gen_iej_to_iyj", "pattern": "iej$", "replace": "iyj", "minLen": 5, "example": "taniej->taniyj" },
       { "id": "fem_gen_ej_to_yj", "pattern": "(?<=[bcdfghjklmnprstvwz])ej$", "replace": "yj", "minLen": 4, "example": "dobrej->dobryj" }
@@ -158,6 +164,8 @@
   "stage7_sk_tts_precision_phonetics": {
     "note": "폴란드 연자음(ci, dzi, ni) + 역사적 rz(ž) + ł(u) + ó(u) + w(v)를 sk-SK-LukasNeural에 정밀 매핑 (UI 미반영!)",
     "orderedSkMap": [
+      { "pattern": "^desc$", "replace": "dysc", "flags": "gi" },
+      { "pattern": "^barsc$", "replace": "borsc", "flags": "gi" },
       { "pattern": "rz", "replace": "ž", "flags": "gi" },
       { "pattern": "dzi(?=[aeouy])", "replace": "ď", "flags": "gi" },
       { "pattern": "ci(?=[aeouy])", "replace": "ť", "flags": "gi" },

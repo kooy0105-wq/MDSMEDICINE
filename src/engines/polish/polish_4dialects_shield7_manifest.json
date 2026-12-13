@@ -1,0 +1,170 @@
+{
+  "schemaVersion": "1.0.3-pl-4dialects-shield7",
+  "appVersion": "V1.03",
+  "grid": { "rows": 6, "cols": 6, "totalBlocks": 36 },
+  "shieldPolicy": {
+    "layer1_ssotFreeze": true,
+    "layer2_runtimeInputGuard": true,
+    "layer3_pureCompilerOnly": true,
+    "layer4_ttsMisreadAnd502Sanitizer": true,
+    "layer5_goldenRegressionRequired": true,
+    "layer6_immutablePaths": [
+      "src/engines/spb/",
+      "src/components/B07SpbNativeCoachCard.tsx",
+      "src/config/b07SsotManifest.json",
+      ".github/workflows/build-apk.yml"
+    ],
+    "layer7_cachePrefix": "pl_4dialects_shield7_v103::",
+    "ttsWorkerLock": {
+      "endpoint": "https://cloudflare-edge-tts.kooy0105.workers.dev/tts",
+      "method": "POST",
+      "payloadKeysOnly": ["text", "voice"],
+      "maxChunkChars": 85,
+      "watchdogTimeoutMs": 7500
+    }
+  },
+  "dialects": {
+    "B04_wielkopolska": {
+      "slot": "G04",
+      "engineId": "B04",
+      "nameKo": "비엘코폴스카 사투리 ★ (포즈난 · 경쾌 1.05x)",
+      "voice": "pl-PL-MarekNeural",
+      "fallbackVoice": "pl-PL-ZofiaNeural",
+      "playbackRate": 1.05,
+      "preservesPitch": false,
+      "interChunkPauseMs": 0,
+      "splitCommaToPeriod": false,
+      "openerNuance": "Tej, ",
+      "lexicalMap": {
+        "teraz": "tera",
+        "tylko": "ino",
+        "bardzo": "fest",
+        "chleb": "chlyb",
+        "ciepły": "cieplutki",
+        "ziemniaki": "pyry",
+        "tramwaj": "bimba",
+        "tutaj": "tuw",
+        "dzisiaj": "dzisioj",
+        "wciąż": "ciągle"
+      },
+      "oovRegexRules": [
+        { "pattern": "ej\\b", "replace": "yj" },
+        { "pattern": "ą\\b", "replace": "om" },
+        { "pattern": "ę\\b", "replace": "e" },
+        { "pattern": "([bcdfghklmnprstwz])em\\b", "replace": "$1ym" },
+        { "pattern": "([bcdfghklmnprstwz])en\\b", "replace": "$1yn" }
+      ]
+    },
+    "B05_podhale_goral": {
+      "slot": "G05",
+      "engineId": "B05",
+      "nameKo": "폴란드 구랄 사투리 ★ (타트라 산악 · 묵직 0.92x)",
+      "voice": "sk-SK-LukasNeural",
+      "fallbackVoice": "sk-SK-ViktoriaNeural",
+      "playbackRate": 0.92,
+      "preservesPitch": false,
+      "interChunkPauseMs": 120,
+      "splitCommaToPeriod": false,
+      "openerNuance": "Hej, ",
+      "skSafeWordOverrides": {
+        "deszcz": "dysc",
+        "barszcz": "borsc",
+        "jeszcze": "jesce",
+        "wciąż": "wciąz",
+        "wszystko": "syćko",
+        "chleb": "chlyb",
+        "ciepły": "ciepły",
+        "bardzo": "fest",
+        "teraz": "teroz",
+        "tylko": "ino"
+      },
+      "oovRegexRules": [
+        { "pattern": "szcz", "replace": "sc" },
+        { "pattern": "sz", "replace": "s" },
+        { "pattern": "cz", "replace": "c" },
+        { "pattern": "ż", "replace": "z" },
+        { "pattern": "dż", "replace": "dz" },
+        { "pattern": "ch\\b", "replace": "k" },
+        { "pattern": "ał\\b", "replace": "oł" },
+        { "pattern": "ej\\b", "replace": "yj" },
+        { "pattern": "\\bdesc\\b", "replace": "dysc" },
+        { "pattern": "\\bbarsc\\b", "replace": "borsc" }
+      ]
+    },
+    "N01_silesian": {
+      "slot": "G06",
+      "engineId": "N01",
+      "nameKo": "폴란드 실레시아 사투리 ★ (중후 저음 0.88x · 단절억양)",
+      "voice": "pl-PL-MarekNeural",
+      "fallbackVoice": "pl-PL-ZofiaNeural",
+      "playbackRate": 0.88,
+      "preservesPitch": false,
+      "interChunkPauseMs": 160,
+      "splitCommaToPeriod": true,
+      "openerNuance": "Słuchej, ",
+      "lexicalMap": {
+        "teraz": "terozki",
+        "bardzo": "fest",
+        "chleb": "chlyb",
+        "deszcz": "dysz",
+        "pada": "padze",
+        "został": "łostoł",
+        "wciąż": "jeszcze",
+        "pączki": "kreple",
+        "piekarni": "bekeraju",
+        "świeże": "świyże",
+        "smaczne": "szmakowite",
+        "mówić": "godać",
+        "tutaj": "sam",
+        "gdzie": "kaj",
+        "zawsze": "dycko",
+        "dzisiaj": "dzisioj"
+      },
+      "oovRegexRules": [
+        { "pattern": "\\bo([bcdfghjklmnpqrstvwxz])", "replace": "ło$1" },
+        { "pattern": "\\bu([bcdfghjklmnpqrstvwxz])", "replace": "łu$1" },
+        { "pattern": "ę\\b", "replace": "a" },
+        { "pattern": "ą\\b", "replace": "om" },
+        { "pattern": "ał\\b", "replace": "oł" },
+        { "pattern": "an\\b", "replace": "on" },
+        { "pattern": "am\\b", "replace": "om" },
+        { "pattern": "ej\\b", "replace": "yj" },
+        { "pattern": "([bcdfghklmnprstwz])en\\b", "replace": "$1yn" },
+        { "pattern": "([bcdfghklmnprstwz])em\\b", "replace": "$1ym" },
+        { "pattern": "ō", "replace": "o" }
+      ]
+    },
+    "N02_kuyavian": {
+      "slot": "G07",
+      "engineId": "N02",
+      "nameKo": "폴란드 쿠야비 사투리 ★ (구수한 여성 0.94x · 모음상승)",
+      "voice": "pl-PL-ZofiaNeural",
+      "fallbackVoice": "pl-PL-MarekNeural",
+      "playbackRate": 0.94,
+      "preservesPitch": false,
+      "interChunkPauseMs": 80,
+      "splitCommaToPeriod": false,
+      "openerNuance": "Łoj, ",
+      "lexicalMap": {
+        "teraz": "tera",
+        "bardzo": "barzo",
+        "tutaj": "tutajka",
+        "dzisiaj": "dzisioj",
+        "chleb": "chlyb",
+        "deszcz": "dysz",
+        "wszystko": "wszytko",
+        "wciąż": "jesce",
+        "świeże": "świyże",
+        "kiedy": "kiej"
+      },
+      "oovRegexRules": [
+        { "pattern": "\\bo([bcdfghjklmnpqrstvwxz])", "replace": "ło$1" },
+        { "pattern": "o([mnń])", "replace": "u$1" },
+        { "pattern": "ie([bcdfghklmnprstwz])", "replace": "iy$1" },
+        { "pattern": "ej\\b", "replace": "yj" },
+        { "pattern": "ał\\b", "replace": "oł" },
+        { "pattern": "ą([pb])", "replace": "om$1" }
+      ]
+    }
+  }
+}

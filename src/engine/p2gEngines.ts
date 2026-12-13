@@ -64,6 +64,10 @@ import {
   buildTajikFaIrPacket,
   buildTibetanNeNpPacket,
 } from '../engines/new_dialects/newDialectsP2gCompiler';
+import {
+  compilePolishExtremeDialect,
+  isPolishExtremeDialectBlock,
+} from '../engines/polish/polishExtremeDialectCompiler';
 
 const FORBIDDEN_SLOVAK_DISPLAY_RE = /[ľĽôÔäÄŕŔťŤďĎžŽšŠňŇ]/;
 
@@ -194,7 +198,11 @@ export function convertTextForBlockP2g(
     return { primary: buildPerapohjolaPacket(text).edgeTtsInputText };
   }
   if (resolvedId === 'B04') {
-    return { primary: buildWielkopolskaPacket(text, !opts.isSnippet).edgeTtsInputText };
+    return {
+      primary: compilePolishExtremeDialect(text, 'B04_wielkopolska', {
+        isSnippet: opts.isSnippet,
+      }).ttsP2gText,
+    };
   }
   if (resolvedId === 'B05') {
     if (opts.isSnippet) {
@@ -206,9 +214,14 @@ export function convertTextForBlockP2g(
       };
     }
     const compiled = compilePodhaleGoralSentence(text);
+    const hasHej = /^hej\b/i.test(compiled.ttsP2gText);
+    const ttsWithHej =
+      !hasHej && compiled.ttsP2gText
+        ? `Hej, ${compiled.ttsP2gText[0].toLowerCase()}${compiled.ttsP2gText.slice(1)}`
+        : compiled.ttsP2gText;
     return {
-      primary: compiled.ttsP2gText,
-      safeFallback: compiled.safeAsciiRetryText,
+      primary: ttsWithHej,
+      safeFallback: buildGoralAsciiSafeRetryText(ttsWithHej),
     };
   }
   if (resolvedId === 'B06') {
@@ -265,10 +278,18 @@ export function convertTextForBlockP2g(
     return { primary: buildUzbekCyrillicPacket(text).edgeTtsInputText };
   }
   if (resolvedId === 'N01') {
-    return { primary: buildPolishSilesianPacket(text).edgeTtsInputText };
+    return {
+      primary: compilePolishExtremeDialect(text, 'N01_silesian', {
+        isSnippet: opts.isSnippet,
+      }).ttsP2gText,
+    };
   }
   if (resolvedId === 'N02') {
-    return { primary: buildPolishKuyavianPacket(text).edgeTtsInputText };
+    return {
+      primary: compilePolishExtremeDialect(text, 'N02_kuyavian', {
+        isSnippet: opts.isSnippet,
+      }).ttsP2gText,
+    };
   }
   if (resolvedId === 'N03') {
     return { primary: buildGermanBavarianPacket(text).edgeTtsInputText };
@@ -334,21 +355,27 @@ export function buildAllPackets(
       displayText = diffed.displayText;
       edgeTtsInputText = diffed.edgeTtsInputText;
     } else if (spec.id === 'B04') {
-      const wlkp = buildWielkopolskaPacket(raw, true);
+      const wlkp = compilePolishExtremeDialect(raw, 'B04_wielkopolska');
       const diffed = ensureDialectTextDiffersFromStandard(
         'B04',
         result.B03?.displayText ?? bundle.rawBlockTexts.B03 ?? '',
         wlkp.displayText,
-        wlkp.edgeTtsInputText,
+        wlkp.ttsP2gText,
       );
       displayText = diffed.displayText;
       edgeTtsInputText = diffed.edgeTtsInputText;
     } else if (spec.id === 'B05') {
       const goral = compilePodhaleGoralSentence(raw);
-      displayText = goral.displayText;
-      stressedText = goral.stressedText;
-      edgeTtsInputText = goral.ttsP2gText;
-      safeFallbackP2gText = goral.safeAsciiRetryText;
+      const hasHej = /^hej\b/i.test(goral.displayText);
+      const addHej = (s: string, stressed = false) => {
+        if (!s || hasHej) return s;
+        const body = s.length > 1 && s[0] !== 'ˈ' ? s[0].toLowerCase() + s.slice(1) : s;
+        return stressed ? `ˈHej, ${body}` : `Hej, ${body}`;
+      };
+      displayText = addHej(goral.displayText, false);
+      stressedText = addHej(goral.stressedText, true);
+      edgeTtsInputText = addHej(goral.ttsP2gText, false);
+      safeFallbackP2gText = buildGoralAsciiSafeRetryText(edgeTtsInputText);
       ipaText = goral.ipaSummary;
     } else if (spec.id === 'B06') {
       const moscow = buildMoscowStandardPacket(raw);
@@ -458,22 +485,22 @@ export function buildAllPackets(
       displayText = uz.displayText;
       edgeTtsInputText = uz.edgeTtsInputText;
     } else if (spec.id === 'N01') {
-      const sil = buildPolishSilesianPacket(raw);
+      const sil = compilePolishExtremeDialect(raw, 'N01_silesian');
       const diffed = ensureDialectTextDiffersFromStandard(
         'N01',
         result.B03?.displayText ?? bundle.rawBlockTexts.B03 ?? '',
         sil.displayText,
-        sil.edgeTtsInputText,
+        sil.ttsP2gText,
       );
       displayText = diffed.displayText;
       edgeTtsInputText = diffed.edgeTtsInputText;
     } else if (spec.id === 'N02') {
-      const kuj = buildPolishKuyavianPacket(raw);
+      const kuj = compilePolishExtremeDialect(raw, 'N02_kuyavian');
       const diffed = ensureDialectTextDiffersFromStandard(
         'N02',
         result.B03?.displayText ?? bundle.rawBlockTexts.B03 ?? '',
         kuj.displayText,
-        kuj.edgeTtsInputText,
+        kuj.ttsP2gText,
       );
       displayText = diffed.displayText;
       edgeTtsInputText = diffed.edgeTtsInputText;
@@ -547,10 +574,12 @@ export function buildAllPackets(
         edgeTtsInputText = displayText;
       } else if (spec.id === 'B12') {
         edgeTtsInputText = buildAlgerianSharpPacket(displayText).edgeTtsInputText;
+      } else if (spec.id === 'B04') {
+        edgeTtsInputText = compilePolishExtremeDialect(displayText, 'B04_wielkopolska').ttsP2gText;
       } else if (spec.id === 'N01') {
-        edgeTtsInputText = buildPolishSilesianPacket(displayText).edgeTtsInputText;
+        edgeTtsInputText = compilePolishExtremeDialect(displayText, 'N01_silesian').ttsP2gText;
       } else if (spec.id === 'N02') {
-        edgeTtsInputText = buildPolishKuyavianPacket(displayText).edgeTtsInputText;
+        edgeTtsInputText = compilePolishExtremeDialect(displayText, 'N02_kuyavian').ttsP2gText;
       } else if (spec.id === 'N03') {
         edgeTtsInputText = buildGermanBavarianPacket(displayText).edgeTtsInputText;
       } else if (spec.id === 'N04') {
@@ -574,12 +603,13 @@ export function buildAllPackets(
     // B07 초극강모드 활성화 시 0.96x 자동 고정 (preservesPitch=false, B06 1.00x 대비 차분·건조한 귀족 음색)
     const slotBaseRate =
       spec.id === 'B07' && b07RateOverride !== undefined ? b07RateOverride : spec.defaultRate;
-    // Strict <= 1.00x upper clamp to eliminate Android WebView >1.0x mute bug across all 25 blocks
+    // B04 비엘코폴스카 경쾌 1.05x(preservesPitch=false) 전용 상한 허용, 그 외 블록은 <= 1.00x 유지
+    const upperRateCap = isPolishExtremeDialectBlock(spec.id) && spec.id === 'B04' ? 1.1 : 1.0;
     const playbackRate =
       spec.id === 'B07' && resolvedSpbOptions.ekanyeBoostLevel === 'living_spb_hyper_max'
         ? 0.96
         : Math.min(
-            1.0,
+            upperRateCap,
             Math.max(0.75, Number((slotBaseRate * (1 + rateOffsetPercent / 100)).toFixed(2))),
           );
 

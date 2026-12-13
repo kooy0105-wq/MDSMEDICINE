@@ -357,8 +357,21 @@ export default function App() {
   );
 
   const playAudioUrl = useCallback(
-    (objectUrl: string, rate: number, seqId: number, useSharpCrispEq = false): Promise<void> =>
-      playAudioUrlWithGeneration(objectUrl, rate, seqId, useSharpCrispEq),
+    (
+      objectUrl: string,
+      rate: number,
+      seqId: number,
+      useSharpCrispEq = false,
+      polishDialectBlockId?: string,
+    ): Promise<void> =>
+      playAudioUrlWithGeneration(
+        objectUrl,
+        rate,
+        seqId,
+        useSharpCrispEq,
+        false,
+        polishDialectBlockId,
+      ),
     [],
   );
 

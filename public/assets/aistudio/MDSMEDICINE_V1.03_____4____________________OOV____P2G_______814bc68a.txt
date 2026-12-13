@@ -1,0 +1,292 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.03 — 폴란드 4대 사투리 극한 차별화 마스터본
+[G04 비엘코폴스카 · G05 포드할레 구랄 · G06 실레시아 · G07 쿠야비]
+(억양 · 높낮이(피치) · 속도(길이) · 어휘 · 뉘앙스 + 미등록 OOV 전 단어 100% 범용 적용)
+================================================================================
+
+[0. 영상 정밀 진단 & 절대 불가침 방화벽 (SCOPE LOCK)]
+1) 기존 영상(`00:00~00:37`)에서 드러난 3대 문제점:
+   - **문제 1 (음성·피치·속도 중첩):** `G04 비엘코폴스카(0.97x)`, `G06 실레시아(0.96x)`, `G07 쿠야비(0.97x)`가
+     모두 `pl-PL-MarekNeural` + `preservesPitch = true`로 설정되어 귀로 들을 때 높낮이·호흡·속도 차이가 거의 나지 않음.
+   - **문제 2 (G05 구랄 `sk-SK` 오독 버그):** `deszcz → desc`가 슬로바키아어 TTS에서 영어 약어("deskape")처럼 깨지고,
+     `barszcz → barsc`가 "barsyce"로 음절 분리됨. → **`dysc` / `borsc`** 등 슬로바키아어 안전 음운 표기로 완치!
+   - **문제 3 (미등록 OOV 단어 미적용):** 사전에 등록되지 않은 자유입력 폴란드어 단어들이 표준어 그대로 통과함.
+
+2) 절대 불가침 영역 (6중 방화벽 잠금):
+   - 앱 버전 **`V1.03`** 유지, 6×6(36블록) 구조 유지.
+   - **🔒 `G09 (engineId: B07)` 상트페테르부르크 사투리 (`src/engines/spb/`, `B07SpbNativeCoachCard.tsx`, `b07SsotManifest.json`) 절대 수정 금지!**
+   - Edge TTS 워커 규격(`https://cloudflare-edge-tts.kooy0105.workers.dev/tts`, POST, `{ text, voice }` ONLY, `7500ms` 워치독),
+     `.github/workflows/build-apk.yml`, 7개 메인 탭, 문법 탭 SSOT 변경 금지.
+
+================================================================================
+[1. 폴란드 표준어(G03) vs 4대 사투리(G04~G07) 극한 차별화 설계표]
+================================================================================
+| 블록 | 화자 (Voice) | 배속 (길이) | 피치 제어 (`preservesPitch`) | 억양·호흡 리듬 | OOV 범용 음운 규칙 (미등록 단어 100% 적용) |
+|---|---|---|---|---|---|
+| **G03 (B03)**<br>폴란드 표준 | `pl-PL-ZofiaNeural` (♀) | `1.00x` | `true` (표준 기준선) | 표준 뒤에서 2번째 강세 | 표준 정서법 그대로 (기준선) |
+| **G04 (B04)**<br>비엘코폴스카<br>(포즈난) | `pl-PL-MarekNeural` (♂) | **`1.05x`**<br>(경쾌·빠름) | **`false`**<br>(+0.8반음 밝고 경쾌한 톤) | 경쾌한 상승 억양 +<br>감탄 추임새(`Tej!`) | • `ej→yj`, `em/en→ym/yn`<br>• 어말 `-ą→-om`, `-ę→-e`<br>• 어두 `o-→ło-`(선택적)<br>• 포즈난 뉘앙스(`Tej, ino, pyry, chlyb`) |
+| **G05 (B05)**<br>포드할레 구랄<br>(타트라 산악) | `sk-SK-LukasNeural` (♂) | **`0.92x`**<br>(묵직·산악) | **`false`**<br>(-1.4반음 깊고 웅장한 산악 톤) | **첫음절 강세** +<br>구절 간 `120ms` 산악 휴지 +<br>호탕한 호격(`Hej!`) | • **전 단어 마주제니에** (`sz→s, cz→c, ż→z, dż→dz`)<br>• **어말 `-ch → -k`** (`na nogach→na nogak`)<br>• **`desc→dysc`, `barsc→borsc`** 오독 차단<br>• `-ał→-oł`, `ie→iy` |
+| **G06 (N01)**<br>실레시아<br>(Ślōnsko godka) | `pl-PL-MarekNeural` (♂) | **`0.88x`**<br>(매우 느림·중후) | **`false`**<br>(-2.2반음 묵직한 저음 톤!) | **평탄·하강 단절 억양**<br>(쉼표→마침표 청크 분리 +<br>`160ms` 묵직한 휴지) | • **어두 `o-→ło-`, `u-→łu-`** (`okno→łokno`)<br>• **어말 `-ę→-a`, `-ą→-om`** (`idę→ida`)<br>• **`a→o` (`-ał→-oł`, `-an→-on`)**<br>• **`e→y` (`deszcz→dysz, chleb→chlyb`)** |
+| **G07 (N02)**<br>쿠야비<br>(Gwara kujawska) | `pl-PL-ZofiaNeural` (♀) | **`0.94x`**<br>(노래하듯 늘임) | **`false`**<br>(-1.0반음 따뜻·구수한 시골 톤) | **모음 장음화 노래 억양**<br>(쉼표 유지 + 부드러운<br>곡선형 시골 화법) | • **비음 앞 `o→u` 상승** (`dom→dum, koń→kuń`)<br>• **`e→y` / `ie→iy`** (`mleko→mlyko, bieda→biyda`)<br>• **어두 `o-→ło-`**, **`-ej→-yj`**, **`-ał→-oł`**<br>• 시골 뉘앙스(`tera, barzo, tutajka, dzisioj`) |
+
+================================================================================
+[2. JSON 파일 1: src/engines/polish/polish_4dialects_extreme_oov_v103.json]
+================================================================================
+```json
+{
+  "schemaVersion": "1.0.3-polish-4dialects-extreme-oov",
+  "appVersion": "V1.03",
+  "immutableLock": ["B07", "G09"],
+  "dialects": {
+    "B04_wielkopolska": {
+      "slot": "G04",
+      "engineId": "B04",
+      "nameKo": "비엘코폴스카 사투리 ★ (포즈난 · 경쾌 1.05x)",
+      "voice": "pl-PL-MarekNeural",
+      "playbackRate": 1.05,
+      "preservesPitch": false,
+      "interChunkPauseMs": 0,
+      "splitCommaToPeriod": false,
+      "openerNuance": "Tej, ",
+      "lexicalMap": {
+        "teraz": "tera",
+        "tylko": "ino",
+        "bardzo": "fest",
+        "chleb": "chlyb",
+        "ciepły": "cieplutki",
+        "ziemniaki": "pyry",
+        "tramwaj": "bimba",
+        "tutaj": "tuw",
+        "dzisiaj": "dzisioj",
+        "wciąż": "ciągle"
+      },
+      "oovRegexRules": [
+        { "pattern": "ej\\b", "replace": "yj", "note": "OOV 어말 -ej -> -yj" },
+        { "pattern": "ą\\b", "replace": "om", "note": "OOV 어말 -ą -> -om" },
+        { "pattern": "ę\\b", "replace": "e", "note": "OOV 어말 비음 탈락" },
+        { "pattern": "([bcdfghklmnprstwz])em\\b", "replace": "$1ym", "note": "OOV 조격 -em -> -ym" },
+        { "pattern": "([bcdfghklmnprstwz])en\\b", "replace": "$1yn", "note": "OOV -en -> -yn" }
+      ]
+    },
+    "B05_podhale_goral": {
+      "slot": "G05",
+      "engineId": "B05",
+      "nameKo": "폴란드 구랄 사투리 ★ (타트라 산악 · 묵직 0.92x)",
+      "voice": "sk-SK-LukasNeural",
+      "playbackRate": 0.92,
+      "preservesPitch": false,
+      "interChunkPauseMs": 120,
+      "splitCommaToPeriod": false,
+      "openerNuance": "Hej, ",
+      "skSafeWordOverrides": {
+        "deszcz": "dysc",
+        "barszcz": "borsc",
+        "jeszcze": "jesce",
+        "wciąż": "wciąz",
+        "wszystko": "syćko",
+        "chleb": "chlyb",
+        "ciepły": "ciepły",
+        "bardzo": "fest",
+        "teraz": "teroz",
+        "tylko": "ino"
+      },
+      "oovRegexRules": [
+        { "pattern": "szcz", "replace": "sc", "note": "OOV 마주제니에 szcz -> sc" },
+        { "pattern": "sz", "replace": "s", "note": "OOV 마주제니에 sz -> s" },
+        { "pattern": "cz", "replace": "c", "note": "OOV 마주제니에 cz -> c" },
+        { "pattern": "ż", "replace": "z", "note": "OOV 마주제니에 ż -> z" },
+        { "pattern": "dż", "replace": "dz", "note": "OOV 마주제니에 dż -> dz" },
+        { "pattern": "ch\\b", "replace": "k", "note": "OOV 어말 -ch -> -k (na nogach->na nogak)" },
+        { "pattern": "ał\\b", "replace": "oł", "note": "OOV 과거형 -ał -> -oł" },
+        { "pattern": "ej\\b", "replace": "yj", "note": "OOV -ej -> -yj" },
+        { "pattern": "\\bdesc\\b", "replace": "dysc", "note": "sk-SK 영어 오독(deskape) 원천 차단" },
+        { "pattern": "\\bbarsc\\b", "replace": "borsc", "note": "sk-SK 음절분리(barsyce) 원천 차단" }
+      ]
+    },
+    "N01_silesian": {
+      "slot": "G06",
+      "engineId": "N01",
+      "nameKo": "폴란드 실레시아 사투리 ★ (중후 저음 0.88x · 단절억양)",
+      "voice": "pl-PL-MarekNeural",
+      "playbackRate": 0.88,
+      "preservesPitch": false,
+      "interChunkPauseMs": 160,
+      "splitCommaToPeriod": true,
+      "openerNuance": "Słuchej, ",
+      "lexicalMap": {
+        "teraz": "terozki",
+        "bardzo": "fest",
+        "chleb": "chlyb",
+        "deszcz": "dysz",
+        "pada": "padze",
+        "został": "łostoł",
+        "wciąż": "jeszcze",
+        "pączki": "kreple",
+        "piekarni": "bekeraju",
+        "świeże": "świyże",
+        "smaczne": "szmakowite",
+        "mówić": "godać",
+        "tutaj": "sam",
+        "gdzie": "kaj",
+        "zawsze": "dycko",
+        "dzisiaj": "dzisioj"
+      },
+      "oovRegexRules": [
+        { "pattern": "\\bo([bcdfghjklmnpqrstvwxz])", "replace": "ło$1", "note": "OOV 어두 o- -> ło- (okno->łokno)" },
+        { "pattern": "\\bu([bcdfghjklmnpqrstvwxz])", "replace": "łu$1", "note": "OOV 어두 u- -> łu- (ulica->łulica)" },
+        { "pattern": "ę\\b", "replace": "a", "note": "OOV 어말 -ę -> -a (idę->ida)" },
+        { "pattern": "ą\\b", "replace": "om", "note": "OOV 어말 -ą -> -om (idą->idom)" },
+        { "pattern": "ał\\b", "replace": "oł", "note": "OOV a pochylone -ał -> -oł" },
+        { "pattern": "an\\b", "replace": "on", "note": "OOV a pochylone -an -> -on (pan->pon)" },
+        { "pattern": "am\\b", "replace": "om", "note": "OOV a pochylone -am -> -om (tam->tom)" },
+        { "pattern": "ej\\b", "replace": "yj", "note": "OOV -ej -> -yj" },
+        { "pattern": "([bcdfghklmnprstwz])en\\b", "replace": "$1yn", "note": "OOV e pochylone (ten->tyn)" },
+        { "pattern": "([bcdfghklmnprstwz])em\\b", "replace": "$1ym", "note": "OOV e pochylone" },
+        { "pattern": "ō", "replace": "o", "note": "pl-PL TTS 안전 정규화" }
+      ]
+    },
+    "N02_kuyavian": {
+      "slot": "G07",
+      "engineId": "N02",
+      "nameKo": "폴란드 쿠야비 사투리 ★ (구수한 여성 0.94x · 모음상승)",
+      "voice": "pl-PL-ZofiaNeural",
+      "playbackRate": 0.94,
+      "preservesPitch": false,
+      "interChunkPauseMs": 80,
+      "splitCommaToPeriod": false,
+      "openerNuance": "Łoj, ",
+      "lexicalMap": {
+        "teraz": "tera",
+        "bardzo": "barzo",
+        "tutaj": "tutajka",
+        "dzisiaj": "dzisioj",
+        "chleb": "chlyb",
+        "deszcz": "dysz",
+        "wszystko": "wszytko",
+        "wciąż": "jesce",
+        "świeże": "świyże",
+        "kiedy": "kiej"
+      },
+      "oovRegexRules": [
+        { "pattern": "\\bo([bcdfghjklmnpqrstvwxz])", "replace": "ło$1", "note": "OOV 쿠야비 어두 o- -> ło-" },
+        { "pattern": "o([mnń])", "replace": "u$1", "note": "OOV 쿠야비 비음 앞 o->u 상승 (dom->dum, koń->kuń)" },
+        { "pattern": "ie([bcdfghklmnprstwz])", "replace": "iy$1", "note": "OOV 쿠야비 ie->iy 상승 (bieda->biyda)" },
+        { "pattern": "ej\\b", "replace": "yj", "note": "OOV -ej -> -yj" },
+        { "pattern": "ał\\b", "replace": "oł", "note": "OOV -ał -> -oł" },
+        { "pattern": "ą([pb])", "replace": "om$1", "note": "OOV 비모음 분해" }
+      ]
+    }
+  },
+  "cachePrefix": "pl_4dialects_extreme_v103::"
+}
+```
+
+================================================================================
+[3. 참고 구현 코드: src/engines/polish/polishExtremeDialectCompiler.ts]
+(전 단어 OOV 범용 적용 + 4대 사투리 피치·배속·억양 청크 분기 순수 컴파일러)
+================================================================================
+```ts
+import plCfg from './polish_4dialects_extreme_oov_v103.json';
+
+export type PolishDialectKey =
+  | 'B04_wielkopolska'
+  | 'B05_podhale_goral'
+  | 'N01_silesian'
+  | 'N02_kuyavian';
+
+export interface PolishDialectCompiledPacket {
+  dialectKey: PolishDialectKey;
+  displayText: string;
+  ttsP2gText: string;
+  ttsChunks: string[];
+  voice: string;
+  playbackRate: number;
+  preservesPitch: boolean;
+  interChunkPauseMs: number;
+}
+
+function preserveCase(orig: string, next: string): string {
+  if (!orig || !next) return next;
+  const isCap = orig[0] === orig[0].toUpperCase() && orig[0] !== orig[0].toLowerCase();
+  return isCap ? next[0].toUpperCase() + next.slice(1) : next;
+}
+
+// ── [전 단어 OOV 범용 폴란드 사투리 컴파일러] ───────────────────────────────────
+export function compilePolishExtremeDialect(
+  polishInput: string,
+  dialectKey: PolishDialectKey
+): PolishDialectCompiledPacket {
+  const cfg = plCfg.dialects[dialectKey];
+  const tokens = polishInput.match(/[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]+|[^A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]+/g) ?? [];
+
+  const lexicalMap: Record<string, string> =
+    'lexicalMap' in cfg
+      ? (cfg.lexicalMap as Record<string, string>)
+      : 'skSafeWordOverrides' in cfg
+        ? (cfg.skSafeWordOverrides as Record<string, string>)
+        : {};
+
+  const outTokens = tokens.map((tok) => {
+    if (!/[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]/.test(tok)) return tok;
+    const low = tok.toLowerCase();
+
+    // 1) 사투리 핵심 어휘 우선 치환
+    if (low in lexicalMap) {
+      return preserveCase(tok, lexicalMap[low]);
+    }
+
+    // 2) 미등록 OOV 전 단어 범용 음운 규칙 순차 적용!
+    let word = low;
+    for (const r of cfg.oovRegexRules) {
+      word = word.replace(new RegExp(r.pattern, 'gi'), r.replace);
+    }
+    return preserveCase(tok, word);
+  });
+
+  let compiled = outTokens.join('').replace(/\s+/g, ' ').trim();
+
+  // 사투리 고유 서두 뉘앙스 부여 (이미 붙어있지 않을 때)
+  if (cfg.openerNuance && !compiled.toLowerCase().startsWith(cfg.openerNuance.trim().toLowerCase().replace(/,$/, ''))) {
+    const loweredFirst = compiled.length > 1 ? compiled[0].toLowerCase() + compiled.slice(1) : compiled;
+    compiled = `${cfg.openerNuance}${loweredFirst}`;
+  }
+
+  // 억양 청크 분기: 실레시아(N01)는 쉼표→마침표 단절 하강 억양, 나머지는 자연 구절
+  let ttsChunks: string[] = [compiled];
+  if (cfg.splitCommaToPeriod) {
+    ttsChunks = compiled
+      .replace(/!+/g, '.')
+      .split(/(?<=[.?,])\s+/)
+      .map((c) => c.trim().replace(/,+$/, '.'))
+      .filter(Boolean)
+      .map((c) => (/[.?]$/.test(c) ? c : `${c}.`));
+  }
+
+  return {
+    dialectKey,
+    displayText: compiled,
+    ttsP2gText: compiled,
+    ttsChunks,
+    voice: cfg.voice,
+    playbackRate: cfg.playbackRate,
+    preservesPitch: cfg.preservesPitch,
+    interChunkPauseMs: cfg.interChunkPauseMs,
+  };
+}
+
+// ── [오디오 재생기 피치·속도 극한 차별화 적용] ──────────────────────────────────
+export function applyPolishDialectAudioProfile(
+  audioEl: HTMLAudioElement,
+  packet: Pick<PolishDialectCompiledPacket, 'playbackRate' | 'preservesPitch'>
+): void {
+  const anyAudio = audioEl as HTMLAudioElement & {
+    mozPreservesPitch?: boolean;
+    webkitPreservesPitch?: boolean;
+  };
+  anyAudio.preservesPitch = packet.preservesPitch;
+  anyAudio.mozPreservesPitch = packet.preservesPitch;
+  anyAudio.webkitPreservesPitch = packet.preservesPitch;
+  audioEl.playbackRate = packet.playbackRate;
+}
+```
+================================================================================

@@ -15,13 +15,20 @@ import {
   type CachedAudioEntry,
 } from '../engine/edgeAudioService';
 import { decodeHtmlEntities } from '../utils/htmlEntityDecoder';
+import {
+  buildPolishDialectTtsChunks,
+  buildPolishShield7SafeRetryText,
+  getPolishDialectAudioProfile,
+  POLISH_SHIELD7_WATCHDOG_MS,
+  sanitizePolishTtsShield4,
+} from './polish/polishExtremeDialectCompiler';
 
 export const A35_STREAMING_THRESHOLD_CHARS = 85;
 export const A35_OBJECT_URL_LRU_MAX = 12;
 export const B07_WATCHDOG_MS = 7500;
 export const B07_STAGE2_RETRY_DELAY_MS = 250;
 export const B07_SAFE_MODE_TOAST_MESSAGE = 'B07 안전 모드로 발화했습니다';
-export const B05_WATCHDOG_MS = 2500;
+export const B05_WATCHDOG_MS = POLISH_SHIELD7_WATCHDOG_MS;
 export const B05_STAGE2_RETRY_DELAY_MS = 300;
 export const B05_SAFE_MODE_TOAST_MESSAGE = 'B05 안전 모드로 발화했습니다';
 
@@ -221,7 +228,13 @@ export interface StreamingTtsGuardParams {
   seqId: number;
   getCurrentSeqId: () => number;
   fetchEntry: (text: string, voice: string, trackAbort: boolean, blockId?: string) => Promise<CachedAudioEntry>;
-  playUrl: (objectUrl: string, rate: number, seqId: number, useSharpCrispEq: boolean) => Promise<void>;
+  playUrl: (
+    objectUrl: string,
+    rate: number,
+    seqId: number,
+    useSharpCrispEq: boolean,
+    polishDialectBlockId?: string,
+  ) => Promise<void>;
   speakBrowser: (text: string, fallbackLang: string, rate: number) => Promise<void>;
   onStatusNotice?: (msg: string) => void;
   onToast?: (msg: string) => void;
@@ -270,18 +283,22 @@ export async function playStreamingTtsWithA35Guard(
   } = params;
 
   const isCurrent = () => getCurrentSeqId() === seqId;
-  const clampedRate = Math.min(playbackRate, 1.0);
+  const polishProfile = getPolishDialectAudioProfile(blockId);
+  const clampedRate = polishProfile ? Math.min(playbackRate, 1.15) : Math.min(playbackRate, 1.0);
   const isB07 = blockId === 'B07';
   const isB05 = blockId === 'B05';
   const isB07LivingHyperMax =
     isB07 && getActiveB07BoostLevelForCache() === 'living_spb_hyper_max';
 
   // B07 초극강모드는 전 문장 범용 평탄억양 분할(buildUniversalSpbFlatChunks: 모든 쉼표 + 45자 초과 무쉼표 자동 분할 + 끝 마침표화)
+  // 폴란드 4대 사투리(B04/B05/N01/N02)는 사투리 전용 억양 청크 분할기(N01 쉼표→마침표 분리 + 160ms, B05 120ms, N02 80ms)
   const primaryChunks = isB07LivingHyperMax
     ? buildUniversalSpbFlatChunks(primaryText)
     : isB07
       ? splitRussianTtsChunksSub85(primaryText, A35_STREAMING_THRESHOLD_CHARS)
-      : splitTextForStreamingTts(primaryText);
+      : polishProfile
+        ? sanitizePolishTtsShield4(primaryText, polishProfile.dialectKey)
+        : splitTextForStreamingTts(primaryText);
   if (primaryChunks.length === 0) {
     return { chunksPlayed: 0, usedSafeMode: false, aborted: false };
   }
@@ -290,13 +307,17 @@ export async function playStreamingTtsWithA35Guard(
     ? buildUniversalSpbFlatChunks(displayText)
     : isB07
       ? splitRussianTtsChunksSub85(displayText, A35_STREAMING_THRESHOLD_CHARS)
-      : splitTextForStreamingTts(displayText);
+      : polishProfile
+        ? buildPolishDialectTtsChunks(displayText, polishProfile.dialectKey)
+        : splitTextForStreamingTts(displayText);
   const safeChunks = safeFallbackText
     ? isB07LivingHyperMax
       ? buildUniversalSpbFlatChunks(safeFallbackText)
       : isB07
         ? splitRussianTtsChunksSub85(safeFallbackText, A35_STREAMING_THRESHOLD_CHARS)
-        : splitTextForStreamingTts(safeFallbackText)
+        : polishProfile
+          ? sanitizePolishTtsShield4(safeFallbackText, polishProfile.dialectKey)
+          : splitTextForStreamingTts(safeFallbackText)
     : [];
 
   const resolveChunk = async (
@@ -319,9 +340,11 @@ export async function playStreamingTtsWithA35Guard(
         ? safeChunks[idx]
         : isB07
           ? stripB07InternalHyphensAndSafeP2g(pChunk)
-          : safeFallbackText && primaryChunks.length === 1
-            ? safeFallbackText
-            : undefined;
+          : polishProfile && !isB05
+            ? buildPolishShield7SafeRetryText(pChunk, polishProfile.dialectKey)
+            : safeFallbackText && primaryChunks.length === 1
+              ? safeFallbackText
+              : undefined;
 
     if (!edgeEnabled) {
       return { entry: null, displayFallback: dChunk, usedSafeMode: false };
@@ -479,7 +502,10 @@ export async function playStreamingTtsWithA35Guard(
           onStatusNotice?.(retryNote);
           onToast?.(retryNote);
         }
-        const entry = await fetchEntry(step.text, voice, !isPrefetch, blockId);
+        const fetchPromise = fetchEntry(step.text, voice, !isPrefetch, blockId);
+        const entry = polishProfile
+          ? await withWatchdogTimeout(fetchPromise, POLISH_SHIELD7_WATCHDOG_MS)
+          : await fetchPromise;
         return { entry, displayFallback: dChunk, usedSafeMode: cIdx === candidates.length - 1 && cIdx > 0 };
       } catch (err) {
         if (!isCurrent() || (err instanceof Error && err.name === 'AbortError')) {
@@ -562,7 +588,13 @@ export async function playStreamingTtsWithA35Guard(
               useSharpCrispEq ? '⚡ 샤프 EQ' : '원음'
             })`,
       );
-      await playUrl(resolved.entry.objectUrl, clampedRate, seqId, useSharpCrispEq);
+      await playUrl(
+        resolved.entry.objectUrl,
+        clampedRate,
+        seqId,
+        useSharpCrispEq,
+        polishProfile ? blockId : undefined,
+      );
       if (!isCurrent()) {
         return { chunksPlayed, usedSafeMode: anySafeMode, aborted: true };
       }
@@ -572,6 +604,12 @@ export async function playStreamingTtsWithA35Guard(
       if (isB07LivingHyperMax && i + 1 < primaryChunks.length) {
         const aliveAfterPoise = await waitWithGeneration(SPB_INTER_CHUNK_POISE_MS, isCurrent);
         if (!aliveAfterPoise) {
+          return { chunksPlayed, usedSafeMode: anySafeMode, aborted: true };
+        }
+      } else if (polishProfile && polishProfile.interChunkPauseMs > 0 && i + 1 < primaryChunks.length) {
+        // 폴란드 4대 사투리 고유 호흡 휴지 (B05 구랄 120ms · N01 실레시아 160ms · N02 쿠야비 80ms)
+        const aliveAfterPlPause = await waitWithGeneration(polishProfile.interChunkPauseMs, isCurrent);
+        if (!aliveAfterPlPause) {
           return { chunksPlayed, usedSafeMode: anySafeMode, aborted: true };
         }
       }

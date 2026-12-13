@@ -13,10 +13,17 @@ import {
   applySpbAristocratAudioShaping,
   SPB_ARISTOCRAT_PLAYBACK_RATE,
 } from '../engines/spb/spbAristocratAudioShaper';
+import {
+  applyPolishDialectAudioProfile,
+  buildPolishShield7CacheKey,
+  getPolishDialectAudioProfile,
+  getPolishDialectKeyForBlockId,
+  POLISH_4DIALECTS_CACHE_PREFIX,
+} from '../engines/polish/polishExtremeDialectCompiler';
 
 const WORKER_STORAGE_KEY = 'mdsmedicine_edge_worker_url_v100';
 export const EDGE_TTS_CACHE_PREFIX = 'v102_5x5_25block_v1::';
-export const B05_AUDIO_CACHE_PREFIX = 'b05_goral_podhale_v3::';
+export const B05_AUDIO_CACHE_PREFIX = POLISH_4DIALECTS_CACHE_PREFIX;
 export const B07_AUDIO_CACHE_PREFIX = B07_SSOT_MANIFEST.cachePrefix;
 
 let activeB07EraModeForCache = 'era_2026';
@@ -451,6 +458,7 @@ export function playAudioUrlWithGeneration(
   myGen: number,
   useSharpCrispEq = false,
   useSpbAristocratShaper = false,
+  polishDialectBlockId?: string,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     if (myGen !== playbackGenerationId) {
@@ -458,11 +466,13 @@ export function playAudioUrlWithGeneration(
       return;
     }
 
+    const polishProfile = getPolishDialectAudioProfile(polishDialectBlockId);
     const shouldApplySpbAristocrat =
-      useSpbAristocratShaper ||
-      (!useSharpCrispEq &&
-        activeB07BoostLevelForCache === 'living_spb_hyper_max' &&
-        Math.abs(rate - SPB_ARISTOCRAT_PLAYBACK_RATE) < 0.003);
+      !polishProfile &&
+      (useSpbAristocratShaper ||
+        (!useSharpCrispEq &&
+          activeB07BoostLevelForCache === 'living_spb_hyper_max' &&
+          Math.abs(rate - SPB_ARISTOCRAT_PLAYBACK_RATE) < 0.003));
 
     const audio = getOrCreateSingletonAudio(useSharpCrispEq, shouldApplySpbAristocrat);
     try {
@@ -477,7 +487,12 @@ export function playAudioUrlWithGeneration(
     }
 
     audio.src = objectUrl;
-    if (shouldApplySpbAristocrat) {
+    if (polishProfile) {
+      applyPolishDialectAudioProfile(audio, {
+        playbackRate: rate,
+        preservesPitch: polishProfile.preservesPitch,
+      });
+    } else if (shouldApplySpbAristocrat) {
       applySpbAristocratAudioShaping(audio, true);
     } else {
       applyPlaybackRateWithPitchPreservation(audio, rate);
@@ -825,8 +840,11 @@ export function makeEdgeCacheKey(
     const levelTag = b07BoostLevel || activeB07BoostLevelForCache || 'enhanced';
     return `${B07_AUDIO_CACHE_PREFIX}${eraTag}::${levelTag}::${voice}::${cleanText}`;
   }
-  const prefix = blockId === 'B05' ? B05_AUDIO_CACHE_PREFIX : EDGE_TTS_CACHE_PREFIX;
-  return `${prefix}${voice}::${cleanText}`;
+  const polishDialectKey = getPolishDialectKeyForBlockId(blockId);
+  if (polishDialectKey) {
+    return buildPolishShield7CacheKey(polishDialectKey, cleanText, voice);
+  }
+  return `${EDGE_TTS_CACHE_PREFIX}${voice}::${cleanText}`;
 }
 
 export function cacheKeyForPacket(packet: RenderedBlockPacket): string {

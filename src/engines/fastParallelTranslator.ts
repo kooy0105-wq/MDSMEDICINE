@@ -17,7 +17,6 @@ import {
   buildColombianEnhancedPacket,
   buildPerapohjolaPacket,
   buildPlattdeutschPacket,
-  buildWielkopolskaPacket,
 } from './v102DialectAccentEngines';
 import { buildCanadianLocalizedPacket } from './v102EnglishDialectEngines';
 import { sanitizeClassicalFreeTranslation } from './dualLayerProtectionGuard';
@@ -41,9 +40,8 @@ import {
   buildArabicQatariPacket,
   buildGermanBavarianPacket,
   buildGermanSwabianPacket,
-  buildPolishKuyavianPacket,
-  buildPolishSilesianPacket,
 } from './new_dialects/newDialectsP2gCompiler';
+import { compilePolishExtremeDialect } from './polish/polishExtremeDialectCompiler';
 
 const HANGUL_RE = /[가-힣]/;
 
@@ -92,7 +90,7 @@ export async function translateAll25Blocks(
   }
 
   // LRU-15 localStorage 번역 캐시 히트 (재입력 시 즉시 반환, 네트워크 0회)
-  const cacheKey = `v103_6x6_36block_any2any::${query.toLowerCase()}`;
+  const cacheKey = `v103_6x6_36block_pl4ext_v1::${query.toLowerCase()}`;
   const cachedEntry = a35TranslationBundleLru.get(cacheKey) as
     | { bundle: MultilingualSentenceBundle; detectedLanguage?: DetectedLanguageResult }
     | MultilingualSentenceBundle
@@ -200,7 +198,7 @@ export async function translateAll25Blocks(
     ? ensureDialectTextDiffersFromStandard(
         'B04',
         b03,
-        buildWielkopolskaPacket(plClean, true).displayText,
+        compilePolishExtremeDialect(plClean, 'B04_wielkopolska').displayText,
       ).displayText
     : safeOrFail('B04', null, 'pl');
   // B05 포드할레 구랄 V2는 buildAllPackets/B05PodhaleGoralCoachCard에서 자체 V2 컴파일러 실행
@@ -209,14 +207,14 @@ export async function translateAll25Blocks(
     ? ensureDialectTextDiffersFromStandard(
         'N01',
         b03,
-        buildPolishSilesianPacket(plClean).displayText,
+        compilePolishExtremeDialect(plClean, 'N01_silesian').displayText,
       ).displayText
     : safeOrFail('N01', null, 'pl');
   const n02 = plClean
     ? ensureDialectTextDiffersFromStandard(
         'N02',
         b03,
-        buildPolishKuyavianPacket(plClean).displayText,
+        compilePolishExtremeDialect(plClean, 'N02_kuyavian').displayText,
       ).displayText
     : safeOrFail('N02', null, 'pl');
 

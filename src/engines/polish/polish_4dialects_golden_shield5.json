@@ -1,0 +1,41 @@
+{
+  "suiteName": "POLISH_4DIALECTS_7LAYER_SHIELD_GOLDEN_V103",
+  "tests": [
+    {
+      "id": "PL01_goral_no_sk_misread",
+      "dialectKey": "B05_podhale_goral",
+      "input": "Przed wejściem na krawężnik pada deszcz, ale wciąż został ciepły chleb i barszcz.",
+      "mustContain": ["dysc", "borsc", "chlyb"],
+      "mustNotContain": ["desc ", "barsc"]
+    },
+    {
+      "id": "PL02_silesian_low_chunk_split",
+      "dialectKey": "N01_silesian",
+      "input": "Przed wejściem na krawężnik pada deszcz, ale wciąż został ciepły chleb i barszcz.",
+      "expectedRate": 0.88,
+      "expectedMinChunks": 2,
+      "mustContain": ["Słuchej", "dysz", "łostoł", "chlyb"]
+    },
+    {
+      "id": "PL03_kuyavian_female_vowel_raising",
+      "dialectKey": "N02_kuyavian",
+      "input": "W tym domu jest koń i bieda, a teraz pada deszcz.",
+      "expectedVoice": "pl-PL-ZofiaNeural",
+      "expectedRate": 0.94,
+      "mustContain": ["Łoj", "dumu", "kuń", "biyda", "tera", "dysz"]
+    },
+    {
+      "id": "PL04_wielkopolska_fast_bright",
+      "dialectKey": "B04_wielkopolska",
+      "input": "Teraz tylko ciepły chleb jest bardzo dobry.",
+      "expectedRate": 1.05,
+      "mustContain": ["Tej", "tera", "ino", "cieplutki", "chlyb", "fest"]
+    },
+    {
+      "id": "PL05_oov_unknown_words_all_dialects",
+      "dialectKey": "N01_silesian",
+      "input": "Okno otwieram i idę na ulicę.",
+      "mustContain": ["łokno", "ida", "łulica"]
+    }
+  ]
+}

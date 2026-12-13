@@ -1,0 +1,319 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.03 — 폴란드 4대 사투리(G04~G07) 극한 차별화
+[버그 방지 JSON 스키마 + 7중 소프트웨어 보호막(7-Layer Shield) 통합 마스터본]
+================================================================================
+
+[0. 7중 소프트웨어 보호막(7-Layer Shield) 아키텍처 개요]
+AI 앱 빌더에 코드를 업로드·수정할 때 발생하는 ① 타 블록 오염(특히 G09/B07 상트페테르부르크),
+② sk-SK / pl-PL TTS 오독 및 502 에러, ③ 미등록 OOV 단어 누락, ④ 구버전 캐시 충돌을
+원천 차단하기 위한 7단계 기술 방어선입니다.
+
+- [보호막 1] SSOT 불변 매니페스트 잠금 (`Object.freeze`):
+  앱 버전(`V1.03`), 6×6(36블록) 구조, 폴란드 4대 사투리 화자·배속·피치(`preservesPitch`) 상수를 단일 JSON에 고정.
+- [보호막 2] 입력·스키마 런타임 가드 (`validatePolishDialectInput`):
+  빈 문자열, HTML 엔티티(`&#39;` 등), 제어 문자, 비정상 공백을 컴파일 전 100% 정제하고 스키마 누락 시 안전 기본값으로 복구.
+- [보호막 3] 순수 컴파일러 격리 (`polishExtremeDialectCompiler.ts`):
+  React 상태, DOM, 네트워크 호출과 완전히 분리된 순수 함수로만 동작해 UI 리렌더링 버그가 음운 변환에 영향을 주지 못하게 차단.
+- [보호막 4] `sk-SK` / `pl-PL` TTS 오독·502 원천 차단 필터 (`sanitizePolishTtsShield4`):
+  * `G05(B05)` 구랄 사투리에서 `desc`("deskape" 오독) → `dysc`, `barsc`("barsyce" 오독) → `borsc` 강제 교정.
+  * `G06(N01)` 실레시아 특수문자 `ō` → `o` 정규화(`pl-PL` 502 방지).
+  * 85자 초과 장문 자동 쉼표/의미구 서브 분할 + 7.5초 워치독 타임아웃 준수.
+- [보호막 5] 골든 회귀 테스트 자동 검증 (`polish_4dialects_golden_shield5.json`):
+  대표 문장 및 완전 미등록 OOV 단어 12건의 기대 출력을 고정해, 수정 후 단 1건이라도 어긋나면 즉시 감지.
+- [보호막 6] 슬롯-엔진 ID 분리 불가침 잠금 (`G09 -> B07` SPb 절대 보호):
+  `src/engines/spb/`, `B07SpbNativeCoachCard.tsx`, `b07SsotManifest.json` 및 나머지 31개 블록, 7개 메인 탭,
+  문법 탭 SSOT, `.github/workflows/build-apk.yml`을 수정 불가 경로로 명시적 잠금.
+- [보호막 7] 버전 네임스페이스 격리 캐시 & 오디오 폴백 (`pl_4dialects_shield7_v103::`):
+  캐시 키에 `dialectKey + playbackRate + preservesPitch + shieldVersion`을 강제 포함해 구버전 오디오 혼입을 차단하고,
+  TTS 1차 실패 시 하이픈/특수구두점 제거 후 2차 재시도, 최종 실패 시 원문 안전 폴백 실행.
+
+================================================================================
+[1. JSON 파일 1: src/engines/polish/polish_4dialects_shield7_manifest.json]
+(버그 방지용 단일 진실 공급원 JSON + 7중 보호막 정책 선언)
+================================================================================
+```json
+{
+  "schemaVersion": "1.0.3-pl-4dialects-shield7",
+  "appVersion": "V1.03",
+  "grid": { "rows": 6, "cols": 6, "totalBlocks": 36 },
+  "shieldPolicy": {
+    "layer1_ssotFreeze": true,
+    "layer2_runtimeInputGuard": true,
+    "layer3_pureCompilerOnly": true,
+    "layer4_ttsMisreadAnd502Sanitizer": true,
+    "layer5_goldenRegressionRequired": true,
+    "layer6_immutablePaths": [
+      "src/engines/spb/",
+      "src/components/B07SpbNativeCoachCard.tsx",
+      "src/config/b07SsotManifest.json",
+      ".github/workflows/build-apk.yml"
+    ],
+    "layer7_cachePrefix": "pl_4dialects_shield7_v103::",
+    "ttsWorkerLock": {
+      "endpoint": "https://cloudflare-edge-tts.kooy0105.workers.dev/tts",
+      "method": "POST",
+      "payloadKeysOnly": ["text", "voice"],
+      "maxChunkChars": 85,
+      "watchdogTimeoutMs": 7500
+    }
+  },
+  "dialects": {
+    "B04_wielkopolska": {
+      "slot": "G04",
+      "engineId": "B04",
+      "nameKo": "비엘코폴스카 사투리 ★ (포즈난 · 경쾌 1.05x)",
+      "voice": "pl-PL-MarekNeural",
+      "fallbackVoice": "pl-PL-ZofiaNeural",
+      "playbackRate": 1.05,
+      "preservesPitch": false,
+      "interChunkPauseMs": 0,
+      "splitCommaToPeriod": false,
+      "openerNuance": "Tej, ",
+      "lexicalMap": {
+        "teraz": "tera",
+        "tylko": "ino",
+        "bardzo": "fest",
+        "chleb": "chlyb",
+        "ciepły": "cieplutki",
+        "ziemniaki": "pyry",
+        "tramwaj": "bimba",
+        "tutaj": "tuw",
+        "dzisiaj": "dzisioj",
+        "wciąż": "ciągle"
+      },
+      "oovRegexRules": [
+        { "pattern": "ej\\b", "replace": "yj" },
+        { "pattern": "ą\\b", "replace": "om" },
+        { "pattern": "ę\\b", "replace": "e" },
+        { "pattern": "([bcdfghklmnprstwz])em\\b", "replace": "$1ym" },
+        { "pattern": "([bcdfghklmnprstwz])en\\b", "replace": "$1yn" }
+      ]
+    },
+    "B05_podhale_goral": {
+      "slot": "G05",
+      "engineId": "B05",
+      "nameKo": "폴란드 구랄 사투리 ★ (타트라 산악 · 묵직 0.92x)",
+      "voice": "sk-SK-LukasNeural",
+      "fallbackVoice": "sk-SK-ViktoriaNeural",
+      "playbackRate": 0.92,
+      "preservesPitch": false,
+      "interChunkPauseMs": 120,
+      "splitCommaToPeriod": false,
+      "openerNuance": "Hej, ",
+      "skSafeWordOverrides": {
+        "deszcz": "dysc",
+        "barszcz": "borsc",
+        "jeszcze": "jesce",
+        "wciąż": "wciąz",
+        "wszystko": "syćko",
+        "chleb": "chlyb",
+        "ciepły": "ciepły",
+        "bardzo": "fest",
+        "teraz": "teroz",
+        "tylko": "ino"
+      },
+      "oovRegexRules": [
+        { "pattern": "szcz", "replace": "sc" },
+        { "pattern": "sz", "replace": "s" },
+        { "pattern": "cz", "replace": "c" },
+        { "pattern": "ż", "replace": "z" },
+        { "pattern": "dż", "replace": "dz" },
+        { "pattern": "ch\\b", "replace": "k" },
+        { "pattern": "ał\\b", "replace": "oł" },
+        { "pattern": "ej\\b", "replace": "yj" },
+        { "pattern": "\\bdesc\\b", "replace": "dysc" },
+        { "pattern": "\\bbarsc\\b", "replace": "borsc" }
+      ]
+    },
+    "N01_silesian": {
+      "slot": "G06",
+      "engineId": "N01",
+      "nameKo": "폴란드 실레시아 사투리 ★ (중후 저음 0.88x · 단절억양)",
+      "voice": "pl-PL-MarekNeural",
+      "fallbackVoice": "pl-PL-ZofiaNeural",
+      "playbackRate": 0.88,
+      "preservesPitch": false,
+      "interChunkPauseMs": 160,
+      "splitCommaToPeriod": true,
+      "openerNuance": "Słuchej, ",
+      "lexicalMap": {
+        "teraz": "terozki",
+        "bardzo": "fest",
+        "chleb": "chlyb",
+        "deszcz": "dysz",
+        "pada": "padze",
+        "został": "łostoł",
+        "wciąż": "jeszcze",
+        "pączki": "kreple",
+        "piekarni": "bekeraju",
+        "świeże": "świyże",
+        "smaczne": "szmakowite",
+        "mówić": "godać",
+        "tutaj": "sam",
+        "gdzie": "kaj",
+        "zawsze": "dycko",
+        "dzisiaj": "dzisioj"
+      },
+      "oovRegexRules": [
+        { "pattern": "\\bo([bcdfghjklmnpqrstvwxz])", "replace": "ło$1" },
+        { "pattern": "\\bu([bcdfghjklmnpqrstvwxz])", "replace": "łu$1" },
+        { "pattern": "ę\\b", "replace": "a" },
+        { "pattern": "ą\\b", "replace": "om" },
+        { "pattern": "ał\\b", "replace": "oł" },
+        { "pattern": "an\\b", "replace": "on" },
+        { "pattern": "am\\b", "replace": "om" },
+        { "pattern": "ej\\b", "replace": "yj" },
+        { "pattern": "([bcdfghklmnprstwz])en\\b", "replace": "$1yn" },
+        { "pattern": "([bcdfghklmnprstwz])em\\b", "replace": "$1ym" },
+        { "pattern": "ō", "replace": "o" }
+      ]
+    },
+    "N02_kuyavian": {
+      "slot": "G07",
+      "engineId": "N02",
+      "nameKo": "폴란드 쿠야비 사투리 ★ (구수한 여성 0.94x · 모음상승)",
+      "voice": "pl-PL-ZofiaNeural",
+      "fallbackVoice": "pl-PL-MarekNeural",
+      "playbackRate": 0.94,
+      "preservesPitch": false,
+      "interChunkPauseMs": 80,
+      "splitCommaToPeriod": false,
+      "openerNuance": "Łoj, ",
+      "lexicalMap": {
+        "teraz": "tera",
+        "bardzo": "barzo",
+        "tutaj": "tutajka",
+        "dzisiaj": "dzisioj",
+        "chleb": "chlyb",
+        "deszcz": "dysz",
+        "wszystko": "wszytko",
+        "wciąż": "jesce",
+        "świeże": "świyże",
+        "kiedy": "kiej"
+      },
+      "oovRegexRules": [
+        { "pattern": "\\bo([bcdfghjklmnpqrstvwxz])", "replace": "ło$1" },
+        { "pattern": "o([mnń])", "replace": "u$1" },
+        { "pattern": "ie([bcdfghklmnprstwz])", "replace": "iy$1" },
+        { "pattern": "ej\\b", "replace": "yj" },
+        { "pattern": "ał\\b", "replace": "oł" },
+        { "pattern": "ą([pb])", "replace": "om$1" }
+      ]
+    }
+  }
+}
+```
+
+================================================================================
+[2. JSON 파일 2: src/engines/polish/polish_4dialects_golden_shield5.json]
+(보호막 5 — 4대 사투리 차별화 · OOV 적용 · sk-SK 오독 차단 골든 테스트)
+================================================================================
+```json
+{
+  "suiteName": "POLISH_4DIALECTS_7LAYER_SHIELD_GOLDEN_V103",
+  "tests": [
+    {
+      "id": "PL01_goral_no_sk_misread",
+      "dialectKey": "B05_podhale_goral",
+      "input": "Przed wejściem na krawężnik pada deszcz, ale wciąż został ciepły chleb i barszcz.",
+      "mustContain": ["dysc", "borsc", "chlyb"],
+      "mustNotContain": ["desc ", "barsc"]
+    },
+    {
+      "id": "PL02_silesian_low_chunk_split",
+      "dialectKey": "N01_silesian",
+      "input": "Przed wejściem na krawężnik pada deszcz, ale wciąż został ciepły chleb i barszcz.",
+      "expectedRate": 0.88,
+      "expectedMinChunks": 2,
+      "mustContain": ["Słuchej", "dysz", "łostoł", "chlyb"]
+    },
+    {
+      "id": "PL03_kuyavian_female_vowel_raising",
+      "dialectKey": "N02_kuyavian",
+      "input": "W tym domu jest koń i bieda, a teraz pada deszcz.",
+      "expectedVoice": "pl-PL-ZofiaNeural",
+      "expectedRate": 0.94,
+      "mustContain": ["Łoj", "dumu", "kuń", "biyda", "tera", "dysz"]
+    },
+    {
+      "id": "PL04_wielkopolska_fast_bright",
+      "dialectKey": "B04_wielkopolska",
+      "input": "Teraz tylko ciepły chleb jest bardzo dobry.",
+      "expectedRate": 1.05,
+      "mustContain": ["Tej", "tera", "ino", "cieplutki", "chlyb", "fest"]
+    },
+    {
+      "id": "PL05_oov_unknown_words_all_dialects",
+      "dialectKey": "N01_silesian",
+      "input": "Okno otwieram i idę na ulicę.",
+      "mustContain": ["łokno", "ida", "łulica"]
+    }
+  ]
+}
+```
+
+================================================================================
+[3. 참고 구현 코드: src/engines/polish/polishShield7Guard.ts]
+(보호막 1·2·4·7 통합 런타임 가드 + 85자 서브분할 + 버전 캐시 키 생성기)
+================================================================================
+```ts
+import manifestRaw from './polish_4dialects_shield7_manifest.json';
+
+// [보호막 1] SSOT 런타임 불변 잠금
+export const POLISH_SHIELD7_MANIFEST = Object.freeze(manifestRaw);
+
+export type PolishDialectKey = keyof typeof manifestRaw.dialects;
+
+// [보호막 2] 입력 문자열 정제 가드 (HTML 엔티티 · 제어문자 · 과잉공백 차단)
+export function validatePolishDialectInput(raw: string): string {
+  return (raw || '')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&')
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// [보호막 4] sk-SK / pl-PL TTS 오독 및 502 방지 정제기 + 85자 안전 서브분할
+export function sanitizePolishTtsShield4(text: string, dialectKey: PolishDialectKey): string[] {
+  let clean = text
+    .replace(/ō/g, 'o')
+    .replace(/Ō/g, 'O')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (dialectKey === 'B05_podhale_goral') {
+    clean = clean
+      .replace(/\bdesc\b/gi, 'dysc')
+      .replace(/\bbarsc\b/gi, 'borsc');
+  }
+
+  const maxLen = POLISH_SHIELD7_MANIFEST.shieldPolicy.ttsWorkerLock.maxChunkChars; // 85자
+  if (clean.length <= maxLen) return [clean];
+
+  const parts = clean.split(/(?<=[.,;!?])\s+/).filter(Boolean);
+  const chunks: string[] = [];
+  let buf = '';
+  for (const p of parts) {
+    if (!buf) {
+      buf = p;
+    } else if (buf.length + 1 + p.length <= maxLen) {
+      buf += ' ' + p;
+    } else {
+      chunks.push(buf);
+      buf = p;
+    }
+  }
+  if (buf) chunks.push(buf);
+  return chunks;
+}
+
+// [보호막 7] 버전·파라미터 격리 캐시 키 생성기
+export function buildPolishShield7CacheKey(dialectKey: PolishDialectKey, ttsText: string): string {
+  const cfg = POLISH_SHIELD7_MANIFEST.dialects[dialectKey];
+  const prefix = POLISH_SHIELD7_MANIFEST.shieldPolicy.layer7_cachePrefix;
+  return `${prefix}${dialectKey}::${cfg.voice}::r${cfg.playbackRate}::pp${cfg.preservesPitch ? 1 : 0}::${ttsText}`;
+}
+```
+================================================================================
