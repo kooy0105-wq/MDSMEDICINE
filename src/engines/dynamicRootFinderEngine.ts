@@ -291,6 +291,30 @@ function buildFallbackRoot(
       originHex: '#B5E2FA',
       note: `${spec.nameKo} 교착어 접미사 및 중앙아시아 문화권 어휘`,
     },
+    sino_tibetan: {
+      rootFamily: '중국티베트어족 (Sino-Tibetan)',
+      rootForm: 'Tibeto-Burman / Lhasa',
+      originHex: '#F7C6A3',
+      note: `${spec.nameKo} 성조·음절 구조 및 고원 불교 문화권 핵심 어휘`,
+    },
+    kra_dai: {
+      rootFamily: '크라다이어족 (Kra-Dai)',
+      rootForm: 'Proto-Tai Lineage',
+      originHex: '#B9F2D0',
+      note: `${spec.nameKo} 고립어 성조 체계 및 산스크리트·팔리어 차용 어휘`,
+    },
+    austroasiatic: {
+      rootFamily: '오스트로아시아어족 (Austroasiatic)',
+      rootForm: 'Mon-Khmer / Vietic',
+      originHex: '#C8E7FF',
+      note: `${spec.nameKo} 동남아 토착 어근 및 한자·산스크리트 문화권 어휘`,
+    },
+    iranic: {
+      rootFamily: '인도유럽·이란어파 (Iranic)',
+      rootForm: 'Persian / Tajik Lineage',
+      originHex: '#E0C3FC',
+      note: `${spec.nameKo} 고대 페르시아어 계승 및 중앙아시아 페르소-아랍 어휘`,
+    },
   };
 
   const def = familyDefaults[spec.regionFamily];

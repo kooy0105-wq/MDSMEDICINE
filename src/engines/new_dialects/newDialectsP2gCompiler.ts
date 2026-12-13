@@ -10,6 +10,7 @@ import { compileTajikToFaIrP2g, compileTibetanToNeNpP2g } from './tibetanAndTaji
 export interface NewDialectPacketResult {
   displayText: string;
   edgeTtsInputText: string;
+  safeFallbackP2gText?: string;
 }
 
 const LATIN_LETTER_CLASS = 'A-Za-zÀ-ÖØ-öø-ÿĀ-žŁłŃńŚśŹźŻżĆćĘęĄąŌō';

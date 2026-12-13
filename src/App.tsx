@@ -85,7 +85,11 @@ import {
   A35ObjectUrlLruCache,
   playStreamingTtsWithA35Guard,
 } from './engines/a35StreamingTtsGuard';
-import { safeLocalStorageSetItem } from './utils/a35StorageLruGuard';
+import {
+  safeLocalStorageSetItem,
+  safeReadJsonStorage,
+  safeReadStorage,
+} from './utils/a35StorageLruGuard';
 import { A35ErrorBoundary } from './components/A35ErrorBoundary';
 
 const HISTORY_KEY = 'mdsmedicine_review_history_v101';
@@ -95,14 +99,41 @@ const LATIN_MODE_KEY = 'mdsmedicine_latin_mode_v101';
 const SPB_ERA_KEY = 'mdsmedicine_spb_era_v101';
 const SPB_EKANYE_KEY = 'mdsmedicine_spb_ekanye_v101';
 
-function loadJsonStorage<T>(key: string, fallback: T): T {
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
-  } catch {
-    return fallback;
+const VALID_BLOCK_ID_SET = new Set<string>(MDS_BLOCKS.map((b) => b.id));
+
+function resolveSafeBlockId(candidate: string | null | undefined, fallbackId = 'B01'): string {
+  if (typeof candidate === 'string' && candidate.trim()) {
+    const normalized = normalizeLegacyBlockId(candidate.trim());
+    if (VALID_BLOCK_ID_SET.has(normalized)) return normalized;
   }
+  return VALID_BLOCK_ID_SET.has(fallbackId) ? fallbackId : (MDS_BLOCKS[0]?.id ?? 'B01');
+}
+
+function isValidReviewHistoryArray(value: unknown): value is ReviewHistoryEntry[] {
+  if (!Array.isArray(value)) return false;
+  return value.every(
+    (entry) =>
+      entry &&
+      typeof entry === 'object' &&
+      typeof (entry as ReviewHistoryEntry).id === 'string' &&
+      typeof (entry as ReviewHistoryEntry).selectedBlockId === 'string' &&
+      Boolean((entry as ReviewHistoryEntry).bundle) &&
+      typeof (entry as ReviewHistoryEntry).bundle === 'object' &&
+      Boolean((entry as ReviewHistoryEntry).bundle.rawBlockTexts) &&
+      typeof (entry as ReviewHistoryEntry).bundle.rawBlockTexts === 'object',
+  );
+}
+
+function isValidFavoriteWordsArray(value: unknown): value is FavoriteWordEntry[] {
+  if (!Array.isArray(value)) return false;
+  return value.every(
+    (entry) =>
+      entry &&
+      typeof entry === 'object' &&
+      typeof (entry as FavoriteWordEntry).id === 'string' &&
+      typeof (entry as FavoriteWordEntry).blockId === 'string' &&
+      typeof (entry as FavoriteWordEntry).word === 'string',
+  );
 }
 
 function initialGenderMap(): Record<string, GenderSlot> {
@@ -113,46 +144,28 @@ function initialGenderMap(): Record<string, GenderSlot> {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<MdsTabId>('language_engine');
-  const [isDarkTheme, setIsDarkTheme] = useState<boolean>(() => {
-    try {
-      return window.localStorage.getItem(THEME_KEY) !== 'light';
-    } catch {
-      return true;
-    }
-  });
+  const [isDarkTheme, setIsDarkTheme] = useState<boolean>(
+    () => safeReadStorage(THEME_KEY, 'dark') !== 'light',
+  );
   const [edgeEnabled, setEdgeEnabled] = useState<boolean>(true);
   const [genders, setGenders] = useState<Record<string, GenderSlot>>(initialGenderMap);
   const [interBlockSilenceMs, setInterBlockSilenceMs] = useState<number>(1000);
   const [rateOffsetPercent, setRateOffsetPercent] = useState<number>(0);
-  const [spbEraMode, setSpbEraMode] = useState<SpbEraMode>(() => {
-    try {
-      return window.localStorage.getItem(SPB_ERA_KEY) === 'classic1920'
-        ? 'classic1920'
-        : 'modernSpb';
-    } catch {
-      return 'modernSpb';
-    }
-  });
+  const [spbEraMode, setSpbEraMode] = useState<SpbEraMode>(() =>
+    safeReadStorage(SPB_ERA_KEY, 'modernSpb') === 'classic1920' ? 'classic1920' : 'modernSpb',
+  );
   const [spbClassicShchEnabled, setSpbClassicShchEnabled] = useState<boolean>(true);
-  const [spbEkanyeEnabled, setSpbEkanyeEnabled] = useState<boolean>(() => {
-    try {
-      return window.localStorage.getItem(SPB_EKANYE_KEY) !== 'off';
-    } catch {
-      return true;
-    }
-  });
+  const [spbEkanyeEnabled, setSpbEkanyeEnabled] = useState<boolean>(
+    () => safeReadStorage(SPB_EKANYE_KEY, 'on') !== 'off',
+  );
   const [spbCompilerOptions, setSpbCompilerOptions] = useState<SpbCompilerOptions>(() => ({
     ...DEFAULT_SPB_COMPILER_OPTIONS,
   }));
-  const [latinMode, setLatinMode] = useState<LatinPronunciationMode>(() => {
-    try {
-      return window.localStorage.getItem(LATIN_MODE_KEY) === 'ecclesiastical'
-        ? 'ecclesiastical'
-        : 'classical';
-    } catch {
-      return 'classical';
-    }
-  });
+  const [latinMode, setLatinMode] = useState<LatinPronunciationMode>(() =>
+    safeReadStorage(LATIN_MODE_KEY, 'classical') === 'ecclesiastical'
+      ? 'ecclesiastical'
+      : 'classical',
+  );
   const [workerUrl, setWorkerUrl] = useState<string>(() => resolveWorkerUrl());
 
   const [currentBundle, setCurrentBundle] = useState<MultilingualSentenceBundle>(
@@ -172,7 +185,9 @@ export default function App() {
     }
     return detectInputLanguageInstant(inputText);
   }, [gtxConfirmedDetection, inputText]);
-  const [selectedBlockId, setSelectedBlockId] = useState<string>('B07');
+  const [selectedBlockId, setSelectedBlockId] = useState<string>(() =>
+    resolveSafeBlockId('B07', 'B01'),
+  );
   const [filterMode, setFilterMode] = useState<BlockFilterMode>('all');
   const [showP2gDebug, setShowP2gDebug] = useState<boolean>(false);
 
@@ -193,10 +208,10 @@ export default function App() {
   const [exportProgressText, setExportProgressText] = useState<string>('');
 
   const [reviewHistory, setReviewHistory] = useState<ReviewHistoryEntry[]>(() =>
-    loadJsonStorage<ReviewHistoryEntry[]>(HISTORY_KEY, []),
+    safeReadJsonStorage<ReviewHistoryEntry[]>(HISTORY_KEY, [], isValidReviewHistoryArray),
   );
   const [favoriteWords, setFavoriteWords] = useState<FavoriteWordEntry[]>(() =>
-    loadJsonStorage<FavoriteWordEntry[]>(FAVORITES_KEY, []),
+    safeReadJsonStorage<FavoriteWordEntry[]>(FAVORITES_KEY, [], isValidFavoriteWordsArray),
   );
   const [liveHistory, setLiveHistory] = useState<LiveTranscriptEntry[]>([]);
 
@@ -346,7 +361,7 @@ export default function App() {
 
       const signal = trackAbort ? beginTrackedFetchAbortController().signal : undefined;
       const bytes = await fetchEdgeTtsBytes(workerUrl, text, voice, signal);
-      const blob = new Blob([bytes], { type: 'audio/mpeg' });
+      const blob = new Blob([bytes as BlobPart], { type: 'audio/mpeg' });
       const objectUrl = URL.createObjectURL(blob);
       const created: CachedAudioEntry = { key, voice, text, bytes, objectUrl };
       audioCacheRef.current.set(key, created);
@@ -432,7 +447,7 @@ export default function App() {
           playbackRate: packet.playbackRate,
           useSharpCrispEq: Boolean(packet.spec.useSharpCrispEq),
           edgeEnabled,
-          workerUrl: edgeWorkerUrl,
+          workerUrl,
           primaryText: packet.edgeTtsInputText,
           safeFallbackText: packet.safeFallbackP2gText,
           displayText: packet.displayText,
@@ -463,7 +478,7 @@ export default function App() {
     [
       currentBundle,
       edgeEnabled,
-      edgeWorkerUrl,
+      workerUrl,
       getOrFetchEdgeEntry,
       playAudioUrl,
       pushReviewHistory,
@@ -646,7 +661,7 @@ export default function App() {
           await playZeroFallbackEdgeTts({
             text,
             voice,
-            workerUrl: edgeWorkerUrl,
+            workerUrl,
             playbackRate: adjustedRate,
             preservesPitch: true,
             signal: abortCtrl.signal,
@@ -699,7 +714,7 @@ export default function App() {
       });
     },
     [
-      edgeWorkerUrl,
+      workerUrl,
       playAudioUrl,
       rateOffsetPercent,
       showBottomToast,

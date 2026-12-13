@@ -72,6 +72,11 @@ export class A35LocalStorageLru<T> {
       this.memoryMirror = { order: validOrder, entries };
       return this.memoryMirror;
     } catch {
+      try {
+        storage.removeItem(this.storageKey);
+      } catch {
+        // ignore removal failure
+      }
       this.memoryMirror = { order: [], entries: {} };
       return this.memoryMirror;
     }
@@ -215,3 +220,53 @@ export function safeLocalStorageSetItem(key: string, value: string): boolean {
     return false;
   }
 }
+
+/**
+ * Boot-safe localStorage string reader.
+ * Never throws even in restricted/corrupted Android WebView environments.
+ */
+export function safeReadStorage(key: string, fallback: string): string {
+  const storage = getStorageSafe();
+  if (!storage) return fallback;
+  try {
+    const raw = storage.getItem(key);
+    return typeof raw === 'string' ? raw : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/**
+ * Boot-safe localStorage JSON reader with optional schema validation.
+ * Automatically purges corrupted or incompatible legacy keys so boot never crashes.
+ */
+export function safeReadJsonStorage<T>(
+  key: string,
+  fallback: T,
+  validator?: (value: unknown) => value is T,
+): T {
+  const storage = getStorageSafe();
+  if (!storage) return fallback;
+  try {
+    const raw = storage.getItem(key);
+    if (!raw) return fallback;
+    const parsed: unknown = JSON.parse(raw);
+    if (validator && !validator(parsed)) {
+      try {
+        storage.removeItem(key);
+      } catch {
+        // ignore removal failure
+      }
+      return fallback;
+    }
+    return parsed as T;
+  } catch {
+    try {
+      storage.removeItem(key);
+    } catch {
+      // ignore removal failure
+    }
+    return fallback;
+  }
+}
+

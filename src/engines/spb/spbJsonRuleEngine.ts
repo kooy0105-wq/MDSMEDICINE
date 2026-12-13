@@ -784,7 +784,7 @@ export function compileSpbP2g(
 
   const initTokensFromDisplay = (source: string): TokenSlot[] => {
     const rawParts = source.match(/[А-Яа-яЁё\u0301]+|[^А-Яа-яЁё\u0301]+/g) ?? [];
-    return rawParts.map((part) => {
+    return rawParts.map((part): TokenSlot => {
       const isWord = /[А-Яа-яЁё]/.test(part);
       if (!isWord) {
         return {
