@@ -1,0 +1,347 @@
+================================================================================
+MDSMEDICINE · 쥐룡기어 V1.04 — 네덜란드어 3대 블록 (N37 · N38 · N39) 집중 대공사
+[SPb(G09)급 인터랙티브 매핑 버튼 · 프리셋 · 3단 전광판 · 1:1 단어 칩 통합 마스터본]
+(※ .ts 파일 업로드 시 MPEG-TS 비디오 오인 방지용 단일 .txt 통합 아키텍처)
+================================================================================
+
+[0. 대공사 핵심 목표 및 절대 불가침 영역 (SCOPE LOCK)]
+1) 직전 테스트에서 발견된 3대 버그 완전 제거:
+   - **고아 청크 끊김(bakkerij / echt / goud) 제거:** 네덜란드어(N37~N39) TTS 청크 분할 임계값을
+     `160자` 이상(마침표·물음표·느낌표 우선 분할)으로 상향해 80자 단문이 문장 끝에서 뚝 끊기는 버그 원천 차단.
+   - **`N38` 림뷔르흐 화자 교체:** 북부 `nl-NL` 화자 대신 벨기에 남부 화자 **`nl-BE-DenaNeural`(♀) / `nl-BE-ArnaudNeural`(♂)**로
+     교체해 림뷔르흐의 생명인 **부드러운 G(Zachte G)**와 **고지대 성조 억양**을 기본 확보.
+   - **`N39` 북홀란드 오역/혼종 제거:** `goed → goud`('금' 오변환)와 `Op dit moment → Vandèèg`('오늘' 의미 변질)
+     강제 치환을 전면 삭제하고, **서프리슬란트 시골 톤**과 **암스테르담 해안 거친 톤**을 버튼으로 선택·조합 가능하게 개편.
+
+2) 상트페테르부르크(`G09/B07`) 스타일 인터랙티브 매핑 버튼 소환:
+   - **`N38` 림뷔르흐 방언★ 전용 매핑 버튼 4종 + 강도 프리셋 3종:**
+     * 프리셋: `[표준 림뷔르흐]` / `[고지대 강화 ★]` / `[🔥 마스트리흐트 극강]`
+     * 개별 토글 버튼:
+       1. `st/sp/sm/sl → sj` (ON/OFF) — `smaken→sjmake`, `stad→sjtad`, `steen→sjtein`
+       2. `ich/mich/ouch 어휘` (ON/OFF) — `ik→ich`, `ook→ouch`, `niet→neet`, `brood→broed`, `bakkerij→bekkerie`
+       3. `aa→ao / 고지대 모음` (ON/OFF) — `water→waoter`, `straat→straot`, `warme→wèrme`
+       4. `어말 -en 탈락` (ON/OFF) — `smaken→sjmake`, `lopen→loupe`
+   - **`N39` 북홀란드 방언★ 전용 매핑 버튼 4종 + 스타일 프리셋 3종:**
+     * 프리셋: `[서프리슬란트 시골]` / `[암스테르담 해안 ★]` / `[🔥 북홀란드 방파제 극강]`
+     * 개별 토글 버튼:
+       1. `v→f / z→s 무성화` (ON/OFF) — `verse→ferse`, `deze→dese`, `van→fan`, `zeggen→segge`
+       2. `sch → sk 경음화` (ON/OFF) — `school→skool`, `schoon→skoon`, `schip→skip`
+       3. `aa→èè 전설화 (서프리슬란트)` (ON/OFF) — `smaken→smèke`, `water→wèter`, `kaas→kèès`
+       4. `삽입모음 & -en 탈락` (ON/OFF) — `warme→warreme`, `melk→mellek`, `kijken→kijke`
+   - **3단 전광판 + 1:1 단어 칩:**
+     * ① 네덜란드 표준 원문 → ② 방언 변환문 (규칙 적용 건수 배지) → ③ TTS 최종 발화문
+     * 하단 1:1 단어 칩 클릭 시 해당 단어만 선택한 네덜란드 방언 화자로 즉시 발음!
+
+3) 절대 불가침 영역 (7중 방화벽 잠금):
+   - 앱 버전 **`V1.04`**, 7×7(49블록) 그리드 구조 유지.
+   - **🔒 `G09(B07)` 상트페테르부르크 사투리★(`src/engines/spb/`, `B07SpbNativeCoachCard.tsx`, V9.1, 남/여 화자)**,
+     폴란드 4대 사투리(`G04~G07`), `G34` 타지크어(`uz-UZ-MadinaNeural`), `N48` 라트비아어(♀ 고정),
+     Zero-Fallback Edge TTS, 49블록 Zero-Empty 번역기, 7개 메인 탭, 문법 탭 SSOT,
+     Edge TTS 워커 규격(`POST`, `{ text, voice }` ONLY), `.github/workflows/build-apk.yml` 절대 수정 금지!
+
+================================================================================
+[1. JSON 파일: src/engines/dutch/dutch_dialects_config_v104.json]
+================================================================================
+```json
+{
+  "schemaVersion": "1.0.4-dutch-spb-style-coach",
+  "appVersion": "V1.04",
+  "chunkConfig": {
+    "minChunkSplitChars": 160,
+    "splitOnlyOnSentenceEndBelow": 160
+  },
+  "voices": {
+    "N37": {
+      "female": "nl-NL-FennaNeural",
+      "male": "nl-NL-MaartenNeural",
+      "defaultGender": "female",
+      "rate": 1.00
+    },
+    "N38": {
+      "female": "nl-BE-DenaNeural",
+      "male": "nl-BE-ArnaudNeural",
+      "defaultGender": "female",
+      "rate": 0.94,
+      "note": "벨기에 남부 nl-BE 화자로 부드러운 Zachte G & 고지대 성조 구현"
+    },
+    "N39": {
+      "female": "nl-NL-FennaNeural",
+      "male": "nl-NL-MaartenNeural",
+      "defaultGender": "male",
+      "rate": 0.96,
+      "note": "북부 nl-NL 화자로 거친 연구개 마찰음 & 무성화(f/s) 구현"
+    }
+  },
+  "limburgLexicon": {
+    "ik": "ich",
+    "mij": "mich",
+    "ook": "ouch",
+    "niet": "neet",
+    "goed": "good",
+    "huis": "hoes",
+    "uit": "oet",
+    "brood": "broed",
+    "groot": "groet",
+    "bakkerij": "bekkerie",
+    "deze": "dees",
+    "maar": "mer",
+    "wij": "veer",
+    "jij": "dich",
+    "mijn": "mien",
+    "zijn": "zien",
+    "tijd": "tied",
+    "spreken": "kalle",
+    "praten": "kalle",
+    "mensen": "luuj",
+    "vriend": "vrind",
+    "licht": "leech",
+    "nacht": "nach",
+    "met": "mit",
+    "van": "vaan",
+    "naar": "nao",
+    "hier": "hei",
+    "daar": "dao",
+    "echt": "ech"
+  },
+  "limburgVowelMap": {
+    "water": "waoter",
+    "straat": "straot",
+    "jaar": "jaor",
+    "waar": "wao",
+    "warme": "wèrme",
+    "warm": "wèrm",
+    "verse": "vèrse"
+  },
+  "northHollandFrisianMap": {
+    "smaken": "smèke",
+    "water": "wèter",
+    "kaas": "kèès",
+    "jaar": "jèèr",
+    "waar": "wèèr",
+    "daar": "dèèr",
+    "vandaag": "vandèèg",
+    "schaap": "skèèp"
+  },
+  "northHollandSvarabhaktiMap": {
+    "warme": "warreme",
+    "warm": "warrem",
+    "melk": "mellek",
+    "werk": "werrek",
+    "kerk": "kerrek",
+    "berg": "berreg",
+    "film": "fillem",
+    "help": "hellep",
+    "zelf": "zellef"
+  }
+}
+```
+
+================================================================================
+[2. TypeScript 컴파일러: src/engines/dutch/dutchDialectCompiler.ts]
+(※ 그대로 src/engines/dutch/dutchDialectCompiler.ts에 반영하세요)
+================================================================================
+```ts
+import cfg from './dutch_dialects_config_v104.json';
+
+export interface LimburgFlags {
+  sjPalatalization: boolean; // st/sp/sm/sl -> sjt/sjp/sjm/sjl
+  ichLexicon: boolean;       // ik->ich, brood->broed, bakkerij->bekkerie
+  highlandVowels: boolean;   // aa->ao, warme->wèrme
+  dropFinalEn: boolean;      // -en -> -e
+}
+
+export interface NorthHollandFlags {
+  devoiceFricatives: boolean;   // v->f, z->s
+  schToSk: boolean;             // sch -> sk
+  westFrisianAe: boolean;       // aa -> èè (smaken->smèke, water->wèter)
+  svarabhaktiAndDropN: boolean; // warme->warreme, -en -> -e
+}
+
+export interface DutchWordChip {
+  original: string;
+  compiled: string;
+  changed: boolean;
+  ruleTag?: string;
+}
+
+export interface DutchCompileOutput {
+  standardText: string;
+  dialectText: string;
+  ttsText: string;
+  appliedCount: number;
+  chips: DutchWordChip[];
+}
+
+function preserveCase(orig: string, next: string): string {
+  if (!orig || !next) return next;
+  const isCap = orig[0] === orig[0].toUpperCase() && orig[0] !== orig[0].toLowerCase();
+  return isCap ? next[0].toUpperCase() + next.slice(1) : next;
+}
+
+/**
+ * N38 림뷔르흐 방언★ 인터랙티브 컴파일러 (4대 매핑 버튼 실시간 반영)
+ */
+export function compileN38LimburgInteractive(
+  standardText: string,
+  flags: LimburgFlags
+): DutchCompileOutput {
+  const tokens = standardText.match(/[\p{L}]+|[^\p{L}]+/gu) || [];
+  const chips: DutchWordChip[] = [];
+  let appliedCount = 0;
+
+  const outTokens = tokens.map((tok) => {
+    if (!/^[\p{L}]+$/u.test(tok)) return tok;
+
+    let cur = tok;
+    const low = tok.toLowerCase();
+    const tags: string[] = [];
+
+    if (flags.ichLexicon && low in cfg.limburgLexicon) {
+      cur = preserveCase(tok, (cfg.limburgLexicon as Record<string, string>)[low]);
+      tags.push('어휘');
+    }
+
+    if (flags.highlandVowels && cur.toLowerCase() in cfg.limburgVowelMap) {
+      cur = preserveCase(tok, (cfg.limburgVowelMap as Record<string, string>)[cur.toLowerCase()]);
+      tags.push('고지대모음');
+    }
+
+    if (flags.sjPalatalization && /^s([tplmn])/i.test(cur)) {
+      cur = cur.replace(/^(s)([tplmn])/i, '$1j$2');
+      tags.push('sj구개음');
+    }
+
+    if (flags.dropFinalEn && cur.length > 4 && /[bcdfghjklmnpqrstvwxz]en$/i.test(cur)) {
+      cur = cur.replace(/en$/i, 'e');
+      tags.push('-en탈락');
+    }
+
+    const changed = cur !== tok;
+    if (changed) appliedCount++;
+    chips.push({ original: tok, compiled: cur, changed, ruleTag: tags.join('·') });
+    return cur;
+  });
+
+  const dialectText = outTokens.join('');
+  return {
+    standardText,
+    dialectText,
+    ttsText: dialectText,
+    appliedCount,
+    chips,
+  };
+}
+
+/**
+ * N39 북홀란드 방언★ 인터랙티브 컴파일러 (4대 매핑 버튼 실시간 반영 · goed->goud 영구 제거)
+ */
+export function compileN39NorthHollandInteractive(
+  standardText: string,
+  flags: NorthHollandFlags
+): DutchCompileOutput {
+  const tokens = standardText.match(/[\p{L}]+|[^\p{L}]+/gu) || [];
+  const chips: DutchWordChip[] = [];
+  let appliedCount = 0;
+
+  const outTokens = tokens.map((tok) => {
+    if (!/^[\p{L}]+$/u.test(tok)) return tok;
+
+    let cur = tok;
+    const low = tok.toLowerCase();
+    const tags: string[] = [];
+
+    if (flags.westFrisianAe && low in cfg.northHollandFrisianMap) {
+      cur = preserveCase(tok, (cfg.northHollandFrisianMap as Record<string, string>)[low]);
+      tags.push('aa→èè');
+    }
+
+    if (flags.svarabhaktiAndDropN && cur.toLowerCase() in cfg.northHollandSvarabhaktiMap) {
+      cur = preserveCase(tok, (cfg.northHollandSvarabhaktiMap as Record<string, string>)[cur.toLowerCase()]);
+      tags.push('삽입모음');
+    }
+
+    if (flags.schToSk && /^sch/i.test(cur)) {
+      cur = cur.replace(/^sch/i, (m) => (m[0] === 'S' ? 'Sk' : 'sk'));
+      tags.push('sch→sk');
+    }
+
+    if (flags.devoiceFricatives) {
+      if (/^v(?=[aeiouyèé])/i.test(cur)) {
+        cur = cur.replace(/^v/i, (m) => (m === 'V' ? 'F' : 'f'));
+        tags.push('v→f');
+      }
+      if (/^z(?=[aeiouyèé])/i.test(cur)) {
+        cur = cur.replace(/^z/i, (m) => (m === 'Z' ? 'S' : 's'));
+        tags.push('z→s');
+      }
+      if (cur.toLowerCase() === 'deze') {
+        cur = preserveCase(cur, 'dese');
+        tags.push('z→s');
+      }
+    }
+
+    if (flags.svarabhaktiAndDropN && cur.length > 4 && /[bcdfghjklmnpqrstvwxz]en$/i.test(cur)) {
+      cur = cur.replace(/en$/i, 'e');
+      tags.push('-en탈락');
+    }
+
+    const changed = cur !== tok;
+    if (changed) appliedCount++;
+    chips.push({ original: tok, compiled: cur, changed, ruleTag: tags.join('·') });
+    return cur;
+  });
+
+  const dialectText = outTokens.join('');
+  return {
+    standardText,
+    dialectText,
+    ttsText: dialectText,
+    appliedCount,
+    chips,
+  };
+}
+```
+
+================================================================================
+[3. UI 컴포넌트 설계: src/components/DutchDialectCoachCard.tsx]
+(SPb G09 카드와 동일한 UX: 프리셋 3종 + 개별 매핑 토글 4종 + 3단 전광판 + 1:1 단어 칩)
+================================================================================
+- `N38` 림뷔르흐 카드 & `N39` 북홀란드 카드에 전용 코치 패널을 렌더링:
+  1. **성별 토글 (`♀` / `♂`):**
+     - `N38`: `nl-BE-DenaNeural` ↔ `nl-BE-ArnaudNeural`
+     - `N39`: `nl-NL-FennaNeural` ↔ `nl-NL-MaartenNeural`
+  2. **강도/스타일 프리셋 버튼 3종:**
+     - `N38`: `[표준 림뷔르흐]` / `[고지대 강화 ★]` / `[🔥 마스트리흐트 극강]`
+     - `N39`: `[서프리슬란트 시골]` / `[암스테르담 해안 ★]` / `[🔥 북홀란드 방파제 극강]`
+  3. **개별 매핑 ON/OFF 토글 칩 4종** (누르는 즉시 ② 방언 변환문·③ TTS 발화문·하단 단어 칩 실시간 갱신!)
+  4. **3단 전광판:**
+     - `① 네덜란드 표준 원문`
+     - `② 방언 변환문 (적용 규칙 N건)`
+     - `③ TTS 최종 발화문`
+  5. **액션 바:** `[▶ 현지인 듣기]` `[🧠 3단 체화]` `[⚖️ 표준→방언 귀비교]` `[문법]`
+  6. **하단 1:1 단어 칩:** 변환된 단어는 민트/골드 하이라이트(`smaken → sjmake`, `verse → ferse`) 표시, 탭 시 해당 단어만 즉시 발화.
+
+================================================================================
+[4. 골든 테스트: src/engines/dutch/dutch_dialects_golden_v104.json]
+================================================================================
+```json
+{
+  "suiteName": "DUTCH_N37_N39_SPB_STYLE_COACH_GOLDEN_V104",
+  "tests": [
+    {
+      "id": "NL_N38_limburg_full",
+      "input": "Op dit moment smaken het warme brood en de verse donuts in deze bakkerij echt goed.",
+      "expectedContains": ["sjmake", "wèrme", "broed", "dees", "bekkerie", "ech", "good"],
+      "expectedVoice": "nl-BE-DenaNeural"
+    },
+    {
+      "id": "NL_N39_nholland_coastal_full",
+      "input": "Op dit moment smaken het warme brood en de verse donuts in deze bakkerij echt goed.",
+      "expectedContains": ["smèke", "warreme", "ferse", "dese", "goed"],
+      "mustNotContain": ["goud", "Vandèèg"],
+      "expectedVoice": "nl-NL-MaartenNeural"
+    }
+  ]
+}
+```
+================================================================================

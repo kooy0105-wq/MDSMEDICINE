@@ -31,6 +31,12 @@ import {
   buildGoralAsciiSafeRetryText,
 } from './engines/goral/podhaleGoralCompiler';
 import {
+  DEFAULT_LIMBURG_FLAGS,
+  DEFAULT_NORTH_HOLLAND_FLAGS,
+  type LimburgFlags,
+  type NorthHollandFlags,
+} from './engines/dutch/dutchDialectCompiler';
+import {
   SCRIPT_MISMATCH_ERROR_MESSAGE,
   beginTrackedFetchAbortController,
   build3StepCycleMasterMp3Blob,
@@ -161,6 +167,12 @@ export default function App() {
   );
   const [spbCompilerOptions, setSpbCompilerOptions] = useState<SpbCompilerOptions>(() => ({
     ...DEFAULT_SPB_COMPILER_OPTIONS,
+  }));
+  const [n38Flags, setN38Flags] = useState<LimburgFlags>(() => ({
+    ...DEFAULT_LIMBURG_FLAGS,
+  }));
+  const [n39Flags, setN39Flags] = useState<NorthHollandFlags>(() => ({
+    ...DEFAULT_NORTH_HOLLAND_FLAGS,
   }));
   const [latinMode, setLatinMode] = useState<LatinPronunciationMode>(() =>
     safeReadStorage(LATIN_MODE_KEY, 'classical') === 'ecclesiastical'
@@ -294,6 +306,8 @@ export default function App() {
         spbEraMode,
         spbEkanyeEnabled,
         spbCompilerOptions,
+        n38Flags,
+        n39Flags,
       ),
     [
       currentBundle,
@@ -304,6 +318,8 @@ export default function App() {
       spbEraMode,
       spbEkanyeEnabled,
       spbCompilerOptions,
+      n38Flags,
+      n39Flags,
     ],
   );
 
@@ -649,6 +665,62 @@ export default function App() {
     }
   }, [packets, speakPacketInternal, stopPlayback]);
 
+  const handleSpeakDutchCustomText = useCallback(
+    async (blockId: 'N38' | 'N39', ttsText: string, displayText: string) => {
+      const dutchPkt = packets[blockId];
+      if (!dutchPkt) return;
+      const cleanTts = ttsText.trim();
+      const cleanDisplay = displayText.trim() || cleanTts;
+      if (!cleanTts) return;
+      setSelectedBlockId(blockId);
+      stopPlayback();
+      const seqId = playbackSeqRef.current;
+      const customPacket: RenderedBlockPacket = {
+        ...dutchPkt,
+        displayText: cleanDisplay,
+        edgeTtsInputText: cleanTts,
+        safeFallbackP2gText: cleanTts,
+      };
+      await speakPacketInternal(customPacket, seqId, cleanDisplay === dutchPkt.displayText).finally(
+        () => {
+          if (playbackSeqRef.current === seqId) {
+            setPlayingBlockId(null);
+            setActivePlayingLabel(null);
+          }
+        },
+      );
+    },
+    [packets, speakPacketInternal, stopPlayback],
+  );
+
+  const handleCompareDutchStandardVsDialect = useCallback(
+    async (blockId: 'N38' | 'N39') => {
+      const standardNlPkt = packets.N37;
+      const dialectPkt = packets[blockId];
+      if (!standardNlPkt || !dialectPkt) return;
+      setSelectedBlockId(blockId);
+      stopPlayback();
+      const seqId = playbackSeqRef.current;
+      try {
+        setStatusNotice('⚖️ 귀비교 1/2: N37 네덜란드 표준어(ABN) 재생 중...');
+        await speakPacketInternal(standardNlPkt, seqId, false);
+        if (playbackSeqRef.current !== seqId) return;
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 450));
+        if (playbackSeqRef.current !== seqId) return;
+        setStatusNotice(
+          `⚖️ 귀비교 2/2: ${blockId} ${dialectPkt.spec.nameKo} 재생 중 (${dialectPkt.voice})...`,
+        );
+        await speakPacketInternal(dialectPkt, seqId, true);
+      } finally {
+        if (playbackSeqRef.current === seqId) {
+          setPlayingBlockId(null);
+          setActivePlayingLabel(null);
+        }
+      }
+    },
+    [packets, speakPacketInternal, stopPlayback],
+  );
+
   const handlePlayAllFiltered = useCallback(() => {
     stopPlayback();
     const seqId = playbackSeqRef.current;
@@ -786,6 +858,8 @@ export default function App() {
         spbEraMode,
         spbEkanyeEnabled,
         spbCompilerOptions,
+        n38Flags,
+        n39Flags,
       );
       const preview = newPackets[selectedBlockId]?.displayText ?? translated.englishUsText;
       pushReviewHistory(translated, selectedBlockId, preview);
@@ -807,6 +881,8 @@ export default function App() {
     genders,
     inputText,
     latinMode,
+    n38Flags,
+    n39Flags,
     pushReviewHistory,
     rateOffsetPercent,
     selectedBlockId,
@@ -846,6 +922,8 @@ export default function App() {
           spbEraMode,
           spbEkanyeEnabled,
           spbCompilerOptions,
+          n38Flags,
+          n39Flags,
         );
         const targetPkt = newPackets[resolvedTargetId];
         if (
@@ -887,6 +965,8 @@ export default function App() {
     [
       genders,
       latinMode,
+      n38Flags,
+      n39Flags,
       rateOffsetPercent,
       showBottomToast,
       spbClassicShchEnabled,
@@ -907,7 +987,7 @@ export default function App() {
         );
         return;
       }
-      if (blockId === 'B07') {
+      if (blockId === 'B07' || blockId === 'N38' || blockId === 'N39') {
         // 성별 전환 시 진행 중이던 오디오·AbortController를 즉시 중단해 전환 직후 남성/여성 재생 보장
         stopPlayback();
       }
@@ -916,6 +996,10 @@ export default function App() {
         if (blockId === 'B07') {
           const voiceMeta = resolveB07EdgeVoice(nextSlot === 'secondary' ? 'male' : 'female');
           setStatusNotice(`G09 화자 전환: ${voiceMeta.badgeLabel} (${voiceMeta.voiceId})`);
+        } else if (blockId === 'N38' || blockId === 'N39') {
+          const nextVoice = nextSlot === 'primary' ? spec.primaryVoice : spec.secondaryVoice;
+          const nextSymbol = nextSlot === 'primary' ? spec.primarySymbol : spec.secondarySymbol;
+          setStatusNotice(`${spec.gridSlot} 화자 전환: ${nextSymbol} (${nextVoice})`);
         }
         return {
           ...prev,
@@ -1137,9 +1221,11 @@ export default function App() {
         spbEkanyeEnabled,
         spbCompilerOptions,
         latinMode,
+        n38Flags,
+        n39Flags,
         isSnippet: true,
       }),
-    [latinMode, spbClassicShchEnabled, spbCompilerOptions, spbEkanyeEnabled, spbEraMode],
+    [latinMode, n38Flags, n39Flags, spbClassicShchEnabled, spbCompilerOptions, spbEkanyeEnabled, spbEraMode],
   );
 
   const handleStartChunkShadowing = useCallback(
@@ -1201,12 +1287,13 @@ export default function App() {
                   : 'female',
             ).voiceId
           : pkt.voice;
+      const allowTextOverride = blockId === 'B07' || blockId === 'N38' || blockId === 'N39';
       const resolvedP2gText =
-        blockId === 'B07' && b07Override?.p2gText?.trim()
+        allowTextOverride && b07Override?.p2gText?.trim()
           ? b07Override.p2gText.trim()
           : pkt.edgeTtsInputText;
       const resolvedDisplayText =
-        blockId === 'B07' && b07Override?.displayText?.trim()
+        allowTextOverride && b07Override?.displayText?.trim()
           ? b07Override.displayText.trim()
           : pkt.displayText;
 
@@ -1414,6 +1501,8 @@ export default function App() {
                 spbClassicShchEnabled={spbClassicShchEnabled}
                 spbEkanyeEnabled={spbEkanyeEnabled}
                 spbCompilerOptions={spbCompilerOptions}
+                n38Flags={n38Flags}
+                n39Flags={n39Flags}
                 interBlockSilenceMs={interBlockSilenceMs}
                 echoSilenceMs={echoSilenceMs}
                 trainingProgress={trainingProgress}
@@ -1435,10 +1524,20 @@ export default function App() {
                 }}
                 onToggleSpbEkanye={handleToggleSpbEkanye}
                 onChangeSpbCompilerOptions={handleChangeSpbCompilerOptions}
+                onChangeN38Flags={(next) => {
+                  setN38Flags(next);
+                  setStatusNotice('N38 림뷔르흐 방언 음운 매핑 실시간 반영 완료');
+                }}
+                onChangeN39Flags={(next) => {
+                  setN39Flags(next);
+                  setStatusNotice('N39 북홀란드 방언 음운 매핑 실시간 반영 완료');
+                }}
                 onSpeakB05CustomText={handleSpeakB05CustomText}
                 onComparePolishVsGoral={handleComparePolishVsGoral}
                 onSpeakB07CustomText={handleSpeakB07CustomText}
                 onCompareMoscowVsSpb={handleCompareMoscowVsSpb}
+                onSpeakDutchCustomText={handleSpeakDutchCustomText}
+                onCompareDutchStandardVsDialect={handleCompareDutchStandardVsDialect}
                 onSelectAndPlay={handleSelectAndPlay}
                 onPlayPacket={handlePlayPacket}
                 onStart3StepCycle={handleStart3StepCycle}
@@ -1580,6 +1679,8 @@ export default function App() {
                     spbEraMode,
                     spbEkanyeEnabled,
                     spbCompilerOptions,
+                    n38Flags,
+                    n39Flags,
                   );
                   const pkt = rebuilt[resolvedId];
                   if (pkt) {

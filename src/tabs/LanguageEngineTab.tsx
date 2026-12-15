@@ -17,10 +17,15 @@ import type {
 import { MasterLed25Deck } from '../components/MasterLed25Deck';
 import { B05PodhaleGoralCoachCard } from '../components/B05PodhaleGoralCoachCard';
 import { B07SpbNativeCoachCard } from '../components/B07SpbNativeCoachCard';
+import { DutchDialectCoachCard } from '../components/DutchDialectCoachCard';
 import { LanguageBlockCard } from '../components/LanguageBlockCard';
 import { A35ErrorBoundary } from '../components/A35ErrorBoundary';
 import { AutoDetectLanguageBoard } from '../components/AutoDetectLanguageBoard';
 import type { SpbCompilerOptions } from '../engines/spb/spbStressDrivenP2gCompiler';
+import type {
+  LimburgFlags,
+  NorthHollandFlags,
+} from '../engines/dutch/dutchDialectCompiler';
 import type { DetectedLanguageResult } from '../engines/translate/languageAutoDetector';
 
 interface LanguageEngineTabProps {
@@ -39,6 +44,8 @@ interface LanguageEngineTabProps {
   spbClassicShchEnabled: boolean;
   spbEkanyeEnabled: boolean;
   spbCompilerOptions: SpbCompilerOptions;
+  n38Flags: LimburgFlags;
+  n39Flags: NorthHollandFlags;
   interBlockSilenceMs: number;
   echoSilenceMs: EchoSilenceMs;
   trainingProgress: ShadowingProgress;
@@ -54,10 +61,18 @@ interface LanguageEngineTabProps {
   onToggleSpbClassicShch: () => void;
   onToggleSpbEkanye: () => void;
   onChangeSpbCompilerOptions: (next: SpbCompilerOptions) => void;
+  onChangeN38Flags: (next: LimburgFlags) => void;
+  onChangeN39Flags: (next: NorthHollandFlags) => void;
   onSpeakB05CustomText: (p2gText: string, displayText: string) => Promise<void>;
   onComparePolishVsGoral: () => Promise<void>;
   onSpeakB07CustomText: (p2gText: string, displayText: string, voiceId?: string) => Promise<void>;
   onCompareMoscowVsSpb: (spbVoiceId?: string) => Promise<void>;
+  onSpeakDutchCustomText: (
+    blockId: 'N38' | 'N39',
+    ttsText: string,
+    displayText: string,
+  ) => Promise<void>;
+  onCompareDutchStandardVsDialect: (blockId: 'N38' | 'N39') => Promise<void>;
   onSelectAndPlay: (blockId: string) => void;
   onPlayPacket: (blockId: string) => void;
   onStart3StepCycle: (
@@ -90,6 +105,8 @@ export function LanguageEngineTab({
   spbClassicShchEnabled,
   spbEkanyeEnabled,
   spbCompilerOptions,
+  n38Flags,
+  n39Flags,
   interBlockSilenceMs,
   echoSilenceMs,
   trainingProgress,
@@ -105,10 +122,14 @@ export function LanguageEngineTab({
   onToggleSpbClassicShch,
   onToggleSpbEkanye,
   onChangeSpbCompilerOptions,
+  onChangeN38Flags,
+  onChangeN39Flags,
   onSpeakB05CustomText,
   onComparePolishVsGoral,
   onSpeakB07CustomText,
   onCompareMoscowVsSpb,
+  onSpeakDutchCustomText,
+  onCompareDutchStandardVsDialect,
   onSelectAndPlay,
   onPlayPacket,
   onStart3StepCycle,
@@ -171,9 +192,9 @@ export function LanguageEngineTab({
     if (blockId === 'N06') return '카타르 방언(Khaliji · ar-QA-MoazNeural 0.97x) 걸프 P2G 입력:';
     if (blockId === 'N07') return '티베트어 UI(བོད་སྐད་) 유지 · 음성 ne-NP 데바나가리 P2G 자동 전송:';
     if (blockId === 'N11') return '타지크 키릴 UI → uz-UZ 1:1 IPA & 두샨베 억양 P2G:';
-    if (blockId === 'N37') return '네덜란드 표준어(ABN · nl-NL) 원어 발음 P2G:';
-    if (blockId === 'N38') return '네덜란드 림뷔르흐(Limburgs · nl-NL) 성조·어두 sch→sj·어말 탈락 P2G:';
-    if (blockId === 'N39') return '네덜란드 북홀란드(Noord-Hollands · nl-NL) 개구모음·축약 P2G:';
+    if (blockId === 'N37') return '네덜란드 표준어(ABN · nl-NL · 160자 무끊김) 원어 발음 P2G:';
+    if (blockId === 'N38') return '네덜란드 림뷔르흐(Limburgs · nl-BE Zachte G · 0.94x · 160자 무끊김) P2G:';
+    if (blockId === 'N39') return '네덜란드 북홀란드(Noord-Hollands · nl-NL · 0.96x · 160자 무끊김) P2G:';
     if (blockId === 'N40') return '스웨덴 달라르나(Dalmål · sv-SE) 고형 모음·멜로디 억양 P2G:';
     if (blockId === 'N41') return '북부 노르웨이(Nordnorsk · nb-NO) 애포코페·preservesPitch=false P2G:';
     if (blockId === 'N42') return '핀란드 사보(Savo · fi-FI) 이중모음 파열·장모음·-n 탈락 P2G:';
@@ -488,6 +509,53 @@ export function LanguageEngineTab({
                   onOpenGrammarTab={() => onOpenGrammarForBlock('B07')}
                   onRun3StepCycle={(p2gText, displayText, voiceId) =>
                     onStart3StepCycle('B07', { p2gText, displayText, voiceId })
+                  }
+                />
+              </A35ErrorBoundary>
+            );
+          }
+
+          if (spec.id === 'N38' || spec.id === 'N39') {
+            const rawDutchSource =
+              currentBundle.rawBlockTexts[spec.id] ??
+              currentBundle.rawBlockTexts.N37 ??
+              packet.displayText;
+            const standardDutchRef =
+              packets.N37?.displayText ?? currentBundle.rawBlockTexts.N37;
+            return (
+              <A35ErrorBoundary
+                key={spec.id}
+                sectionTitle={
+                  spec.id === 'N38'
+                    ? 'N38 네덜란드 림뷔르흐 방언 코치'
+                    : 'N39 네덜란드 북홀란드 방언 코치'
+                }
+                onReset={onStopPlayback}
+              >
+                <DutchDialectCoachCard
+                  blockId={spec.id}
+                  standardDutchSourceText={rawDutchSource}
+                  standardDutchReferenceText={standardDutchRef}
+                  limburgFlags={n38Flags}
+                  northHollandFlags={n39Flags}
+                  onChangeLimburgFlags={onChangeN38Flags}
+                  onChangeNorthHollandFlags={onChangeN39Flags}
+                  genderSlot={slot}
+                  activeVoice={packet.voice}
+                  playbackRate={packet.playbackRate}
+                  isSelected={isSelected}
+                  isPlaying={isPlaying}
+                  isCached={cachedBlockIds.has(spec.id)}
+                  onToggleGender={() => onToggleGender(spec.id)}
+                  onSpeakDutchText={(ttsText, displayText) =>
+                    onSpeakDutchCustomText(spec.id as 'N38' | 'N39', ttsText, displayText)
+                  }
+                  onCompareStandardVsDialect={() =>
+                    onCompareDutchStandardVsDialect(spec.id as 'N38' | 'N39')
+                  }
+                  onOpenGrammarTab={() => onOpenGrammarForBlock(spec.id)}
+                  onRun3StepCycle={(ttsText, displayText) =>
+                    onStart3StepCycle(spec.id, { p2gText: ttsText, displayText })
                   }
                 />
               </A35ErrorBoundary>

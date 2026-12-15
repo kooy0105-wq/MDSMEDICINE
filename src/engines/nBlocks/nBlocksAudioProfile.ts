@@ -11,7 +11,7 @@ export interface NBlockAudioProfile {
   lockedVoiceId?: string;
 }
 
-export const N_BLOCKS_AUDIO_CACHE_PREFIX = 'nblocks_49_v103::';
+export const N_BLOCKS_AUDIO_CACHE_PREFIX = 'nblocks_49_v104::';
 
 export const N48_LOCKED_LATVIAN_VOICE = 'lv-LV-EveritaNeural';
 
@@ -22,13 +22,15 @@ export const N_BLOCK_AUDIO_PROFILES: Readonly<Record<string, NBlockAudioProfile>
     rate: 1.0,
     preservesPitch: true,
     interChunkPauseMs: 60,
+    maxCharsOverride: 160,
   },
   N38: {
     blockId: 'N38',
     nDialectId: 'n38_nl_limburg',
-    rate: 0.95,
+    rate: 0.94,
     preservesPitch: true,
     interChunkPauseMs: 95,
+    maxCharsOverride: 160,
   },
   N39: {
     blockId: 'N39',
@@ -36,6 +38,7 @@ export const N_BLOCK_AUDIO_PROFILES: Readonly<Record<string, NBlockAudioProfile>
     rate: 0.96,
     preservesPitch: true,
     interChunkPauseMs: 80,
+    maxCharsOverride: 160,
   },
   N40: {
     blockId: 'N40',

@@ -1,0 +1,18 @@
+{
+  "suiteName": "DUTCH_N37_N39_SPB_STYLE_COACH_GOLDEN_V104",
+  "tests": [
+    {
+      "id": "NL_N38_limburg_full",
+      "input": "Op dit moment smaken het warme brood en de verse donuts in deze bakkerij echt goed.",
+      "expectedContains": ["sjmake", "wèrme", "broed", "dees", "bekkerie", "ech", "good"],
+      "expectedVoice": "nl-BE-DenaNeural"
+    },
+    {
+      "id": "NL_N39_nholland_coastal_full",
+      "input": "Op dit moment smaken het warme brood en de verse donuts in deze bakkerij echt goed.",
+      "expectedContains": ["smèke", "warreme", "ferse", "dese", "goed"],
+      "mustNotContain": ["goud", "Vandèèg"],
+      "expectedVoice": "nl-NL-MaartenNeural"
+    }
+  ]
+}

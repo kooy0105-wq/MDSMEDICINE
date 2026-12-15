@@ -255,6 +255,10 @@ function deriveEngineBlockText(
       };
     case 'B24':
       return { text: uzbekLatinToCyrillicDisplay(clean) };
+    case 'N38':
+    case 'N39':
+      // N38 림뷔르흐 / N39 북홀란드 — SPb급 인터랙티브 매핑 컴파일러(buildAllPackets/DutchDialectCoachCard)에 표준 원문 그대로 전달
+      return { text: clean };
     default: {
       const nDialectId = getNBlockDialectIdForBlockId(engineId);
       if (nDialectId) {

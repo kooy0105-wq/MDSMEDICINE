@@ -74,6 +74,14 @@ import {
   getNBlockAudioProfile,
   getNBlockDialectIdForBlockId,
 } from '../engines/nBlocks/nBlocksAudioProfile';
+import {
+  compileN38LimburgInteractive,
+  compileN39NorthHollandInteractive,
+  DEFAULT_LIMBURG_FLAGS,
+  DEFAULT_NORTH_HOLLAND_FLAGS,
+  type LimburgFlags,
+  type NorthHollandFlags,
+} from '../engines/dutch/dutchDialectCompiler';
 
 const FORBIDDEN_SLOVAK_DISPLAY_RE = /[ľĽôÔäÄŕŔťŤďĎžŽšŠňŇ]/;
 
@@ -186,6 +194,8 @@ export interface BlockP2gRuntimeOptions {
   spbEkanyeEnabled: boolean;
   spbCompilerOptions?: Partial<SpbCompilerOptions>;
   latinMode: LatinPronunciationMode;
+  n38Flags?: LimburgFlags;
+  n39Flags?: NorthHollandFlags;
   /** True when converting an isolated word or short chunk (avoid adding sentence-level prefixes). */
   isSnippet?: boolean;
 }
@@ -317,6 +327,14 @@ export function convertTextForBlockP2g(
     const tg = buildTajikUzIpaPacket(text);
     return { primary: tg.edgeTtsInputText, safeFallback: tg.safeFallbackP2gText };
   }
+  if (resolvedId === 'N38') {
+    const nlLimb = compileN38LimburgInteractive(text, opts.n38Flags ?? DEFAULT_LIMBURG_FLAGS);
+    return { primary: nlLimb.ttsText || text.trim() };
+  }
+  if (resolvedId === 'N39') {
+    const nlNh = compileN39NorthHollandInteractive(text, opts.n39Flags ?? DEFAULT_NORTH_HOLLAND_FLAGS);
+    return { primary: nlNh.ttsText || text.trim() };
+  }
   const nDialectId = getNBlockDialectIdForBlockId(resolvedId);
   if (nDialectId) {
     const compiled = compileNBlockDialect(nDialectId, text);
@@ -334,6 +352,8 @@ export function buildAllPackets(
   spbEraMode: SpbEraMode = 'modernSpb',
   spbEkanyeEnabled = true,
   spbCompilerOptions?: Partial<SpbCompilerOptions>,
+  n38Flags: LimburgFlags = DEFAULT_LIMBURG_FLAGS,
+  n39Flags: NorthHollandFlags = DEFAULT_NORTH_HOLLAND_FLAGS,
 ): Record<string, RenderedBlockPacket> {
   const result: Record<string, RenderedBlockPacket> = {};
   const resolvedSpbOptions: SpbCompilerOptions = {
@@ -569,6 +589,16 @@ export function buildAllPackets(
       displayText = tg.displayText;
       edgeTtsInputText = tg.edgeTtsInputText;
       safeFallbackP2gText = tg.safeFallbackP2gText;
+    } else if (spec.id === 'N38') {
+      const standardNl = (bundle.rawBlockTexts.N38 ?? bundle.rawBlockTexts.N37 ?? raw).trim();
+      const nlLimb = compileN38LimburgInteractive(standardNl, n38Flags);
+      displayText = nlLimb.dialectText || standardNl;
+      edgeTtsInputText = nlLimb.ttsText || displayText;
+    } else if (spec.id === 'N39') {
+      const standardNl = (bundle.rawBlockTexts.N39 ?? bundle.rawBlockTexts.N37 ?? raw).trim();
+      const nlNh = compileN39NorthHollandInteractive(standardNl, n39Flags);
+      displayText = nlNh.dialectText || standardNl;
+      edgeTtsInputText = nlNh.ttsText || displayText;
     } else {
       const nDialectId = getNBlockDialectIdForBlockId(spec.id);
       if (nDialectId) {
@@ -615,6 +645,10 @@ export function buildAllPackets(
         edgeTtsInputText = buildTibetanNeNpPacket(displayText).edgeTtsInputText;
       } else if (spec.id === 'N11') {
         edgeTtsInputText = buildTajikUzIpaPacket(displayText).edgeTtsInputText;
+      } else if (spec.id === 'N38') {
+        edgeTtsInputText = compileN38LimburgInteractive(displayText, n38Flags).ttsText || displayText;
+      } else if (spec.id === 'N39') {
+        edgeTtsInputText = compileN39NorthHollandInteractive(displayText, n39Flags).ttsText || displayText;
       } else if (nDialectId) {
         edgeTtsInputText = compileNBlockDialect(nDialectId, displayText).ttsText || displayText;
       } else if (spec.id !== 'B07' && spec.id !== 'B16' && spec.id !== 'B18') {

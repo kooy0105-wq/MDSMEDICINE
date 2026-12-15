@@ -1,0 +1,91 @@
+{
+  "schemaVersion": "1.0.4-dutch-spb-style-coach",
+  "appVersion": "V1.04",
+  "chunkConfig": {
+    "minChunkSplitChars": 160,
+    "splitOnlyOnSentenceEndBelow": 160
+  },
+  "voices": {
+    "N37": {
+      "female": "nl-NL-FennaNeural",
+      "male": "nl-NL-MaartenNeural",
+      "defaultGender": "female",
+      "rate": 1.00
+    },
+    "N38": {
+      "female": "nl-BE-DenaNeural",
+      "male": "nl-BE-ArnaudNeural",
+      "defaultGender": "female",
+      "rate": 0.94,
+      "note": "벨기에 남부 nl-BE 화자로 부드러운 Zachte G & 고지대 성조 구현"
+    },
+    "N39": {
+      "female": "nl-NL-FennaNeural",
+      "male": "nl-NL-MaartenNeural",
+      "defaultGender": "male",
+      "rate": 0.96,
+      "note": "북부 nl-NL 화자로 거친 연구개 마찰음 & 무성화(f/s) 구현"
+    }
+  },
+  "limburgLexicon": {
+    "ik": "ich",
+    "mij": "mich",
+    "ook": "ouch",
+    "niet": "neet",
+    "goed": "good",
+    "huis": "hoes",
+    "uit": "oet",
+    "brood": "broed",
+    "groot": "groet",
+    "bakkerij": "bekkerie",
+    "deze": "dees",
+    "maar": "mer",
+    "wij": "veer",
+    "jij": "dich",
+    "mijn": "mien",
+    "zijn": "zien",
+    "tijd": "tied",
+    "spreken": "kalle",
+    "praten": "kalle",
+    "mensen": "luuj",
+    "vriend": "vrind",
+    "licht": "leech",
+    "nacht": "nach",
+    "met": "mit",
+    "van": "vaan",
+    "naar": "nao",
+    "hier": "hei",
+    "daar": "dao",
+    "echt": "ech"
+  },
+  "limburgVowelMap": {
+    "water": "waoter",
+    "straat": "straot",
+    "jaar": "jaor",
+    "waar": "wao",
+    "warme": "wèrme",
+    "warm": "wèrm",
+    "verse": "vèrse"
+  },
+  "northHollandFrisianMap": {
+    "smaken": "smèke",
+    "water": "wèter",
+    "kaas": "kèès",
+    "jaar": "jèèr",
+    "waar": "wèèr",
+    "daar": "dèèr",
+    "vandaag": "vandèèg",
+    "schaap": "skèèp"
+  },
+  "northHollandSvarabhaktiMap": {
+    "warme": "warreme",
+    "warm": "warrem",
+    "melk": "mellek",
+    "werk": "werrek",
+    "kerk": "kerrek",
+    "berg": "berreg",
+    "film": "fillem",
+    "help": "hellep",
+    "zelf": "zellef"
+  }
+}

@@ -36,6 +36,10 @@ import {
 } from './tajik/tajikToUzbekIpaCompiler';
 import { getBlockSpec } from '../engine/mdsSpecs';
 import { getNBlockAudioProfile } from './nBlocks/nBlocksAudioProfile';
+import {
+  DUTCH_MIN_CHUNK_SPLIT_CHARS,
+  splitDutchTextIntoSafeChunks,
+} from './dutch/dutchDialectCompiler';
 
 export const A35_STREAMING_THRESHOLD_CHARS = 75;
 export const A35_OBJECT_URL_LRU_MAX = 12;
@@ -218,16 +222,21 @@ export async function playStreamingTtsWithA35Guard(
   const isB07LivingHyperMax =
     isB07 && getActiveB07BoostLevelForCache() === 'living_spb_hyper_max';
 
-  const maxChars = nBlockProfile?.maxCharsOverride ?? getSafeMaxCharsForBlock(blockId, resolvedVoice);
+  const isDutchNoOrphanBlock = blockId === 'N37' || blockId === 'N38' || blockId === 'N39';
+  const maxChars = isDutchNoOrphanBlock
+    ? DUTCH_MIN_CHUNK_SPLIT_CHARS
+    : (nBlockProfile?.maxCharsOverride ?? getSafeMaxCharsForBlock(blockId, resolvedVoice));
 
-  // 사전 분할 청크: B07 초극강모드 평탄억양 / 폴란드 4대 사투리 Shield 4 존중
+  // 사전 분할 청크: B07 초극강모드 평탄억양 / 폴란드 4대 사투리 Shield 4 / 네덜란드 N37~N39 160자 고아청크 방지 존중
   const preSplitChunks = isB07LivingHyperMax
     ? buildUniversalSpbFlatChunks(primaryText)
     : isB07
       ? splitRussianTtsChunksSub85(primaryText, maxChars)
       : polishProfile
         ? sanitizePolishTtsShield4(primaryText, polishProfile.dialectKey)
-        : undefined;
+        : isDutchNoOrphanBlock
+          ? splitDutchTextIntoSafeChunks(primaryText, DUTCH_MIN_CHUNK_SPLIT_CHARS)
+          : undefined;
 
   const interChunkPauseMs = isB07LivingHyperMax
     ? SPB_INTER_CHUNK_POISE_MS
