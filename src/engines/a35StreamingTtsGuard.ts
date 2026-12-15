@@ -1,4 +1,4 @@
-// MDSMEDICINE · 쥐룡기어 V1.03 — 제2보호층: 36블록 전 구간 Zero-Fallback Edge TTS 스트리밍 재생기 & LRU-12 메모리 가드
+// MDSMEDICINE · 쥐룡기어 V1.03 — 제2보호층: 49블록 전 구간 Zero-Fallback Edge TTS 스트리밍 재생기 & LRU-12 메모리 가드
 // - 시스템 TTS(window.speechSynthesis) 폴백 100% 영구 제거 → playZeroFallbackEdgeTts() 단일 통합
 // - 75자 이하(아랍어 65자, 태국·크메르·티베트어 60자) 안전 분할 + 2청크 선행 프리페치 + 3회 재시도(12000ms) + 35자 자동 반갈라치기
 // - 🔒 B07(G09) 초극강모드 평탄억양 청크 & 130ms 호흡 휴지, 폴란드 4대 사투리 7중 보호막 100% 무손실 보존
@@ -34,6 +34,8 @@ import {
   G34_TAJIK_INTER_CHUNK_PAUSE_MS,
   G34_TAJIK_PRESERVES_PITCH,
 } from './tajik/tajikToUzbekIpaCompiler';
+import { getBlockSpec } from '../engine/mdsSpecs';
+import { getNBlockAudioProfile } from './nBlocks/nBlocksAudioProfile';
 
 export const A35_STREAMING_THRESHOLD_CHARS = 75;
 export const A35_OBJECT_URL_LRU_MAX = 12;
@@ -209,13 +211,14 @@ export async function playStreamingTtsWithA35Guard(
   const isB07 = blockId === 'B07';
   const isB05 = blockId === 'B05';
   const isG34Tajik = blockId === 'N11';
+  const nBlockProfile = getNBlockAudioProfile(blockId);
   const resolvedVoice = isB07
     ? resolveB07EdgeVoice(voice.toLowerCase().includes('dmitr') ? 'male' : 'female').voiceId
-    : voice;
+    : nBlockProfile?.lockedVoiceId ?? voice;
   const isB07LivingHyperMax =
     isB07 && getActiveB07BoostLevelForCache() === 'living_spb_hyper_max';
 
-  const maxChars = getSafeMaxCharsForBlock(blockId, resolvedVoice);
+  const maxChars = nBlockProfile?.maxCharsOverride ?? getSafeMaxCharsForBlock(blockId, resolvedVoice);
 
   // 사전 분할 청크: B07 초극강모드 평탄억양 / 폴란드 4대 사투리 Shield 4 존중
   const preSplitChunks = isB07LivingHyperMax
@@ -232,7 +235,9 @@ export async function playStreamingTtsWithA35Guard(
       ? polishProfile.interChunkPauseMs
       : isG34Tajik
         ? G34_TAJIK_INTER_CHUNK_PAUSE_MS
-        : 0;
+        : nBlockProfile
+          ? nBlockProfile.interChunkPauseMs
+          : 0;
 
   const safeChunkTransform = isB07
     ? (chunk: string) => stripB07InternalHyphensAndSafeP2g(chunk)
@@ -255,7 +260,9 @@ export async function playStreamingTtsWithA35Guard(
       ? polishProfile.preservesPitch
       : isG34Tajik
         ? G34_TAJIK_PRESERVES_PITCH
-        : !isB07LivingHyperMax,
+        : nBlockProfile
+          ? nBlockProfile.preservesPitch
+          : !isB07LivingHyperMax,
     interChunkPauseMs,
     maxCharsOverride: maxChars,
     preSplitChunks,
@@ -267,12 +274,13 @@ export async function playStreamingTtsWithA35Guard(
         abortCtrl.abort();
         return;
       }
+      const displaySlot = getBlockSpec(blockId).gridSlot;
       onStatusNotice?.(
         total > 1
-          ? `${blockId} Edge TTS 스트리밍 (${current}/${total}청크 · ${clampedRate.toFixed(2)}x${
+          ? `${displaySlot} Edge TTS 스트리밍 (${current}/${total}청크 · ${clampedRate.toFixed(2)}x${
               useSharpCrispEq ? ' · ⚡ 샤프 EQ' : ''
             })`
-          : `${blockId} Edge TTS 재생 중 (${clampedRate.toFixed(2)}x${
+          : `${displaySlot} Edge TTS 재생 중 (${clampedRate.toFixed(2)}x${
               useSharpCrispEq ? ' · ⚡ 샤프 EQ' : ''
             })`,
       );
@@ -288,7 +296,7 @@ export async function playStreamingTtsWithA35Guard(
         clampedRate,
         seqId,
         useSharpCrispEq,
-        polishProfile || isG34Tajik ? blockId : undefined,
+        polishProfile || isG34Tajik || nBlockProfile ? blockId : undefined,
       );
     },
   });

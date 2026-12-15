@@ -199,7 +199,7 @@ export default function App() {
     IDLE_SHADOWING_PROGRESS,
   );
   const [activeShadowChunk, setActiveShadowChunk] = useState<SemanticChunk | null>(null);
-  const [statusNotice, setStatusNotice] = useState<string>('36블록 6×6 Edge TTS 준비 완료');
+  const [statusNotice, setStatusNotice] = useState<string>('49블록 7×7 Edge TTS 준비 완료');
   const [bottomToast, setBottomToast] = useState<string | null>(null);
   const [copiedAllBlocks, setCopiedAllBlocks] = useState<boolean>(false);
   const [copiedCompact28, setCopiedCompact28] = useState<boolean>(false);
@@ -209,10 +209,20 @@ export default function App() {
   const [exportProgressText, setExportProgressText] = useState<string>('');
 
   const [reviewHistory, setReviewHistory] = useState<ReviewHistoryEntry[]>(() =>
-    safeReadJsonStorage<ReviewHistoryEntry[]>(HISTORY_KEY, [], isValidReviewHistoryArray),
+    safeReadJsonStorage<ReviewHistoryEntry[]>(HISTORY_KEY, [], isValidReviewHistoryArray).map(
+      (entry) => ({
+        ...entry,
+        selectedBlockId: resolveSafeBlockId(entry.selectedBlockId, 'B07'),
+      }),
+    ),
   );
   const [favoriteWords, setFavoriteWords] = useState<FavoriteWordEntry[]>(() =>
-    safeReadJsonStorage<FavoriteWordEntry[]>(FAVORITES_KEY, [], isValidFavoriteWordsArray),
+    safeReadJsonStorage<FavoriteWordEntry[]>(FAVORITES_KEY, [], isValidFavoriteWordsArray).map(
+      (fav) => ({
+        ...fav,
+        blockId: fav.blockId === 'KO' ? 'KO' : resolveSafeBlockId(fav.blockId, 'B01'),
+      }),
+    ),
   );
   const [liveHistory, setLiveHistory] = useState<LiveTranscriptEntry[]>([]);
 
@@ -433,7 +443,7 @@ export default function App() {
       }
 
       setPlayingBlockId(packet.spec.id);
-      setActivePlayingLabel(`${packet.spec.id} ${packet.spec.nameKo}`);
+      setActivePlayingLabel(`${packet.spec.gridSlot} ${packet.spec.nameKo}`);
 
       if (recordHistory) {
         pushReviewHistory(currentBundle, packet.spec.id, packet.displayText);
@@ -472,8 +482,8 @@ export default function App() {
           return;
         }
         const msg = err instanceof Error ? err.message : String(err);
-        setStatusNotice(`[${packet.spec.id}] Edge TTS 일시 오류(${msg})`);
-        showBottomToast(`[${packet.spec.id}] ${msg}`);
+        setStatusNotice(`[${packet.spec.gridSlot}] Edge TTS 일시 오류(${msg})`);
+        showBottomToast(`[${packet.spec.gridSlot}] ${msg}`);
       }
     },
     [
@@ -571,12 +581,12 @@ export default function App() {
       stopPlayback();
       const seqId = playbackSeqRef.current;
       try {
-        setStatusNotice('⚖️ 귀비교 1/2: B06 모스크바 표준어 재생 중...');
+        setStatusNotice('⚖️ 귀비교 1/2: G08 모스크바 표준어 재생 중...');
         await speakPacketInternal(moscowPkt, seqId, false);
         if (playbackSeqRef.current !== seqId) return;
         await new Promise<void>((resolve) => window.setTimeout(resolve, 450));
         if (playbackSeqRef.current !== seqId) return;
-        setStatusNotice(`⚖️ 귀비교 2/2: B07 상트페테르부르크 사투리 재생 중 (${resolvedSpbVoice})...`);
+        setStatusNotice(`⚖️ 귀비교 2/2: G09 상트페테르부르크 사투리 재생 중 (${resolvedSpbVoice})...`);
         await speakPacketInternal(syncedSpbPkt, seqId, true);
       } finally {
         if (playbackSeqRef.current === seqId) {
@@ -753,14 +763,14 @@ export default function App() {
     const trimmed = inputText.trim();
     if (!trimmed) return;
     setIsTranslating(true);
-    setStatusNotice('⚡ 19개 기준언어 3중 폴백 초고속 병렬 번역 시작 (5~8초 내 36블록 완주)...');
+    setStatusNotice('⚡ 27개 기준언어 3중 폴백 초고속 병렬 번역 시작 (49블록 빈칸 0% 완주)...');
     try {
       const result = await translateAll25Blocks(trimmed, {
         onPartialBundle: (partialBundle, completedCount, det) => {
           setCurrentBundle(partialBundle);
           setGtxConfirmedDetection({ text: trimmed, result: det });
           setStatusNotice(
-            `⚡ 36블록 실시간 스트리밍 번역 중 (${completedCount}/36블록 완료 · 로컬 방언 P2G 즉시 반영)`,
+            `⚡ 49블록 실시간 스트리밍 번역 중 (${completedCount}/49블록 완료 · 로컬 방언 P2G 즉시 반영)`,
           );
         },
       });
@@ -780,11 +790,11 @@ export default function App() {
       const preview = newPackets[selectedBlockId]?.displayText ?? translated.englishUsText;
       pushReviewHistory(translated, selectedBlockId, preview);
       if (result.allNetworkFailed) {
-        setStatusNotice('⚠️ 네트워크 일시 지연 — 안전 백업 텍스트로 36블록을 유지했습니다.');
+        setStatusNotice('⚠️ 네트워크 일시 지연 — 안전 백업 텍스트로 49블록을 유지했습니다.');
         showBottomToast('⚠️ 네트워크 연결을 확인한 뒤 다시 번역해 주세요.');
       } else {
         setStatusNotice(
-          `${result.detectedLanguage.flag} ${result.detectedLanguage.nameKo}(${result.detectedLanguage.code.toUpperCase()}) 확정 · 36블록 빈칸 0% 완주 완료`,
+          `${result.detectedLanguage.flag} ${result.detectedLanguage.nameKo}(${result.detectedLanguage.code.toUpperCase()}) 확정 · 49블록 빈칸 0% 완주 완료`,
         );
       }
     } catch {
@@ -815,7 +825,7 @@ export default function App() {
       setIsTranslating(true);
       setSelectedBlockId(resolvedTargetId);
       setInputText(cleanTranscript);
-      setStatusNotice(`"${cleanTranscript}" → 36블록 실시간 병렬 번역 중...`);
+      setStatusNotice(`"${cleanTranscript}" → 49블록 실시간 병렬 번역 중...`);
       try {
         // 반드시 25블록 온라인 병렬 번역(translateAll25Blocks)을 await로 완전 완료한 뒤 재생!
         const result = await translateAll25Blocks(cleanTranscript);
@@ -890,6 +900,13 @@ export default function App() {
 
   const handleToggleGender = useCallback(
     (blockId: string) => {
+      const spec = getBlockSpec(blockId);
+      if (spec.genderLocked === 'female') {
+        setStatusNotice(
+          `${spec.gridSlot} ${spec.nameKo}는 여성 화자(${spec.primaryVoice} ♀)로 고정되어 있습니다.`,
+        );
+        return;
+      }
       if (blockId === 'B07') {
         // 성별 전환 시 진행 중이던 오디오·AbortController를 즉시 중단해 전환 직후 남성/여성 재생 보장
         stopPlayback();
@@ -898,7 +915,7 @@ export default function App() {
         const nextSlot: GenderSlot = prev[blockId] === 'primary' ? 'secondary' : 'primary';
         if (blockId === 'B07') {
           const voiceMeta = resolveB07EdgeVoice(nextSlot === 'secondary' ? 'male' : 'female');
-          setStatusNotice(`B07 화자 전환: ${voiceMeta.badgeLabel} (${voiceMeta.voiceId})`);
+          setStatusNotice(`G09 화자 전환: ${voiceMeta.badgeLabel} (${voiceMeta.voiceId})`);
         }
         return {
           ...prev,
@@ -913,12 +930,14 @@ export default function App() {
     stopPlayback();
     const nextSlot: GenderSlot = isBatchSecondary ? 'primary' : 'secondary';
     const nextMap: Record<string, GenderSlot> = {};
-    for (const b of MDS_BLOCKS) nextMap[b.id] = nextSlot;
+    for (const b of MDS_BLOCKS) {
+      nextMap[b.id] = b.genderLocked === 'female' ? 'primary' : nextSlot;
+    }
     setGenders(nextMap);
     setStatusNotice(
       nextSlot === 'primary'
-        ? '전 36블록 1순위 화자로 일괄 전환'
-        : '전 36블록 2순위 화자로 일괄 전환',
+        ? '전 49블록 1순위 화자로 일괄 전환 (N48 ♀ 고정 유지)'
+        : '전 49블록 2순위 화자로 일괄 전환 (N48 ♀ 고정 유지)',
     );
   }, [isBatchSecondary, stopPlayback]);
 
@@ -927,8 +946,8 @@ export default function App() {
       const next: LatinPronunciationMode = prev === 'classical' ? 'ecclesiastical' : 'classical';
       setStatusNotice(
         next === 'classical'
-          ? 'B18 라틴어: 고전 라틴어(Classical Restored) P2G 모드'
-          : 'B18 라틴어: 교회 라틴어(Ecclesiastical) P2G 모드',
+          ? 'G27 라틴어: 고전 라틴어(Classical Restored) P2G 모드'
+          : 'G27 라틴어: 교회 라틴어(Ecclesiastical) P2G 모드',
       );
       return next;
     });
@@ -955,7 +974,7 @@ export default function App() {
               ? '강화 ★'
               : '표준';
     setStatusNotice(
-      `B07 상트페테르부르크 V1.03: ${eraLabel} · 에까니예 ${
+      `G09 상트페테르부르크 ${APP_VERSION}: ${eraLabel} · 에까니예 ${
         next.enableEkanye ? boostLabel : 'OFF'
       } · чн ${next.enableChnPreservation ? 'ON' : 'OFF'} · щ→шч ${
         next.enableShchAffricate ? 'ON' : 'OFF'
@@ -1055,7 +1074,7 @@ export default function App() {
       blocks: MDS_BLOCKS.map((spec) => {
         const pkt = packets[spec.id];
         return {
-          id: spec.id,
+          id: spec.gridSlot,
           titleKo: `${spec.nameKo} (${spec.nativeSubtitle})`,
           displayText: pkt?.displayText ?? currentBundle.rawBlockTexts[spec.id] ?? '',
           ipaText: pkt?.ipaText ?? '',
@@ -1066,8 +1085,8 @@ export default function App() {
     void copyTextToClipboardSafe(formatted).then((ok) => {
       if (ok) {
         setCopiedAllBlocks(true);
-        setStatusNotice('✅ 36블록 전체 번역본 및 IPA 클립보드 복사 완료!');
-        showBottomToast('✅ 36블록 복사 완료!');
+        setStatusNotice('✅ 49블록 전체 번역본 및 IPA 클립보드 복사 완료!');
+        showBottomToast('✅ 49블록 복사 완료!');
         if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
         copyTimerRef.current = window.setTimeout(() => {
           setCopiedAllBlocks(false);
@@ -1096,8 +1115,8 @@ export default function App() {
     void copyTextToClipboardSafe(compact).then((ok) => {
       if (ok) {
         setCopiedCompact28(true);
-        setStatusNotice('✅ 간략 39줄 복사 완료! (한·영·중 3줄 + 36개 원문)');
-        showBottomToast('✅ 간략 39줄 복사 완료!');
+        setStatusNotice('✅ 간략 52줄 복사 완료! (한·영·중 3줄 + 49개 원문)');
+        showBottomToast('✅ 간략 52줄 복사 완료!');
         if (compactCopyTimerRef.current) window.clearTimeout(compactCopyTimerRef.current);
         compactCopyTimerRef.current = window.setTimeout(() => {
           setCopiedCompact28(false);
@@ -1129,7 +1148,7 @@ export default function App() {
       if (!pkt || chunks.length === 0) return;
       setSelectedBlockId(blockId);
       setPlayingBlockId(blockId);
-      setActivePlayingLabel(`🎙️ ${blockId} 구절 섀도잉`);
+      setActivePlayingLabel(`🎙️ ${pkt.spec.gridSlot} 구절 섀도잉`);
 
       void runChunkAutoShadowing({
         block: pkt.spec,
@@ -1194,7 +1213,7 @@ export default function App() {
       setSelectedBlockId(blockId);
       setActiveShadowChunk(null);
       setPlayingBlockId(blockId);
-      setActivePlayingLabel(`🧠 ${blockId} 3단 체화`);
+      setActivePlayingLabel(`🧠 ${pkt.spec.gridSlot} 3단 체화`);
 
       void runPolyglot3StepCycle({
         koreanText: currentBundle.koreanText,
@@ -1376,7 +1395,7 @@ export default function App() {
           {activeTab === 'language_engine' && (
             <A35ErrorBoundary
               key="tab_language_engine"
-              sectionTitle="36블록 언어 엔진 탭"
+              sectionTitle="49블록 언어 엔진 탭"
               onReset={stopPlayback}
             >
               <LanguageEngineTab

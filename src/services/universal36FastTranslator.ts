@@ -1,11 +1,11 @@
-// MDSMEDICINE · 쥐룡기어 V1.03 — 36블록 빈칸 0% 보장 · 5~8초 초고속 병렬 번역 오케스트레이터
+// MDSMEDICINE · 쥐룡기어 V1.03 — 49블록(7×7) 빈칸 0% 보장 · 8~10초 초고속 병렬 번역 오케스트레이터
 // - 1차 Google GTX → 2차 Google Clients5 → 3차 MyMemory 3중 엔드포인트 자동 폴백
-// - 특수 언어(bo/sa/tg/la) 친족 피벗(ne/hi/fa/it) 및 영어(en) 최종 안전망으로 빈칸("") 0% 보장
-// - CONCURRENCY = 5 + 60ms 스태거링으로 HTTP 429 차단 방지 (19개 기준언어 5~8초 내 완주)
+// - 9종 특수/친족 피벗(bo→ne, sa→hi, tg→fa, la→it, he→en, el→en, et→fi, lv→lt, lt→lv) 및 영어 최종 안전망으로 빈칸("") 0% 보장
+// - CONCURRENCY = 6 + 55ms 스태거링으로 HTTP 429 차단 방지 (27개 고유 기준언어 → 49블록 팬아웃)
 // - 입력 언어와 동일한 기준 언어는 네트워크 0회(0ms) 즉시 원문 배치
-// - 기준 언어 완료 즉시 onSlotReady 스트리밍 콜백으로 36개 슬롯 실시간 렌더링
+// - 기준 언어 완료 즉시 onSlotReady 스트리밍 콜백으로 49개 슬롯 실시간 렌더링
 
-import transCfgRaw from '../config/translation_36blocks_zero_empty_v103.json';
+import transCfgRaw from '../config/translation_49blocks_zero_empty_v103.json';
 
 function deepFreeze<T>(obj: T): Readonly<T> {
   if (obj && typeof obj === 'object') {
@@ -19,10 +19,11 @@ function deepFreeze<T>(obj: T): Readonly<T> {
   return obj;
 }
 
-export const TRANS_36_ZERO_EMPTY_CONFIG = deepFreeze(transCfgRaw);
-const transCfg = TRANS_36_ZERO_EMPTY_CONFIG;
+export const TRANS_49_ZERO_EMPTY_CONFIG = deepFreeze(transCfgRaw);
+export const TRANS_36_ZERO_EMPTY_CONFIG = TRANS_49_ZERO_EMPTY_CONFIG;
+const transCfg = TRANS_49_ZERO_EMPTY_CONFIG;
 
-export const SLOT_TO_ENGINE_ID_36_RESILIENT: Readonly<Record<string, string>> = Object.freeze({
+export const SLOT_TO_ENGINE_ID_49_RESILIENT: Readonly<Record<string, string>> = Object.freeze({
   G01: 'B01',
   G02: 'B02',
   G03: 'B03',
@@ -59,7 +60,22 @@ export const SLOT_TO_ENGINE_ID_36_RESILIENT: Readonly<Record<string, string>> = 
   G34: 'N11',
   G35: 'B24',
   G36: 'B25',
+  N37: 'N37',
+  N38: 'N38',
+  N39: 'N39',
+  N40: 'N40',
+  N41: 'N41',
+  N42: 'N42',
+  N43: 'N43',
+  N44: 'N44',
+  N45: 'N45',
+  N46: 'N46',
+  N47: 'N47',
+  N48: 'N48',
+  N49: 'N49',
 });
+
+export const SLOT_TO_ENGINE_ID_36_RESILIENT = SLOT_TO_ENGINE_ID_49_RESILIENT;
 
 export interface SlotTranslationPayload {
   slotId: string;
@@ -330,7 +346,7 @@ export async function translateAll36BlocksResilient(params: {
   const startedAt = Date.now();
   const rawEntries = Object.entries(transCfg.baseLanguageFanOutMap) as [string, string[]][];
 
-  // en 및 다중 방언 핵심 언어(pl/ru/de/ar/es/fi)를 최우선 투입해 1~2초 내 화면을 채우고 en 피벗을 선확보
+  // en 및 다중 방언 핵심 언어(pl/ru/de/ar/es/fi/nl)를 최우선 투입해 1~2초 내 화면을 채우고 en 피벗을 선확보
   const priorityOrder = [
     'en',
     'ru',
@@ -339,8 +355,16 @@ export async function translateAll36BlocksResilient(params: {
     'ar',
     'es',
     'fi',
+    'nl',
     'fr',
     'pt',
+    'sv',
+    'no',
+    'et',
+    'lv',
+    'lt',
+    'el',
+    'he',
     'tr',
     'th',
     'bn',

@@ -1,0 +1,12 @@
+{
+  "suiteName": "N37_N49_DIALECT_P2G_GOLDEN_V103",
+  "tests": [
+    { "id": "N38_limburg", "dialect": "n38_nl_limburg", "input": "Ik spreek niet goed met de mensen in de stad.", "mustContain": ["Ich", "neet", "good", "mit", "luuj", "sjtad"] },
+    { "id": "N39_nholland", "dialect": "n39_nl_nholland", "input": "Wij gaan vandaag naar school bij het water.", "mustContain": ["vandèèg", "skool", "wèter"] },
+    { "id": "N40_dalarna", "dialect": "n40_sv_dalarna", "input": "Jag är inte hemma här i skog.", "mustContain": ["Ig", "int", "heima", "jär", "skaug"] },
+    { "id": "N41_nordnorsk", "dialect": "n41_no_nord", "input": "Jeg vet ikke hva som skjer her.", "mustContain": ["Æ", "ikkje", "ka", "hær"] },
+    { "id": "N42_savo", "dialect": "n42_fi_savo", "input": "Minä olen täällä ja ilma on kylmä.", "mustContain": ["Miä", "teällä", "ilima", "kylymä"] },
+    { "id": "N43_pomor", "dialect": "n43_ru_pomor", "input": "Что ты сейчас говоришь, человек?", "mustContain": ["Што", "нынце", "целовек"] },
+    { "id": "N45_valais", "dialect": "n45_ch_valais", "input": "Ich bin nicht kalt hier im Haus.", "mustContain": ["Ig", "nit", "chalt", "hie", "Huus"] }
+  ]
+}

@@ -29,6 +29,11 @@ import {
   buildG34TajikCacheKey,
   G34_TAJIK_CACHE_PREFIX,
 } from '../engines/tajik/tajikToUzbekIpaCompiler';
+import {
+  applyNBlockAudioProfile,
+  buildNBlockAudioCacheKey,
+  getNBlockAudioProfile,
+} from '../engines/nBlocks/nBlocksAudioProfile';
 
 const WORKER_STORAGE_KEY = 'mdsmedicine_edge_worker_url_v100';
 export const EDGE_TTS_CACHE_PREFIX = 'v102_5x5_25block_v1::';
@@ -488,6 +493,7 @@ export function playAudioUrlWithGeneration(
       // ignore pre-reset errors
     }
 
+    const nBlockProfile = getNBlockAudioProfile(polishDialectBlockId);
     audio.src = objectUrl;
     if (polishProfile) {
       applyPolishDialectAudioProfile(audio, {
@@ -496,6 +502,8 @@ export function playAudioUrlWithGeneration(
       });
     } else if (polishDialectBlockId === 'N11') {
       applyTajikDushanbeAudioProfile(audio, rate);
+    } else if (nBlockProfile) {
+      applyNBlockAudioProfile(audio, nBlockProfile, rate);
     } else if (shouldApplySpbAristocrat) {
       applySpbAristocratAudioShaping(audio, true);
     } else {
@@ -833,6 +841,9 @@ export function makeEdgeCacheKey(
   }
   if (blockId === 'N11') {
     return buildG34TajikCacheKey(voice, cleanText);
+  }
+  if (blockId && getNBlockAudioProfile(blockId)) {
+    return buildNBlockAudioCacheKey(blockId, voice, cleanText);
   }
   return `${EDGE_TTS_CACHE_PREFIX}${voice}::${cleanText}`;
 }

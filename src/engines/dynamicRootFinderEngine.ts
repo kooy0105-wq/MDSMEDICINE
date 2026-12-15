@@ -315,6 +315,18 @@ function buildFallbackRoot(
       originHex: '#E0C3FC',
       note: `${spec.nameKo} 고대 페르시아어 계승 및 중앙아시아 페르소-아랍 어휘`,
     },
+    hellenic: {
+      rootFamily: '인도유럽·헬레닉 (Hellenic)',
+      rootForm: 'Proto-Hellenic / Koine Greek',
+      originHex: '#C8E6FF',
+      note: `${spec.nameKo} 아티카·코이네 그리스어 고전 어근 및 지중해 문어 계통 어휘`,
+    },
+    baltic: {
+      rootFamily: '인도유럽·발트어파 (Baltic)',
+      rootForm: 'Proto-Balto-Slavic / Baltic',
+      originHex: '#FFE8A3',
+      note: `${spec.nameKo} 원시 인도유럽어 고형 굴절과 억양을 보존한 발트어파 핵심 어휘`,
+    },
   };
 
   const def = familyDefaults[spec.regionFamily];

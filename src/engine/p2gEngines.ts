@@ -69,6 +69,11 @@ import {
   compilePolishExtremeDialect,
   isPolishExtremeDialectBlock,
 } from '../engines/polish/polishExtremeDialectCompiler';
+import { compileNBlockDialect } from '../engines/nBlocks/nBlocksDialectCompiler';
+import {
+  getNBlockAudioProfile,
+  getNBlockDialectIdForBlockId,
+} from '../engines/nBlocks/nBlocksAudioProfile';
 
 const FORBIDDEN_SLOVAK_DISPLAY_RE = /[ľĽôÔäÄŕŔťŤďĎžŽšŠňŇ]/;
 
@@ -311,6 +316,11 @@ export function convertTextForBlockP2g(
   if (resolvedId === 'N11') {
     const tg = buildTajikUzIpaPacket(text);
     return { primary: tg.edgeTtsInputText, safeFallback: tg.safeFallbackP2gText };
+  }
+  const nDialectId = getNBlockDialectIdForBlockId(resolvedId);
+  if (nDialectId) {
+    const compiled = compileNBlockDialect(nDialectId, text);
+    return { primary: compiled.ttsText || text.trim() };
   }
   return { primary: text.trim() };
 }
@@ -559,6 +569,13 @@ export function buildAllPackets(
       displayText = tg.displayText;
       edgeTtsInputText = tg.edgeTtsInputText;
       safeFallbackP2gText = tg.safeFallbackP2gText;
+    } else {
+      const nDialectId = getNBlockDialectIdForBlockId(spec.id);
+      if (nDialectId) {
+        const compiled = compileNBlockDialect(nDialectId, raw);
+        displayText = compiled.dialectDisplayText || raw.trim();
+        edgeTtsInputText = compiled.ttsText || displayText;
+      }
     }
 
     // 제2보호층(전 탭·전 블록 문자계 무결성 가드): 한글 누출·B05 슬로바키아 문자·B10~B12 아랍 단모음·B24 우즈벡 키릴 강제 보정
@@ -569,6 +586,7 @@ export function buildAllPackets(
     );
     if (guardedDisplay !== displayText) {
       displayText = guardedDisplay;
+      const nDialectId = getNBlockDialectIdForBlockId(spec.id);
       if (spec.id === 'B24') {
         edgeTtsInputText = buildUzbekCyrillicPacket(displayText).edgeTtsInputText;
       } else if (spec.id === 'B05') {
@@ -597,17 +615,22 @@ export function buildAllPackets(
         edgeTtsInputText = buildTibetanNeNpPacket(displayText).edgeTtsInputText;
       } else if (spec.id === 'N11') {
         edgeTtsInputText = buildTajikUzIpaPacket(displayText).edgeTtsInputText;
+      } else if (nDialectId) {
+        edgeTtsInputText = compileNBlockDialect(nDialectId, displayText).ttsText || displayText;
       } else if (spec.id !== 'B07' && spec.id !== 'B16' && spec.id !== 'B18') {
         edgeTtsInputText = displayText;
       }
     }
 
+    const nAudioProfile = getNBlockAudioProfile(spec.id);
     const voice =
       spec.id === 'B07'
         ? resolveB07EdgeVoice(slot === 'secondary' ? 'male' : 'female').voiceId
-        : assertMonolingualEdgeVoice(
-            slot === 'primary' ? spec.primaryVoice : spec.secondaryVoice,
-          );
+        : nAudioProfile?.lockedVoiceId
+          ? assertMonolingualEdgeVoice(nAudioProfile.lockedVoiceId)
+          : assertMonolingualEdgeVoice(
+              slot === 'primary' ? spec.primaryVoice : spec.secondaryVoice,
+            );
     // B07 초극강모드 활성화 시 0.96x 자동 고정 (preservesPitch=false, B06 1.00x 대비 차분·건조한 귀족 음색)
     const slotBaseRate =
       spec.id === 'B07' && b07RateOverride !== undefined ? b07RateOverride : spec.defaultRate;

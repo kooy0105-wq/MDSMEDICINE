@@ -147,7 +147,7 @@ export class AppErrorBoundary extends React.Component<
               marginBottom: '10px',
             }}
           >
-            🛡️ MDSMEDICINE V1.03 부팅 안전 복구 모드
+            🛡️ MDSMEDICINE V1.04 부팅 안전 복구 모드
           </div>
 
           <h1

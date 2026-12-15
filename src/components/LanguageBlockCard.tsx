@@ -43,8 +43,10 @@ export const LanguageBlockCard: React.FC<LanguageBlockCardProps> = React.memo(
     onOpenGrammarForBlock,
     onPlayPacket,
   }) => {
-    const genderLabel =
-      slot === 'primary'
+    const isGenderLocked = spec.genderLocked === 'female';
+    const genderLabel = isGenderLocked
+      ? '♀ 여성 고정'
+      : slot === 'primary'
         ? `1순위 ${spec.primarySymbol}`
         : `2순위 ${spec.secondarySymbol}`;
     const hasP2gDiff = packet.displayText !== packet.edgeTtsInputText;
@@ -57,10 +59,16 @@ export const LanguageBlockCard: React.FC<LanguageBlockCardProps> = React.memo(
         <div className="mds-row-between mds-wrap-gap">
           <div className="mds-card-title-group">
             <span className="mds-pastel-badge" style={{ backgroundColor: spec.pastelHex }}>
-              {spec.gridSlot} · {spec.id}
+              {spec.flag ? `${spec.flag} ` : ''}
+              {spec.gridSlot}
             </span>
             <strong>{spec.nameKo}</strong>
             <span className="mds-muted-tag">{spec.nativeSubtitle}</span>
+            {spec.isCrownSanctuary && (
+              <span className="mds-pastel-badge" style={{ backgroundColor: '#F5C542' }}>
+                👑 49왕관 성역
+              </span>
+            )}
             {spec.p2gBadgeText && (
               <span className="mds-pastel-badge" style={{ backgroundColor: '#FFF0C2' }}>
                 {spec.p2gBadgeText}
@@ -83,9 +91,20 @@ export const LanguageBlockCard: React.FC<LanguageBlockCardProps> = React.memo(
             <button
               type="button"
               className="mds-mini-btn"
-              style={{ backgroundColor: '#D6E6F2' }}
-              onClick={() => onToggleGender(spec.id)}
-              aria-label={`${spec.nameKo} 성별 전환`}
+              style={{
+                backgroundColor: isGenderLocked ? '#FFE4EC' : '#D6E6F2',
+                opacity: isGenderLocked ? 0.85 : 1,
+                cursor: isGenderLocked ? 'not-allowed' : 'pointer',
+              }}
+              disabled={isGenderLocked}
+              onClick={() => {
+                if (!isGenderLocked) onToggleGender(spec.id);
+              }}
+              aria-label={
+                isGenderLocked
+                  ? `${spec.nameKo} 여성 화자 고정`
+                  : `${spec.nameKo} 성별 전환`
+              }
             >
               {genderLabel}
             </button>

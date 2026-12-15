@@ -24,23 +24,28 @@ export function MasterLed25Deck({
   return (
     <div className="mds-led25-wrapper">
       <div className="mds-led25-heading">
-        6×6 마스터 LED 오디오 데크 (G01~G36 · 단일언어 Neural 36블록 · G09/B07 🔒 6중 불가침 · 탭 즉시 발화)
+        7×7 마스터 LED 오디오 데크 (G01~G36 · N37~N49 · 49블록 · G09 🔒 · N48 ♀고정 · N49 👑 · 탭 즉시 발화)
       </div>
-      <div className="mds-led-deck-25" role="grid" aria-label="6×6 36블록 마스터 오디오 데크">
+      <div className="mds-led-deck-25" role="grid" aria-label="7×7 49블록 마스터 오디오 데크">
         {blocks.map((spec) => {
           const isSelected = selectedBlockId === spec.id;
           const isPlaying = playingBlockId === spec.id;
           const isIncluded = activeFilterIds.has(spec.id);
           const isCached = cachedBlockIds.has(spec.id);
-          const slot = genders[spec.id] ?? 'primary';
-          const symbol = slot === 'primary' ? spec.primarySymbol : spec.secondarySymbol;
+          const isGenderLocked = spec.genderLocked === 'female';
+          const slot = isGenderLocked ? 'primary' : (genders[spec.id] ?? 'primary');
+          const symbol = isGenderLocked
+            ? '♀'
+            : slot === 'primary'
+              ? spec.primarySymbol
+              : spec.secondarySymbol;
 
           return (
             <div
               key={spec.id}
               role="button"
               tabIndex={0}
-              className={`mds-led25-pad ${isSelected ? 'selected' : ''} ${isPlaying ? 'playing' : ''} ${!isIncluded ? 'dimmed' : ''}`}
+              className={`mds-led25-pad ${spec.isCrownSanctuary ? 'crown' : ''} ${isSelected ? 'selected' : ''} ${isPlaying ? 'playing' : ''} ${!isIncluded ? 'dimmed' : ''}`}
               style={{ ['--pad-pastel' as string]: spec.pastelHex }}
               onClick={() => onSelectAndPlay(spec.id)}
               onKeyDown={(e) => {
@@ -49,8 +54,8 @@ export function MasterLed25Deck({
                   onSelectAndPlay(spec.id);
                 }
               }}
-              title={`${spec.gridSlot} (${spec.engineId}) · ${spec.nameKo}`}
-              aria-label={`${spec.gridSlot} ${spec.id} ${spec.nameKo} 선택 및 재생`}
+              title={`${spec.gridSlot} · ${spec.nameKo}`}
+              aria-label={`${spec.gridSlot} ${spec.nameKo} 선택 및 재생`}
             >
               <div className="mds-led25-top">
                 <span className="mds-led25-id-group">
@@ -64,9 +69,17 @@ export function MasterLed25Deck({
                   <span
                     className="mds-led25-p2g"
                     style={{ backgroundColor: spec.pastelHex }}
-                    title="G09 · engineId: B07 상트페테르부르크 6중 불가침 방화벽 잠금"
+                    title="G09 상트페테르부르크 6중 불가침 방화벽 잠금"
                   >
                     🔒
+                  </span>
+                ) : spec.isCrownSanctuary ? (
+                  <span
+                    className="mds-led25-p2g"
+                    style={{ backgroundColor: '#F5C542' }}
+                    title="N49 리투아니아어 · 7×7 49번째 피날레 성역 왕관 블록"
+                  >
+                    👑
                   </span>
                 ) : spec.useSharpCrispEq ? (
                   <span
@@ -94,14 +107,23 @@ export function MasterLed25Deck({
                 <span className="mds-led25-rate">{spec.defaultRate.toFixed(2)}x</span>
                 <button
                   type="button"
-                  className="mds-led25-gender-btn"
+                  className={`mds-led25-gender-btn ${isGenderLocked ? 'locked' : ''}`}
                   style={{ backgroundColor: spec.pastelHex }}
+                  disabled={isGenderLocked}
                   onClick={(e) => {
                     e.stopPropagation();
-                    onToggleGender(spec.id);
+                    if (!isGenderLocked) onToggleGender(spec.id);
                   }}
-                  aria-label={`${spec.nameKo} 화자 성별 전환 (현재 ${symbol})`}
-                  title={`화자 전환 (${slot === 'primary' ? '1순위' : '2순위'} ${symbol})`}
+                  aria-label={
+                    isGenderLocked
+                      ? `${spec.nameKo} 여성 화자 고정 (lv-LV-EveritaNeural)`
+                      : `${spec.nameKo} 화자 성별 전환 (현재 ${symbol})`
+                  }
+                  title={
+                    isGenderLocked
+                      ? '여성 화자 고정 (lv-LV-EveritaNeural ♀)'
+                      : `화자 전환 (${slot === 'primary' ? '1순위' : '2순위'} ${symbol})`
+                  }
                 >
                   {symbol}
                 </button>

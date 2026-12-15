@@ -47,7 +47,7 @@ export const AutoDetectLanguageBoard: React.FC<AutoDetectLanguageBoardProps> = (
           {isReady && (
             <p className="mds-autodetect-subtext">
               {isTranslating
-                ? '36블록(6×6 · 표준어 17 + 사투리·특수 P2G 19) 차별화 번역 진행 중...'
+                ? '49블록(7×7 · 표준어 20 + 사투리·고전·특수 P2G 29) 차별화 번역 진행 중...'
                 : `신뢰도 ${detected.confidence}% · 표준어 ↔ 사투리 자동 분기 활성화`}
             </p>
           )}

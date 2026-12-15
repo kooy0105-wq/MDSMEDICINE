@@ -21,6 +21,8 @@ export const VOCAB_FAMILY_FILTERS: VocabFamilyFilterOption[] = [
   { id: 'romance',       labelKo: '로망스',     pastelHex: '#F4C2C2' },
   { id: 'turkic',        labelKo: '튀르크',     pastelHex: '#B5E2FA' },
   { id: 'iranic',        labelKo: '이란어군',   pastelHex: '#D8F3DC' },
+  { id: 'hellenic',      labelKo: '헬레닉',     pastelHex: '#C8E6FF' },
+  { id: 'baltic',        labelKo: '발트어파',   pastelHex: '#FFE8A3' },
 ];
 
 export interface EtymologyVocabItem {

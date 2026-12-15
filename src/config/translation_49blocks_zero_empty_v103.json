@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "1.0.3-49blocks-zero-empty-fast",
+  "appVersion": "V1.03",
+  "totalBlocks": 49,
+  "pipelineConfig": {
+    "concurrency": 6,
+    "staggerDelayMs": 55,
+    "perAttemptTimeoutMs": 4800,
+    "maxRetriesPerEndpoint": 2,
+    "forbidEmptySlotOutput": true
+  },
+  "baseLanguageFanOutMap": {
+    "fi": ["G01", "G02", "N42"],
+    "et": ["N44"],
+    "pl": ["G03", "G04", "G05", "G06", "G07"],
+    "ru": ["G08", "G09", "N43"],
+    "de": ["G10", "G11", "G12", "G13", "N45"],
+    "nl": ["N37", "N38", "N39"],
+    "sv": ["N40"],
+    "no": ["N41"],
+    "en": ["G19", "G20", "G21"],
+    "ar": ["G14", "G15", "G16", "G17", "G18"],
+    "he": ["N47"],
+    "el": ["N46"],
+    "la": ["G27"],
+    "fr": ["G28"],
+    "es": ["G29", "G30", "G31"],
+    "pt": ["G32"],
+    "sa": ["G22"],
+    "bn": ["G23"],
+    "bo": ["G24"],
+    "th": ["G25"],
+    "km": ["G26"],
+    "tr": ["G33"],
+    "tg": ["G34"],
+    "uz": ["G35"],
+    "kk": ["G36"],
+    "lv": ["N48"],
+    "lt": ["N49"]
+  },
+  "specialPivotFallbackMap": {
+    "bo": "ne",
+    "sa": "hi",
+    "tg": "fa",
+    "la": "it",
+    "he": "en",
+    "el": "en",
+    "et": "fi",
+    "lv": "lt",
+    "lt": "lv"
+  },
+  "cachePrefix": "trans_49_zero_empty_v103::"
+}

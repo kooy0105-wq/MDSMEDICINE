@@ -41,11 +41,13 @@ import {
 } from './new_dialects/newDialectsP2gCompiler';
 import { compilePolishExtremeDialect } from './polish/polishExtremeDialectCompiler';
 import {
-  SLOT_TO_ENGINE_ID_36_RESILIENT,
-  TRANS_36_ZERO_EMPTY_CONFIG,
+  SLOT_TO_ENGINE_ID_49_RESILIENT,
+  TRANS_49_ZERO_EMPTY_CONFIG,
   translateAll36BlocksResilient,
   translateSingleLanguageResilient,
 } from '../services/universal36FastTranslator';
+import { compileNBlockDialect } from './nBlocks/nBlocksDialectCompiler';
+import { getNBlockDialectIdForBlockId } from './nBlocks/nBlocksAudioProfile';
 
 const HANGUL_RE = /[가-힣]/;
 
@@ -102,11 +104,11 @@ function setMemoryBundleLru(
   }
 }
 
-const ALL_36_ENGINE_IDS = Object.values(SLOT_TO_ENGINE_ID_36_RESILIENT);
+const ALL_49_ENGINE_IDS = Object.values(SLOT_TO_ENGINE_ID_49_RESILIENT);
 
-function hasAll36BlocksPopulated(rawBlockTexts: Record<string, string> | undefined): boolean {
+function hasAll49BlocksPopulated(rawBlockTexts: Record<string, string> | undefined): boolean {
   if (!rawBlockTexts) return false;
-  return ALL_36_ENGINE_IDS.every(
+  return ALL_49_ENGINE_IDS.every(
     (id) => typeof rawBlockTexts[id] === 'string' && rawBlockTexts[id].trim().length > 0,
   );
 }
@@ -253,8 +255,14 @@ function deriveEngineBlockText(
       };
     case 'B24':
       return { text: uzbekLatinToCyrillicDisplay(clean) };
-    default:
+    default: {
+      const nDialectId = getNBlockDialectIdForBlockId(engineId);
+      if (nDialectId) {
+        const compiled = compileNBlockDialect(nDialectId, clean);
+        return { text: compiled.dialectDisplayText || clean };
+      }
       return { text: clean };
+    }
   }
 }
 
@@ -282,21 +290,21 @@ export async function translateAll25Blocks(
       bundle: offlineHit,
       detectedLanguage: { ...instantDetected, confidence: 100, source: 'gtx_confirmed' },
       failedBlockIds: [],
-      succeededCount: 36,
+      succeededCount: 49,
       allNetworkFailed: false,
     };
   }
 
-  const cacheKey = `${TRANS_36_ZERO_EMPTY_CONFIG.cachePrefix}${query.toLowerCase()}`;
+  const cacheKey = `${TRANS_49_ZERO_EMPTY_CONFIG.cachePrefix}${query.toLowerCase()}`;
 
   // 0-a) 메모리 LRU 캐시 히트 → 0ms 즉시 반환!
   const memHit = getMemoryBundleLru(cacheKey);
-  if (memHit && hasAll36BlocksPopulated(memHit.bundle.rawBlockTexts)) {
+  if (memHit && hasAll49BlocksPopulated(memHit.bundle.rawBlockTexts)) {
     return {
       bundle: memHit.bundle,
       detectedLanguage: memHit.detectedLanguage,
       failedBlockIds: [],
-      succeededCount: 36,
+      succeededCount: 49,
       allNetworkFailed: false,
     };
   }
@@ -317,7 +325,7 @@ export async function translateAll25Blocks(
 
   if (
     cachedBundle &&
-    hasAll36BlocksPopulated(cachedBundle.rawBlockTexts) &&
+    hasAll49BlocksPopulated(cachedBundle.rawBlockTexts) &&
     !hasRawHtmlEntity(JSON.stringify(cachedBundle.rawBlockTexts))
   ) {
     setMemoryBundleLru(cacheKey, { bundle: cachedBundle, detectedLanguage: cachedDetected });
@@ -325,12 +333,12 @@ export async function translateAll25Blocks(
       bundle: cachedBundle,
       detectedLanguage: cachedDetected,
       failedBlockIds: [],
-      succeededCount: 36,
+      succeededCount: 49,
       allNetworkFailed: false,
     };
   }
 
-  // ── 1단계: 19개 고유 기준언어 CONCURRENCY=5 + 3중 폴백 병렬 번역 + onSlotReady 스트리밍 ──
+  // ── 1단계: 27개 고유 기준언어 CONCURRENCY=6 + 3중 폴백 병렬 번역 + onSlotReady 스트리밍 ──
   let detectedLanguage: DetectedLanguageResult = instantDetected;
   let sourceLang: SourceLangCodeA35 = normalizeLangCodeForGtx(instantDetected.code);
   let enPivot = sourceLang === 'en' ? query : '';
@@ -347,14 +355,14 @@ export async function translateAll25Blocks(
   const buildCurrentBundle = (isFinal: boolean): MultilingualSentenceBundle => {
     const fallbackDisplay = enPivot || query;
     const filledTexts: Record<string, string> = {};
-    for (const id of ALL_36_ENGINE_IDS) {
+    for (const id of ALL_49_ENGINE_IDS) {
       const existing = rawBlockTexts[id]?.trim();
       filledTexts[id] = existing || (isFinal ? fallbackDisplay : '⏳ 번역 중...');
     }
     return {
       id: bundleId,
-      titleKo: isFinal ? '사용자 자유 번역 문장 (36블록)' : '실시간 스트리밍 번역 중 (36블록)...',
-      categoryTag: isFinal ? '자유 번역 (36블록 완료)' : '초고속 스트리밍 번역 중',
+      titleKo: isFinal ? '사용자 자유 번역 문장 (49블록)' : '실시간 스트리밍 번역 중 (49블록)...',
+      categoryTag: isFinal ? '자유 번역 (49블록 완료)' : '초고속 스트리밍 번역 중',
       sourceInput: query,
       koreanText: koText || query,
       chineseSimplifiedText: zhText || enPivot || query,
@@ -393,7 +401,7 @@ export async function translateAll25Blocks(
         sourceLang = normalizeLangCodeForGtx(detectedLanguage.code);
       },
       compileSlotDialectAndTts: (slotId, baseLang, baseTranslated) => {
-        const engineId = SLOT_TO_ENGINE_ID_36_RESILIENT[slotId];
+        const engineId = SLOT_TO_ENGINE_ID_49_RESILIENT[slotId];
         const cleanVal = decodeHtmlEntities(baseTranslated).trim();
         if (!engineId || !cleanVal) {
           return { dialectText: cleanVal, ttsText: cleanVal };
@@ -406,7 +414,8 @@ export async function translateAll25Blocks(
           engineId === 'B08' ||
           engineId === 'B10' ||
           engineId === 'B13' ||
-          engineId === 'B20';
+          engineId === 'B20' ||
+          engineId === 'N37';
 
         const derived = deriveEngineBlockText(
           engineId,
@@ -425,7 +434,7 @@ export async function translateAll25Blocks(
         };
       },
       onSlotReady: (payload) => {
-        const engineId = SLOT_TO_ENGINE_ID_36_RESILIENT[payload.slotId];
+        const engineId = SLOT_TO_ENGINE_ID_49_RESILIENT[payload.slotId];
         if (!engineId) return;
         const textOut =
           decodeHtmlEntities(payload.dialectCompiledText).trim() ||
@@ -454,10 +463,10 @@ export async function translateAll25Blocks(
     }),
   ]);
 
-  // 최종 무결성 검증: 36블록 중 단 1칸도 빈칸("")이 남지 않도록 100% 보장
+  // 최종 무결성 검증: 49블록 중 단 1칸도 빈칸("")이 남지 않도록 100% 보장
   const failedBlockIds: string[] = [];
   const finalFallback = enPivot.trim() || query;
-  for (const engineId of ALL_36_ENGINE_IDS) {
+  for (const engineId of ALL_49_ENGINE_IDS) {
     if (!rawBlockTexts[engineId] || !rawBlockTexts[engineId].trim()) {
       rawBlockTexts[engineId] = finalFallback;
       failedBlockIds.push(engineId);
@@ -467,7 +476,7 @@ export async function translateAll25Blocks(
   const allNetworkFailed = nonEchoTranslations === 0 && !enPivot;
   const finalBundle = buildCurrentBundle(true);
 
-  if (!allNetworkFailed && hasAll36BlocksPopulated(finalBundle.rawBlockTexts)) {
+  if (!allNetworkFailed && hasAll49BlocksPopulated(finalBundle.rawBlockTexts)) {
     setMemoryBundleLru(cacheKey, { bundle: finalBundle, detectedLanguage });
     a35TranslationBundleLru.set(cacheKey, {
       bundle: finalBundle,
@@ -479,7 +488,7 @@ export async function translateAll25Blocks(
     bundle: finalBundle,
     detectedLanguage,
     failedBlockIds,
-    succeededCount: 36 - failedBlockIds.length,
+    succeededCount: 49 - failedBlockIds.length,
     allNetworkFailed,
   };
 }

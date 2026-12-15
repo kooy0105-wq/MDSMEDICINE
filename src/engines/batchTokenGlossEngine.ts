@@ -100,6 +100,30 @@ export function getSourceLangCodeForBlock(blockId: string): string {
       return 'uz';
     case 'B25':
       return 'kk';
+    case 'N37':
+    case 'N38':
+    case 'N39':
+      return 'nl';
+    case 'N40':
+      return 'sv';
+    case 'N41':
+      return 'no';
+    case 'N42':
+      return 'fi';
+    case 'N43':
+      return 'ru';
+    case 'N44':
+      return 'et';
+    case 'N45':
+      return 'de';
+    case 'N46':
+      return 'el';
+    case 'N47':
+      return 'he';
+    case 'N48':
+      return 'lv';
+    case 'N49':
+      return 'lt';
     case 'MID_KO':
     case 'KO':
       return 'ko';

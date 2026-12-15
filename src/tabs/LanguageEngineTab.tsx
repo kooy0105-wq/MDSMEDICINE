@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import {
   CATCHPHRASE_BANK,
   MDS_BLOCKS,
+  getBlockSpec,
   type BlockFilterMode,
   type GenderSlot,
   type MultilingualSentenceBundle,
@@ -129,6 +130,8 @@ export function LanguageEngineTab({
   const standardCount = MDS_BLOCKS.filter((b) => b.group === 'standard').length;
   const dialectCount = MDS_BLOCKS.filter((b) => b.group === 'dialect_regional').length;
   const classicalCount = MDS_BLOCKS.filter((b) => b.group === 'classical_p2g').length;
+  const selectedSlot = getBlockSpec(selectedBlockId).gridSlot;
+  const trainingSlot = getBlockSpec(trainingProgress.targetBlockId ?? selectedBlockId).gridSlot;
 
   const getP2gBoxLabel = (blockId: string): string => {
     if (blockId === 'B02') return '페래포흐욜라(Peräpohjola) 북부 사투리 P2G (h-음위전환 · d-탈락):';
@@ -168,18 +171,31 @@ export function LanguageEngineTab({
     if (blockId === 'N06') return '카타르 방언(Khaliji · ar-QA-MoazNeural 0.97x) 걸프 P2G 입력:';
     if (blockId === 'N07') return '티베트어 UI(བོད་སྐད་) 유지 · 음성 ne-NP 데바나가리 P2G 자동 전송:';
     if (blockId === 'N11') return '타지크 키릴 UI → uz-UZ 1:1 IPA & 두샨베 억양 P2G:';
+    if (blockId === 'N37') return '네덜란드 표준어(ABN · nl-NL) 원어 발음 P2G:';
+    if (blockId === 'N38') return '네덜란드 림뷔르흐(Limburgs · nl-NL) 성조·어두 sch→sj·어말 탈락 P2G:';
+    if (blockId === 'N39') return '네덜란드 북홀란드(Noord-Hollands · nl-NL) 개구모음·축약 P2G:';
+    if (blockId === 'N40') return '스웨덴 달라르나(Dalmål · sv-SE) 고형 모음·멜로디 억양 P2G:';
+    if (blockId === 'N41') return '북부 노르웨이(Nordnorsk · nb-NO) 애포코페·preservesPitch=false P2G:';
+    if (blockId === 'N42') return '핀란드 사보(Savo · fi-FI) 이중모음 파열·장모음·-n 탈락 P2G:';
+    if (blockId === 'N43') return '북부 러시아 포모르(Поморский · ru-RU) 오카니예(О보존) P2G:';
+    if (blockId === 'N44') return '에스토니아어(Eesti · et-EE) 3단계 장단(Q3) 운율 P2G:';
+    if (blockId === 'N45') return '스위스 발리스 독일어(Walliserdeutsch · de-CH) 고형 알레만 P2G:';
+    if (blockId === 'N46') return '코이네 그리스어(Κοινή · el-GR) 고전 낭송·운율 P2G:';
+    if (blockId === 'N47') return '성서 히브리어(עברית מקראית · he-IL) 티베리아스 낭송 P2G:';
+    if (blockId === 'N48') return '라트비아어 리가 여성 전담(lv-LV-EveritaNeural ♀ 고정) 운율 P2G:';
+    if (blockId === 'N49') return '리투아니아어 👑 49왕관 성역(Lietuvių · lt-LT) 장단·성조 P2G:';
     return 'Edge TTS P2G 입력:';
   };
 
   return (
     <div className="mds-tab-stack">
-      {/* Free KO/EN Input & 36-Block Parallel Translation */}
+      {/* Free KO/EN Input & 49-Block Parallel Translation */}
       <section className="mds-panel" style={{ ['--card-pastel' as string]: '#FFE4C4' }}>
         <div className="mds-row-between">
           <div>
-            <h2 className="mds-section-title">자유 입력 · 전언어 36블록 (6×6) 실시간 병렬 번역</h2>
+            <h2 className="mds-section-title">자유 입력 · 전언어 49블록 (7×7) 실시간 병렬 번역</h2>
             <p className="mds-helper-text">
-              한국어·영어·러시아어·티베트어·태국어·크메르어·터키어·타지크어 등 어떤 언어든 자동 감지되며, 36블록(표준 17 + 사투리·고전·특수 P2G 19)이 100% 차별화 변환됩니다.
+              한국어·영어·러시아어·네덜란드어·스웨덴어·노르웨이어·에스토니아어·그리스어·히브리어·라트비아어·리투아니아어 등 어떤 언어든 자동 감지되며, 49블록(표준 {standardCount} + 사투리·고전·특수 P2G {dialectCount + classicalCount})이 100% 차별화 변환됩니다.
             </p>
           </div>
           <span className="mds-pastel-badge" style={{ backgroundColor: '#FFE4C4' }}>
@@ -211,7 +227,7 @@ export function LanguageEngineTab({
             onClick={onTranslateSubmit}
             disabled={isTranslating || !inputText.trim()}
           >
-            {isTranslating ? '⏳ 36블록 번역 중...' : '🌐 36블록 번역 적용'}
+            {isTranslating ? '⏳ 49블록 번역 중...' : '🌐 49블록 번역 적용'}
           </button>
 
           <button
@@ -242,7 +258,7 @@ export function LanguageEngineTab({
             style={{ backgroundColor: '#F9D5E5' }}
             onClick={() => onOpenGrammarForBlock(selectedBlockId)}
           >
-            🧩 {selectedBlockId} 문법 시각화
+            🧩 {selectedSlot} 문법 시각화
           </button>
 
           <button
@@ -250,9 +266,9 @@ export function LanguageEngineTab({
             className="mds-pastel-btn"
             style={{ backgroundColor: '#C4FAF8' }}
             onClick={onCopyAll25Blocks}
-            aria-label="현재 36블록 전체 번역본과 IPA를 클립보드에 복사"
+            aria-label="현재 49블록 전체 번역본과 IPA를 클립보드에 복사"
           >
-            {copiedAllBlocks ? '✅ 36블록 복사 완료!' : '📋 36블록 전체 복사'}
+            {copiedAllBlocks ? '✅ 49블록 복사 완료!' : '📋 49블록 전체 복사'}
           </button>
 
           <button
@@ -260,9 +276,9 @@ export function LanguageEngineTab({
             className="mds-pastel-btn"
             style={{ backgroundColor: '#FFF3B0' }}
             onClick={onCopyCompact28Lines}
-            aria-label="한국어 영어 중국어 3줄과 36개 번역 원문만 순수 39줄로 간략 복사"
+            aria-label="한국어 영어 중국어 3줄과 49개 번역 원문만 순수 52줄로 간략 복사"
           >
-            {copiedCompact28 ? '✅ 간략 39줄 복사 완료!' : '📄 간략 복사'}
+            {copiedCompact28 ? '✅ 간략 52줄 복사 완료!' : '📄 간략 복사'}
           </button>
         </div>
 
@@ -334,7 +350,7 @@ export function LanguageEngineTab({
               style={{ backgroundColor: '#F4C2C2' }}
               onClick={onToggleLatinMode}
             >
-              B18 라틴: {latinMode === 'classical' ? '고전(기본)' : '교회'}
+              G27 라틴: {latinMode === 'classical' ? '고전(기본)' : '교회'}
             </button>
           </div>
 
@@ -355,8 +371,8 @@ export function LanguageEngineTab({
               }
             >
               {trainingProgress.active && trainingProgress.mode === 'cycle_3step'
-                ? `■ 3단 체화 정지 (${selectedBlockId})`
-                : `🧠 3단 체화 (한→느림→원속) · ${selectedBlockId}`}
+                ? `■ 3단 체화 정지 (${selectedSlot})`
+                : `🧠 3단 체화 (한→느림→원속) · ${selectedSlot}`}
             </button>
             <button
               type="button"
@@ -381,12 +397,12 @@ export function LanguageEngineTab({
           <div className="mds-shadowing-status-pill" role="status" aria-live="polite">
             <span>
               {trainingProgress.phase === 'ko_intro'
-                ? `🧠 ${trainingProgress.targetBlockId ?? selectedBlockId} 3단 체화 1/3 · 한국어 의미 각인`
+                ? `🧠 ${trainingSlot} 3단 체화 1/3 · 한국어 의미 각인`
                 : trainingProgress.phase === 'slow_target'
-                  ? `🧠 ${trainingProgress.targetBlockId ?? selectedBlockId} 3단 체화 2/3 · 0.85x 느림 해부`
+                  ? `🧠 ${trainingSlot} 3단 체화 2/3 · 0.85x 느림 해부`
                   : trainingProgress.phase === 'echo_wait'
-                    ? `🧠 ${trainingProgress.targetBlockId ?? selectedBlockId} 따라 말하기 ${(trainingProgress.echoRemainingMs / 1000).toFixed(1)}s (에코 ${(echoSilenceMs / 1000).toFixed(1)}s)`
-                    : `🧠 ${trainingProgress.targetBlockId ?? selectedBlockId} 3단 체화 3/3 · 원속도 리듬 고정`}
+                    ? `🧠 ${trainingSlot} 따라 말하기 ${(trainingProgress.echoRemainingMs / 1000).toFixed(1)}s (에코 ${(echoSilenceMs / 1000).toFixed(1)}s)`
+                    : `🧠 ${trainingSlot} 3단 체화 3/3 · 원속도 리듬 고정`}
             </span>
           </div>
         )}
@@ -403,8 +419,8 @@ export function LanguageEngineTab({
         />
       </section>
 
-      {/* 36-Block Detailed Cards */}
-      <section className="mds-block-cards-grid" aria-label="36개 언어 블록 상세 카드">
+      {/* 49-Block Detailed Cards */}
+      <section className="mds-block-cards-grid" aria-label="49개 언어 블록 상세 카드">
         {filteredBlocks.map((spec) => {
           const packet = packets[spec.id];
           if (!packet) return null;

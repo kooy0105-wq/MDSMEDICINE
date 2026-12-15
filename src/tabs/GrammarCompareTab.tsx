@@ -47,10 +47,10 @@ export function GrammarCompareTab({
                         aria-label={`${spec.id} ${spec.nameKo} 실시간 대조 발음 듣기`}
                       >
                         {isPlaying
-                          ? `🔊 ${spec.id}`
+                          ? `🔊 ${spec.gridSlot}`
                           : spec.useSharpCrispEq
-                            ? `▶ ${spec.id}⚡`
-                            : `▶ ${spec.id}`}
+                            ? `▶ ${spec.gridSlot}⚡`
+                            : `▶ ${spec.gridSlot}`}
                       </button>
                     );
                   })}
@@ -67,7 +67,7 @@ export function GrammarCompareTab({
                   return (
                     <div key={`mini_line_${blockId}`} className="mds-compare-rtl-item">
                       <span className="mds-compare-rtl-label" dir="ltr">
-                        {spec.id} {spec.deckTitle}
+                        {spec.gridSlot} {spec.deckTitle}
                         {spec.useSharpCrispEq ? ' ⚡★' : spec.isDialect ? ' ★' : ''}
                       </span>
                       <p className="mds-compare-line arabic-rtl" dir="rtl">
@@ -80,11 +80,11 @@ export function GrammarCompareTab({
                 return (
                   <div key={`mini_line_${blockId}`}>
                     <p className="mds-compare-line">
-                      <strong>{spec.id}</strong> ({spec.deckTitle}): {pkt.displayText}
+                      <strong>{spec.gridSlot}</strong> ({spec.deckTitle}): {pkt.displayText}
                     </p>
                     {hasP2gDiff && (
                       <p className="mds-compare-code">
-                        ↳ {spec.id} P2G: {pkt.edgeTtsInputText}
+                        ↳ {spec.gridSlot} P2G: {pkt.edgeTtsInputText}
                       </p>
                     )}
                   </div>
@@ -135,7 +135,7 @@ export function GrammarCompareTab({
                         style={{ backgroundColor: spec.pastelHex }}
                         dir="ltr"
                       >
-                        {spec.gridSlot}·{spec.id} {spec.nameKo}
+                        {spec.gridSlot} {spec.nameKo}
                       </span>
                       <button
                         type="button"
