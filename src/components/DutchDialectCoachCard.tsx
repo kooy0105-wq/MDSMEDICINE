@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   LIMBURG_PRESETS,
   NORTH_HOLLAND_PRESETS,
+  NORTH_HOLLAND_PRESET_ORDER,
+  ZAANS_DIALECT_META,
   compileN38LimburgInteractive,
   compileN39NorthHollandInteractive,
   type DutchWordChip,
@@ -48,18 +50,22 @@ function flagsEqualNorthHolland(a: NorthHollandFlags, b: NorthHollandFlags): boo
     a.devoiceFricatives === b.devoiceFricatives &&
     a.schToSk === b.schToSk &&
     a.westFrisianAe === b.westFrisianAe &&
-    a.svarabhaktiAndDropN === b.svarabhaktiAndDropN
+    a.svarabhaktiAndDropN === b.svarabhaktiAndDropN &&
+    Boolean(a.zaansDialect) === Boolean(b.zaansDialect)
   );
 }
 
 function getDutchCoachTip(blockId: 'N38' | 'N39', chip: DutchWordChip): string {
-  if (!chip.changed) {
+  if (!chip.changed && !chip.ttsAdjusted) {
     return blockId === 'N38'
       ? '림뷔르흐 방언에서도 원형을 유지하되, nl-BE(벨기에 네덜란드어)의 부드러운 연구개 Zachte G와 성조 억양으로 발화합니다.'
-      : '북홀란드 방언에서도 원형을 유지합니다. (goed → goud 등 의미 왜곡 오역 치환은 V1.04에서 100% 영구 제거됨)';
+      : '북홀란드 방언에서도 원형을 유지합니다. (warme 등 2음절 이상 단어는 삽입모음 오강세 wa-RÉÉ-me 차단을 위해 원형 보존)';
   }
   const tag = chip.ruleTag || '';
   if (blockId === 'N38') {
+    if (tag.includes('TTS안전보정')) {
+      return `화면에는 정통 림뷔르흐 표기(${chip.compiled})를 유지하되, nl-BE TTS가 알파벳 철자(E-C-H)나 영어 발음으로 오독하지 않도록 발화 문자열(${chip.ttsText})로 전역 안전 보정했습니다.`;
+    }
     if (tag.includes('sj구개음')) {
       return '림뷔르흐 핵심 자음 변화: 어두 st/sp/sm/sl이 구개음화되어 sjt/sjp/sjm/sjl([ʃ])로 부드럽게 발음됩니다.';
     }
@@ -70,27 +76,30 @@ function getDutchCoachTip(blockId: 'N38' | 'N39', chip: DutchWordChip): string {
       return '림뷔르흐 남부 고지대 모음 전이(aa→ao, warme→wèrme)로 둥글고 깊은 남부 음색을 구현합니다.';
     }
     if (tag.includes('-en탈락')) {
-      return '어말 -en에서 비음 n이 탈락해 가벼운 슈와(-e)로 자연스럽게 마무리됩니다.';
+      return '어말 -en 탈락 시 개음절 장모음은 이중 모음(smaake, loope, eete 등)으로 자동 복원해 영어식 오독([eɪ])을 전역 차단합니다.';
     }
     return '림뷔르흐 고지대 음운 규칙이 적용되었습니다.';
   }
 
-  if (tag.includes('aa→èè')) {
-    return '서프리슬란트·북홀란드 특징인 전설 모음화(aa→èè, smaken→smèke, water→wèter)가 반영되었습니다.';
+  if (tag.includes('자안담(Zaans)')) {
+    return '자안담 방언(Zaans · Zaanstreek) 고유 어휘·모음층(allegaar, bar, krasse, skaft, skeep, kees 등)과 17~19세기 풍차 산업지대 구어 전통이 반영되었습니다.';
   }
-  if (tag.includes('삽입모음')) {
-    return '북홀란드 특유의 유음·비음 사이 삽입모음(Svarabhakti: warme→warreme, melk→mellek)으로 현지 구어 리듬을 살립니다.';
+  if (tag.includes('aa→èè')) {
+    return '서프리슬란트 기층·자안담·북홀란드 특징인 전설 모음화(aa→èè/ee: smaken→smèke, water→wèter, schaap→skeep, kaas→kees)가 반영되었습니다.';
+  }
+  if (tag.includes('단음절삽입모음')) {
+    return '단음절 어말 자음군(melk→mellek, werk→werrek, warm→warrem)에만 엄격 적용된 안전 삽입모음(Svarabhakti)입니다. 다음절어(warme 등) 오강세는 전역 차단됩니다.';
   }
   if (tag.includes('sch→sk')) {
-    return '북홀란드 해안·서프리슬란트 경음화: 어두 sch-가 마찰음 대신 단단한 sk-로 발음됩니다.';
+    return '북홀란드·자안담·서프리슬란트 경음화: 어두 sch-([sx])가 서프리슬란트 기층의 영향으로 단단한 sk-([sk])로 발음됩니다.';
   }
   if (tag.includes('v→f') || tag.includes('z→s')) {
-    return '암스테르담·북홀란드 해안 마찰음 무성화: 유성 v→f, z→s(verse→ferse, deze→dese)로 또렷하게 발음됩니다.';
+    return '암스테르담·자안담 해안 마찰음 무성화: 유성 v→f, z→s(verse→ferse, deze→dese)로 또렷하게 발음됩니다.';
   }
   if (tag.includes('-en탈락')) {
-    return '어말 -en의 n 탈락으로 네덜란드 구어체 특유의 경쾌한 리듬을 구현합니다.';
+    return '어말 -en 탈락 시 개음절 단일 모음을 장모음 이중 표기(smaake, maake, loope, eete)로 복원해 영어식 오독을 100% 차단합니다.';
   }
-  return '북홀란드 해안 방언 음운 규칙이 적용되었습니다.';
+  return '북홀란드 해안·자안담 방언 음운 규칙이 적용되었습니다.';
 }
 
 export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React.memo(({
@@ -119,6 +128,7 @@ export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React
   const [isDirectLoading, setIsDirectLoading] = useState<boolean>(false);
 
   const isLimburg = blockId === 'N38';
+  const isZaansActive = !isLimburg && Boolean(northHollandFlags.zaansDialect);
 
   const compiled = useMemo(
     () =>
@@ -169,6 +179,7 @@ export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React
 
   const isDirectPlaying = !isComparing && (isDirectLoading || isPlaying);
   const voiceShort = activeVoice.replace('Neural', '');
+  const effectiveRate = isZaansActive ? ZAANS_DIALECT_META.rate : playbackRate;
   const genderLabel = isLimburg
     ? genderSlot === 'primary'
       ? '♀ Dena (nl-BE)'
@@ -182,11 +193,8 @@ export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React
     'highland_enhanced',
     'maastricht_max',
   ];
-  const northHollandPresetList: NorthHollandPresetId[] = [
-    'west_frisian_rural',
-    'amsterdam_coastal',
-    'seawall_max',
-  ];
+  // [서프리슬란트 시골] - [암스테르담 해안 ★] - [자안담 방언] - [🔥 북홀란드 방파제 극강]
+  const northHollandPresetList: NorthHollandPresetId[] = NORTH_HOLLAND_PRESET_ORDER;
 
   const toggleLimburgFlag = (key: keyof LimburgFlags) => {
     onChangeLimburgFlags({ ...limburgFlags, [key]: !limburgFlags[key] });
@@ -207,25 +215,34 @@ export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React
           <div className="mds-b07-title-row">
             <span className="mds-b07-id-badge">{blockId}</span>
             <h3 className="mds-b07-title">
-              {isLimburg ? '네덜란드 림뷔르흐 방언 ★' : '네덜란드 북홀란드 방언 ★'}{' '}
+              {isLimburg
+                ? '네덜란드 림뷔르흐 방언 ★'
+                : isZaansActive
+                  ? '네덜란드 북홀란드 · 자안담 방언 (Zaans) ★'
+                  : '네덜란드 북홀란드 방언 ★'}{' '}
               <span className="mds-b07-title-sub">
                 {isLimburg
                   ? '(Zachte G · 마스트리흐트 고지대 코치)'
-                  : '(암스테르담·서프리슬란트 해안 코치)'}
+                  : isZaansActive
+                    ? '(Zaanstreek 풍차 산업지대 · 서프리슬란트 기층)'
+                    : '(암스테르담·자안담·서프리슬란트 해안 코치)'}
               </span>
             </h3>
             {isCached && <span className="mds-b07-cache-pill">⚡캐시</span>}
           </div>
           <p className="mds-b07-subtitle">
             {isLimburg
-              ? `Limburgs · ${voiceShort} (${playbackRate.toFixed(2)}x) · 부드러운 Zachte G · 160자 무끊김`
-              : `Noord-Hollands · ${voiceShort} (${playbackRate.toFixed(2)}x) · 무성화·경음화·전설화 · 160자 무끊김`}
+              ? `Limburgs · ${voiceShort} (${effectiveRate.toFixed(2)}x) · Zachte G · 전역 TTS 안전 보정`
+              : isZaansActive
+                ? `Zaans (Zaanstreek) · ${voiceShort} (${effectiveRate.toFixed(2)}x) · sch→sk·무성화·aa→èè/ee · 전역 TTS 안전 보정`
+                : `Noord-Hollands · ${voiceShort} (${effectiveRate.toFixed(2)}x) · 무성화·경음화·전설화 · 전역 TTS 안전 보정`}
           </p>
         </div>
 
         <div className="mds-b07-header-right">
           <span className="mds-b07-rule-count-badge">
-            규칙 {compiled.appliedCount}건 발동
+            규칙 {compiled.appliedCount}건
+            {compiled.ttsSanitizedCount > 0 ? ` · TTS보정 ${compiled.ttsSanitizedCount}` : ''}
           </span>
           {onToggleGender && (
             <button
@@ -245,11 +262,11 @@ export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React
         </div>
       </div>
 
-      {/* 1행: 프리셋 3종 버튼 */}
+      {/* 1행: 프리셋 버튼 (N39: [서프리슬란트 시골] - [암스테르담 해안 ★] - [자안담 방언] - [🔥 북홀란드 방파제 극강]) */}
       <div
         className="mds-b07-toggle-row"
         role="group"
-        aria-label={isLimburg ? 'N38 림뷔르흐 프리셋 3종' : 'N39 북홀란드 프리셋 3종'}
+        aria-label={isLimburg ? 'N38 림뷔르흐 프리셋 3종' : 'N39 북홀란드 프리셋 4종 (자안담 방언 포함)'}
       >
         {isLimburg
           ? limburgPresetList.map((presetId) => {
@@ -289,9 +306,11 @@ export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React
                     isActive
                       ? presetId === 'seawall_max'
                         ? 'active-coral'
-                        : presetId === 'amsterdam_coastal'
-                          ? 'active-mint'
-                          : 'active-sky'
+                        : presetId === 'zaandam_zaans'
+                          ? 'active-butter'
+                          : presetId === 'amsterdam_coastal'
+                            ? 'active-mint'
+                            : 'active-sky'
                       : ''
                   }`}
                   data-testid={`n39_preset_${preset.id}`}
@@ -302,11 +321,11 @@ export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React
             })}
       </div>
 
-      {/* 2행: 개별 음운 매핑 ON/OFF 토글 버튼 4종 */}
+      {/* 2행: 개별 음운 매핑 ON/OFF 토글 버튼 */}
       <div
         className="mds-b07-toggle-row"
         role="group"
-        aria-label={isLimburg ? 'N38 림뷔르흐 개별 음운 토글 4종' : 'N39 북홀란드 개별 음운 토글 4종'}
+        aria-label={isLimburg ? 'N38 림뷔르흐 개별 음운 토글 4종' : 'N39 북홀란드·자안담 개별 음운 토글 5종'}
       >
         {isLimburg ? (
           <>
@@ -374,7 +393,7 @@ export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React
               className={`mds-b07-toggle-chip ${northHollandFlags.westFrisianAe ? 'active-butter' : ''}`}
               data-testid="n39_toggle_aa_ee"
             >
-              aa→èè 전설화 {northHollandFlags.westFrisianAe ? 'ON' : 'OFF'}
+              aa→èè/ee 전설화 {northHollandFlags.westFrisianAe ? 'ON' : 'OFF'}
             </button>
             <button
               type="button"
@@ -383,11 +402,63 @@ export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React
               className={`mds-b07-toggle-chip ${northHollandFlags.svarabhaktiAndDropN ? 'active-pink' : ''}`}
               data-testid="n39_toggle_svarabhakti"
             >
-              삽입모음 &amp; -en 탈락 {northHollandFlags.svarabhaktiAndDropN ? 'ON' : 'OFF'}
+              단음절 삽입모음 &amp; -en 탈락 {northHollandFlags.svarabhaktiAndDropN ? 'ON' : 'OFF'}
+            </button>
+            <button
+              type="button"
+              aria-pressed={Boolean(northHollandFlags.zaansDialect)}
+              onClick={() => toggleNorthHollandFlag('zaansDialect')}
+              className={`mds-b07-toggle-chip ${northHollandFlags.zaansDialect ? 'active-coral' : ''}`}
+              data-testid="n39_toggle_zaans"
+            >
+              자안담(Zaans) 고유어휘 {northHollandFlags.zaansDialect ? 'ON' : 'OFF'}
             </button>
           </>
         )}
       </div>
+
+      {/* 자안담 방언(Zaans / Zaanstreek) 활성화 시 언어학적·역사적 코치 배너 */}
+      {isZaansActive && (
+        <div
+          className="mds-b07-word-detail"
+          style={{ marginBottom: '10px' }}
+          data-testid="n39_zaans_profile_panel"
+        >
+          <div className="mds-b07-word-detail-top">
+            <span className="mds-b07-word-detail-title">
+              🌬️ {ZAANS_DIALECT_META.label} ({ZAANS_DIALECT_META.subLabel})
+            </span>
+            <span className="mds-b07-stress-pos-badge">
+              {ZAANS_DIALECT_META.region}
+            </span>
+          </div>
+          <p className="mds-b07-coach-tip" style={{ marginTop: '6px' }}>
+            <strong>계통·기층:</strong> {ZAANS_DIALECT_META.classification}. {ZAANS_DIALECT_META.frisianSubstrate}
+          </p>
+          <p className="mds-b07-coach-tip" style={{ marginTop: '4px' }}>
+            <strong>역사적 배경:</strong> {ZAANS_DIALECT_META.culturalBackground}
+          </p>
+          <p className="mds-b07-coach-tip" style={{ marginTop: '4px' }}>
+            <strong>문법·어휘:</strong> {ZAANS_DIALECT_META.lexicalAndGrammaticalFeatures.join(' · ')}
+          </p>
+          <div className="mds-b07-word-chips" style={{ marginTop: '8px' }}>
+            {ZAANS_DIALECT_META.signatureWords.map((sw) => (
+              <button
+                key={sw.word}
+                type="button"
+                className="mds-b07-word-chip chip-rule"
+                lang="nl-NL"
+                title={`${sw.word} (${sw.meaningKo}) — ${sw.note}`}
+                onClick={() => void onSpeakDutchText(sw.tts, sw.word)}
+                data-testid={`n39_zaans_word_${sw.word}`}
+              >
+                <span>{sw.word}</span>
+                <span className="mds-b07-word-arrow"> · {sw.meaningKo}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* 핵심 3단 실시간 전광판: ① 네덜란드 표준 원문 -> ② 방언 변환문 -> ③ TTS 최종 발화문 */}
       <div className="mds-b07-three-stage">
@@ -406,7 +477,7 @@ export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React
 
         <div className="mds-b07-stage-row stage-divider">
           <span className="mds-b07-stage-pill pill-stressed">
-            ② {isLimburg ? '림뷔르흐' : '북홀란드'} 방언 변환문 (적용 규칙 {compiled.appliedCount}건)
+            ② {isLimburg ? '림뷔르흐' : isZaansActive ? '자안담 (Zaans)' : '북홀란드'} 방언 표기문 (Display · 적용 규칙 {compiled.appliedCount}건)
           </span>
           <p
             className="mds-b07-stage-text text-stressed"
@@ -419,7 +490,7 @@ export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React
 
         <div className="mds-b07-stage-row stage-divider">
           <span className="mds-b07-stage-pill pill-p2g">
-            ③ TTS 최종 발화문 ({voiceShort} · {playbackRate.toFixed(2)}x · 160자 무끊김)
+            ③ TTS 최종 발화문 (Speech · {voiceShort} · {effectiveRate.toFixed(2)}x · 전역 버그 3종 차단)
           </span>
           <p
             className="mds-b07-stage-text text-p2g"
@@ -442,7 +513,9 @@ export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React
           {isDirectPlaying
             ? isLimburg
               ? '🔊 림뷔르흐 재생 중...'
-              : '🔊 북홀란드 재생 중...'
+              : isZaansActive
+                ? '🔊 자안담(Zaans) 재생 중...'
+                : '🔊 북홀란드 재생 중...'
             : '▶ 현지인 듣기'}
         </button>
 
@@ -474,7 +547,9 @@ export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React
               ? '⚖️ 비교 재생 중...'
               : isLimburg
                 ? '⚖️ 표준→림뷔르흐 귀비교'
-                : '⚖️ 표준→북홀란드 귀비교'}
+                : isZaansActive
+                  ? '⚖️ 표준→자안담 귀비교'
+                  : '⚖️ 표준→북홀란드 귀비교'}
           </button>
         )}
 
@@ -499,13 +574,15 @@ export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React
         </button>
       </div>
 
-      {/* 하단 1:1 단어 칩 드로어 (클릭 즉시 단독 발음) */}
+      {/* 하단 1:1 단어 칩 드로어 (클릭 즉시 전역 TTS 안전화 문자열로 단독 발음) */}
       {showCoachDrawer && (
         <div className="mds-b07-coach-drawer">
           <div className="mds-b07-coach-heading">
             {isLimburg
-              ? '🇳🇱 림뷔르흐 1:1 단어 칩 — 단어를 누르면 해당 단어만 nl-BE(Zachte G)로 단독 발음합니다'
-              : '🇳🇱 북홀란드 1:1 단어 칩 — 단어를 누르면 해당 단어만 북홀란드 발음으로 단독 발음합니다'}
+              ? '🇳🇱 림뷔르흐 1:1 단어 칩 — 단어를 누르면 전역 TTS 안전 보정본으로 nl-BE(Zachte G) 단독 발음합니다'
+              : isZaansActive
+                ? '🇳🇱 자안담(Zaans) 1:1 단어 칩 — 단어를 누르면 전역 TTS 안전 보정본으로 단독 발음합니다'
+                : '🇳🇱 북홀란드 1:1 단어 칩 — 단어를 누르면 전역 TTS 안전 보정본으로 단독 발음합니다'}
           </div>
 
           <div className="mds-b07-word-chips">
@@ -517,9 +594,15 @@ export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React
                   type="button"
                   onClick={() => {
                     setSelectedWordIdx(idx);
-                    void onSpeakDutchText(chip.compiled, chip.compiled);
+                    void onSpeakDutchText(chip.ttsText, chip.compiled);
                   }}
-                  title={chip.changed && chip.ruleTag ? `${chip.original} → ${chip.compiled} (${chip.ruleTag})` : chip.original}
+                  title={
+                    chip.ttsAdjusted
+                      ? `${chip.original} → 표기: ${chip.compiled} / TTS: ${chip.ttsText} (${chip.ruleTag})`
+                      : chip.changed && chip.ruleTag
+                        ? `${chip.original} → ${chip.compiled} (${chip.ruleTag})`
+                        : chip.original
+                  }
                   className={`mds-b07-word-chip ${
                     isChipSelected ? 'chip-selected' : chip.changed ? 'chip-rule' : 'chip-plain'
                   }`}
@@ -541,11 +624,11 @@ export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React
                 <span className="mds-b07-word-detail-title" lang="nl">
                   {activeChip.original}{' '}
                   <span className="mds-b07-word-detail-tts">
-                    → TTS: {activeChip.compiled}
+                    → 표기: {activeChip.compiled} · TTS: {activeChip.ttsText}
                   </span>
                 </span>
                 <span className="mds-b07-stress-pos-badge">
-                  {activeChip.changed && activeChip.ruleTag
+                  {activeChip.ruleTag
                     ? `적용 규칙: ${activeChip.ruleTag}`
                     : '표준 철자 유지'}
                 </span>

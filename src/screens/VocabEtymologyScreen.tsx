@@ -445,6 +445,64 @@ export function VocabEtymologyScreen({
 
                 <p className="mds-etym-note">{item.etymologyNote}</p>
 
+                {(item.pieRoot ||
+                  item.protoItalic ||
+                  item.soundLaws ||
+                  item.italicCognates ||
+                  item.germanicDutchCognates ||
+                  item.semanticEvolution) && (
+                  <div
+                    className="mds-etym-lineage-box"
+                    style={{ marginTop: '8px', marginBottom: '8px', fontSize: '0.84rem' }}
+                    data-testid={`vocab_academic_etym_${activeSpec.id}_${item.word}`}
+                  >
+                    {item.pieRoot && (
+                      <div className="mds-etym-lineage-row">
+                        <span className="mds-etym-lineage-label">🌱 PIE 어근</span>
+                        <span className="mds-etym-lineage-sub">{item.pieRoot}</span>
+                      </div>
+                    )}
+                    {item.protoItalic && (
+                      <div className="mds-etym-lineage-row">
+                        <span className="mds-etym-lineage-label">🏛️ 이탈리아조어</span>
+                        <span className="mds-etym-lineage-sub">{item.protoItalic}</span>
+                      </div>
+                    )}
+                    {item.soundLaws && (
+                      <div className="mds-etym-lineage-row">
+                        <span className="mds-etym-lineage-label">🔊 음운 법칙</span>
+                        <span className="mds-etym-lineage-sub">{item.soundLaws}</span>
+                      </div>
+                    )}
+                    {item.italicCognates && (
+                      <div className="mds-etym-lineage-row">
+                        <span className="mds-etym-lineage-label">🏺 이탈리아 동계</span>
+                        <span className="mds-etym-lineage-sub">{item.italicCognates}</span>
+                      </div>
+                    )}
+                    {item.germanicDutchCognates && (
+                      <div className="mds-etym-lineage-row">
+                        <span className="mds-etym-lineage-label">🌷 게르만·네덜란드</span>
+                        <span className="mds-etym-lineage-sub">{item.germanicDutchCognates}</span>
+                      </div>
+                    )}
+                    {item.semanticEvolution && (
+                      <div className="mds-etym-lineage-row">
+                        <span className="mds-etym-lineage-label">📖 어원·의미분화</span>
+                        <span className="mds-etym-lineage-sub">{item.semanticEvolution}</span>
+                      </div>
+                    )}
+                    {item.deVaanRef && (
+                      <div className="mds-etym-lineage-row">
+                        <span className="mds-etym-lineage-label">📚 검증 출처</span>
+                        <span className="mds-etym-lineage-sub">
+                          <em>{item.deVaanRef}</em>
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div className="mds-row-between mds-wrap-gap">
                   <span className="mds-helper-text">
                     P2G: <code>{p2gPreview}</code>

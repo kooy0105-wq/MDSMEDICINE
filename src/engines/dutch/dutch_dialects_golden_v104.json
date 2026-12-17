@@ -1,17 +1,30 @@
 {
-  "suiteName": "DUTCH_N37_N39_SPB_STYLE_COACH_GOLDEN_V104",
+  "suiteName": "DUTCH_N37_N39_ZAANS_GLOBAL_TTS_FIX_GOLDEN_V200",
   "tests": [
     {
       "id": "NL_N38_limburg_full",
       "input": "Op dit moment smaken het warme brood en de verse donuts in deze bakkerij echt goed.",
-      "expectedContains": ["sjmake", "wèrme", "broed", "dees", "bekkerie", "ech", "good"],
+      "expectedDisplayContains": ["sjmaake", "wèrme", "broed", "dees", "bekkerie", "ech", "good"],
+      "expectedTtsContains": ["sjmaake", "wèrme", "broed", "dees", "bekkerie", "echt", "goot"],
+      "mustNotContainInTts": ["sjmake", " ech ", " good."],
       "expectedVoice": "nl-BE-DenaNeural"
     },
     {
+      "id": "NL_N39_zaandam_zaans",
+      "presetId": "zaandam_zaans",
+      "input": "Op dit moment smaken het warme brood en de verse donuts in deze bakkerij echt goed. Wij drinken melk na het werk bij de school en de windmolen.",
+      "expectedDisplayContains": ["smèke", "warme", "ferse", "dese", "bar", "mellek", "werrek", "skool", "windmole"],
+      "expectedTtsContains": ["smèke", "warme", "ferse", "dese", "bar", "mellek", "werrek", "skool", "windmole"],
+      "mustNotContainInTts": ["warreme", "smake", "goud"],
+      "expectedVoice": "nl-NL-MaartenNeural"
+    },
+    {
       "id": "NL_N39_nholland_coastal_full",
-      "input": "Op dit moment smaken het warme brood en de verse donuts in deze bakkerij echt goed.",
-      "expectedContains": ["smèke", "warreme", "ferse", "dese", "goed"],
-      "mustNotContain": ["goud", "Vandèèg"],
+      "presetId": "amsterdam_coastal",
+      "input": "Op dit moment smaken het warme brood en de verse donuts in deze bakkerij echt goed. Wij maken en lopen elke dag.",
+      "expectedDisplayContains": ["smaake", "warme", "ferse", "dese", "goed", "maake", "loope"],
+      "expectedTtsContains": ["smaake", "warme", "ferse", "dese", "goed", "maake", "loope"],
+      "mustNotContainInTts": ["warreme", "smake", "make", "lope", "goud"],
       "expectedVoice": "nl-NL-MaartenNeural"
     }
   ]

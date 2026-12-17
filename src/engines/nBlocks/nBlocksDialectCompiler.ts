@@ -1,4 +1,11 @@
 import nRules from './n_blocks_dialect_p2g_rules_v103.json';
+import {
+  applySafeFinalEnDrop,
+  applySafeNorthHollandSvarabhakti,
+  sanitizeDroppedEnOpenVowelTtsToken,
+  sanitizeN38LimburgTtsText,
+  sanitizePolysyllabicSvarabhaktiTts,
+} from '../dutch/dutchDialectCompiler';
 
 export type NDialectId =
   | 'n37_nl_std'
@@ -41,7 +48,7 @@ function applyLexicalMap(text: string, map: Record<string, string>): { out: stri
 }
 
 /**
- * N38: 네덜란드 림뷔르흐 방언 (고지대 성조 + sj 구개음화 + aa→ao)
+ * N38: 네덜란드 림뷔르흐 방언 (고지대 성조 + sj 구개음화 + aa→ao + 전역 TTS 버그 차단)
  */
 function compileN38Limburg(text: string): NDialectCompileResult {
   const lex = applyLexicalMap(text, nRules.dialects.n38_nl_limburg.lexicalMap);
@@ -49,40 +56,56 @@ function compileN38Limburg(text: string): NDialectCompileResult {
   let hits = lex.hits;
 
   // 어두 st/sp/sl/sm/sn -> sjt/sjp/sjl/sjm/sjn (림뷔르흐 특징)
-  out = out.replace(/\b(s)([tplmn])/gi, (m, s, c) => {
+  out = out.replace(/\b(s)([tplmn])/gi, (_m, s, c) => {
     hits++;
     return `${s}j${c}`;
   });
-  // 어말 -en 탈락 (-e)
-  out = out.replace(/([bcdfghjklmnpqrstvwxz]{1,2})en\b/gi, (m, c) => {
-    hits++;
-    return `${c}e`;
+  // [버그 수정 3] 어말 -en 탈락 시 개음절 장모음 이중 표기 복원 (smaken→smaake, sjmaken→sjmaake)
+  out = out.replace(/[\p{L}]+/gu, (word) => {
+    const dropped = applySafeFinalEnDrop(word);
+    if (dropped.applied) {
+      hits++;
+      return dropped.result;
+    }
+    return word;
   });
-  // 고지대 성조 리듬: 긴 절마다 미세 쉼표 호흡 보강
-  const ttsText = out.replace(/,\s*/g, ', ');
+  // [버그 수정 1] Display는 방언 표기 유지, TTS Speech는 약어 철자 낭독(E-C-H) 및 good 오독 전역 차단
+  const ttsText = sanitizeN38LimburgTtsText(out).replace(/,\s*/g, ', ');
   return { dialectDisplayText: out, ttsText, appliedRulesCount: hits };
 }
 
 /**
- * N39: 네덜란드 북홀란드 방언 (sch→sk, 연구개 마찰음 g/ch 강조, 어말 -en 탈락)
+ * N39: 네덜란드 북홀란드 방언 (sch→sk, 단음절 삽입모음 제한, 장모음 보호 어말 -en 탈락)
  */
 function compileN39NorthHolland(text: string): NDialectCompileResult {
   const lex = applyLexicalMap(text, nRules.dialects.n39_nl_nholland.lexicalMap);
   let out = lex.out;
   let hits = lex.hits;
 
-  // sch -> sk (북홀란드 핵심 방파제 음운)
+  // sch -> sk (북홀란드·자안담 핵심 음운)
   out = out.replace(/\bsch/gi, (m) => {
     hits++;
     return m[0] === 'S' ? 'Sk' : 'sk';
   });
-  // 어말 -en -> -e
-  out = out.replace(/([bcdfghjklmnpqrstvwxz])en\b/gi, (m, c) => {
-    hits++;
-    return `${c}e`;
+  // [버그 수정 2 & 3] 단음절 어말 자음군에만 안전 삽입모음 + 개음절 장모음 보호 어말 -en 탈락
+  out = out.replace(/[\p{L}]+/gu, (word) => {
+    let cur = word;
+    const svara = applySafeNorthHollandSvarabhakti(cur);
+    if (svara.applied) {
+      cur = svara.result;
+      hits++;
+    }
+    const dropped = applySafeFinalEnDrop(cur);
+    if (dropped.applied) {
+      cur = dropped.result;
+      hits++;
+    }
+    return cur;
   });
-  // 연구개 마찰음 ch/g 명료화를 위한 리듬 정돈
-  return { dialectDisplayText: out, ttsText: out, appliedRulesCount: hits };
+  const ttsText = sanitizePolysyllabicSvarabhaktiTts(out).replace(/[\p{L}]+/gu, (word) =>
+    sanitizeDroppedEnOpenVowelTtsToken(word),
+  );
+  return { dialectDisplayText: out, ttsText, appliedRulesCount: hits };
 }
 
 /**
