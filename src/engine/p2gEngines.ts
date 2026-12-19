@@ -680,10 +680,14 @@ export function buildAllPackets(
       (resolvedSpbOptions.ekanyeBoostLevel === 'living_spb_hyper_max' ||
         resolvedSpbOptions.ekanyeBoostLevel === 'spb_alive_2_ice')
         ? 0.96
-        : Math.min(
-            upperRateCap,
-            Math.max(0.75, Number((slotBaseRate * (1 + rateOffsetPercent / 100)).toFixed(2))),
-          );
+        : spec.id === 'B07' &&
+            resolvedSpbOptions.enableEkanye &&
+            resolvedSpbOptions.ekanyeBoostLevel === 'enhanced'
+          ? 0.97
+          : Math.min(
+              upperRateCap,
+              Math.max(0.75, Number((slotBaseRate * (1 + rateOffsetPercent / 100)).toFixed(2))),
+            );
 
     result[spec.id] = {
       spec,

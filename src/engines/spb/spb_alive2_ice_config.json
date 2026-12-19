@@ -1,11 +1,12 @@
 {
   "tab": "st_petersburg",
   "targetBlock": "B07",
-  "version": "1.0.0-spb-alive2-ice",
+  "appVersion": "V1.04",
+  "version": "1.04-spb-alive2-ice-baltic-okanye",
   "new_preset_button": {
     "id": "spb_alive_2_ice",
     "label": "❄️ 살아숨쉰2",
-    "subLabel": "에까니예 극강 (강세 Е/Я→ЬЭЭ · 무강세 Е/Я→ЬЭ + 살아숨쉰1 통합)",
+    "subLabel": "Е→ЬЭЭ/ЬЭ·어두ЙЭ · Я→ЙЬЭЭ/ЙЬЭ · 발트 귀족 О 보존",
     "theme": "ice",
     "inherit_from": "living_spb_hyper_max",
     "placement": {
@@ -17,7 +18,9 @@
       "preservesPitch": false,
       "interChunkPoisePauseMs": 130
     },
-    "description": "살아숨쉰1 전체 규칙 + 모든 단어 강세 Е/Я→ЬЭЭ, 무강세 Е/Я→ЬЭ (상트페테르부르크 에까니예 극강 결계)",
+    "okanyeExclusive": true,
+    "maxHyphensPerWord": 1,
+    "description": "살아숨쉰1 자음·어휘 규칙 계승 + 전 단어 Е→ЬЭЭ/ЬЭ(어두·모음뒤 ЙЭЭ/ЙЭ), Я→ЙЬЭЭ/ЙЬЭ + ❄️ 살아숨쉰2 전용 발트 귀족 О 보존(단어당 최대 1하이픈) + 구두점 전용 안전 호흡 분절",
     "rules": [
       {
         "id": "inherit_spb_alive_1",
@@ -25,18 +28,39 @@
         "target": "living_spb_hyper_max"
       },
       {
-        "id": "spb_ekanye_stressed_e_ya",
-        "name": "강세 Е/Я → ЬЭЭ",
+        "id": "spb_ekanye_stressed_e",
+        "name": "강세 Е → ЬЭЭ (어두·모음 뒤 ЙЭЭ)",
         "scope": "ALL_WORDS_GLOBAL",
-        "pattern": "[еяЕЯ]\\u0301",
-        "replace": "ьээ"
+        "pattern": "[еЕ]\\u0301",
+        "replace": "ьээ / йээ"
       },
       {
-        "id": "spb_ekanye_unstressed_e_ya",
-        "name": "무강세 Е/Я → ЬЭ",
+        "id": "spb_ekanye_stressed_ya",
+        "name": "강세 Я → ЙЬЭЭ (전 위치 일괄)",
         "scope": "ALL_WORDS_GLOBAL",
-        "pattern": "[еяЕЯ](?!\\u0301)",
-        "replace": "ьэ"
+        "pattern": "[яЯ]\\u0301",
+        "replace": "йьээ"
+      },
+      {
+        "id": "spb_ekanye_unstressed_e",
+        "name": "무강세 Е → ЬЭ (어두·모음 뒤 ЙЭ)",
+        "scope": "ALL_WORDS_GLOBAL",
+        "pattern": "[еЕ](?!\\u0301)",
+        "replace": "ьэ / йэ"
+      },
+      {
+        "id": "spb_ekanye_unstressed_ya",
+        "name": "무강세 Я → ЙЬЭ (전 위치 일괄 · язык→йьэзык)",
+        "scope": "ALL_WORDS_GLOBAL",
+        "pattern": "[яЯ](?!\\u0301)",
+        "replace": "йьэ"
+      },
+      {
+        "id": "spb_baltic_okanye_exclusive",
+        "name": "❄️ 살아숨쉰2 전용 발트 귀족 О 보존 (단어당 최대 1하이픈)",
+        "scope": "ALL_WORDS_GLOBAL",
+        "exclusivePreset": "spb_alive_2_ice",
+        "maxHyphensPerWord": 1
       },
       {
         "id": "spb_dedupe_double_soft_sign",

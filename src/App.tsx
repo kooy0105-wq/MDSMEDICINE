@@ -1049,18 +1049,18 @@ export default function App() {
     const eraLabel = SPB_ERA_META[era].shortLabel;
     const boostLabel =
       boost === 'spb_alive_2_ice'
-        ? `❄️ 살아숨쉰2 (강세 Е/Я→ЬЭЭ · 무강세 Е/Я→ЬЭ · 🧊오까니예 ${
+        ? `❄️ 살아숨쉰2 (Е→ЬЭЭ/ЬЭ · Я→ЙЬЭЭ/ЙЬЭ · 🧊발트 귀족 О 보존 ${
             (next.enableIceOkanyeBoost ?? true) ? 'ON' : 'OFF'
           })`
         : boost === 'living_spb_hyper_max'
-          ? '🔥 살아숨쉰1 초극강모드 (0.96x · 평탄IK-1 · 130ms)'
+          ? '🔥 살아숨쉰1 초극강모드 (0.96x · 평탄IK-1 · 130ms · О잠금)'
           : boost === 'aristocrat_soft_e'
-            ? '모든 ьэ 귀족극강 👑'
+            ? '모든 ьэ 귀족극강 👑 (0.98x · О잠금)'
             : boost === 'ultra_classic'
-              ? '극강 (🧊 외래어 부분 오까니예)'
+              ? '극강 (1920s Ultra · всьэгда · О잠금)'
               : boost === 'enhanced'
-                ? '강화 ★'
-                : '표준';
+                ? '강화 ★ (핵심 에까니예 · 0.97x · О잠금)'
+                : '표준 (0.98x · О잠금)';
     setStatusNotice(
       `G09 상트페테르부르크 ${APP_VERSION}: ${eraLabel} · 에까니예 ${
         next.enableEkanye ? boostLabel : 'OFF'
@@ -1068,6 +1068,19 @@ export default function App() {
         next.enableShchAffricate ? 'ON' : 'OFF'
       }`,
     );
+  }, []);
+
+  const handleToggleSpbClassicShch = useCallback(() => {
+    setSpbClassicShchEnabled((prev) => {
+      const next = !prev;
+      setSpbCompilerOptions((opt) => ({ ...opt, enableShchAffricate: next }));
+      setStatusNotice(
+        next
+          ? `B07 상트페테르부르크 ${APP_VERSION}: щ→шч 경구개 파찰음 ON`
+          : `B07 상트페테르부르크 ${APP_VERSION}: щ→шч OFF (현대 장마찰음)`,
+      );
+      return next;
+    });
   }, []);
 
   const handleToggleSpbEraMode = useCallback(() => {
@@ -1519,13 +1532,7 @@ export default function App() {
                 onToggleP2gDebug={() => setShowP2gDebug((v) => !v)}
                 onToggleLatinMode={handleToggleLatinMode}
                 onToggleSpbEraMode={handleToggleSpbEraMode}
-                onToggleSpbClassicShch={() => {
-                  setSpbClassicShchEnabled((v) => {
-                    const next = !v;
-                    setSpbCompilerOptions((opt) => ({ ...opt, enableShchAffricate: next }));
-                    return next;
-                  });
-                }}
+                onToggleSpbClassicShch={handleToggleSpbClassicShch}
                 onToggleSpbEkanye={handleToggleSpbEkanye}
                 onChangeSpbCompilerOptions={handleChangeSpbCompilerOptions}
                 onChangeN38Flags={(next) => {
@@ -1748,7 +1755,7 @@ export default function App() {
                 }}
                 onToggleGender={handleToggleGender}
                 onToggleSpbEraMode={handleToggleSpbEraMode}
-                onToggleSpbClassicShch={() => setSpbClassicShchEnabled((v) => !v)}
+                onToggleSpbClassicShch={handleToggleSpbClassicShch}
                 onToggleSpbEkanye={handleToggleSpbEkanye}
                 onToggleLatinMode={handleToggleLatinMode}
                 onCycleEchoSilence={handleCycleEchoSilence}

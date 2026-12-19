@@ -49,6 +49,7 @@ import {
 } from './spbUniversalStressCompiler';
 import spbFirewall5GoldenJson from './spb_universal_stress_golden_v103.json';
 import {
+  applySpbAlive2EYaRules,
   applySpbAlive2IceRule,
   applySpbAlive2IceToWord,
   compileSpbAlive2Ice,
@@ -59,9 +60,11 @@ import {
 import {
   applyLoanwordPartialOkanye,
   applyLoanwordPartialOkanyeToWord,
+  applySpbAlive2BalticOkanye,
   applySpbIceOkanyeBoost,
   applySpbIceOkanyeBoostToWord,
   CORE_PRETONIC_OKANYE_MAP,
+  EXACT_BALTIC_OKANYE_MAP,
   LOANWORD_OKANYE_MAP,
   SPB_OKANYE_PATCH_CONFIG,
 } from './spbOkanyeEngine';
@@ -107,6 +110,7 @@ import {
 import {
   applyUniversalSpbPlaybackProfile,
   buildUniversalSpbFlatChunks,
+  splitRussianBreathSafe,
   SPB_UNIVERSAL_INTER_CHUNK_PAUSE_MS,
   SPB_UNIVERSAL_LIVING_PLAYBACK_RATE,
   SPB_UNIVERSAL_LIVING_PRESERVES_PITCH,
@@ -121,6 +125,8 @@ export type SpbDialectEra = SpbEraMode;
 export {
   applyLoanwordPartialOkanye,
   applyLoanwordPartialOkanyeToWord,
+  applySpbAlive2BalticOkanye,
+  applySpbAlive2EYaRules,
   applySpbAlive2IceRule,
   applySpbAlive2IceToWord,
   applySpbAristocratAudioShaping,
@@ -132,12 +138,14 @@ export {
   compileSpbAlive2Ice,
   CORE_PRETONIC_OKANYE_MAP,
   dedupeDoubleSoftSignE,
+  EXACT_BALTIC_OKANYE_MAP,
   LOANWORD_OKANYE_MAP,
   SPB_ALIVE2_ICE_CONFIG,
   SPB_OKANYE_PATCH_CONFIG,
   B07_SSOT_MANIFEST,
   buildSpbStage2RetryText,
   buildUniversalSpbFlatChunks,
+  splitRussianBreathSafe,
   chunkSpbTextForTts,
   compileLivingSpbHyperMax,
   compileSingleWordAntiDrift,
@@ -699,10 +707,10 @@ export function compileSpbDialectSentence(
       ttsP2gText: safeTtsText,
       safeFallbackP2gText: safeRetryText,
       ipaSummary: isAlive2Ice
-        ? `[SPb ❄️ 살아숨쉰2 · ${eraShortLabel} · 강세Е/Я→ЬЭЭ · 무강세Е/Я→ЬЭ · 🧊오까니예 ${
+        ? `[SPb ❄️ 살아숨쉰2 · ${eraShortLabel} · Е→ЬЭЭ/ЬЭ · Я→ЙЬЭЭ/ЙЬЭ · 🧊발트 귀족 О 보존 ${
             iceOkanyeActive ? 'ON' : 'OFF'
           } · 0.96x · 규칙 ${activeRuleCount}건]`
-        : `[SPb 초극강🔥 V9.1 · ${eraShortLabel} · 0.96x·130ms·О강세보호·ьэ전면 · 규칙 ${activeRuleCount}건]`,
+        : `[SPb 🔥 살아숨쉰1 · ${eraShortLabel} · 0.96x·130ms·О잠금·ьэ전면 · 규칙 ${activeRuleCount}건]`,
       lexicalHits: mergedLexicalHits,
       eraSubstitutions: eraResult.appliedEraSubstitutions,
       wordBreakdowns,
@@ -786,13 +794,18 @@ export function compileSpbDialectSentence(
     ruleApplied: wb.rulesTriggered.length > 0 || wb.ttsP2gWord !== wb.displayWord,
   }));
 
+  const resolvedPlaybackRate =
+    opts.enableEkanye && opts.ekanyeBoostLevel === 'enhanced'
+      ? 0.97
+      : SPB_RULES_V4.voiceProfile.playbackRate;
+
   return {
     eraMode: activeEra,
     displayText: finalDisplayText,
     stressedText: stripDuplicateAcuteOnYo(finalStressedText),
     ttsP2gText: safeTtsText,
     safeFallbackP2gText: safeRetryText,
-    ipaSummary: `[SPb ${B07_SSOT_MANIFEST.firewallVersion} · ${eraShortLabel} · ${boostLabel} · 규칙 ${activeRuleCount}건 · ${SPB_RULES_V4.voiceProfile.playbackRate}x]`,
+    ipaSummary: `[SPb ${B07_SSOT_MANIFEST.firewallVersion} · ${eraShortLabel} · ${boostLabel} · 규칙 ${activeRuleCount}건 · ${resolvedPlaybackRate}x]`,
     lexicalHits: mergedLexicalHits,
     eraSubstitutions: eraResult.appliedEraSubstitutions,
     wordBreakdowns,
@@ -800,7 +813,7 @@ export function compileSpbDialectSentence(
     activeRuleCount,
     ttsChunks: splitRussianTtsChunksSub85(safeTtsText),
     boostLevel: compiled.boostLevel,
-    playbackRate: SPB_RULES_V4.voiceProfile.playbackRate,
+    playbackRate: resolvedPlaybackRate,
     preservesPitch: true,
     interChunkPauseMs: 0,
   };

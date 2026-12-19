@@ -190,8 +190,10 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
   const isLivingHyperMax = opts.enableEkanye && currentBoostLevel === 'living_spb_hyper_max';
   const isAlive2Ice = opts.enableEkanye && currentBoostLevel === 'spb_alive_2_ice';
   const isUltraClassic = opts.enableEkanye && currentBoostLevel === 'ultra_classic';
+  const isEnhanced = opts.enableEkanye && currentBoostLevel === 'enhanced';
   const iceOkanyeEnabled = opts.enableIceOkanyeBoost ?? true;
-  const effectivePlaybackRate = isLivingHyperMax || isAlive2Ice ? 0.96 : playbackRate;
+  const effectivePlaybackRate =
+    isLivingHyperMax || isAlive2Ice ? 0.96 : isEnhanced ? 0.97 : playbackRate;
 
   return (
     <article
@@ -210,14 +212,16 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
           </div>
           <p className="mds-b07-subtitle">
             {isAlive2Ice
-              ? `❄️ 살아숨쉰2 에까니예 극강(강세 Е/Я→ЬЭЭ · 무강세 Е/Я→ЬЭ · 🧊오까니예 ${
+              ? `❄️ 살아숨쉰2 (Е→ЬЭЭ/ЬЭ·어두ЙЭ · Я→ЙЬЭЭ/ЙЬЭ · 🧊발트 귀족 О 보존 ${
                   iceOkanyeEnabled ? 'ON' : 'OFF'
                 })`
               : isLivingHyperMax
-                ? '🔥 살아숨쉰1 초극강모드(전 단어 범용 · 평탄IK-1 · 130ms호흡 · 오까니예 잠금)'
+                ? '🔥 살아숨쉰1 초극강모드 (전 단어 범용 · 평탄IK-1 · 130ms호흡 · О 잠금)'
                 : isUltraClassic
-                  ? '에까니예 극강(1920s Ultra · 외래어·문어체 한정 부분 오까니예)'
-                  : eraMeta.subtitle}{' '}
+                  ? '에까니예 극강 (1920s Ultra · всегда→всьэгда · О 잠금)'
+                  : isEnhanced
+                    ? '에까니예 강화 ★ (핵심 SPb 에까니예 · 0.97x · О 잠금)'
+                    : eraMeta.subtitle}{' '}
             · {voiceShort} ({effectivePlaybackRate.toFixed(2)}x)
           </p>
         </div>
@@ -324,7 +328,7 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
           }`}
           data-testid="b07_ekanye_level_enhanced"
         >
-          에까니예: 강화(Enhanced ★)
+          에까니예: 강화(Enhanced ★ · 0.97x)
         </button>
         <button
           type="button"
@@ -424,7 +428,7 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
             ❄️ 살아숨쉰2 {isAlive2Ice ? '· ON (0.96x)' : ''}
           </span>
           <span style={{ fontSize: '0.68rem', opacity: 0.9, fontWeight: 600 }}>
-            에까니예 극강 (강세 Е/Я→ЬЭЭ · 무강세 Е/Я→ЬЭ + 살아숨쉰1 통합)
+            Е→ЬЭЭ/ЬЭ·어두ЙЭ · Я→ЙЬЭЭ/ЙЬЭ · 발트 귀족 О 보존
           </span>
         </button>
       </div>
@@ -463,31 +467,23 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
           type="button"
           id="spb_ice_okanye_boost"
           disabled={!isAlive2Ice}
-          aria-pressed={isAlive2Ice ? iceOkanyeEnabled : isUltraClassic}
+          aria-pressed={isAlive2Ice && iceOkanyeEnabled}
           onClick={() => {
             if (isAlive2Ice) toggleOpt('enableIceOkanyeBoost');
           }}
           title={
             isAlive2Ice
-              ? '❄️ 살아숨쉰2 전용: 비강세 о가 모스크바식 [а]로 무너지지 않도록 외래어·핵심 고빈도 о 및 3음절 첫 о를 하이픈 분절로 빙결 보존합니다.'
-              : isUltraClassic
-                ? '에까니예: 극강 모드에서는 외래어·문어체(по-эт, со-нет, ради-о 등)에만 부분 오까니예가 자동 적용됩니다.'
-                : '불가침 보호: 🧊 오까니예 강화는 ❄️ 살아숨쉰2 전용이며, 🔥 살아숨쉰1·표준·강화★·귀족극강에는 적용되지 않습니다.'
+              ? '❄️ 살아숨쉰2 전용: 모든 러시아어 단어의 비강세 о를 단어당 최대 1회 안전 하이픈으로 발트 귀족 [о]로 보존합니다 (강세 о́ 자동 보호).'
+              : '불가침 잠금: 🧊 발트 귀족 О 보존은 오직 ❄️ 살아숨쉰2 전용이며, 나머지 5개 모드(표준·강화★·극강·귀족극강·살아숨쉰1)에는 적용되지 않습니다.'
           }
           className={`mds-b07-toggle-chip ${
-            isAlive2Ice && iceOkanyeEnabled
-              ? 'active-ice-chip'
-              : isUltraClassic
-                ? 'active-sky'
-                : ''
+            isAlive2Ice && iceOkanyeEnabled ? 'active-ice-chip' : ''
           }`}
           data-testid="b07_toggle_ice_okanye"
         >
           {isAlive2Ice
-            ? `🧊 오까니예 강화 ${iceOkanyeEnabled ? 'ON' : 'OFF'}`
-            : isUltraClassic
-              ? '🧊 외래어 오까니예 자동 ON'
-              : '🧊 오까니예 강화 (살아숨쉰2 전용)'}
+            ? `🧊 발트 귀족 О 보존 ${iceOkanyeEnabled ? 'ON' : 'OFF'}`
+            : '🧊 발트 귀족 О 보존 (살아숨쉰2 전용)'}
         </button>
       </div>
 

@@ -1,7 +1,12 @@
-// MDSMEDICINE · B07 상트페테르부르크 [❄️ 살아숨쉰2] 얼음버튼 전역 음운 변환 컴파일러
-// - 1단계: 기존 [🔥 살아숨쉰1] (living_spb_hyper_max) 규칙 100% 계승 실행
-// - 2단계: 모든 러시아어 단어의 강세 있는 Е, Я -> ЬЭЭ (ьээ), 강세 없는 Е, Я -> ЬЭ (ьэ) 일괄 변환
-// - 3단계: 연음부호 중복(ььэ -> ьэ, ььээ -> ьээ) 충돌 방지 및 Firewall 5 TTS 안전 정제
+// MDSMEDICINE · V1.04 — B07 상트페테르부르크 [❄️ 살아숨쉰2] 얼음버튼 통합 컴파일러
+// 1) 살아숨쉰1의 자음·어휘·통사·외래어·야트(Ѣ) 규칙 100% 계승
+// 2) 전 단어 Е/Я 절대 규칙 (어두 연음부호 단어 파괴 버그 원천 해결):
+//    - 강세 Е -> ЬЭЭ (단, 어두·모음/부호/하이픈 뒤 Е́는 ЙЭЭ)
+//    - 강세 Я -> ЙЬЭЭ (전 위치 일괄 적용)
+//    - 무강세 Е -> ЬЭ (단, 어두·모음/부호/하이픈 뒤 е는 ЙЭ)
+//    - 무강세 Я -> ЙЬЭ (전 위치 일괄 적용 -> язык = йьэзык)
+// 3) 오직 ❄️ 살아숨쉰2 전용 발트 귀족 О 보존 (단어당 최대 1회 안전 하이픈, 강세 о́ 보호)
+// 4) 구두점 전용 안전 호흡 분절 (전치사·접속사 뒤 강제 절단 원천 차단)
 
 import alive2ConfigRaw from './spb_alive2_ice_config.json';
 import {
@@ -16,43 +21,123 @@ import {
   sanitizeForEdgeTtsFirewall5,
 } from './spbUniversalStressCompiler';
 import {
-  buildUniversalSpbFlatChunks,
+  splitRussianBreathSafe,
   type SpbUniversalWordToken,
 } from './spbUniversalLivingEngine';
-import { applySpbIceOkanyeBoostToWord } from './spbOkanyeEngine';
+import {
+  applySpbAlive2BalticOkanye,
+  applySpbIceOkanyeBoostToWord,
+} from './spbOkanyeEngine';
 
 export const SPB_ALIVE2_ICE_CONFIG = alive2ConfigRaw;
 
 export interface SpbAlive2IceCompileFlags extends LivingSpbHyperCompileFlags {
-  enableIceOkanyeBoost?: boolean; // 기본 true (🧊 오까니예 강화 ON/OFF)
+  enableIceOkanyeBoost?: boolean; // 기본 true (❄️ 살아숨쉰2 전용 🧊 발트 귀족 О 보존 ON/OFF)
 }
 
 const COMBINING_ACUTE = '\u0301';
 const RU_WORD_WITH_ACUTE_RE = /[А-Яа-яЁё\u0301]+/g;
 const RU_VOWEL_GLOBAL_RE = /[АЕЁИОУЫЭЮЯаеёиоуыэюя]/g;
+const WORD_START_OR_AFTER_VOWEL_PREV_RE = /[АЕЁИОУЫЭЮЯаеёиоуыэюяЪъЬь\u0301-]/;
 const UNSTRESSED_CLITICS = new Set(['не', 'без', 'же', 'ли', 'бы', 'то', 'ка']);
 
 /**
  * 연음부호 중복 충돌 방지 후처리:
- * - ььэ -> ьэ, ььээ -> ьээ (대소문자 보존)
+ * - ььэ -> ьэ, йььэ -> йьэ (대소문자 보존)
  */
 export function dedupeDoubleSoftSignE(text: string): string {
   return text.replace(/[ьЬ]{2,}(?=[эЭ])/g, (m) => (m[0] === 'Ь' ? 'Ь' : 'ь'));
 }
 
 /**
- * 단일 러시아어 단어에 [❄️ 살아숨쉰2] Е/Я 규칙 적용:
- * - 명시적 강세 부호(\u0301)가 있는 е́/я́ -> ьээ (Е́/Я́ -> ЬЭЭ)
- * - 강세 부호가 없고 앱 내 강세 사전(resolvedStressSylIdx)이 제공되면 해당 음절에 \u0301 부여 후 변환
- * - 단음절어(모음 1개, 무강세 접어 제외)는 강세 모음으로 판정하여 ьээ (ЬЭЭ)
- * - 그 외 강세 없는 모든 е/я -> ьэ (Е/Я -> ЬЭ)
- * - 최종적으로 ььэ -> ьэ / ььээ -> ьээ 충돌 방지 정리
+ * [V1.04] 상트페테르부르크 ❄️ 살아숨쉰2 전용 전 단어 Е/Я 절대 규칙
+ * - 강세 있는 Е -> ЬЭЭ (어두/모음 뒤는 ЙЭЭ로 유령 자음 방지)
+ * - 강세 있는 Я -> ЙЬЭЭ (전 위치 일괄 적용)
+ * - 강세 없는 Е -> ЬЭ  (어두/모음 뒤는 ЙЭ로 유령 자음 방지)
+ * - 강세 없는 Я -> ЙЬЭ (전 위치 일괄 적용 -> язык = йьэзык)
+ * - 다른 모음(о́, а́, и́ 등)의 결합 강세부호(\u0301)는 오까니예 단계까지 보존!
+ */
+export function applySpbAlive2EYaRules(
+  word: string,
+  options?: { isUnstressedClitic?: boolean },
+): string {
+  const hasExplicitStress = /\u0301/.test(word);
+  const vowelCount = (word.match(RU_VOWEL_GLOBAL_RE) || []).length;
+  const cleanLower = word.replace(/\u0301/g, '').toLowerCase();
+  const isClitic = options?.isUnstressedClitic ?? UNSTRESSED_CLITICS.has(cleanLower);
+  const isMonoSyllable = !hasExplicitStress && vowelCount === 1 && !isClitic;
+
+  const cleanPlain = word.replace(/\u0301/g, '');
+  const isAllCaps =
+    cleanPlain.length >= 2 &&
+    cleanPlain === cleanPlain.toUpperCase() &&
+    cleanPlain !== cleanPlain.toLowerCase();
+
+  let out = '';
+  for (let i = 0; i < word.length; i++) {
+    const ch = word[i];
+    const next = word[i + 1];
+    const prev = i > 0 ? word[i - 1] : '';
+    const isStressed = next === COMBINING_ACUTE || isMonoSyllable;
+    const isWordStartOrAfterVowel =
+      i === 0 || WORD_START_OR_AFTER_VOWEL_PREV_RE.test(prev);
+
+    if (ch === 'е' || ch === 'Е') {
+      const upper = ch === 'Е';
+      if (isStressed) {
+        out += isWordStartOrAfterVowel
+          ? upper
+            ? isAllCaps
+              ? 'ЙЭЭ'
+              : 'Йээ'
+            : 'йээ'
+          : upper
+            ? isAllCaps
+              ? 'ЬЭЭ'
+              : 'Ьээ'
+            : 'ьээ';
+        if (next === COMBINING_ACUTE) i++; // 강세 기호 소비
+      } else {
+        out += isWordStartOrAfterVowel
+          ? upper
+            ? isAllCaps
+              ? 'ЙЭ'
+              : 'Йэ'
+            : 'йэ'
+          : upper
+            ? isAllCaps
+              ? 'ЬЭ'
+              : 'Ьэ'
+            : 'ьэ';
+      }
+    } else if (ch === 'я' || ch === 'Я') {
+      const upper = ch === 'Я';
+      if (isStressed) {
+        out += upper ? (isAllCaps ? 'ЙЬЭЭ' : 'Йьээ') : 'йьээ';
+        if (next === COMBINING_ACUTE) i++; // 강세 기호 소비
+      } else {
+        out += upper ? (isAllCaps ? 'ЙЬЭ' : 'Йьэ') : 'йьэ';
+      }
+    } else {
+      out += ch;
+    }
+  }
+
+  // 연음부호 중복 정리 (ььэ -> ьэ, йььэ -> йьэ)
+  return dedupeDoubleSoftSignE(out);
+}
+
+/**
+ * 단어에 강세 사전(resolvedStressSylIdx) 기반 \u0301를 주입한 뒤
+ * applySpbAlive2EYaRules를 실행하며 변환 통계를 반환합니다.
+ * (2음절 어말 강세 탈취 방지를 위해 다른 모음의 \u0301를 보존한 상태로 반환)
  */
 export function applySpbAlive2IceToWord(
   word: string,
   options?: {
     resolvedStressSylIdx?: number | null;
     isUnstressedClitic?: boolean;
+    keepRemainingAcute?: boolean;
   },
 ): {
   result: string;
@@ -60,27 +145,16 @@ export function applySpbAlive2IceToWord(
   unstressedConvertedCount: number;
   changed: boolean;
 } {
-  if (!/[еяЕЯ]/.test(word)) {
-    const cleaned = dedupeDoubleSoftSignE(word);
-    return {
-      result: cleaned,
-      stressedConvertedCount: 0,
-      unstressedConvertedCount: 0,
-      changed: cleaned !== word,
-    };
-  }
-
+  const cleanLower = word.replace(/\u0301/g, '').toLowerCase();
+  const isClitic = options?.isUnstressedClitic ?? UNSTRESSED_CLITICS.has(cleanLower);
   let working = word;
-  const hasExplicitStress = /\u0301/.test(working);
-  const vowelMatches = working.match(RU_VOWEL_GLOBAL_RE);
-  const vowelCount = vowelMatches ? vowelMatches.length : 0;
-  const cleanLower = working.replace(/\u0301/g, '').toLowerCase();
-  const isClitic =
-    options?.isUnstressedClitic ?? UNSTRESSED_CLITICS.has(cleanLower);
+  const hadInputAcute = /\u0301/.test(working);
 
-  // 앱 강세 사전에서 확정된 강세 위치가 있고 명시적 \u0301가 없으면 해당 음절에 \u0301 부여
+  // 강세 사전에서 확정된 강세 위치에 \u0301를 주입하여
+  // 1) Е/Я의 강세/무강세 판별 정확도 100% 보장
+  // 2) 뒷음절 강세(о́, а́, и́ 등)가 오까니예 및 발화 단계에서 보존되도록 보호
   if (
-    !hasExplicitStress &&
+    !hadInputAcute &&
     !isClitic &&
     options?.resolvedStressSylIdx !== undefined &&
     options?.resolvedStressSylIdx !== null &&
@@ -96,55 +170,25 @@ export function applySpbAlive2IceToWord(
     }
   }
 
-  const nowHasExplicitStress = /\u0301/.test(working);
   let stressedConvertedCount = 0;
   let unstressedConvertedCount = 0;
-  let transformed = working;
-
-  if (nowHasExplicitStress) {
-    transformed = transformed.replace(/[ея]\u0301/g, () => {
-      stressedConvertedCount += 1;
-      return 'ьээ';
-    });
-    transformed = transformed.replace(/[ЕЯ]\u0301/g, () => {
-      stressedConvertedCount += 1;
-      return 'ЬЭЭ';
-    });
-    transformed = transformed.replace(/[ея]/g, () => {
-      unstressedConvertedCount += 1;
-      return 'ьэ';
-    });
-    transformed = transformed.replace(/[ЕЯ]/g, () => {
-      unstressedConvertedCount += 1;
-      return 'ЬЭ';
-    });
-  } else if (vowelCount === 1 && !isClitic) {
-    // 모음이 1개뿐인 단음절어는 강세 모음 (예: лес -> льээс, я -> ьээ)
-    transformed = transformed.replace(/[ея]/g, () => {
-      stressedConvertedCount += 1;
-      return 'ьээ';
-    });
-    transformed = transformed.replace(/[ЕЯ]/g, () => {
-      stressedConvertedCount += 1;
-      return 'ЬЭЭ';
-    });
-  } else {
-    // 강세 없는 접어 및 강세 표기 없는 무강세 е/я -> ьэ 일괄 적용
-    transformed = transformed.replace(/[ея]/g, () => {
-      unstressedConvertedCount += 1;
-      return 'ьэ';
-    });
-    transformed = transformed.replace(/[ЕЯ]/g, () => {
-      unstressedConvertedCount += 1;
-      return 'ЬЭ';
-    });
+  if (/[еяЕЯ]/.test(working)) {
+    const vowelCount = (working.match(RU_VOWEL_GLOBAL_RE) || []).length;
+    const isMono = !/\u0301/.test(working) && vowelCount === 1 && !isClitic;
+    for (let i = 0; i < working.length; i++) {
+      const ch = working[i];
+      if (ch === 'е' || ch === 'Е' || ch === 'я' || ch === 'Я') {
+        if (working[i + 1] === COMBINING_ACUTE || isMono) {
+          stressedConvertedCount += 1;
+        } else {
+          unstressedConvertedCount += 1;
+        }
+      }
+    }
   }
 
-  // 3단계: 연음부호 중복 충돌 방지 (ььэ -> ьэ, ььээ -> ьээ) 및 잔여 결합 강세부호 정제
-  transformed = dedupeDoubleSoftSignE(transformed);
-  // 다른 모음(а́, о́ 등)에 임시 부착된 \u0301는 호출 측에서 TTS 정제 가능하도록 유지하거나
-  // 살아숨쉰2 단독 호출 시에는 그대로 보존 (단, 위에서 사전으로 주입한 경우만 제거)
-  if (!hasExplicitStress) {
+  let transformed = applySpbAlive2EYaRules(working, { isUnstressedClitic: isClitic });
+  if (!options?.keepRemainingAcute && !hadInputAcute) {
     transformed = transformed.replace(/\u0301/g, '');
   }
 
@@ -152,54 +196,26 @@ export function applySpbAlive2IceToWord(
     result: transformed,
     stressedConvertedCount,
     unstressedConvertedCount,
-    changed: transformed !== word.replace(/\u0301/g, ''),
+    changed: transformed.replace(/\u0301/g, '') !== word.replace(/\u0301/g, ''),
   };
 }
 
 /**
  * 상트페테르부르크 [❄️ 살아숨쉰2] 얼음버튼 전역 변환 엔진 (명세 표준 시그니처)
- * - 1단계: 기존 [살아숨쉰1] 규칙 전체 적용
- * - 2단계: 모든 단어의 강세 있는 Е/Я -> ЬЭЭ, 강세 없는 Е/Я -> ЬЭ 일괄 적용
- * - 3단계: 연음부호 중복(ььэ -> ьэ, ььээ -> ьээ) 충돌 방지
+ * - 1단계: 기존 [살아숨쉰1] 규칙 실행
+ * - 2단계: 전 단어 Е/Я 절대 규칙 (Е́→ЬЭЭ/ЙЭЭ, Я́→ЙЬЭЭ, е→ЬЭ/ЙЭ, я→ЙЬЭ)
+ * - 3단계: 발트 귀족 О 보존 (단어당 최대 1회 안전 하이픈)
  */
 export function applySpbAlive2IceRule(
   text: string,
   applySpbAlive1Rule: (input: string) => string,
+  enableBalticOkanye = true,
 ): string {
-  // 1단계: 살아숨쉰1의 모든 규칙을 먼저 적용
   let result = applySpbAlive1Rule(text);
-
-  // 2단계: 단어 단위로 순회하며 모든 러시아어 단어에 Е/Я 규칙 일괄 적용
   result = result.replace(RU_WORD_WITH_ACUTE_RE, (word) => {
-    const hasExplicitStress = /\u0301/.test(word);
-    const vowelMatches = word.match(RU_VOWEL_GLOBAL_RE);
-    const vowelCount = vowelMatches ? vowelMatches.length : 0;
-
-    let transformed = word;
-
-    if (hasExplicitStress) {
-      // 강세 있는 Е́, Я́ -> ьээ / ЬЭЭ
-      transformed = transformed.replace(/[ея]\u0301/g, 'ьээ');
-      transformed = transformed.replace(/[ЕЯ]\u0301/g, 'ЬЭЭ');
-      // 강세 없는 나머지 е, я -> ьэ / ЬЭ
-      transformed = transformed.replace(/[ея]/g, 'ьэ');
-      transformed = transformed.replace(/[ЕЯ]/g, 'ЬЭ');
-    } else if (vowelCount === 1) {
-      // 모음이 1개뿐인 단음절어는 해당 모음이 강세 모음 (예: лес -> льээс, я -> ьээ)
-      transformed = transformed.replace(/[ея]/g, 'ьээ');
-      transformed = transformed.replace(/[ЕЯ]/g, 'ЬЭЭ');
-    } else {
-      // 강세 표기가 없는 다음절어의 경우 무강세 에까니예(ьэ) 일괄 적용
-      transformed = transformed.replace(/[ея]/g, 'ьэ');
-      transformed = transformed.replace(/[ЕЯ]/g, 'ЬЭ');
-    }
-
-    // 3단계: 연음부호 중복 방지 (ььэ -> ьэ, ььээ -> ьээ)
-    transformed = dedupeDoubleSoftSignE(transformed);
-
-    return transformed;
+    const afterEYa = applySpbAlive2EYaRules(word);
+    return enableBalticOkanye ? applySpbAlive2BalticOkanye(afterEYa, word) : afterEYa;
   });
-
   return result;
 }
 
@@ -222,12 +238,13 @@ function extractExplicitWordStressMap(rawInput: string): Map<number, number> {
 }
 
 /**
- * [메인 컴파일러] B07 상트페테르부르크 ❄️ 살아숨쉰2 얼음버튼 통합 파이프라인
- * 1. 살아숨쉰1 (`compileLivingSpbHyperMax`)을 100% 그대로 먼저 실행
- * 2. 단어별 확정 강세 위치(명시적 \u0301 또는 3500 강세 사전)를 반영하여
- *    모든 단어의 강세 Е/Я -> ЬЭЭ, 무강세 Е/Я -> ЬЭ 일괄 변환
- * 3. Display(화면 표기)는 정통 원문 유지, Speech(ttsP2gText & wordTokens[].ttsWord)에
- *    ьээ/ьэ 변환 + Firewall 5 안전 정제 적용
+ * [메인 컴파일러] V1.04 B07 상트페테르부르크 ❄️ 살아숨쉰2 얼음버튼 통합 파이프라인
+ * 1. 살아숨쉰1의 자음·어휘·통사·외래어·야트 규칙을 100% 계승 실행
+ *    (단, 살아숨쉰1의 부분 я→йэ/э 변환이 살아숨쉰2 절대 Я→ЙЬЭ/ЙЬЭЭ 규칙을 덮지 않도록
+ *     Е/Я 변환은 살아숨쉰2가 전 단어에 일괄 수행)
+ * 2. ② 강세 사전의 강세 위치(\u0301)를 보존한 채 전 단어 Е/Я 절대 규칙 적용
+ * 3. 오직 ❄️ 살아숨쉰2 전용 발트 귀족 О 보존(단어당 최대 1회 안전 하이픈, 강세 о́ 보호) 적용
+ * 4. 구두점 전용 안전 호흡 분절(`splitRussianBreathSafe` — 전치사·접속사 절단 0%)
  */
 export function compileSpbAlive2Ice(
   rawRussianInput: string,
@@ -238,16 +255,18 @@ export function compileSpbAlive2Ice(
   const explicitStressMap = extractExplicitWordStressMap(rawRussianInput);
   const cleanInputForAlive1 = rawRussianInput.replace(/\u0301/g, '');
 
-  // 1단계: 살아숨쉰1 규칙 100% 계승 실행 (불가침 원형 그대로 호출)
-  const alive1 = compileLivingSpbHyperMax(cleanInputForAlive1, flags);
+  // 1단계: 살아숨쉰1의 자음(щ→шч, чн→ч-н, дождь→дошть, зж→жж), 통사, 외래어, 야트 규칙 100% 계승
+  const alive1Base = compileLivingSpbHyperMax(cleanInputForAlive1, {
+    ...flags,
+    enableEkanye: false,
+  });
 
   if (!enableEkanye && !enableIceOkanyeBoost) {
-    return alive1;
+    return alive1Base;
   }
 
-  // 원문 토큰 구조 재구성 (공백·구두점 100% 보존)
   const rawTokens =
-    alive1.displayText.match(/[А-Яа-яЁёѢѣІіѲѳѴѵ]+|[^А-Яа-яЁёѢѣІіѲѳѴѵ]+/g) ?? [];
+    alive1Base.displayText.match(/[А-Яа-яЁёѢѣІіѲѳѴѵ]+|[^А-Яа-яЁёѢѣІіѲѳѴѵ]+/g) ?? [];
 
   const updatedWordTraces: LivingSpbHyperWordTrace[] = [];
   const ttsParts: string[] = [];
@@ -259,7 +278,7 @@ export function compileSpbAlive2Ice(
       continue;
     }
 
-    const baseTrace = alive1.wordTraces[wordCursor];
+    const baseTrace = alive1Base.wordTraces[wordCursor];
     const explicitSyl = explicitStressMap.get(wordCursor);
     wordCursor += 1;
 
@@ -273,57 +292,75 @@ export function compileSpbAlive2Ice(
     const resolvedStressSylIdx =
       explicitSyl !== undefined ? explicitSyl : baseTrace.stressSylIdx;
 
-    // 2단계 + 3단계: 살아숨쉰1 결과 단어(baseTrace.ttsWord) 위에 ❄️ 살아숨쉰2 Е/Я -> ЬЭЭ / ЬЭ 일괄 적용
+    // 살아숨쉰1 어두 [j] 탈락(если -> эсли) 계승
+    let stageWord = baseTrace.ttsWord;
+    const nextTags = [...baseTrace.triggeredTags];
+    if (enableEkanye && baseLower === 'если') {
+      const cap =
+        baseTrace.baseWord[0] === baseTrace.baseWord[0].toUpperCase() &&
+        baseTrace.baseWord[0] !== baseTrace.baseWord[0].toLowerCase();
+      stageWord = cap ? 'Эсли' : 'эсли';
+      nextTags.push({
+        ruleCode: '축3 어두 э',
+        shortTag: 'если→эсли',
+        detailKo: '살아숨쉰1 규칙 계승: 어두 [j]를 빼고 단호한 [э́сли]로 개시합니다.',
+        pastelHex: '#FFD1DC',
+      });
+    }
+
+    // 2단계: ② 강세 위치(\u0301)를 보존한 채 전 단어 Е/Я 절대 규칙 적용
     const iceWord = enableEkanye
-      ? applySpbAlive2IceToWord(baseTrace.ttsWord, {
+      ? applySpbAlive2IceToWord(stageWord, {
           resolvedStressSylIdx,
           isUnstressedClitic: isClitic,
+          keepRemainingAcute: true,
         })
       : {
-          result: baseTrace.ttsWord,
+          result: stageWord,
           stressedConvertedCount: 0,
           unstressedConvertedCount: 0,
           changed: false,
         };
 
-    // 4단계 (TTS Speech 전용): 🧊 오까니예 강화 (외래어 + 핵심 고빈도 о + 3음절 이상 첫 о 경량 하이픈 보호)
+    // 3단계 (오직 ❄️ 살아숨쉰2 전용): 발트 귀족 О 보존 (강세 о́는 (?!\u0301)로 보호, 단어당 최대 1회 하이픈)
     const okanyeRes = applySpbIceOkanyeBoostToWord(
       iceWord.result,
       baseTrace.baseWord,
       enableIceOkanyeBoost,
     );
 
-    const finalWordTts = sanitizeForEdgeTtsFirewall5(okanyeRes.result);
+    const finalWordTts = sanitizeForEdgeTtsFirewall5(
+      dedupeDoubleSoftSignE(okanyeRes.result),
+    );
     ttsParts.push(finalWordTts);
 
-    const nextTags = [...baseTrace.triggeredTags];
     if (iceWord.stressedConvertedCount > 0) {
       nextTags.push({
         ruleCode: '❄️ 살아숨쉰2',
-        shortTag: '강세 Е/Я→ЬЭЭ',
-        detailKo: `강세 있는 Е/Я를 맑고 또렷한 연음 장모음 'ьээ'([ʲeː])로 고정 발화합니다 ("${baseTrace.baseWord}" → "${finalWordTts}").`,
+        shortTag: '강세 Е→ЬЭЭ/ЙЭЭ · Я→ЙЬЭЭ',
+        detailKo: `강세 Е/Я를 유령 자음 없이 연음 장모음(ьээ/йээ/йьээ)으로 발화합니다 ("${baseTrace.baseWord}" → "${finalWordTts}").`,
         pastelHex: '#BAE6FD',
       });
     }
     if (iceWord.unstressedConvertedCount > 0) {
       nextTags.push({
         ruleCode: '❄️ 살아숨쉰2',
-        shortTag: '무강세 Е/Я→ЬЭ',
-        detailKo: `강세 없는 모든 Е/Я가 모스크바식 [и]로 무너지지 않도록 'ьэ'([ʲe])로 강제 보존합니다 ("${baseTrace.baseWord}" → "${finalWordTts}").`,
+        shortTag: '무강세 Е→ЬЭ/ЙЭ · Я→ЙЬЭ',
+        detailKo: `무강세 Е/Я를 모스크바식 [и] 붕괴 및 어두 연음 파괴 없이(язык→йьэзык) 보존합니다 ("${baseTrace.baseWord}" → "${finalWordTts}").`,
         pastelHex: '#CFFAFE',
       });
     }
     if (okanyeRes.applied) {
       const okanyeLabel =
         okanyeRes.kind === 'loanword'
-          ? '외래어 [о] 빙결'
+          ? '외래어 [о] 1회 분절'
           : okanyeRes.kind === 'core'
-            ? '고빈도 [о] 빙결'
-            : '3음절 첫 [о] 빙결';
+            ? '발트 귀족 [о] 1회 분절'
+            : '전 단어 비강세 [о] 1회 분절';
       nextTags.push({
-        ruleCode: '🧊 오까니예 강화',
+        ruleCode: '🧊 발트 귀족 О 보존',
         shortTag: okanyeLabel,
-        detailKo: `비강세 'о'가 모스크바식 [а]로 무너지지 않도록 하이픈 경량 분절(${finalWordTts})로 상트페테르부르크·북방 [о] 음가를 빙결 보존합니다.`,
+        detailKo: `오직 ❄️ 살아숨쉰2 전용: 단어당 최대 1회 안전 하이픈(${finalWordTts})으로 오강세 없이 상트페테르부르크 발트 귀족 [о] 음가를 보존합니다.`,
         pastelHex: '#DBEAFE',
       });
     }
@@ -333,10 +370,8 @@ export function compileSpbAlive2Ice(
       iceWord.unstressedConvertedCount > 0 ||
       okanyeRes.applied
         ? `"${baseTrace.stressedWord}" → "${finalWordTts}": ❄️ 살아숨쉰2${
-            okanyeRes.applied ? ' + 🧊 오까니예 강화' : ''
-          } 적용 (강세 Е/Я→ьээ · 무강세 Е/Я→ьэ${
-            okanyeRes.applied ? ' · 비강세 о 빙결 보존' : ''
-          })`
+            okanyeRes.applied ? ' + 🧊 발트 귀족 О 보존(1회 안전 하이픈)' : ''
+          } 적용 (Е→ЬЭЭ/ЬЭ·어두ЙЭ, Я→ЙЬЭЭ/ЙЬЭ)`
         : baseTrace.coachTip;
 
     updatedWordTraces.push({
@@ -360,9 +395,9 @@ export function compileSpbAlive2Ice(
   }));
 
   return {
-    ...alive1,
+    ...alive1Base,
     ttsP2gText: safeIceTts,
-    chunks45To75: buildUniversalSpbFlatChunks(safeIceTts),
+    chunks45To75: splitRussianBreathSafe(safeIceTts),
     wordTraces: updatedWordTraces,
     wordTokens: updatedWordTokens,
   };

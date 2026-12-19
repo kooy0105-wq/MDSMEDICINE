@@ -16,7 +16,6 @@ import {
   resolveUniversalRussianStressIndex,
   sanitizeForEdgeTtsFirewall5,
 } from './spbUniversalStressCompiler';
-import { applyLoanwordPartialOkanyeToWord } from './spbOkanyeEngine';
 
 export type EkanyeBoostLevel =
   | 'standard'
@@ -119,6 +118,39 @@ const HARD_SIBILANTS_AND_CH = new Set(STAGE6.hardSibilantsAndCh);
 const CONFIRMED_BOOST_SAFE_TWO_SYLLABLES = new Set(
   STAGE6.confirmedBoostSafeTwoSyllables.map((w) => w.toLowerCase()),
 );
+// [V1.04 Bug 5 해결] всегда 계열 연음 누락(всэгда) 원천 차단 — 극강·강화·귀족극강 모두 всьэгда 보존
+const ALWAYS_SOFT_EKANYE_WORDS: Record<string, string> = {
+  всегда: 'всьэгда',
+  навсегда: 'навсьэгда',
+  завсегда: 'завсьэгда',
+};
+// [V1.04 Bug 5 해결] 강화(enhanced ★) 모드 전용 핵심 상트페테르부르크 에까니예 어휘 차별화
+// (표준 모드와 명확히 구별되며 0.97x 재생 속도와 결합)
+const ENHANCED_CORE_EKANYE_WORDS: Record<string, string> = {
+  всегда: 'всьэгда',
+  навсегда: 'навсьэгда',
+  завсегда: 'завсьэгда',
+  весна: 'вьэсна',
+  весной: 'вьэсной',
+  весною: 'вьэсною',
+  река: 'рьэка',
+  реки: 'рьэки',
+  земля: 'зьэмля',
+  земли: 'зьэмли',
+  тепло: 'тьэпло',
+  леса: 'льэса',
+  сегодня: 'сьэгодня',
+  теперь: 'тьэперь',
+  весьма: 'вьэсьма',
+  сейчас: 'сьэйчас',
+  стена: 'стьэна',
+  слеза: 'сльэза',
+  слезу: 'сльэзу',
+  беда: 'бьэда',
+  мечта: 'мьэчта',
+  песок: 'пьэсок',
+  неделя: 'ньэделя',
+};
 const ENHANCED_PROCLITIC_MAP: Record<string, string> = ARISTOCRAT_RULES.enhancedProcliticMap;
 const ARISTOCRAT_PROCLITIC_MAP: Record<string, string> = ARISTOCRAT_RULES.aristocratProcliticMap;
 
@@ -550,6 +582,26 @@ function runStage6FourTierEkanye(
         tok.hasHardE = true;
         tok.coachUiSoftEkanyeHint = `${prevChar}${vChar} → ${prevChar}${insert} (👑 모든 ьэ 귀족극강 전면 발현)`;
         tok.triggeredStageIds.push('stage6:aristocrat_soft_e');
+      } else if (
+        boostLevel !== 'standard' &&
+        Object.prototype.hasOwnProperty.call(ALWAYS_SOFT_EKANYE_WORDS, tok.baseLower)
+      ) {
+        // [V1.04 Bug 5 해결] всегда/навсегда/завсегда: 극강·강화 모두 연음 보존(всьэгда, всэгда 금지)
+        const softForm = ALWAYS_SOFT_EKANYE_WORDS[tok.baseLower];
+        tok.text = preserveInitialCase(tok.baseWord, softForm);
+        tok.hasHardE = true;
+        tok.coachUiSoftEkanyeHint = `${tok.baseWord} → ${softForm} (연음 보존 에까니예 · всэгда 오독 차단)`;
+        tok.triggeredStageIds.push('stage6:soft_ekanye_preserved');
+      } else if (
+        boostLevel === 'enhanced' &&
+        Object.prototype.hasOwnProperty.call(ENHANCED_CORE_EKANYE_WORDS, tok.baseLower)
+      ) {
+        // [V1.04 Bug 5 해결] 강화 ★ 모드 핵심 에까니예 어휘 차별화 (표준과 명확히 분리 + 0.97x)
+        const enhancedForm = ENHANCED_CORE_EKANYE_WORDS[tok.baseLower];
+        tok.text = preserveInitialCase(tok.baseWord, enhancedForm);
+        tok.hasHardE = true;
+        tok.coachUiSoftEkanyeHint = `${tok.baseWord} → ${enhancedForm} (강화 ★ 핵심 에까니예 · 0.97x)`;
+        tok.triggeredStageIds.push('stage6:enhanced_core_soft_ekanye');
       } else {
         const isSafeTwoSyl = CONFIRMED_BOOST_SAFE_TWO_SYLLABLES.has(tok.baseLower);
         const allowDirectBoost =
@@ -574,21 +626,8 @@ function runStage6FourTierEkanye(
       }
     }
   }
-
-  // [V1.05] 에까니예: 극강 (ultra_classic / 1020x Ultra) 전용 — 외래어·문어체 한정 부분 오까니예 자동 적용
-  // (표준 / 강화★ / 귀족극강에는 절대 개방하지 않음)
-  if (boostLevel === 'ultra_classic') {
-    for (let i = 0; i < tokens.length; i++) {
-      const tok = tokens[i];
-      if (!tok.isWord) continue;
-      const loanOkanye = applyLoanwordPartialOkanyeToWord(tok.text, tok.baseWord);
-      if (loanOkanye.applied) {
-        tok.text = loanOkanye.result;
-        tok.coachUiSoftEkanyeHint = `${tok.baseWord} → ${loanOkanye.result} (🧊 레닌그라드 구세대 원로 규범 · 외래어/문어체 부분 오까니예)`;
-        tok.triggeredStageIds.push('stage6:ultra_loanword_okanye');
-      }
-    }
-  }
+  // [V1.04] 오까니예(О 보존)는 오직 ❄️ 살아숨쉰2(spb_alive_2_ice) 전용으로 잠금!
+  // standard / enhanced / ultra_classic / aristocrat_soft_e 4개 모드에는 오까니예를 개방하지 않음.
 }
 
 export function runStage7TtsSafetySanitizer(text: string): string {
