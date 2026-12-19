@@ -1,12 +1,11 @@
 // MDSMEDICINE · V1.04 — B07 상트페테르부르크 [❄️ 살아숨쉰2] 얼음버튼 통합 컴파일러
 // 1) 살아숨쉰1의 자음·어휘·통사·외래어·야트(Ѣ) 규칙 100% 계승
-// 2) 전 단어 Е/Я 절대 규칙 (어두 연음부호 단어 파괴 버그 원천 해결):
-//    - 강세 Е -> ЬЭЭ (단, 어두·모음/부호/하이픈 뒤 Е́는 ЙЭЭ)
-//    - 강세 Я -> ЙЬЭЭ (전 위치 일괄 적용)
-//    - 무강세 Е -> ЬЭ (단, 어두·모음/부호/하이픈 뒤 е는 ЙЭ)
-//    - 무강세 Я -> ЙЬЭ (전 위치 일괄 적용 -> язык = йьэзык)
-// 3) 오직 ❄️ 살아숨쉰2 전용 발트 귀족 О 보존 (단어당 최대 1회 안전 하이픈, 강세 о́ 보호)
-// 4) 구두점 전용 안전 호흡 분절 (전치사·접속사 뒤 강제 절단 원천 차단)
+// 2) 전 단어 Е/Я 안전 규칙 (모음 뒤/어두 ь 금지 + 어말 이중 ьэ 파열 완충):
+//    - 모음 뒤/어두 Е/Я: 강세→ЙЭЭ, 무강세→ЙЭ (читает→читайэт, язык→йэзык)
+//    - 자음 뒤 Е: 강세→ЬЭЭ, 무강세→ЬЭ / 자음 뒤 Я: 강세→ЬЙЭЭ, 무강세→ЬЙЭ
+//    - 단어 내 ьэ 2회 이상 + 어말 ьээ -> 어말만 еэ 완충 (зьэмльээ→зьэмлеэ, тьэпльээ→тьэплеэ)
+// 3) ❄️ 살아숨쉰2 전용 발트 귀족 О 보존 (단어당 최대 1회 안전 하이픈, 강세 о́ 보호)
+// 4) 80~110자 구두점 호흡 병합 (전치사·접속사 뒤 절단 0%, 3~4초 공백 제거)
 
 import alive2ConfigRaw from './spb_alive2_ice_config.json';
 import {
@@ -21,7 +20,7 @@ import {
   sanitizeForEdgeTtsFirewall5,
 } from './spbUniversalStressCompiler';
 import {
-  splitRussianBreathSafe,
+  splitRussianAristocraticBreath,
   type SpbUniversalWordToken,
 } from './spbUniversalLivingEngine';
 import {
@@ -50,14 +49,16 @@ export function dedupeDoubleSoftSignE(text: string): string {
 }
 
 /**
- * [V1.04] 상트페테르부르크 ❄️ 살아숨쉰2 전용 전 단어 Е/Я 절대 규칙
- * - 강세 있는 Е -> ЬЭЭ (어두/모음 뒤는 ЙЭЭ로 유령 자음 방지)
- * - 강세 있는 Я -> ЙЬЭЭ (전 위치 일괄 적용)
- * - 강세 없는 Е -> ЬЭ  (어두/모음 뒤는 ЙЭ로 유령 자음 방지)
- * - 강세 없는 Я -> ЙЬЭ (전 위치 일괄 적용 -> язык = йьэзык)
+ * [V1.04] 살아숨쉰2 전용 Е/Я 안전 변환 (모음 뒤/어두 ь 금지 + 어말 이중 ьэ 파열 완충)
+ * - 모음(а,е,ё,и,о,у,ы,э,ю,я)/어두/ъ/ь/\u0301/- 뒤에서는 절대 ь를 넣지 않음:
+ *   - читает -> читайэт (читаьэт 교정)
+ *   - язык -> йэзык (йьэзык 교정)
+ * - 자음 뒤에서만 Е → ьээ/ьэ, Я → ьйээ/ьйэ 적용
+ * - 단어 내 ьэ가 2회 이상이고 어말이 ьээ인 경우 어말만 еэ로 완충:
+ *   - зьэмльээ -> зьэмлеэ, тьэпльээ -> тьэплеэ ([짐을베] 파열음 원천 차단)
  * - 다른 모음(о́, а́, и́ 등)의 결합 강세부호(\u0301)는 오까니예 단계까지 보존!
  */
-export function applySpbAlive2EYaRules(
+export function applySpbAlive2EYaSafe(
   word: string,
   options?: { isUnstressedClitic?: boolean },
 ): string {
@@ -79,13 +80,13 @@ export function applySpbAlive2EYaRules(
     const next = word[i + 1];
     const prev = i > 0 ? word[i - 1] : '';
     const isStressed = next === COMBINING_ACUTE || isMonoSyllable;
-    const isWordStartOrAfterVowel =
+    const isStartOrAfterVowel =
       i === 0 || WORD_START_OR_AFTER_VOWEL_PREV_RE.test(prev);
 
     if (ch === 'е' || ch === 'Е') {
       const upper = ch === 'Е';
       if (isStressed) {
-        out += isWordStartOrAfterVowel
+        out += isStartOrAfterVowel
           ? upper
             ? isAllCaps
               ? 'ЙЭЭ'
@@ -98,7 +99,7 @@ export function applySpbAlive2EYaRules(
             : 'ьээ';
         if (next === COMBINING_ACUTE) i++; // 강세 기호 소비
       } else {
-        out += isWordStartOrAfterVowel
+        out += isStartOrAfterVowel
           ? upper
             ? isAllCaps
               ? 'ЙЭ'
@@ -113,19 +114,50 @@ export function applySpbAlive2EYaRules(
     } else if (ch === 'я' || ch === 'Я') {
       const upper = ch === 'Я';
       if (isStressed) {
-        out += upper ? (isAllCaps ? 'ЙЬЭЭ' : 'Йьээ') : 'йьээ';
+        out += isStartOrAfterVowel
+          ? upper
+            ? isAllCaps
+              ? 'ЙЭЭ'
+              : 'Йээ'
+            : 'йээ'
+          : upper
+            ? isAllCaps
+              ? 'ЬЙЭЭ'
+              : 'Ьйээ'
+            : 'ьйээ';
         if (next === COMBINING_ACUTE) i++; // 강세 기호 소비
       } else {
-        out += upper ? (isAllCaps ? 'ЙЬЭ' : 'Йьэ') : 'йьэ';
+        out += isStartOrAfterVowel
+          ? upper
+            ? isAllCaps
+              ? 'ЙЭ'
+              : 'Йэ'
+            : 'йэ'
+          : upper
+            ? isAllCaps
+              ? 'ЬЙЭ'
+              : 'Ьйэ'
+            : 'ьйэ';
       }
     } else {
       out += ch;
     }
   }
 
-  // 연음부호 중복 정리 (ььэ -> ьэ, йььэ -> йьэ)
-  return dedupeDoubleSoftSignE(out);
+  // 1) 연음부호 중복 정리 (ьь -> ь)
+  out = dedupeDoubleSoftSignE(out.replace(/[ьЬ]{2,}/g, (m) => (m[0] === 'Ь' ? 'Ь' : 'ь')));
+
+  // 2) [V1.04 핀셋 수정] 한 단어에 ьэ가 2번 이상 겹치며 어말이 ьээ로 끝나는 경우 파열음([짐을베]) 방지 완충
+  // 예: зьэмльээ -> зьэмлеэ, тьэпльээ -> тьэплеэ
+  if ((out.match(/ьэ/gi) || []).length >= 2 && /ьээ$/i.test(out)) {
+    out = out.replace(/ьээ$/i, (m) => (m[0] === 'Ь' ? 'ЕЭ' : 'еэ'));
+  }
+
+  return out;
 }
+
+// 하위 호환 별칭
+export const applySpbAlive2EYaRules = applySpbAlive2EYaSafe;
 
 /**
  * 단어에 강세 사전(resolvedStressSylIdx) 기반 \u0301를 주입한 뒤
@@ -337,16 +369,16 @@ export function compileSpbAlive2Ice(
     if (iceWord.stressedConvertedCount > 0) {
       nextTags.push({
         ruleCode: '❄️ 살아숨쉰2',
-        shortTag: '강세 Е→ЬЭЭ/ЙЭЭ · Я→ЙЬЭЭ',
-        detailKo: `강세 Е/Я를 유령 자음 없이 연음 장모음(ьээ/йээ/йьээ)으로 발화합니다 ("${baseTrace.baseWord}" → "${finalWordTts}").`,
+        shortTag: '강세 Е→ЬЭЭ · Я→ЬЙЭЭ (어두·모음뒤 ЙЭЭ)',
+        detailKo: `강세 Е/Я를 어두·모음 뒤 연음 오배치 및 어말 이중 ьэ 파열 없이 안전 발화합니다 ("${baseTrace.baseWord}" → "${finalWordTts}").`,
         pastelHex: '#BAE6FD',
       });
     }
     if (iceWord.unstressedConvertedCount > 0) {
       nextTags.push({
         ruleCode: '❄️ 살아숨쉰2',
-        shortTag: '무강세 Е→ЬЭ/ЙЭ · Я→ЙЬЭ',
-        detailKo: `무강세 Е/Я를 모스크바식 [и] 붕괴 및 어두 연음 파괴 없이(язык→йьэзык) 보존합니다 ("${baseTrace.baseWord}" → "${finalWordTts}").`,
+        shortTag: '무강세 Е→ЬЭ · Я→ЬЙЭ (어두·모음뒤 ЙЭ)',
+        detailKo: `모음 뒤(читает→читайэт)·어두(язык→йэзык)에서 ь 오배치를 막고 에까니예를 보존합니다 ("${baseTrace.baseWord}" → "${finalWordTts}").`,
         pastelHex: '#CFFAFE',
       });
     }
@@ -360,7 +392,7 @@ export function compileSpbAlive2Ice(
       nextTags.push({
         ruleCode: '🧊 발트 귀족 О 보존',
         shortTag: okanyeLabel,
-        detailKo: `오직 ❄️ 살아숨쉰2 전용: 단어당 최대 1회 안전 하이픈(${finalWordTts})으로 오강세 없이 상트페테르부르크 발트 귀족 [о] 음가를 보존합니다.`,
+        detailKo: `❄️ 살아숨쉰2 전용: 단어당 최대 1회 안전 하이픈(${finalWordTts})으로 오강세 없이 상트페테르부르크 발트 귀족 [о] 음가를 보존합니다.`,
         pastelHex: '#DBEAFE',
       });
     }
@@ -371,7 +403,7 @@ export function compileSpbAlive2Ice(
       okanyeRes.applied
         ? `"${baseTrace.stressedWord}" → "${finalWordTts}": ❄️ 살아숨쉰2${
             okanyeRes.applied ? ' + 🧊 발트 귀족 О 보존(1회 안전 하이픈)' : ''
-          } 적용 (Е→ЬЭЭ/ЬЭ·어두ЙЭ, Я→ЙЬЭЭ/ЙЬЭ)`
+          } 적용 (모음뒤·어두 ЙЭ · 어말 ьээ→еэ 완충)`
         : baseTrace.coachTip;
 
     updatedWordTraces.push({
@@ -397,7 +429,7 @@ export function compileSpbAlive2Ice(
   return {
     ...alive1Base,
     ttsP2gText: safeIceTts,
-    chunks45To75: splitRussianBreathSafe(safeIceTts),
+    chunks45To75: splitRussianAristocraticBreath(safeIceTts),
     wordTraces: updatedWordTraces,
     wordTokens: updatedWordTokens,
   };

@@ -1,0 +1,121 @@
+# 상트페테르부르크(G09) V1.04 유지 — 4대 핀셋 버그 수정 명세 및 엔진 코드
+
+## 1. 버전 정책
+- **버전 고정:** `V1.04` 그대로 유지 (앱 헤더, 배지, 설정값 모두 `V1.04` 보존)
+- **오까니예 단독 개방 유지:** `❄️ 살아숨쉰2`의 발트 귀족 `О` 보존(`хо-лодной`, `во-дой`, `о-дин`, `хо-рошо`, `ро-дной` 등) 성공 구조는 그대로 유지.
+
+---
+
+## 2. 4대 핀셋 버그 수정 내역
+
+1. **[최우선] `❄️ 살아숨쉰2` 전치사 `о` 절단(`со-ньээт о | зьэмльээ`) & 어말 이중 `ьэ` 파열(`[짐을베]`) 차단**
+   - 청크 분할 시 구두점(`, . ; : ! ?`) 없는 절 중간 분할을 금지하고, 특히 단일/짧은 전치사·접속사(`о, в, с, у, по, на, к, и, но, а`) 뒤에서는 절대 분할하지 않음.
+   - 한 단어 안에 `ьэ`가 2번 겹쳐 어말에서 파열음(`[б]`)을 유발하는 패턴(`зьэмльээ`, `тьэпльээ`)은 어말 `ьээ`만 `еэ`로 완충(`зьэмлеэ`, `тьэплеэ`)하여 `[짐을베]` 오독을 원천 차단.
+
+2. **`❄️ 살아숨쉰2` 모음 뒤 `читаьэт` & 어두 `йьэзык` 연음부호 오배치 교정**
+   - 모음(`а, е, ё, и, о, у, ы, э, ю, я`) 바로 뒤나 단어 맨 앞(어두)에서는 절대 `ь`를 넣지 않음.
+   - `читает → читайэт` (기존 `читаьэт` 교정), `язык → йэзык` (기존 `йьэзык` 교정).
+   - 자음 뒤에서만 `Е → ьээ/ьэ`, `Я → ьйээ/ьйэ` 적용.
+
+3. **`3번 에까니예: 극강` 외래어 `о` 회귀 복구 & 연음(`ь`) 복원**
+   - 상단 `외래어 о ON` 토글이 켜져 있을 때 `극강` 모드에서 **`по-эт`, `ради-о`, `со-нет`** 하이픈 오까니예가 정상 작동하도록 복구.
+   - `Вэсной`, `всэгда`, `рэки`, `зэмле`에서 누락된 `ь`를 복원(`Вьэсной`, `всьэгда`, `рьэки`, `зьэмле`)하여 거친 경음(`[브스노이]`) 및 강세 이탈(`[아 졤리]`) 차단.
+
+4. **`살아숨쉰1·2` 80~110자 호흡 병합 (2.5~4초 공백 제거)**
+   - 30~40자 짧은 쉼표마다 TTS를 쪼개지 않고, **80~110자 단위로 쉼표 2~3개 절을 묶어** 자연스럽게 발화하도록 청크 병합 임계값을 상향.
+
+---
+
+## 3. TypeScript / JavaScript 핀셋 수정 코드 (`V1.04`)
+
+```typescript
+/**
+ * [V1.04] 살아숨쉰2 전용 Е/Я 안전 변환 (모음 뒤/어두 ь 금지 + 어말 이중 ьэ 파열 완충)
+ */
+export function applySpbAlive2EYaSafe(word: string): string {
+  const hasExplicitStress = /\u0301/.test(word);
+  const vowelCount = (word.match(/[АЕЁИОУЫЭЮЯаеёиоуыэюя]/g) || []).length;
+  const isMonoSyllable = !hasExplicitStress && vowelCount === 1;
+
+  let out = '';
+  for (let i = 0; i < word.length; i++) {
+    const ch = word[i];
+    const next = word[i + 1];
+    const prev = i > 0 ? word[i - 1] : '';
+    const isStressed = next === '\u0301' || isMonoSyllable;
+    const isStartOrAfterVowel =
+      i === 0 || /[АЕЁИОУЫЭЮЯаеёиоуыэюяЪъЬь\u0301-]/.test(prev);
+
+    if (ch === 'е' || ch === 'Е') {
+      const upper = ch === 'Е';
+      if (isStressed) {
+        out += isStartOrAfterVowel
+          ? (upper ? 'ЙЭЭ' : 'йээ')
+          : (upper ? 'ЬЭЭ' : 'ьээ');
+        if (next === '\u0301') i++;
+      } else {
+        out += isStartOrAfterVowel
+          ? (upper ? 'ЙЭ' : 'йэ')
+          : (upper ? 'ЬЭ' : 'ьэ');
+      }
+    } else if (ch === 'я' || ch === 'Я') {
+      const upper = ch === 'Я';
+      if (isStressed) {
+        out += isStartOrAfterVowel
+          ? (upper ? 'ЙЭЭ' : 'йээ')
+          : (upper ? 'ЬЙЭЭ' : 'ьйээ');
+        if (next === '\u0301') i++;
+      } else {
+        out += isStartOrAfterVowel
+          ? (upper ? 'ЙЭ' : 'йэ')
+          : (upper ? 'ЬЙЭ' : 'ьйэ');
+      }
+    } else {
+      out += ch;
+    }
+  }
+
+  // 1) 연음부호 중복 정리
+  out = out.replace(/ьь/gi, 'ь');
+
+  // 2) 한 단어에 ьэ가 2번 이상 겹치며 어말이 ьээ로 끝나는 경우 파열음([짐을베]) 방지 완충
+  // 예: зьэмльээ -> зьэмлеэ, тьэпльээ -> тьэплеэ
+  if ((out.match(/ьэ/gi) || []).length >= 2 && /ьээ$/i.test(out)) {
+    out = out.replace(/ьээ$/i, 'еэ');
+  }
+
+  return out;
+}
+
+/**
+ * [V1.04] 살아숨쉰1·2 전용 80~110자 안전 호흡 병합기
+ * - 구두점(, . ; : ! ?)에서만 분할, 전치사/접속사 뒤 절대 분할 금지
+ * - 3~4초 공백 방지를 위해 80자 미만 조각은 다음 구두점 절과 병합
+ */
+export function splitRussianAristocraticBreath(text: string): string[] {
+  const sentences = text.split(/(?<=[.!?])\s+/);
+  const finalChunks: string[] = [];
+
+  for (const sent of sentences) {
+    const clauses = sent.split(/(?<=[,;:])\s+/);
+    let buffer = '';
+
+    for (const clause of clauses) {
+      const trimmed = clause.trim();
+      if (!trimmed) continue;
+
+      if (!buffer) {
+        buffer = trimmed;
+      } else if ((buffer + ' ' + trimmed).length <= 110) {
+        buffer += ' ' + trimmed;
+      } else {
+        finalChunks.push(buffer);
+        buffer = trimmed;
+      }
+    }
+    if (buffer) finalChunks.push(buffer);
+  }
+
+  return finalChunks;
+}
+```

@@ -4,10 +4,10 @@
   "appVersion": "V1.04",
   "patch_version": "1.04-baltic-okanye",
   "exclusive_okanye_preset": "spb_alive_2_ice",
+  "ultra_loanword_okanye_preset": "ultra_classic",
   "locked_presets": [
     "standard",
     "enhanced",
-    "ultra_classic",
     "aristocrat_soft_e",
     "living_spb_hyper_max"
   ],
@@ -18,15 +18,26 @@
         "id": "spb_ice_okanye_boost",
         "label": "🧊 발트 귀족 О 보존",
         "default": true,
-        "description": "오직 ❄️ 살아숨쉰2 전용 — 모든 단어 비강세 о를 단어당 최대 1회 안전 하이픈으로 상트페테르부르크 발트 귀족 [о] 음가 보존"
+        "description": "❄️ 살아숨쉰2 전용 — 모든 단어 비강세 о를 단어당 최대 1회 안전 하이픈으로 상트페테르부르크 발트 귀족 [о] 음가 보존"
       },
       "e_ya_absolute_rules": {
         "stressed_e_after_consonant": "ьээ",
         "stressed_e_initial_or_post_vowel": "йээ",
-        "stressed_ya_all_positions": "йьээ",
+        "stressed_ya_after_consonant": "ьйээ",
+        "stressed_ya_initial_or_post_vowel": "йээ",
         "unstressed_e_after_consonant": "ьэ",
         "unstressed_e_initial_or_post_vowel": "йэ",
-        "unstressed_ya_all_positions": "йьэ"
+        "unstressed_ya_after_consonant": "ьйэ",
+        "unstressed_ya_initial_or_post_vowel": "йэ",
+        "double_soft_e_word_final_buffer": "ьээ$ -> еэ"
+      }
+    },
+    "ultra_classic": {
+      "loanword_okanye_toggle": {
+        "id": "spb_ultra_loanword_okanye",
+        "label": "🧊 외래어 О 보존",
+        "default": true,
+        "description": "에까니예: 극강(1920s Ultra)에서 외래어·문어체(по-эт, ради-о, со-нет 등) 한정 하이픈 오까니예 적용"
       }
     }
   },

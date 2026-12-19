@@ -227,7 +227,9 @@ export async function playStreamingTtsWithA35Guard(
   const isDutchNoOrphanBlock = blockId === 'N37' || blockId === 'N38' || blockId === 'N39';
   const maxChars = isDutchNoOrphanBlock
     ? DUTCH_MIN_CHUNK_SPLIT_CHARS
-    : (nBlockProfile?.maxCharsOverride ?? getSafeMaxCharsForBlock(blockId, resolvedVoice));
+    : isB07LivingHyperMax
+      ? 135
+      : (nBlockProfile?.maxCharsOverride ?? getSafeMaxCharsForBlock(blockId, resolvedVoice));
 
   // 사전 분할 청크: B07 초극강모드 평탄억양 / 폴란드 4대 사투리 Shield 4 / 네덜란드 N37~N39 260자 5중 방화벽 무끊김 호흡 존중
   const preSplitChunks = isB07LivingHyperMax

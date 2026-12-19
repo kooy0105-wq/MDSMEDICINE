@@ -96,7 +96,11 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
   const toggleOpt = (key: keyof SpbCompilerOptions) => {
     if (key === 'ekanyeBoostLevel' || key === 'eraMode') return;
     const currentVal =
-      key === 'enableIceOkanyeBoost' ? (opts.enableIceOkanyeBoost ?? true) : Boolean(opts[key]);
+      key === 'enableIceOkanyeBoost'
+        ? (opts.enableIceOkanyeBoost ?? true)
+        : key === 'enableUltraLoanwordOkanye'
+          ? (opts.enableUltraLoanwordOkanye ?? true)
+          : Boolean(opts[key]);
     const next: SpbCompilerOptions = { ...opts, [key]: !currentVal };
     if (onChangeOptions) {
       onChangeOptions(next);
@@ -192,6 +196,7 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
   const isUltraClassic = opts.enableEkanye && currentBoostLevel === 'ultra_classic';
   const isEnhanced = opts.enableEkanye && currentBoostLevel === 'enhanced';
   const iceOkanyeEnabled = opts.enableIceOkanyeBoost ?? true;
+  const ultraLoanwordOkanyeEnabled = (opts.enableUltraLoanwordOkanye ?? true) && opts.enableHardForeignE;
   const effectivePlaybackRate =
     isLivingHyperMax || isAlive2Ice ? 0.96 : isEnhanced ? 0.97 : playbackRate;
 
@@ -212,13 +217,15 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
           </div>
           <p className="mds-b07-subtitle">
             {isAlive2Ice
-              ? `❄️ 살아숨쉰2 (Е→ЬЭЭ/ЬЭ·어두ЙЭ · Я→ЙЬЭЭ/ЙЬЭ · 🧊발트 귀족 О 보존 ${
+              ? `❄️ 살아숨쉰2 (Е→ЬЭЭ/ЬЭ · Я→ЬЙЭЭ/ЬЙЭ · 모음뒤·어두ЙЭ · 🧊발트 귀족 О 보존 ${
                   iceOkanyeEnabled ? 'ON' : 'OFF'
                 })`
               : isLivingHyperMax
-                ? '🔥 살아숨쉰1 초극강모드 (전 단어 범용 · 평탄IK-1 · 130ms호흡 · О 잠금)'
+                ? '🔥 살아숨쉰1 초극강모드 (전 단어 범용 · 80~110자 호흡 병합 · О 잠금)'
                 : isUltraClassic
-                  ? '에까니예 극강 (1920s Ultra · всегда→всьэгда · О 잠금)'
+                  ? `에까니예 극강 (1920s Ultra · 연음 ь 복원 · 🧊외래어 О 보존 ${
+                      ultraLoanwordOkanyeEnabled ? 'ON' : 'OFF'
+                    })`
                   : isEnhanced
                     ? '에까니예 강화 ★ (핵심 SPb 에까니예 · 0.97x · О 잠금)'
                     : eraMeta.subtitle}{' '}
@@ -428,7 +435,7 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
             ❄️ 살아숨쉰2 {isAlive2Ice ? '· ON (0.96x)' : ''}
           </span>
           <span style={{ fontSize: '0.68rem', opacity: 0.9, fontWeight: 600 }}>
-            Е→ЬЭЭ/ЬЭ·어두ЙЭ · Я→ЙЬЭЭ/ЙЬЭ · 발트 귀족 О 보존
+            Е→ЬЭЭ/ЬЭ · Я→ЬЙЭЭ/ЬЙЭ · 모음뒤·어두ЙЭ · 발트 귀족 О 보존
           </span>
         </button>
       </div>
@@ -466,24 +473,36 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
         <button
           type="button"
           id="spb_ice_okanye_boost"
-          disabled={!isAlive2Ice}
-          aria-pressed={isAlive2Ice && iceOkanyeEnabled}
+          disabled={!isAlive2Ice && !isUltraClassic}
+          aria-pressed={isAlive2Ice ? iceOkanyeEnabled : isUltraClassic ? ultraLoanwordOkanyeEnabled : false}
           onClick={() => {
-            if (isAlive2Ice) toggleOpt('enableIceOkanyeBoost');
+            if (isAlive2Ice) {
+              toggleOpt('enableIceOkanyeBoost');
+            } else if (isUltraClassic) {
+              toggleOpt('enableUltraLoanwordOkanye');
+            }
           }}
           title={
             isAlive2Ice
               ? '❄️ 살아숨쉰2 전용: 모든 러시아어 단어의 비강세 о를 단어당 최대 1회 안전 하이픈으로 발트 귀족 [о]로 보존합니다 (강세 о́ 자동 보호).'
-              : '불가침 잠금: 🧊 발트 귀족 О 보존은 오직 ❄️ 살아숨쉰2 전용이며, 나머지 5개 모드(표준·강화★·극강·귀족극강·살아숨쉰1)에는 적용되지 않습니다.'
+              : isUltraClassic
+                ? '에까니예 극강(1920s Ultra) 외래어 о 보존: по-эт, ради-о, со-нет 등 외래어·문어체 한정 하이픈 오까니예를 켜거나 끕니다.'
+                : '불가침 잠금: 🧊 발트 귀족 О 보존은 ❄️ 살아숨쉰2(전 단어) 및 3번 극강(외래어 한정)에서만 작동하며, 표준·강화★·귀족극강·살아숨쉰1에는 적용되지 않습니다.'
           }
           className={`mds-b07-toggle-chip ${
-            isAlive2Ice && iceOkanyeEnabled ? 'active-ice-chip' : ''
+            isAlive2Ice && iceOkanyeEnabled
+              ? 'active-ice-chip'
+              : isUltraClassic && ultraLoanwordOkanyeEnabled
+                ? 'active-sky'
+                : ''
           }`}
           data-testid="b07_toggle_ice_okanye"
         >
           {isAlive2Ice
             ? `🧊 발트 귀족 О 보존 ${iceOkanyeEnabled ? 'ON' : 'OFF'}`
-            : '🧊 발트 귀족 О 보존 (살아숨쉰2 전용)'}
+            : isUltraClassic
+              ? `🧊 외래어 О 보존 ${ultraLoanwordOkanyeEnabled ? 'ON' : 'OFF'}`
+              : '🧊 발트 귀족 О 보존 (살아숨쉰2 전용)'}
         </button>
       </div>
 

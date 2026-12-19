@@ -142,7 +142,12 @@ export function splitTextIntoSafeEdgeChunks(rawText: string, maxChars = 75): str
           chunks.push(buf);
           buf = '';
         }
-        // 어절 단위 강제 분할 (500~1000자 무쉼표 장문 및 무공백 태국·크메르·티베트어도 절대 초과 금지)
+        // 어절 단위 강제 분할 (단, 러시아어 전치사·접속사 о, в, с, у, по, на, к, и, но, а 바로 뒤 절단 금지!)
+        const ruNoSplitTrailing = new Set([
+          'о', 'об', 'обо', 'в', 'во', 'с', 'со', 'у', 'по', 'на', 'к', 'ко',
+          'и', 'но', 'а', 'из', 'от', 'до', 'за', 'под', 'при', 'над', 'не', 'ни',
+          'без', 'нэ', 'ньэ', 'бэз', 'бьэз',
+        ]);
         const words = c.split(/\s+/).filter(Boolean);
         let wBuf = '';
         for (const w of words) {
@@ -153,8 +158,19 @@ export function splitTextIntoSafeEdgeChunks(rawText: string, maxChars = 75): str
             }
             chunks.push(...splitOversizedToken(w, maxChars));
           } else if (wBuf && wBuf.length + 1 + w.length > maxChars) {
-            chunks.push(wBuf);
-            wBuf = w;
+            const bufParts = wBuf.split(/\s+/);
+            const lastTok = (bufParts[bufParts.length - 1] ?? '')
+              .toLowerCase()
+              .replace(/[\u0301.,!?;:()"'«»-]/g, '');
+            if (bufParts.length >= 2 && ruNoSplitTrailing.has(lastTok)) {
+              // 전치사·접속사를 다음 청크의 선두로 이동해 "со-ньээт о | зьэмлеэ" 절단 원천 차단
+              const movedPrep = bufParts.pop()!;
+              chunks.push(bufParts.join(' '));
+              wBuf = `${movedPrep} ${w}`;
+            } else {
+              chunks.push(wBuf);
+              wBuf = w;
+            }
           } else {
             wBuf = wBuf ? `${wBuf} ${w}` : w;
           }

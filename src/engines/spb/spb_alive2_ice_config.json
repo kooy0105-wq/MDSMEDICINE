@@ -6,7 +6,7 @@
   "new_preset_button": {
     "id": "spb_alive_2_ice",
     "label": "❄️ 살아숨쉰2",
-    "subLabel": "Е→ЬЭЭ/ЬЭ·어두ЙЭ · Я→ЙЬЭЭ/ЙЬЭ · 발트 귀족 О 보존",
+    "subLabel": "Е→ЬЭЭ/ЬЭ · Я→ЬЙЭЭ/ЬЙЭ · 모음뒤·어두 ЙЭ · 발트 귀족 О 보존",
     "theme": "ice",
     "inherit_from": "living_spb_hyper_max",
     "placement": {
@@ -20,7 +20,8 @@
     },
     "okanyeExclusive": true,
     "maxHyphensPerWord": 1,
-    "description": "살아숨쉰1 자음·어휘 규칙 계승 + 전 단어 Е→ЬЭЭ/ЬЭ(어두·모음뒤 ЙЭЭ/ЙЭ), Я→ЙЬЭЭ/ЙЬЭ + ❄️ 살아숨쉰2 전용 발트 귀족 О 보존(단어당 최대 1하이픈) + 구두점 전용 안전 호흡 분절",
+    "breathMergeTargetChars": "80-110",
+    "description": "살아숨쉰1 자음·어휘 규칙 계승 + 모음 뒤·어두 ь 금지(читает→читайэт, язык→йэзык) + 자음 뒤 Е→ьээ/ьэ, Я→ьйээ/ьйэ + 이중 ьэ 어말 ьээ→еэ 파열 완충(зьэмлеэ, тьэплеэ) + 발트 귀족 О 보존(단어당 최대 1하이픈) + 80~110자 구두점 호흡 병합",
     "rules": [
       {
         "id": "inherit_spb_alive_1",
@@ -29,35 +30,42 @@
       },
       {
         "id": "spb_ekanye_stressed_e",
-        "name": "강세 Е → ЬЭЭ (어두·모음 뒤 ЙЭЭ)",
+        "name": "강세 Е → 자음 뒤 ЬЭЭ / 모음 뒤·어두 ЙЭЭ",
         "scope": "ALL_WORDS_GLOBAL",
         "pattern": "[еЕ]\\u0301",
         "replace": "ьээ / йээ"
       },
       {
         "id": "spb_ekanye_stressed_ya",
-        "name": "강세 Я → ЙЬЭЭ (전 위치 일괄)",
+        "name": "강세 Я → 자음 뒤 ЬЙЭЭ / 모음 뒤·어두 ЙЭЭ",
         "scope": "ALL_WORDS_GLOBAL",
         "pattern": "[яЯ]\\u0301",
-        "replace": "йьээ"
+        "replace": "ьйээ / йээ"
       },
       {
         "id": "spb_ekanye_unstressed_e",
-        "name": "무강세 Е → ЬЭ (어두·모음 뒤 ЙЭ)",
+        "name": "무강세 Е → 자음 뒤 ЬЭ / 모음 뒤·어두 ЙЭ (читает→читайэт)",
         "scope": "ALL_WORDS_GLOBAL",
         "pattern": "[еЕ](?!\\u0301)",
         "replace": "ьэ / йэ"
       },
       {
         "id": "spb_ekanye_unstressed_ya",
-        "name": "무강세 Я → ЙЬЭ (전 위치 일괄 · язык→йьэзык)",
+        "name": "무강세 Я → 자음 뒤 ЬЙЭ / 모음 뒤·어두 ЙЭ (язык→йэзык)",
         "scope": "ALL_WORDS_GLOBAL",
         "pattern": "[яЯ](?!\\u0301)",
-        "replace": "йьэ"
+        "replace": "ьйэ / йэ"
+      },
+      {
+        "id": "spb_double_soft_e_final_buffer",
+        "name": "단어 내 ьэ 2회 이상 + 어말 ьээ → еэ 파열 완충 (зьэмлеэ, тьэплеэ)",
+        "scope": "ALL_WORDS_GLOBAL",
+        "pattern": "ьээ$",
+        "replace": "еэ"
       },
       {
         "id": "spb_baltic_okanye_exclusive",
-        "name": "❄️ 살아숨쉰2 전용 발트 귀족 О 보존 (단어당 최대 1하이픈)",
+        "name": "❄️ 살아숨쉰2 발트 귀족 О 보존 (단어당 최대 1하이픈)",
         "scope": "ALL_WORDS_GLOBAL",
         "exclusivePreset": "spb_alive_2_ice",
         "maxHyphensPerWord": 1
@@ -66,7 +74,7 @@
         "id": "spb_dedupe_double_soft_sign",
         "name": "연음부호 중복 충돌 방지",
         "scope": "ALL_WORDS_GLOBAL",
-        "pattern": "([ьЬ]){2,}(?=[эЭ])",
+        "pattern": "([ьЬ]){2,}",
         "replace": "$1"
       }
     ]

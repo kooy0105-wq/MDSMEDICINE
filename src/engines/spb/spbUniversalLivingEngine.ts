@@ -57,13 +57,17 @@ function isNonSplitTrailingFunctionWord(word: string): boolean {
 }
 
 /**
- * [V1.04 Bug 2 해결] 구두점 전용 러시아어 안전 호흡 분절기
- * - 쉼표/마침표/세미콜론/콜론/물음표/느낌표(, . ; : ! ?) 경계에서만 분할
- * - 전치사·접속사(в, во, с, со, у, о, об, по, на, к, ко, и, но, а, из, от, до, за, под, при, над) 뒤
- *   강제 절단("читает по | ради-о") 원천 금지
- * - 1~2단어짜리 짧은 조각은 앞 청크에 자연스럽게 병합
+ * [V1.04 핀셋 수정] 살아숨쉰1·2 전용 80~110자 안전 호흡 병합기
+ * - 구두점(, . ; : ! ?) 경계에서만 분할하고 전치사·접속사(о, в, с, у, по, на, к, и, но, а 등) 뒤
+ *   강제 절단("со-ньээт о | зьэмлеэ")을 원천 차단
+ * - 짧은 쉼표 조각(30~40자)마다 별도 TTS 요청을 보내 2.5~4초 공백이 생기는 문제를 해결하기 위해
+ *   80~110자 단위로 쉼표 2~3개 절을 자연스럽게 묶어 병합 발화
  */
-export function splitRussianBreathSafe(rawTtsText: string, extremeHardMaxChars = 120): string[] {
+export function splitRussianAristocraticBreath(
+  rawTtsText: string,
+  maxMergedChars = 110,
+  extremeHardMaxChars = 135,
+): string[] {
   const normalized = rawTtsText
     .replace(/(?:\.{3,}|…)\s*$/g, '.')
     .replace(/!+/g, '.')
@@ -76,46 +80,83 @@ export function splitRussianBreathSafe(rawTtsText: string, extremeHardMaxChars =
 
   if (!normalized) return [];
 
-  // 1) 오직 구두점(, . ; : ! ?) 경계에서만 1차 분할
-  const rawClauses = normalized
-    .split(/(?<=[,.;:!?])\s+/)
+  // 1) 문장 종결 구두점(. ! ?) 기준 1차 분할
+  const sentences = normalized
+    .split(/(?<=[.!?])\s+/)
     .map((s) => s.trim())
     .filter(Boolean);
 
-  // 2) 1~2단어짜리 짧은 조각 또는 전치사/접속사로 끝나는 조각은 인접 청크와 병합
-  const mergedClauses: string[] = [];
-  for (const clause of rawClauses) {
-    const words = clause.split(/\s+/).filter(Boolean);
-    const prev = mergedClauses.length > 0 ? mergedClauses[mergedClauses.length - 1] : '';
+  const mergedChunks: string[] = [];
+
+  for (const sent of sentences) {
+    // 2) 문장 내부 구두점(, ; :) 기준 절 분리 후 80~110자 단위로 2~3개 절 병합
+    const clauses = sent
+      .split(/(?<=[,;:])\s+/)
+      .map((c) => c.trim())
+      .filter(Boolean);
+
+    let buffer = '';
+    for (const clause of clauses) {
+      if (!buffer) {
+        buffer = clause;
+        continue;
+      }
+
+      const bufWords = buffer.split(/\s+/).filter(Boolean);
+      const clauseWords = clause.split(/\s+/).filter(Boolean);
+      const bufEndsWithFunction =
+        bufWords.length > 0 && isNonSplitTrailingFunctionWord(bufWords[bufWords.length - 1]);
+      const combined = `${buffer} ${clause}`;
+
+      if (
+        combined.length <= maxMergedChars ||
+        ((clauseWords.length <= 2 || bufEndsWithFunction) &&
+          combined.length <= extremeHardMaxChars)
+      ) {
+        buffer = combined;
+      } else {
+        mergedChunks.push(buffer);
+        buffer = clause;
+      }
+    }
+    if (buffer) {
+      mergedChunks.push(buffer);
+    }
+  }
+
+  // 3) 짧은 연속 문장(합계 <= 110자)도 3~4초 공백 제거를 위해 80~110자 호흡 단위로 병합
+  const breathChunks: string[] = [];
+  for (const ch of mergedChunks) {
+    const prev = breathChunks.length > 0 ? breathChunks[breathChunks.length - 1] : '';
     const prevWords = prev ? prev.split(/\s+/).filter(Boolean) : [];
     const prevEndsWithFunction =
       prevWords.length > 0 && isNonSplitTrailingFunctionWord(prevWords[prevWords.length - 1]);
 
     if (
-      mergedClauses.length > 0 &&
-      (words.length <= 2 || prevEndsWithFunction) &&
-      prev.length + 1 + clause.length <= extremeHardMaxChars + 25
+      prev &&
+      (prev.length < 80 || prevEndsWithFunction) &&
+      prev.length + 1 + ch.length <= maxMergedChars
     ) {
-      mergedClauses[mergedClauses.length - 1] = `${prev} ${clause}`;
+      breathChunks[breathChunks.length - 1] = `${prev} ${ch}`;
     } else {
-      mergedClauses.push(clause);
+      breathChunks.push(ch);
     }
   }
 
-  // 3) 구두점 없는 초장문(> 120자)에 한해서만 7.5s 워치독 방어용 안전 분할 수행
-  //    (단, 전치사·접속사 바로 뒤에서는 절대 자르지 않음!)
-  const boundedChunks: string[] = [];
-  for (const clause of mergedClauses) {
-    const trimmedPunct = clause.replace(/[,;:]+$/, '.');
-    const closedClause = /[.?]$/.test(trimmedPunct) ? trimmedPunct : `${trimmedPunct}.`;
+  // 4) 구두점 없는 초장문(> 135자)에 한해서만 7.5s 워치독 방어용 안전 분할 수행
+  //    (단, 전치사·접속사 о, в, с, у, по, на, к, и, но, а 바로 뒤에서는 절대 분할 금지!)
+  const finalChunks: string[] = [];
+  for (const chunk of breathChunks) {
+    const trimmedPunct = chunk.replace(/[,;:]+$/, '.');
+    const closedChunk = /[.?]$/.test(trimmedPunct) ? trimmedPunct : `${trimmedPunct}.`;
 
-    if (closedClause.length <= extremeHardMaxChars) {
-      boundedChunks.push(closedClause);
+    if (closedChunk.length <= extremeHardMaxChars) {
+      finalChunks.push(closedChunk);
       continue;
     }
 
-    const endPunct = /\?$/.test(closedClause) ? '?' : '.';
-    const words = closedClause.replace(/[.?]$/, '').split(/\s+/).filter(Boolean);
+    const endPunct = /\?$/.test(closedChunk) ? '?' : '.';
+    const words = closedChunk.replace(/[.?]$/, '').split(/\s+/).filter(Boolean);
     let bufWords: string[] = [];
     let bufLen = 0;
 
@@ -126,8 +167,8 @@ export function splitRussianBreathSafe(rawTtsText: string, extremeHardMaxChars =
       const canBreakHere =
         bufWords.length >= 3 && !isNonSplitTrailingFunctionWord(lastWord);
 
-      if (projectedLen > extremeHardMaxChars && canBreakHere) {
-        boundedChunks.push(`${bufWords.join(' ').replace(/[,;:]+$/, '')}.`);
+      if (projectedLen > maxMergedChars && canBreakHere) {
+        finalChunks.push(`${bufWords.join(' ').replace(/[,;:]+$/, '')}.`);
         bufWords = [w];
         bufLen = w.length;
       } else {
@@ -140,23 +181,27 @@ export function splitRussianBreathSafe(rawTtsText: string, extremeHardMaxChars =
       const tail = bufWords.join(' ').replace(/[,;:]+$/, '');
       if (
         bufWords.length <= 2 &&
-        boundedChunks.length > 0 &&
-        boundedChunks[boundedChunks.length - 1].length + 1 + tail.length <= extremeHardMaxChars + 30
+        finalChunks.length > 0 &&
+        finalChunks[finalChunks.length - 1].length + 1 + tail.length <= extremeHardMaxChars + 20
       ) {
-        const prev = boundedChunks[boundedChunks.length - 1].replace(/\.$/, '');
-        boundedChunks[boundedChunks.length - 1] = `${prev} ${tail}${endPunct}`;
+        const prev = finalChunks[finalChunks.length - 1].replace(/\.$/, '');
+        finalChunks[finalChunks.length - 1] = `${prev} ${tail}${endPunct}`;
       } else {
-        boundedChunks.push(/[.?]$/.test(tail) ? tail : `${tail}${endPunct}`);
+        finalChunks.push(/[.?]$/.test(tail) ? tail : `${tail}${endPunct}`);
       }
     }
   }
 
-  return boundedChunks;
+  return finalChunks;
 }
 
-// ── [전 문장 범용] 살아숨쉰1·2 공용 평탄억양 청크 분할기 (Bug 2 해결: 구두점 전용) ──
+export function splitRussianBreathSafe(rawTtsText: string, maxMergedChars = 110): string[] {
+  return splitRussianAristocraticBreath(rawTtsText, maxMergedChars, Math.max(135, maxMergedChars + 25));
+}
+
+// ── [전 문장 범용] 살아숨쉰1·2 공용 80~110자 호흡 병합 평탄억양 청크 분할기 ──────
 export function buildUniversalSpbFlatChunks(rawTtsText: string): string[] {
-  return splitRussianBreathSafe(rawTtsText, 120);
+  return splitRussianAristocraticBreath(rawTtsText, 110, 135);
 }
 
 // ── [오디오 엘리먼트 범용 귀족 피치·속도 적용] ──────────────────────────────────

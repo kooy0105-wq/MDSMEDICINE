@@ -16,6 +16,7 @@ import {
   resolveUniversalRussianStressIndex,
   sanitizeForEdgeTtsFirewall5,
 } from './spbUniversalStressCompiler';
+import { applyLoanwordPartialOkanyeToWord } from './spbOkanyeEngine';
 
 export type EkanyeBoostLevel =
   | 'standard'
@@ -33,9 +34,10 @@ export interface SpbJsonCompileOptions {
   enableHardZhzAndZhi?: boolean;  // stage4_consonant_norms.hardGeminateZh (기본 true)
   enableChnPreservation?: boolean;// stage4_consonant_norms.chnRetention (기본 true)
   enableClassicalChto?: boolean;  // stage4_consonant_norms.classic1920sChto (기본 false)
-  enableHardForeignE?: boolean;   // stage5_loanword_hard_e_oov_capable (기본 true)
-  enableEkanye?: boolean;         // stage6_four_tier_ekanye_compiler (기본 true)
-  ekanyeBoostLevel?: EkanyeBoostLevel; // 기본 'enhanced' (표준/강화★/극강/모든 ьэ 귀족극강👑)
+  enableHardForeignE?: boolean;       // stage5_loanword_hard_e_oov_capable (기본 true)
+  enableUltraLoanwordOkanye?: boolean;// V1.04 ultra_classic 전용 외래어 о 보존 (기본 true)
+  enableEkanye?: boolean;             // stage6_four_tier_ekanye_compiler (기본 true)
+  ekanyeBoostLevel?: EkanyeBoostLevel;// 기본 'enhanced' (표준/강화★/극강/모든 ьэ 귀족극강👑)
 }
 
 export interface SpbWordStageTrace {
@@ -582,11 +584,22 @@ function runStage6FourTierEkanye(
         tok.hasHardE = true;
         tok.coachUiSoftEkanyeHint = `${prevChar}${vChar} → ${prevChar}${insert} (👑 모든 ьэ 귀족극강 전면 발현)`;
         tok.triggeredStageIds.push('stage6:aristocrat_soft_e');
+      } else if (boostLevel === 'ultra_classic') {
+        // [V1.04 핀셋 수정] 3번 에까니예: 극강 연음부호(ь) 전면 복원 (Вьэсной, всьэгда, рьэки, зьэмле)
+        // 거친 경음화([브스노이]) 및 강세 이탈([아 졤리]) 원천 차단
+        const insert = prevChar === 'ь' || prev2Char === 'ь' ? 'э' : 'ьэ';
+        tok.text = preserveInitialCase(
+          tok.baseWord,
+          tok.text.slice(0, vPos) + insert + tok.text.slice(vPos + 1),
+        );
+        tok.hasHardE = true;
+        tok.coachUiSoftEkanyeHint = `${prevChar}${vChar} → ${prevChar}${insert} (극강 1920s Ultra · 연음 ь 복원)`;
+        tok.triggeredStageIds.push('stage6:soft_ekanye_preserved');
       } else if (
         boostLevel !== 'standard' &&
         Object.prototype.hasOwnProperty.call(ALWAYS_SOFT_EKANYE_WORDS, tok.baseLower)
       ) {
-        // [V1.04 Bug 5 해결] всегда/навсегда/завсегда: 극강·강화 모두 연음 보존(всьэгда, всэгда 금지)
+        // [V1.04] всегда/навсегда/завсегда: 연음 보존(всьэгда, всэгда 금지)
         const softForm = ALWAYS_SOFT_EKANYE_WORDS[tok.baseLower];
         tok.text = preserveInitialCase(tok.baseWord, softForm);
         tok.hasHardE = true;
@@ -596,7 +609,7 @@ function runStage6FourTierEkanye(
         boostLevel === 'enhanced' &&
         Object.prototype.hasOwnProperty.call(ENHANCED_CORE_EKANYE_WORDS, tok.baseLower)
       ) {
-        // [V1.04 Bug 5 해결] 강화 ★ 모드 핵심 에까니예 어휘 차별화 (표준과 명확히 분리 + 0.97x)
+        // [V1.04] 강화 ★ 모드 핵심 에까니예 어휘 차별화 (표준과 명확히 분리 + 0.97x)
         const enhancedForm = ENHANCED_CORE_EKANYE_WORDS[tok.baseLower];
         tok.text = preserveInitialCase(tok.baseWord, enhancedForm);
         tok.hasHardE = true;
@@ -605,7 +618,6 @@ function runStage6FourTierEkanye(
       } else {
         const isSafeTwoSyl = CONFIRMED_BOOST_SAFE_TWO_SYLLABLES.has(tok.baseLower);
         const allowDirectBoost =
-          boostLevel === 'ultra_classic' ||
           boostLevel === 'living_spb_hyper_max' ||
           boostLevel === 'spb_alive_2_ice' ||
           (boostLevel === 'enhanced' &&
@@ -626,8 +638,22 @@ function runStage6FourTierEkanye(
       }
     }
   }
-  // [V1.04] 오까니예(О 보존)는 오직 ❄️ 살아숨쉰2(spb_alive_2_ice) 전용으로 잠금!
-  // standard / enhanced / ultra_classic / aristocrat_soft_e 4개 모드에는 오까니예를 개방하지 않음.
+
+  // [V1.04 핀셋 수정] 3번 에까니예: 극강(ultra_classic) — 외래어 о 보존 토글 ON 시
+  // по-эт, ради-о, со-нет 등 외래어·문어체 한정 하이픈 오까니예 복구
+  // (표준 / 강화★ / 귀족극강 / 살아숨쉰1 에는 절대 개방하지 않음)
+  if (boostLevel === 'ultra_classic' && opts.enableUltraLoanwordOkanye && opts.enableHardForeignE) {
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i];
+      if (!tok.isWord) continue;
+      const loanOkanye = applyLoanwordPartialOkanyeToWord(tok.text, tok.baseWord);
+      if (loanOkanye.applied) {
+        tok.text = loanOkanye.result;
+        tok.coachUiSoftEkanyeHint = `${tok.baseWord} → ${loanOkanye.result} (🧊 극강 외래어 О 보존 · по-эт/ради-о/со-нет)`;
+        tok.triggeredStageIds.push('stage6:ultra_loanword_okanye');
+      }
+    }
+  }
 }
 
 export function runStage7TtsSafetySanitizer(text: string): string {
@@ -831,6 +857,7 @@ export function compileSpbP2g(
       options.enableClassicalChto ??
       spbRulesJson.stage4_consonant_norms.classic1920sChto.enabledByDefault,
     enableHardForeignE: options.enableHardForeignE ?? true,
+    enableUltraLoanwordOkanye: options.enableUltraLoanwordOkanye ?? true,
     enableEkanye: options.enableEkanye ?? true,
     ekanyeBoostLevel: options.ekanyeBoostLevel ?? defaultBoost,
   };

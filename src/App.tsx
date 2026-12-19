@@ -1049,15 +1049,17 @@ export default function App() {
     const eraLabel = SPB_ERA_META[era].shortLabel;
     const boostLabel =
       boost === 'spb_alive_2_ice'
-        ? `❄️ 살아숨쉰2 (Е→ЬЭЭ/ЬЭ · Я→ЙЬЭЭ/ЙЬЭ · 🧊발트 귀족 О 보존 ${
+        ? `❄️ 살아숨쉰2 (Е→ЬЭЭ/ЬЭ · Я→ЬЙЭЭ/ЬЙЭ · 모음뒤·어두ЙЭ · 🧊발트 귀족 О 보존 ${
             (next.enableIceOkanyeBoost ?? true) ? 'ON' : 'OFF'
           })`
         : boost === 'living_spb_hyper_max'
-          ? '🔥 살아숨쉰1 초극강모드 (0.96x · 평탄IK-1 · 130ms · О잠금)'
+          ? '🔥 살아숨쉰1 초극강모드 (0.96x · 80~110자 호흡 병합 · О잠금)'
           : boost === 'aristocrat_soft_e'
             ? '모든 ьэ 귀족극강 👑 (0.98x · О잠금)'
             : boost === 'ultra_classic'
-              ? '극강 (1920s Ultra · всьэгда · О잠금)'
+              ? `극강 (1920s Ultra · 연음 ь 복원 · 🧊외래어 О 보존 ${
+                  (next.enableUltraLoanwordOkanye ?? true) && next.enableHardForeignE ? 'ON' : 'OFF'
+                })`
               : boost === 'enhanced'
                 ? '강화 ★ (핵심 에까니예 · 0.97x · О잠금)'
                 : '표준 (0.98x · О잠금)';
