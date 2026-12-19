@@ -54,7 +54,17 @@ import {
   compileSpbAlive2Ice,
   dedupeDoubleSoftSignE,
   SPB_ALIVE2_ICE_CONFIG,
+  type SpbAlive2IceCompileFlags,
 } from './spbAlive2IceCompiler';
+import {
+  applyLoanwordPartialOkanye,
+  applyLoanwordPartialOkanyeToWord,
+  applySpbIceOkanyeBoost,
+  applySpbIceOkanyeBoostToWord,
+  CORE_PRETONIC_OKANYE_MAP,
+  LOANWORD_OKANYE_MAP,
+  SPB_OKANYE_PATCH_CONFIG,
+} from './spbOkanyeEngine';
 import {
   compileLivingSpbHyperMax,
   getStressedVowelChar,
@@ -109,15 +119,22 @@ import type { SpbLexicalHit } from './spbLexicalInflectionAdapter';
 export type SpbDialectEra = SpbEraMode;
 
 export {
+  applyLoanwordPartialOkanye,
+  applyLoanwordPartialOkanyeToWord,
   applySpbAlive2IceRule,
   applySpbAlive2IceToWord,
   applySpbAristocratAudioShaping,
   applySpbEraDialect,
+  applySpbIceOkanyeBoost,
+  applySpbIceOkanyeBoostToWord,
   applyUniversalSpbPlaybackProfile,
   assertUniversalStressCoverage,
   compileSpbAlive2Ice,
+  CORE_PRETONIC_OKANYE_MAP,
   dedupeDoubleSoftSignE,
+  LOANWORD_OKANYE_MAP,
   SPB_ALIVE2_ICE_CONFIG,
+  SPB_OKANYE_PATCH_CONFIG,
   B07_SSOT_MANIFEST,
   buildSpbStage2RetryText,
   buildUniversalSpbFlatChunks,
@@ -185,6 +202,7 @@ export {
   type LivingSpbHyperResult,
   type LivingSpbHyperWordTrace,
   type Spb3StageTtsExecutionParams,
+  type SpbAlive2IceCompileFlags,
   type SpbEraMode,
   type SpbEraSubstitution,
   type SpbEraTransformResult,
@@ -203,7 +221,8 @@ export {
 export interface SpbCompilerOptions {
   eraMode: SpbDialectEra;               // V1.03 3대 시대 상호배타 토글 ('era_1841' | 'era_1920' | 'era_2026', 기본 'era_2026')
   enableEkanye: boolean;                // 기본 true (stage6 에까니예 활성화)
-  ekanyeBoostLevel: EkanyeBoostLevel;   // 기본 'enhanced' (표준 / 강화★ / 극강 / 모든 ьэ 귀족극강👑)
+  ekanyeBoostLevel: EkanyeBoostLevel;   // 기본 'enhanced' (표준 / 강화★ / 극강 / 귀족극강👑 / 살아숨쉰1🔥 / 살아숨쉰2❄️)
+  enableIceOkanyeBoost?: boolean;       // 기본 true (❄️ 살아숨쉰2 전용 🧊 오까니예 강화 ON/OFF — 타 모드 불가침 잠금)
   enableChnPreservation: boolean;       // 기본 true (stage4 чн → ч-н [tɕn] 보존, OOV 자동 적용)
   enableShchAffricate: boolean;         // 기본 true (stage3 щ/сч/зч/жч → шч [ɕtɕ], OOV 자동 적용)
   enableHardForeignE: boolean;          // 기본 true (stage5 외래어 접미사/어간 е → э 경음화)
@@ -217,6 +236,7 @@ export const DEFAULT_SPB_COMPILER_OPTIONS: SpbCompilerOptions = {
   eraMode: 'era_2026',
   enableEkanye: true,
   ekanyeBoostLevel: 'enhanced',
+  enableIceOkanyeBoost: true,
   enableChnPreservation: true,
   enableShchAffricate: true,
   enableHardForeignE: true,
@@ -357,6 +377,14 @@ function mapStageIdToBadge(stageId: string, trace: SpbWordStageTrace): SpbTrigge
       shortTag: `${stem}→э`,
       detailKo: `프랑스·독일 외래어 어간(${stem})은 연음화하지 않고 경음 [э]를 유지합니다.`,
       pastelHex: '#FFD1DC',
+    };
+  }
+  if (stageId === 'stage6:ultra_loanword_okanye') {
+    return {
+      ruleCode: '🧊 부분 오까니예',
+      shortTag: '외래어·문어체 [о] 보존',
+      detailKo: `레닌그라드 구세대 원로 규범에 따라 외래어·문어체 어휘에 한해 비강세 [о] 음가를 보존합니다 ("${trace.baseWord}" → "${trace.finalTtsWord}").`,
+      pastelHex: '#DBEAFE',
     };
   }
   if (stageId === 'stage6:aristocrat_soft_e') {
@@ -580,6 +608,7 @@ export function compileSpbDialectSentence(
     opts.ekanyeBoostLevel === 'spb_alive_2_ice'
   ) {
     const isAlive2Ice = opts.ekanyeBoostLevel === 'spb_alive_2_ice';
+    const iceOkanyeActive = isAlive2Ice && (opts.enableIceOkanyeBoost ?? true);
     const livingFlags = {
       enableEkanye: opts.enableEkanye,
       enableChnPreservation: opts.enableChnPreservation,
@@ -588,7 +617,10 @@ export function compileSpbDialectSentence(
       enableHardZhzAndZhi: opts.enableHardZhzAndZhi,
     };
     const hyper = isAlive2Ice
-      ? compileSpbAlive2Ice(eraResult.ttsSafeModernizedText, livingFlags)
+      ? compileSpbAlive2Ice(eraResult.ttsSafeModernizedText, {
+          ...livingFlags,
+          enableIceOkanyeBoost: iceOkanyeActive,
+        })
       : compileLivingSpbHyperMax(eraResult.ttsSafeModernizedText, livingFlags);
 
     const safeTtsText = sanitizeForEdgeTtsFirewall5(hyper.ttsP2gText);
@@ -667,7 +699,9 @@ export function compileSpbDialectSentence(
       ttsP2gText: safeTtsText,
       safeFallbackP2gText: safeRetryText,
       ipaSummary: isAlive2Ice
-        ? `[SPb ❄️ 살아숨쉰2 · ${eraShortLabel} · 강세Е/Я→ЬЭЭ · 무강세Е/Я→ЬЭ · 0.96x · 규칙 ${activeRuleCount}건]`
+        ? `[SPb ❄️ 살아숨쉰2 · ${eraShortLabel} · 강세Е/Я→ЬЭЭ · 무강세Е/Я→ЬЭ · 🧊오까니예 ${
+            iceOkanyeActive ? 'ON' : 'OFF'
+          } · 0.96x · 규칙 ${activeRuleCount}건]`
         : `[SPb 초극강🔥 V9.1 · ${eraShortLabel} · 0.96x·130ms·О강세보호·ьэ전면 · 규칙 ${activeRuleCount}건]`,
       lexicalHits: mergedLexicalHits,
       eraSubstitutions: eraResult.appliedEraSubstitutions,

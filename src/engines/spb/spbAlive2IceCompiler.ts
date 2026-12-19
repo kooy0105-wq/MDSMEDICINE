@@ -19,8 +19,13 @@ import {
   buildUniversalSpbFlatChunks,
   type SpbUniversalWordToken,
 } from './spbUniversalLivingEngine';
+import { applySpbIceOkanyeBoostToWord } from './spbOkanyeEngine';
 
 export const SPB_ALIVE2_ICE_CONFIG = alive2ConfigRaw;
+
+export interface SpbAlive2IceCompileFlags extends LivingSpbHyperCompileFlags {
+  enableIceOkanyeBoost?: boolean; // 기본 true (🧊 오까니예 강화 ON/OFF)
+}
 
 const COMBINING_ACUTE = '\u0301';
 const RU_WORD_WITH_ACUTE_RE = /[А-Яа-яЁё\u0301]+/g;
@@ -226,16 +231,17 @@ function extractExplicitWordStressMap(rawInput: string): Map<number, number> {
  */
 export function compileSpbAlive2Ice(
   rawRussianInput: string,
-  flags: LivingSpbHyperCompileFlags = {},
+  flags: SpbAlive2IceCompileFlags = {},
 ): LivingSpbHyperResult {
   const enableEkanye = flags.enableEkanye ?? true;
+  const enableIceOkanyeBoost = flags.enableIceOkanyeBoost ?? true;
   const explicitStressMap = extractExplicitWordStressMap(rawRussianInput);
   const cleanInputForAlive1 = rawRussianInput.replace(/\u0301/g, '');
 
-  // 1단계: 살아숨쉰1 규칙 100% 계승 실행
+  // 1단계: 살아숨쉰1 규칙 100% 계승 실행 (불가침 원형 그대로 호출)
   const alive1 = compileLivingSpbHyperMax(cleanInputForAlive1, flags);
 
-  if (!enableEkanye) {
+  if (!enableEkanye && !enableIceOkanyeBoost) {
     return alive1;
   }
 
@@ -268,12 +274,26 @@ export function compileSpbAlive2Ice(
       explicitSyl !== undefined ? explicitSyl : baseTrace.stressSylIdx;
 
     // 2단계 + 3단계: 살아숨쉰1 결과 단어(baseTrace.ttsWord) 위에 ❄️ 살아숨쉰2 Е/Я -> ЬЭЭ / ЬЭ 일괄 적용
-    const iceWord = applySpbAlive2IceToWord(baseTrace.ttsWord, {
-      resolvedStressSylIdx,
-      isUnstressedClitic: isClitic,
-    });
+    const iceWord = enableEkanye
+      ? applySpbAlive2IceToWord(baseTrace.ttsWord, {
+          resolvedStressSylIdx,
+          isUnstressedClitic: isClitic,
+        })
+      : {
+          result: baseTrace.ttsWord,
+          stressedConvertedCount: 0,
+          unstressedConvertedCount: 0,
+          changed: false,
+        };
 
-    const finalWordTts = sanitizeForEdgeTtsFirewall5(iceWord.result);
+    // 4단계 (TTS Speech 전용): 🧊 오까니예 강화 (외래어 + 핵심 고빈도 о + 3음절 이상 첫 о 경량 하이픈 보호)
+    const okanyeRes = applySpbIceOkanyeBoostToWord(
+      iceWord.result,
+      baseTrace.baseWord,
+      enableIceOkanyeBoost,
+    );
+
+    const finalWordTts = sanitizeForEdgeTtsFirewall5(okanyeRes.result);
     ttsParts.push(finalWordTts);
 
     const nextTags = [...baseTrace.triggeredTags];
@@ -293,10 +313,30 @@ export function compileSpbAlive2Ice(
         pastelHex: '#CFFAFE',
       });
     }
+    if (okanyeRes.applied) {
+      const okanyeLabel =
+        okanyeRes.kind === 'loanword'
+          ? '외래어 [о] 빙결'
+          : okanyeRes.kind === 'core'
+            ? '고빈도 [о] 빙결'
+            : '3음절 첫 [о] 빙결';
+      nextTags.push({
+        ruleCode: '🧊 오까니예 강화',
+        shortTag: okanyeLabel,
+        detailKo: `비강세 'о'가 모스크바식 [а]로 무너지지 않도록 하이픈 경량 분절(${finalWordTts})로 상트페테르부르크·북방 [о] 음가를 빙결 보존합니다.`,
+        pastelHex: '#DBEAFE',
+      });
+    }
 
     const iceTip =
-      iceWord.stressedConvertedCount > 0 || iceWord.unstressedConvertedCount > 0
-        ? `"${baseTrace.stressedWord}" → "${finalWordTts}": ❄️ 살아숨쉰2 에까니예 극강 결계 적용 (강세 Е/Я→ьээ · 무강세 Е/Я→ьэ · 살아숨쉰1 통합)`
+      iceWord.stressedConvertedCount > 0 ||
+      iceWord.unstressedConvertedCount > 0 ||
+      okanyeRes.applied
+        ? `"${baseTrace.stressedWord}" → "${finalWordTts}": ❄️ 살아숨쉰2${
+            okanyeRes.applied ? ' + 🧊 오까니예 강화' : ''
+          } 적용 (강세 Е/Я→ьээ · 무강세 Е/Я→ьэ${
+            okanyeRes.applied ? ' · 비강세 о 빙결 보존' : ''
+          })`
         : baseTrace.coachTip;
 
     updatedWordTraces.push({

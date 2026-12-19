@@ -16,6 +16,7 @@ import {
   resolveUniversalRussianStressIndex,
   sanitizeForEdgeTtsFirewall5,
 } from './spbUniversalStressCompiler';
+import { applyLoanwordPartialOkanyeToWord } from './spbOkanyeEngine';
 
 export type EkanyeBoostLevel =
   | 'standard'
@@ -570,6 +571,21 @@ function runStage6FourTierEkanye(
           tok.coachUiSoftEkanyeHint = `${prevChar}${vChar} → [eᶦ] (제1 강세전 연자음 코치 발음 · 원형 강세 보존)`;
           tok.triggeredStageIds.push('stage6_coach_ui_soft_ekanye');
         }
+      }
+    }
+  }
+
+  // [V1.05] 에까니예: 극강 (ultra_classic / 1020x Ultra) 전용 — 외래어·문어체 한정 부분 오까니예 자동 적용
+  // (표준 / 강화★ / 귀족극강에는 절대 개방하지 않음)
+  if (boostLevel === 'ultra_classic') {
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i];
+      if (!tok.isWord) continue;
+      const loanOkanye = applyLoanwordPartialOkanyeToWord(tok.text, tok.baseWord);
+      if (loanOkanye.applied) {
+        tok.text = loanOkanye.result;
+        tok.coachUiSoftEkanyeHint = `${tok.baseWord} → ${loanOkanye.result} (🧊 레닌그라드 구세대 원로 규범 · 외래어/문어체 부분 오까니예)`;
+        tok.triggeredStageIds.push('stage6:ultra_loanword_okanye');
       }
     }
   }

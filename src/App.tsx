@@ -1049,13 +1049,15 @@ export default function App() {
     const eraLabel = SPB_ERA_META[era].shortLabel;
     const boostLabel =
       boost === 'spb_alive_2_ice'
-        ? '❄️ 살아숨쉰2 (에까니예 극강 · 강세 Е/Я→ЬЭЭ · 무강세 Е/Я→ЬЭ)'
+        ? `❄️ 살아숨쉰2 (강세 Е/Я→ЬЭЭ · 무강세 Е/Я→ЬЭ · 🧊오까니예 ${
+            (next.enableIceOkanyeBoost ?? true) ? 'ON' : 'OFF'
+          })`
         : boost === 'living_spb_hyper_max'
           ? '🔥 살아숨쉰1 초극강모드 (0.96x · 평탄IK-1 · 130ms)'
           : boost === 'aristocrat_soft_e'
             ? '모든 ьэ 귀족극강 👑'
             : boost === 'ultra_classic'
-              ? '극강'
+              ? '극강 (🧊 외래어 부분 오까니예)'
               : boost === 'enhanced'
                 ? '강화 ★'
                 : '표준';
