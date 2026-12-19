@@ -219,15 +219,17 @@ export async function playStreamingTtsWithA35Guard(
   const resolvedVoice = isB07
     ? resolveB07EdgeVoice(voice.toLowerCase().includes('dmitr') ? 'male' : 'female').voiceId
     : nBlockProfile?.lockedVoiceId ?? voice;
+  const activeB07Boost = getActiveB07BoostLevelForCache();
   const isB07LivingHyperMax =
-    isB07 && getActiveB07BoostLevelForCache() === 'living_spb_hyper_max';
+    isB07 &&
+    (activeB07Boost === 'living_spb_hyper_max' || activeB07Boost === 'spb_alive_2_ice');
 
   const isDutchNoOrphanBlock = blockId === 'N37' || blockId === 'N38' || blockId === 'N39';
   const maxChars = isDutchNoOrphanBlock
     ? DUTCH_MIN_CHUNK_SPLIT_CHARS
     : (nBlockProfile?.maxCharsOverride ?? getSafeMaxCharsForBlock(blockId, resolvedVoice));
 
-  // 사전 분할 청크: B07 초극강모드 평탄억양 / 폴란드 4대 사투리 Shield 4 / 네덜란드 N37~N39 160자 고아청크 방지 존중
+  // 사전 분할 청크: B07 초극강모드 평탄억양 / 폴란드 4대 사투리 Shield 4 / 네덜란드 N37~N39 260자 5중 방화벽 무끊김 호흡 존중
   const preSplitChunks = isB07LivingHyperMax
     ? buildUniversalSpbFlatChunks(primaryText)
     : isB07

@@ -22,7 +22,8 @@ export type EkanyeBoostLevel =
   | 'enhanced'
   | 'ultra_classic'
   | 'aristocrat_soft_e'
-  | 'living_spb_hyper_max';
+  | 'living_spb_hyper_max'
+  | 'spb_alive_2_ice';
 
 export interface SpbJsonCompileOptions {
   enableLexical?: boolean;        // stage1_lexical (기본 true)
@@ -524,6 +525,7 @@ function runStage6FourTierEkanye(
         sylCount >= 3 ||
         boostLevel === 'ultra_classic' ||
         boostLevel === 'living_spb_hyper_max' ||
+        boostLevel === 'spb_alive_2_ice' ||
         isAristocrat)
     ) {
       tok.text = preserveInitialCase(
@@ -552,6 +554,7 @@ function runStage6FourTierEkanye(
         const allowDirectBoost =
           boostLevel === 'ultra_classic' ||
           boostLevel === 'living_spb_hyper_max' ||
+          boostLevel === 'spb_alive_2_ice' ||
           (boostLevel === 'enhanced' &&
             (sylCount >= 3 || tok.baseLower.includes('ё') || isSafeTwoSyl));
 

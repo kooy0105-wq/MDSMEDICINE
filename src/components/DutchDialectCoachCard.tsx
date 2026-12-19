@@ -51,6 +51,8 @@ function flagsEqualNorthHolland(a: NorthHollandFlags, b: NorthHollandFlags): boo
     a.schToSk === b.schToSk &&
     a.westFrisianAe === b.westFrisianAe &&
     a.svarabhaktiAndDropN === b.svarabhaktiAndDropN &&
+    Boolean(a.frisianDiphthongs) === Boolean(b.frisianDiphthongs) &&
+    Boolean(a.dWeakeningAndDiminutive) === Boolean(b.dWeakeningAndDiminutive) &&
     Boolean(a.zaansDialect) === Boolean(b.zaansDialect)
   );
 }
@@ -59,45 +61,54 @@ function getDutchCoachTip(blockId: 'N38' | 'N39', chip: DutchWordChip): string {
   if (!chip.changed && !chip.ttsAdjusted) {
     return blockId === 'N38'
       ? '림뷔르흐 방언에서도 원형을 유지하되, nl-BE(벨기에 네덜란드어)의 부드러운 연구개 Zachte G와 성조 억양으로 발화합니다.'
-      : '북홀란드 방언에서도 원형을 유지합니다. (warme 등 2음절 이상 단어는 삽입모음 오강세 wa-RÉÉ-me 차단을 위해 원형 보존)';
+      : '북홀란드 방언에서도 원형을 유지합니다. (warme·sterke 등 2음절 이상 단어는 4중 방화벽으로 삽입모음 오강세 wa-RÉÉ-me를 원천 차단)';
   }
   const tag = chip.ruleTag || '';
   if (blockId === 'N38') {
-    if (tag.includes('TTS안전보정')) {
-      return `화면에는 정통 림뷔르흐 표기(${chip.compiled})를 유지하되, nl-BE TTS가 알파벳 철자(E-C-H)나 영어 발음으로 오독하지 않도록 발화 문자열(${chip.ttsText})로 전역 안전 보정했습니다.`;
+    if (tag.includes('TTS') || chip.ttsAdjusted) {
+      return `화면(Display)에는 정통 림뷔르흐 표기(${chip.compiled})를 유지하되, 1~2중 TTS 방화벽(ich→iech, mit→mèt, ech→echt, ao→oo 등)을 거쳐 발화 문자열(${chip.ttsText})로 안전하게 전송합니다.`;
     }
     if (tag.includes('sj구개음')) {
-      return '림뷔르흐 핵심 자음 변화: 어두 st/sp/sm/sl이 구개음화되어 sjt/sjp/sjm/sjl([ʃ])로 부드럽게 발음됩니다.';
+      return '림뷔르흐 핵심 자음 변화: 어두 st/sp/sm/sl/sn이 구개음화되어 sjt/sjp/sjm/sjl/sjn([ʃ])로 부드럽게 발음됩니다.';
     }
-    if (tag.includes('어휘')) {
-      return '마스트리흐트·림뷔르흐 고지대 고유 어휘(ik→ich, brood→broed, bakkerij→bekkerie, goed→good)가 적용되었습니다.';
+    if (tag.includes('미이중모음화')) {
+      return '림뷔르흐 고지대 미이중모음화(ui→oe, ij→ie: huis→hoes, buiten→boete, tijd→tied, kijken→kieke)가 적용되었습니다.';
     }
-    if (tag.includes('고지대모음')) {
-      return '림뷔르흐 남부 고지대 모음 전이(aa→ao, warme→wèrme)로 둥글고 깊은 남부 음색을 구현합니다.';
+    if (tag.includes('어휘') || tag.includes('기능어')) {
+      return '마스트리흐트·림뷔르흐 고빈도 기능어·핵심 어휘(iech/miech/diech, mèt, mèr, ooch, kalle, bekkerie, broed, heubbe)가 적용되었습니다.';
+    }
+    if (tag.includes('고지대모음') || tag.includes('aa→ao')) {
+      return '림뷔르흐 남부 고지대 원순화(Display aa→ao / Speech oo, warme→wèrme)로 2중 방화벽을 통해 이중모음 찢어짐 없이 깊은 남부 음색을 구현합니다.';
     }
     if (tag.includes('-en탈락')) {
-      return '어말 -en 탈락 시 개음절 장모음은 이중 모음(smaake, loope, eete 등)으로 자동 복원해 영어식 오독([eɪ])을 전역 차단합니다.';
+      return '어말 -en 탈락 시 3중 방화벽으로 개음절 장모음을 이중 모음(smaake, loope, eete 등)으로 복원해 영어식 오독([eɪ])을 전역 차단합니다.';
     }
     return '림뷔르흐 고지대 음운 규칙이 적용되었습니다.';
   }
 
   if (tag.includes('자안담(Zaans)')) {
-    return '자안담 방언(Zaans · Zaanstreek) 고유 어휘·모음층(allegaar, bar, krasse, skaft, skeep, kees 등)과 17~19세기 풍차 산업지대 구어 전통이 반영되었습니다.';
+    return '자안담 방언(Zaans · Zaanstreek) 고유 어휘·모음층(allegaar, bar, krasse, skaft, skeep, kèès/kees, broodjies)과 17~19세기 풍차 산업지대 구어 전통이 반영되었습니다.';
+  }
+  if (tag.includes('-d-약화') || tag.includes('축소사')) {
+    return '북홀란드·자안담 구어 핵심 특징인 모음 간 -d- 약화(oude→ouwe, goede→goeie, rode→rooie) 및 친근한 -ie/-jies 축소사(huisie, broodjies, koekies)가 적용되었습니다.';
+  }
+  if (tag.includes('ui/ij') || tag.includes('미이중모음화')) {
+    return '서프리슬란트(West Frisian) 기층의 단모음 보존(ui→uu, ij→ie: buiten→buute, huis→huus, kijken→kieke)이 반영되었습니다.';
   }
   if (tag.includes('aa→èè')) {
-    return '서프리슬란트 기층·자안담·북홀란드 특징인 전설 모음화(aa→èè/ee: smaken→smèke, water→wèter, schaap→skeep, kaas→kees)가 반영되었습니다.';
+    return '서프리슬란트 기층·자안담 전설 모음화(Display aa→èè/ee: kaas→kèès, water→wèter)를 적용하되, 2중 방화벽으로 Speech에서는 èè를 정식 장모음 ee(kees, weter)로 안전 치환합니다.';
   }
   if (tag.includes('단음절삽입모음')) {
-    return '단음절 어말 자음군(melk→mellek, werk→werrek, warm→warrem)에만 엄격 적용된 안전 삽입모음(Svarabhakti)입니다. 다음절어(warme 등) 오강세는 전역 차단됩니다.';
+    return '4중 방화벽: 단음절 어말 자음군(melk→mellek, kerk→kerrek, warm→warrem)에만 삽입모음(Svarabhakti)을 허용하고 2음절 형용사(warme, sterke)는 원형을 보존합니다.';
   }
   if (tag.includes('sch→sk')) {
-    return '북홀란드·자안담·서프리슬란트 경음화: 어두 sch-([sx])가 서프리슬란트 기층의 영향으로 단단한 sk-([sk])로 발음됩니다.';
+    return '북홀란드·자안담·서프리슬란트 경음화(sch→sk)가 적용되었습니다. (3중 방화벽으로 skepen→skepe는 영어식 skeepe 오독 차단)';
   }
   if (tag.includes('v→f') || tag.includes('z→s')) {
-    return '암스테르담·자안담 해안 마찰음 무성화: 유성 v→f, z→s(verse→ferse, deze→dese)로 또렷하게 발음됩니다.';
+    return '암스테르담·자안담 해안 마찰음 무성화: 유성 v→f, z→s(verse→ferse, vrienden→friende, Zaan→Saan)로 또렷하게 발음됩니다.';
   }
   if (tag.includes('-en탈락')) {
-    return '어말 -en 탈락 시 개음절 단일 모음을 장모음 이중 표기(smaake, maake, loope, eete)로 복원해 영어식 오독을 100% 차단합니다.';
+    return '3중 방화벽: 어말 -en 탈락 시 개음절 단일 모음을 장모음 이중 표기(smaake, praate, loope, eete)로 복원해 영어식 오독([eɪ])을 100% 차단합니다.';
   }
   return '북홀란드 해안·자안담 방언 음운 규칙이 적용되었습니다.';
 }
@@ -232,10 +243,10 @@ export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React
           </div>
           <p className="mds-b07-subtitle">
             {isLimburg
-              ? `Limburgs · ${voiceShort} (${effectiveRate.toFixed(2)}x) · Zachte G · 전역 TTS 안전 보정`
+              ? `Limburgs · ${voiceShort} (${effectiveRate.toFixed(2)}x) · Zachte G · 5중 TTS 방화벽 · 260자 무끊김`
               : isZaansActive
-                ? `Zaans (Zaanstreek) · ${voiceShort} (${effectiveRate.toFixed(2)}x) · sch→sk·무성화·aa→èè/ee · 전역 TTS 안전 보정`
-                : `Noord-Hollands · ${voiceShort} (${effectiveRate.toFixed(2)}x) · 무성화·경음화·전설화 · 전역 TTS 안전 보정`}
+                ? `Zaans (Zaanstreek) · ${voiceShort} (${effectiveRate.toFixed(2)}x) · sch→sk·무성화·-d-약화·5중 TTS 방화벽`
+                : `Noord-Hollands · ${voiceShort} (${effectiveRate.toFixed(2)}x) · 무성화·경음화·전설화 · 5중 TTS 방화벽`}
           </p>
         </div>
 
@@ -325,7 +336,7 @@ export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React
       <div
         className="mds-b07-toggle-row"
         role="group"
-        aria-label={isLimburg ? 'N38 림뷔르흐 개별 음운 토글 4종' : 'N39 북홀란드·자안담 개별 음운 토글 5종'}
+        aria-label={isLimburg ? 'N38 림뷔르흐 개별 음운 토글 4종' : 'N39 북홀란드·자안담 개별 음운 토글 7종'}
       >
         {isLimburg ? (
           <>
@@ -336,7 +347,7 @@ export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React
               className={`mds-b07-toggle-chip ${limburgFlags.sjPalatalization ? 'active-mint' : ''}`}
               data-testid="n38_toggle_sj"
             >
-              st/sp/sm/sl → sj {limburgFlags.sjPalatalization ? 'ON' : 'OFF'}
+              st/sp/sm/sl/sn → sj {limburgFlags.sjPalatalization ? 'ON' : 'OFF'}
             </button>
             <button
               type="button"
@@ -345,7 +356,7 @@ export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React
               className={`mds-b07-toggle-chip ${limburgFlags.ichLexicon ? 'active-sky' : ''}`}
               data-testid="n38_toggle_ich"
             >
-              ich/mich/ouch 어휘 {limburgFlags.ichLexicon ? 'ON' : 'OFF'}
+              iech/mèt/hoes/kalle 어휘 {limburgFlags.ichLexicon ? 'ON' : 'OFF'}
             </button>
             <button
               type="button"
@@ -354,7 +365,7 @@ export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React
               className={`mds-b07-toggle-chip ${limburgFlags.highlandVowels ? 'active-butter' : ''}`}
               data-testid="n38_toggle_highland_vowels"
             >
-              aa→ao / 고지대 모음 {limburgFlags.highlandVowels ? 'ON' : 'OFF'}
+              aa→ao/oo 고지대 원순화 {limburgFlags.highlandVowels ? 'ON' : 'OFF'}
             </button>
             <button
               type="button"
@@ -394,6 +405,24 @@ export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React
               data-testid="n39_toggle_aa_ee"
             >
               aa→èè/ee 전설화 {northHollandFlags.westFrisianAe ? 'ON' : 'OFF'}
+            </button>
+            <button
+              type="button"
+              aria-pressed={Boolean(northHollandFlags.frisianDiphthongs)}
+              onClick={() => toggleNorthHollandFlag('frisianDiphthongs')}
+              className={`mds-b07-toggle-chip ${northHollandFlags.frisianDiphthongs ? 'active-sky' : ''}`}
+              data-testid="n39_toggle_frisian_diphthongs"
+            >
+              ui/ij 미이중모음화 {northHollandFlags.frisianDiphthongs ? 'ON' : 'OFF'}
+            </button>
+            <button
+              type="button"
+              aria-pressed={Boolean(northHollandFlags.dWeakeningAndDiminutive)}
+              onClick={() => toggleNorthHollandFlag('dWeakeningAndDiminutive')}
+              className={`mds-b07-toggle-chip ${northHollandFlags.dWeakeningAndDiminutive ? 'active-mint' : ''}`}
+              data-testid="n39_toggle_d_weakening"
+            >
+              -d-약화 &amp; -ie축소사 {northHollandFlags.dWeakeningAndDiminutive ? 'ON' : 'OFF'}
             </button>
             <button
               type="button"
@@ -490,7 +519,7 @@ export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React
 
         <div className="mds-b07-stage-row stage-divider">
           <span className="mds-b07-stage-pill pill-p2g">
-            ③ TTS 최종 발화문 (Speech · {voiceShort} · {effectiveRate.toFixed(2)}x · 전역 버그 3종 차단)
+            ③ TTS 최종 발화문 (Speech · {voiceShort} · {effectiveRate.toFixed(2)}x · 5중 TTS 방화벽 · 260자 무끊김)
           </span>
           <p
             className="mds-b07-stage-text text-p2g"

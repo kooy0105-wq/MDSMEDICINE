@@ -478,7 +478,8 @@ export function playAudioUrlWithGeneration(
       !polishProfile &&
       (useSpbAristocratShaper ||
         (!useSharpCrispEq &&
-          activeB07BoostLevelForCache === 'living_spb_hyper_max' &&
+          (activeB07BoostLevelForCache === 'living_spb_hyper_max' ||
+            activeB07BoostLevelForCache === 'spb_alive_2_ice') &&
           Math.abs(rate - SPB_ARISTOCRAT_PLAYBACK_RATE) < 0.003));
 
     const audio = getOrCreateSingletonAudio(useSharpCrispEq, shouldApplySpbAristocrat);

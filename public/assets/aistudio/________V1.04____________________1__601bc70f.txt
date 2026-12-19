@@ -1,0 +1,223 @@
+# 네덜란드 방언(N38 림뷔르흐 / N39 북홀란드·자안담) V1.04 매핑 강화 수정본 명세서
+
+## 1. 아키텍처 핵심 변경 요약
+1. **2단 파이프라인 완전 분리 (`displayText` ↔ `speechText`)**
+   - `displayText`: 언어학적으로 정통인 방언 철자(`ich`, `mit`, `mer`, `waoter`, `kèès`, `dèèr`, `höbbe` 등)를 화면에 그대로 표시.
+   - `speechText`: Edge TTS(`nl-BE-DenaNeural`, `nl-NL-MaartenNeural`) 신경망이 약어 낭독이나 영어식 오독 없이 100% 네덜란드어 고유 음가로 발화하도록 변환하는 전용 문자열.
+2. **5중 TTS 오독 방화벽 (`sanitizeForDutchTTS`) 전역 적용**
+   - 특정 단어 하드코딩이 아닌, 모든 네덜란드어 어휘·문장에 일괄 적용되는 정규식 파이프라인.
+   - 1중(약어 철자 낭독 차단) → 2중(이중악센트 `èè`·찢어짐 `ao` 차단) → 3중(영어식 오독 `skeepe`/`smake`/`good` 차단) → 4중(2음절 삽입모음 오강세 차단) → 5중(장문 청크 분할 `minChunkSplitChars: 260` 상향).
+
+---
+
+## 2. 통합 매핑 강화 JSON 데이터 (`dutch_dialect_v104.json`)
+
+```json
+{
+  "version": "1.04-reinforced",
+  "tts_chunk_config": {
+    "minChunkSplitChars": 260,
+    "preferredSplitDelimiters": [".", "!", "?"],
+    "fallbackSplitDelimiters": [";", ":"],
+    "avoidCommaHardBreakUnderChars": 240
+  },
+  "blocks": {
+    "N38": {
+      "name": "네덜란드 림뷔르흐 방언",
+      "voice": "nl-BE-DenaNeural",
+      "rate": 0.94,
+      "presets": [
+        {
+          "id": "n38_standard",
+          "label": "표준 림뷔르흐",
+          "enabledRules": ["s_palatal", "en_drop_safe"]
+        },
+        {
+          "id": "n38_highland",
+          "label": "고지대 강화 ★",
+          "enabledRules": ["s_palatal", "limburg_function_words", "limburg_diphthong_retention", "limburg_aa_rounding", "limburg_lexical"]
+        },
+        {
+          "id": "n38_maastricht_max",
+          "label": "🔥 마스트리흐트 극강",
+          "enabledRules": ["s_palatal", "limburg_function_words", "limburg_diphthong_retention", "limburg_aa_rounding", "limburg_lexical", "en_drop_safe"]
+        }
+      ],
+      "lexical_map": {
+        "ik": { "display": "ich", "speech": "iech" },
+        "mij": { "display": "mich", "speech": "miech" },
+        "jou": { "display": "dich", "speech": "diech" },
+        "met": { "display": "mit", "speech": "mèt" },
+        "maar": { "display": "mer", "speech": "mèr" },
+        "ook": { "display": "ouch", "speech": "ooch" },
+        "niet": { "display": "neet", "speech": "neet" },
+        "echt": { "display": "ech", "speech": "echt" },
+        "goed": { "display": "good", "speech": "goot" },
+        "praten": { "display": "kalle", "speech": "kalle" },
+        "bakkerij": { "display": "bekkerie", "speech": "bekkerie" },
+        "warme": { "display": "wèrme", "speech": "wèrme" },
+        "brood": { "display": "broed", "speech": "broed" },
+        "groot": { "display": "groet", "speech": "groet" },
+        "deze": { "display": "dees", "speech": "dees" },
+        "hebben": { "display": "höbbe", "speech": "heubbe" },
+        "zien": { "display": "zeen", "speech": "zeen" },
+        "huis": { "display": "hoes", "speech": "hoes" },
+        "buiten": { "display": "boete", "speech": "boete" },
+        "uit": { "display": "oet", "speech": "oet" },
+        "tijd": { "display": "tied", "speech": "tied" },
+        "mijn": { "display": "mien", "speech": "mien" },
+        "zijn": { "display": "zien", "speech": "zien" },
+        "kijken": { "display": "kieke", "speech": "kieke" },
+        "blijven": { "display": "blieve", "speech": "blieve" },
+        "schrijven": { "display": "sjrieve", "speech": "sjrieve" },
+        "water": { "display": "waoter", "speech": "wooter" },
+        "kaas": { "display": "kaos", "speech": "koos" },
+        "straat": { "display": "sjtraot", "speech": "sjtroot" },
+        "daar": { "display": "daor", "speech": "door" },
+        "naar": { "display": "naor", "speech": "noor" },
+        "gaan": { "display": "gaon", "speech": "goon" },
+        "staan": { "display": "sjtaon", "speech": "sjtoon" },
+        "laat": { "display": "laot", "speech": "loot" }
+      }
+    },
+    "N39": {
+      "name": "네덜란드 북홀란드 방언",
+      "voice": "nl-NL-MaartenNeural",
+      "rate": 0.96,
+      "presets": [
+        {
+          "id": "n39_westfries",
+          "label": "서프리슬란트 시골",
+          "enabledRules": ["sch_to_sk", "aa_to_ee", "ui_ij_frisian", "svarabhakti_mono_only", "en_drop_safe"]
+        },
+        {
+          "id": "n39_amsterdam",
+          "label": "암스테르담 해안 ★",
+          "enabledRules": ["devoicing_vz", "d_weakening", "diminutive_ie", "svarabhakti_mono_only", "en_drop_safe"]
+        },
+        {
+          "id": "n39_zaandam",
+          "label": "자안담 방언",
+          "sub_label": "Zaans · Zaanstreek",
+          "rate": 0.95,
+          "enabledRules": ["sch_to_sk", "devoicing_vz", "aa_to_ee", "ui_ij_frisian", "d_weakening", "diminutive_ie", "svarabhakti_mono_only", "en_drop_safe"]
+        },
+        {
+          "id": "n39_dike_max",
+          "label": "🔥 북홀란드 방파제 극강",
+          "enabledRules": ["sch_to_sk", "devoicing_vz", "aa_to_ee", "ui_ij_frisian", "d_weakening", "diminutive_ie", "svarabhakti_mono_only", "en_drop_safe"]
+        }
+      ],
+      "d_weakening_map": {
+        "oude": "ouwe",
+        "goede": "goeie",
+        "rode": "rooie",
+        "koude": "kouwe",
+        "houden": "houwe",
+        "rijden": "rije"
+      },
+      "aa_to_ee_map": {
+        "kaas": { "display": "kèès", "speech": "kees" },
+        "daar": { "display": "dèèr", "speech": "deer" },
+        "water": { "display": "wèter", "speech": "weter" },
+        "schaap": { "display": "skeep", "speech": "skeep" },
+        "smaken": { "display": "smèke", "speech": "smaake" }
+      },
+      "ui_ij_frisian_map": {
+        "buiten": "buute",
+        "huis": "huus",
+        "kijken": "kieke"
+      }
+    }
+  }
+}
+```
+
+---
+
+## 3. 2단 분리 & 5중 TTS 방화벽 TypeScript 컴파일러 코드
+
+```typescript
+export interface DualTextResult {
+  displayText: string;
+  speechText: string;
+}
+
+/**
+ * 5중 TTS 오독 방화벽 (모든 네덜란드어 단어/문장에 일괄 적용)
+ * - displayText를 받아 Edge TTS 전용 speechText로 안전 변환
+ */
+export function sanitizeForDutchTTS(text: string, block: 'N38' | 'N39'): string {
+  let s = text;
+
+  // [방화벽 1] 2~3글자 비표준어 약어 철자 낭독(E-C-H, M-I-T, I-G, M-E-R) 원천 차단
+  if (block === 'N38') {
+    s = s.replace(/\big\b/gi, 'iech');
+    s = s.replace(/\bich\b/gi, 'iech');
+    s = s.replace(/\bmit\b/gi, 'mèt');
+    s = s.replace(/\bmer\b/gi, 'mèr');
+    s = s.replace(/\bech\b/gi, 'echt');
+    s = s.replace(/\bouch\b/gi, 'ooch');
+    s = s.replace(/\bgood\b/gi, 'goot');
+    s = s.replace(/\bhöbbe\b/gi, 'heubbe');
+    // 기타 1~3글자 -ch 어말 단축어 약어 방지
+    s = s.replace(/\b([a-zà-ÿ]{1,3})ch\b/gi, '$1g');
+  }
+
+  // [방화벽 2] 이중 악센트(èè) 철자 낭독(K-S) 및 개음절 ao 찢어짐(와오터) 전면 차단
+  s = s.replace(/èè/gi, 'ee');
+  if (block === 'N38') {
+    s = s.replace(/ao/gi, 'oo');
+  }
+
+  // [방화벽 3] 영어식 오독 차단
+  // 3-1) N39에서 sk + ee + 자음 + e (skeepe -> 스키퍼) 차단 -> 단일 e 복원 (skepe)
+  if (block === 'N39') {
+    s = s.replace(/\bskee([ptkmnlrs]e)\b/gi, 'ske$1');
+  }
+
+  // 3-2) 어말 -en 탈락 후 개음절 단일 모음(smake -> 스메이커) 영어식 [eɪ] 오독 차단
+  // (sk- 뒤 e는 제외)
+  s = s.replace(/\b([bcdfghjklmnpqrstvwxz]+)a([bcdfghjklmnpqrstvwxz])e\b/gi, (m, c1, c2) => {
+    // 이미 표준어에 존재하는 단음절/고유어 제외 로직 필요 시 화이트리스트 병행
+    return `${c1}aa${c2}e`;
+  });
+
+  // [방화벽 4] 2음절 이상 삽입모음 오강세(warreme -> wa-RÉÉ-me) 안전 복원
+  s = s.replace(/\b([a-zà-ÿ]+[rl])e([mkpfgn]e[nr]?)\b/gi, '$1$2');
+
+  return s;
+}
+
+/**
+ * 단음절 어말 자음군에만 안전하게 삽입모음(Svarabhakti) 적용
+ * 예: melk -> mellek, kerk -> kerrek, warm -> warrem (warme는 절대 건드리지 않음)
+ */
+export function applySafeMonosyllabicSvarabhakti(text: string): string {
+  return text.replace(
+    /\b([bcdfghjklmnpqrstvwxz]*[aeiouyà-ÿ]+)([rl])([mkpfgn])\b/gi,
+    '$1$2$2e$3'
+  );
+}
+
+/**
+ * 어말 -en 탈락 시 개음절 장모음 보호 변환 (전 단어 일괄 적용)
+ * 예: smaken -> smaake, lopen -> loope, eten -> eete (단, skepen -> skepe 예외 보호)
+ */
+export function applySafeEnDrop(text: string): string {
+  return text
+    .replace(/\b(sk)e([ptkmnlrs])en\b/gi, '$1e$2e') // skepen -> skepe (skeepe 금지)
+    .replace(/\b([bcdfghjklmnpqrstvwxz]*)a([bcdfghjklmnpqrstvwxz])en\b/gi, '$1aa$2e')
+    .replace(/\b([bcdfghjklmnpqrstvwxz]*)o([bcdfghjklmnpqrstvwxz])en\b/gi, '$1oo$2e')
+    .replace(/\b([bcdfghjklmnpqrstvwxz]*)u([bcdfghjklmnpqrstvwxz])en\b/gi, '$1uu$2e')
+    .replace(/\b([bcdfghjklmnpqrstvwxz]*)e([bcdfghjklmnpqrstvwxz])en\b/gi, '$1ee$2e')
+    .replace(/([a-zà-ÿ]{3,})en\b/gi, '$1e');
+}
+```
+
+---
+
+## 4. 골든 테스트 검증표 (Golden Test)
+- **원문:** `Buiten bij de oude houten windmolens langs de Zaan schijnt de zon helder op het schone water, terwijl goede vrienden rustig praten, lachen en verse broodjes met gele kaas en warme melk eten.`
+- **N38 마스트리흐트 극강 Speech 기대값:** `Boete bij de oude houte windmoles langs de Zaan schijnt de zon helder op het schone wooter, terwijl goede vriende rustig kalle, lache en verse broedjes mèt gele koos en wèrme melk eete.` *(약어 낭독 0건, ao 찢어짐 0건)*
+- **N39 자안담 방언 Speech 기대값:** `Buute bij de ouwe houte windmoles langs de Saan skijnt de son helder op het skone weter, terwijl goeie friende rustig praate, lache en ferse broodjies met gele kees en warme mellek eete.` *(K-S, 스키퍼, 와레머 오독 0건)*

@@ -186,7 +186,8 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
         : '① 번역본 전광판 (2026 현대체 · SPb 원문)';
 
   const isLivingHyperMax = opts.enableEkanye && currentBoostLevel === 'living_spb_hyper_max';
-  const effectivePlaybackRate = isLivingHyperMax ? 0.96 : playbackRate;
+  const isAlive2Ice = opts.enableEkanye && currentBoostLevel === 'spb_alive_2_ice';
+  const effectivePlaybackRate = isLivingHyperMax || isAlive2Ice ? 0.96 : playbackRate;
 
   return (
     <article
@@ -204,9 +205,11 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
             {isCached && <span className="mds-b07-cache-pill">⚡캐시</span>}
           </div>
           <p className="mds-b07-subtitle">
-            {isLivingHyperMax
-              ? '🔥 살아숨쉰 초극강모드(전 단어 범용 · 평탄IK-1 · 130ms호흡)'
-              : eraMeta.subtitle}{' '}
+            {isAlive2Ice
+              ? '❄️ 살아숨쉰2 에까니예 극강(강세 Е/Я→ЬЭЭ · 무강세 Е/Я→ЬЭ + 살아숨쉰1 통합)'
+              : isLivingHyperMax
+                ? '🔥 살아숨쉰1 초극강모드(전 단어 범용 · 평탄IK-1 · 130ms호흡)'
+                : eraMeta.subtitle}{' '}
             · {voiceShort} ({effectivePlaybackRate.toFixed(2)}x)
           </p>
         </div>
@@ -347,15 +350,16 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
         </button>
       </div>
 
-      {/* V1.03 신설 5번째 전용 풀폭 버튼: ④ 모든 ьэ 귀족극강 바로 밑에 배치 */}
+      {/* 살아숨쉰1 + ❄️ 살아숨쉰2 얼음버튼 나란히 배치 (살아숨쉰1 바로 오른쪽에 ❄️ 살아숨쉰2) */}
       <div
-        className="mds-b07-toggle-row"
+        className="mds-b07-toggle-row mds-b07-alive-row"
         style={{ marginTop: 6 }}
         role="group"
-        aria-label="살아숨쉰 상트페테르부르크 초극강모드"
+        aria-label="살아숨쉰1 초극강모드 및 살아숨쉰2 얼음버튼"
       >
         <button
           type="button"
+          id="spb_alive_1"
           onClick={() => setBoostLevel('living_spb_hyper_max')}
           aria-pressed={isLivingHyperMax}
           className="mds-b07-toggle-chip"
@@ -369,6 +373,7 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
                   justifyContent: 'center',
                   gap: 2,
                   padding: '9px 12px',
+                  borderRadius: 14,
                   background: 'linear-gradient(135deg, #FFEDD5 0%, #FECACA 52%, #FDE68A 100%)',
                   color: '#431407',
                   borderColor: '#EA580C',
@@ -383,6 +388,7 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
                   justifyContent: 'center',
                   gap: 2,
                   padding: '9px 12px',
+                  borderRadius: 14,
                   background: 'linear-gradient(135deg, rgba(255, 237, 213, 0.22) 0%, rgba(254, 202, 202, 0.22) 100%)',
                   borderColor: 'rgba(234, 88, 12, 0.45)',
                   fontWeight: 700,
@@ -391,10 +397,26 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
           data-testid="b07_ekanye_level_living_hyper_max"
         >
           <span>
-            🔥 살아숨쉰 상트페테르부르크 초극강모드 {isLivingHyperMax ? '· ON (0.96x)' : ''}
+            🔥 살아숨쉰1 {isLivingHyperMax ? '· ON (0.96x)' : ''}
           </span>
-          <span style={{ fontSize: '0.72rem', opacity: 0.88, fontWeight: 600 }}>
-            전 단어·전 문장 100% 범용(0.96x·평탄IK-1·130ms호흡·음운어 에까니예·야트정음)
+          <span style={{ fontSize: '0.68rem', opacity: 0.88, fontWeight: 600 }}>
+            초극강모드 (평탄IK-1·130ms호흡·음운어 에까니예)
+          </span>
+        </button>
+
+        <button
+          type="button"
+          id="spb_alive_2_ice"
+          onClick={() => setBoostLevel('spb_alive_2_ice')}
+          aria-pressed={isAlive2Ice}
+          className={`mds-b07-toggle-chip mds-b07-ice-btn ${isAlive2Ice ? 'active-ice' : ''}`}
+          data-testid="b07_ekanye_level_spb_alive_2_ice"
+        >
+          <span>
+            ❄️ 살아숨쉰2 {isAlive2Ice ? '· ON (0.96x)' : ''}
+          </span>
+          <span style={{ fontSize: '0.68rem', opacity: 0.9, fontWeight: 600 }}>
+            에까니예 극강 (강세 Е/Я→ЬЭЭ · 무강세 Е/Я→ЬЭ + 살아숨쉰1 통합)
           </span>
         </button>
       </div>

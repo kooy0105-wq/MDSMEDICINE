@@ -49,6 +49,13 @@ import {
 } from './spbUniversalStressCompiler';
 import spbFirewall5GoldenJson from './spb_universal_stress_golden_v103.json';
 import {
+  applySpbAlive2IceRule,
+  applySpbAlive2IceToWord,
+  compileSpbAlive2Ice,
+  dedupeDoubleSoftSignE,
+  SPB_ALIVE2_ICE_CONFIG,
+} from './spbAlive2IceCompiler';
+import {
   compileLivingSpbHyperMax,
   getStressedVowelChar,
   injectStrongUnstressedSoftE,
@@ -102,10 +109,15 @@ import type { SpbLexicalHit } from './spbLexicalInflectionAdapter';
 export type SpbDialectEra = SpbEraMode;
 
 export {
+  applySpbAlive2IceRule,
+  applySpbAlive2IceToWord,
   applySpbAristocratAudioShaping,
   applySpbEraDialect,
   applyUniversalSpbPlaybackProfile,
   assertUniversalStressCoverage,
+  compileSpbAlive2Ice,
+  dedupeDoubleSoftSignE,
+  SPB_ALIVE2_ICE_CONFIG,
   B07_SSOT_MANIFEST,
   buildSpbStage2RetryText,
   buildUniversalSpbFlatChunks,
@@ -562,15 +574,22 @@ export function compileSpbDialectSentence(
   const eraResult = applySpbEraDialect(rawRussianInput, activeEra);
   const eraShortLabel = SPB_ERA_META[activeEra].shortLabel;
 
-  // [신설 5단계] 🔥 살아숨쉰 상트페테르부르크 초극강모드 (4대 축 + 음운어 10문항 규범 + 0.97x 배속 + 45~75자 호흡 분절)
-  if (opts.ekanyeBoostLevel === 'living_spb_hyper_max') {
-    const hyper = compileLivingSpbHyperMax(eraResult.ttsSafeModernizedText, {
+  // [신설 5~6단계] 🔥 살아숨쉰1 (living_spb_hyper_max) & ❄️ 살아숨쉰2 얼음버튼 (spb_alive_2_ice)
+  if (
+    opts.ekanyeBoostLevel === 'living_spb_hyper_max' ||
+    opts.ekanyeBoostLevel === 'spb_alive_2_ice'
+  ) {
+    const isAlive2Ice = opts.ekanyeBoostLevel === 'spb_alive_2_ice';
+    const livingFlags = {
       enableEkanye: opts.enableEkanye,
       enableChnPreservation: opts.enableChnPreservation,
       enableShchAffricate: opts.enableShchAffricate,
       enableHardForeignE: opts.enableHardForeignE,
       enableHardZhzAndZhi: opts.enableHardZhzAndZhi,
-    });
+    };
+    const hyper = isAlive2Ice
+      ? compileSpbAlive2Ice(eraResult.ttsSafeModernizedText, livingFlags)
+      : compileLivingSpbHyperMax(eraResult.ttsSafeModernizedText, livingFlags);
 
     const safeTtsText = sanitizeForEdgeTtsFirewall5(hyper.ttsP2gText);
     const safeRetryText = sanitizeForEdgeTtsFirewall5(buildSpbStage2RetryText(safeTtsText));
@@ -647,14 +666,16 @@ export function compileSpbDialectSentence(
       stressedText: stripDuplicateAcuteOnYo(finalStressedText),
       ttsP2gText: safeTtsText,
       safeFallbackP2gText: safeRetryText,
-      ipaSummary: `[SPb 초극강🔥 V9.1 · ${eraShortLabel} · 0.96x·130ms·О강세보호·ьэ전면 · 규칙 ${activeRuleCount}건]`,
+      ipaSummary: isAlive2Ice
+        ? `[SPb ❄️ 살아숨쉰2 · ${eraShortLabel} · 강세Е/Я→ЬЭЭ · 무강세Е/Я→ЬЭ · 0.96x · 규칙 ${activeRuleCount}건]`
+        : `[SPb 초극강🔥 V9.1 · ${eraShortLabel} · 0.96x·130ms·О강세보호·ьэ전면 · 규칙 ${activeRuleCount}건]`,
       lexicalHits: mergedLexicalHits,
       eraSubstitutions: eraResult.appliedEraSubstitutions,
       wordBreakdowns,
       wordTokens: ssotWordTokens,
       activeRuleCount,
       ttsChunks: hyper.chunks45To75,
-      boostLevel: 'living_spb_hyper_max',
+      boostLevel: opts.ekanyeBoostLevel,
       playbackRate: hyper.playbackRate,
       preservesPitch: hyper.preservesPitch,
       interChunkPauseMs: hyper.interChunkPauseMs,

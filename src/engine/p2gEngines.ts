@@ -79,6 +79,7 @@ import {
   compileN39NorthHollandInteractive,
   DEFAULT_LIMBURG_FLAGS,
   DEFAULT_NORTH_HOLLAND_FLAGS,
+  ZAANS_DIALECT_META,
   type LimburgFlags,
   type NorthHollandFlags,
 } from '../engines/dutch/dutchDialectCompiler';
@@ -665,13 +666,19 @@ export function buildAllPackets(
           : assertMonolingualEdgeVoice(
               slot === 'primary' ? spec.primaryVoice : spec.secondaryVoice,
             );
-    // B07 초극강모드 활성화 시 0.96x 자동 고정 (preservesPitch=false, B06 1.00x 대비 차분·건조한 귀족 음색)
+    // B07 초극강모드 0.96x 고정, N39 자안담 방언(Zaans) 활성화 시 0.95x 적용
     const slotBaseRate =
-      spec.id === 'B07' && b07RateOverride !== undefined ? b07RateOverride : spec.defaultRate;
+      spec.id === 'B07' && b07RateOverride !== undefined
+        ? b07RateOverride
+        : spec.id === 'N39' && n39Flags.zaansDialect
+          ? ZAANS_DIALECT_META.rate
+          : spec.defaultRate;
     // B04 비엘코폴스카 경쾌 1.05x(preservesPitch=false) 전용 상한 허용, 그 외 블록은 <= 1.00x 유지
     const upperRateCap = isPolishExtremeDialectBlock(spec.id) && spec.id === 'B04' ? 1.1 : 1.0;
     const playbackRate =
-      spec.id === 'B07' && resolvedSpbOptions.ekanyeBoostLevel === 'living_spb_hyper_max'
+      spec.id === 'B07' &&
+      (resolvedSpbOptions.ekanyeBoostLevel === 'living_spb_hyper_max' ||
+        resolvedSpbOptions.ekanyeBoostLevel === 'spb_alive_2_ice')
         ? 0.96
         : Math.min(
             upperRateCap,

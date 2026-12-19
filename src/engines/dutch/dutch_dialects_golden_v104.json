@@ -1,30 +1,46 @@
 {
-  "suiteName": "DUTCH_N37_N39_ZAANS_GLOBAL_TTS_FIX_GOLDEN_V200",
+  "suiteName": "DUTCH_N37_N39_DUAL_PIPELINE_5LAYER_FIREWALL_GOLDEN_V104_REINFORCED",
   "tests": [
     {
-      "id": "NL_N38_limburg_full",
-      "input": "Op dit moment smaken het warme brood en de verse donuts in deze bakkerij echt goed.",
-      "expectedDisplayContains": ["sjmaake", "wèrme", "broed", "dees", "bekkerie", "ech", "good"],
-      "expectedTtsContains": ["sjmaake", "wèrme", "broed", "dees", "bekkerie", "echt", "goot"],
-      "mustNotContainInTts": ["sjmake", " ech ", " good."],
+      "id": "NL_N38_maastricht_max_zaan_long_sentence",
+      "block": "N38",
+      "presetId": "maastricht_max",
+      "input": "Buiten bij de oude houten windmolens langs de Zaan schijnt de zon helder op het schone water, terwijl goede vrienden rustig praten, lachen en verse broodjes met gele kaas en warme melk eten.",
+      "expectedDisplay": "Boete bij de oude houte windmoles langs de Zaan schijnt de zon helder op het schone waoter, terwijl goede vriende rustig kalle, lache en verse broedjes mit gele kaos en wèrme melk eete.",
+      "expectedSpeech": "Boete bij de oude houte windmoles langs de Zaan schijnt de zon helder op het schone wooter, terwijl goede vriende rustig kalle, lache en verse broedjes mèt gele koos en wèrme melk eete.",
+      "mustNotContainInSpeech": ["waoter", "kaos", " mit ", " mer ", " ech ", " good"],
+      "expectedVoice": "nl-BE-DenaNeural",
+      "expectedRate": 0.94,
+      "expectedChunkCount": 1
+    },
+    {
+      "id": "NL_N39_zaandam_zaans_zaan_long_sentence",
+      "block": "N39",
+      "presetId": "zaandam_zaans",
+      "input": "Buiten bij de oude houten windmolens langs de Zaan schijnt de zon helder op het schone water, terwijl goede vrienden rustig praten, lachen en verse broodjes met gele kaas en warme melk eten.",
+      "expectedDisplay": "Buute bij de ouwe houte windmoles langs de Saan skijnt de son helder op het skone wèter, terwijl goeie friende rustig praate, lache en ferse broodjies met gele kèès en warme mellek eete.",
+      "expectedSpeech": "Buute bij de ouwe houte windmoles langs de Saan skijnt de son helder op het skone weter, terwijl goeie friende rustig praate, lache en ferse broodjies met gele kees en warme mellek eete.",
+      "mustNotContainInSpeech": ["kèès", "wèter", "warreme", "skeepe", "prate", "ete"],
+      "expectedVoice": "nl-NL-MaartenNeural",
+      "expectedRate": 0.95,
+      "expectedChunkCount": 1
+    },
+    {
+      "id": "NL_N38_function_words_and_firewall_1",
+      "block": "N38",
+      "presetId": "maastricht_max",
+      "input": "Ik heb ook maar met mij en jou echt goed gepraat in de bakkerij.",
+      "expectedDisplayContains": ["Ich", "ouch", "mer", "mit", "mich", "dich", "ech", "good", "bekkerie"],
+      "expectedSpeechContains": ["Iech", "ooch", "mèr", "mèt", "miech", "diech", "echt", "goot", "bekkerie"],
       "expectedVoice": "nl-BE-DenaNeural"
     },
     {
-      "id": "NL_N39_zaandam_zaans",
+      "id": "NL_N39_skepen_and_open_vowel_firewall_3",
+      "block": "N39",
       "presetId": "zaandam_zaans",
-      "input": "Op dit moment smaken het warme brood en de verse donuts in deze bakkerij echt goed. Wij drinken melk na het werk bij de school en de windmolen.",
-      "expectedDisplayContains": ["smèke", "warme", "ferse", "dese", "bar", "mellek", "werrek", "skool", "windmole"],
-      "expectedTtsContains": ["smèke", "warme", "ferse", "dese", "bar", "mellek", "werrek", "skool", "windmole"],
-      "mustNotContainInTts": ["warreme", "smake", "goud"],
-      "expectedVoice": "nl-NL-MaartenNeural"
-    },
-    {
-      "id": "NL_N39_nholland_coastal_full",
-      "presetId": "amsterdam_coastal",
-      "input": "Op dit moment smaken het warme brood en de verse donuts in deze bakkerij echt goed. Wij maken en lopen elke dag.",
-      "expectedDisplayContains": ["smaake", "warme", "ferse", "dese", "goed", "maake", "loope"],
-      "expectedTtsContains": ["smaake", "warme", "ferse", "dese", "goed", "maake", "loope"],
-      "mustNotContainInTts": ["warreme", "smake", "make", "lope", "goud"],
+      "input": "De schepen smaken naar kaas, wij lopen en kijken naar warme melk bij de kerk.",
+      "expectedSpeechContains": ["skepe", "smaake", "kees", "loope", "kieke", "warme", "mellek", "kerrek"],
+      "mustNotContainInSpeech": ["skeepe", "smake", "lope", "warreme"],
       "expectedVoice": "nl-NL-MaartenNeural"
     }
   ]

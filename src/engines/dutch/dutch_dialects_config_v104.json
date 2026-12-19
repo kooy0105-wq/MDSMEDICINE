@@ -1,10 +1,20 @@
 {
-  "schemaVersion": "2.0.0-dutch-zaans-global-tts-sanitizer",
-  "dialect_patch_version": "2.0.0",
+  "version": "1.04-reinforced",
+  "schemaVersion": "2.1.0-dutch-dual-pipeline-5layer-firewall",
+  "dialect_patch_version": "2.1.0",
   "appVersion": "V1.04",
   "chunkConfig": {
-    "minChunkSplitChars": 160,
-    "splitOnlyOnSentenceEndBelow": 160
+    "minChunkSplitChars": 260,
+    "splitOnlyOnSentenceEndBelow": 260,
+    "preferredSplitDelimiters": [".", "!", "?"],
+    "fallbackSplitDelimiters": [";", ":"],
+    "avoidCommaHardBreakUnderChars": 240
+  },
+  "tts_chunk_config": {
+    "minChunkSplitChars": 260,
+    "preferredSplitDelimiters": [".", "!", "?"],
+    "fallbackSplitDelimiters": [";", ":"],
+    "avoidCommaHardBreakUnderChars": 240
   },
   "placement_instruction": {
     "target_block": "N39",
@@ -17,6 +27,198 @@
       "🔥 북홀란드 방파제 극강"
     ]
   },
+  "blocks": {
+    "N38": {
+      "name": "네덜란드 림뷔르흐 방언",
+      "voice": "nl-BE-DenaNeural",
+      "rate": 0.94,
+      "presets": [
+        {
+          "id": "n38_standard",
+          "presetId": "standard_limburg",
+          "label": "표준 림뷔르흐",
+          "enabledRules": ["s_palatal", "en_drop_safe"]
+        },
+        {
+          "id": "n38_highland",
+          "presetId": "highland_enhanced",
+          "label": "고지대 강화 ★",
+          "enabledRules": [
+            "s_palatal",
+            "limburg_function_words",
+            "limburg_diphthong_retention",
+            "limburg_aa_rounding",
+            "limburg_lexical"
+          ]
+        },
+        {
+          "id": "n38_maastricht_max",
+          "presetId": "maastricht_max",
+          "label": "🔥 마스트리흐트 극강",
+          "enabledRules": [
+            "s_palatal",
+            "limburg_function_words",
+            "limburg_diphthong_retention",
+            "limburg_aa_rounding",
+            "limburg_lexical",
+            "en_drop_safe"
+          ]
+        }
+      ],
+      "lexical_map": {
+        "ik": { "display": "ich", "speech": "iech", "category": "function" },
+        "mij": { "display": "mich", "speech": "miech", "category": "function" },
+        "jou": { "display": "dich", "speech": "diech", "category": "function" },
+        "jij": { "display": "dich", "speech": "diech", "category": "function" },
+        "met": { "display": "mit", "speech": "mèt", "category": "function" },
+        "maar": { "display": "mer", "speech": "mèr", "category": "function" },
+        "ook": { "display": "ouch", "speech": "ooch", "category": "function" },
+        "niet": { "display": "neet", "speech": "neet", "category": "function" },
+        "echt": { "display": "ech", "speech": "echt", "category": "function" },
+        "goed": { "display": "good", "speech": "goot", "category": "function" },
+        "wij": { "display": "veer", "speech": "veer", "category": "function" },
+        "van": { "display": "vaan", "speech": "vaan", "category": "function" },
+        "hier": { "display": "hei", "speech": "hei", "category": "function" },
+        "praten": { "display": "kalle", "speech": "kalle", "category": "lexical" },
+        "spreken": { "display": "kalle", "speech": "kalle", "category": "lexical" },
+        "bakkerij": { "display": "bekkerie", "speech": "bekkerie", "category": "lexical" },
+        "warme": { "display": "wèrme", "speech": "wèrme", "category": "vowel" },
+        "warm": { "display": "wèrm", "speech": "wèrm", "category": "vowel" },
+        "brood": { "display": "broed", "speech": "broed", "category": "lexical" },
+        "broodje": { "display": "broedje", "speech": "broedje", "category": "lexical" },
+        "broodjes": { "display": "broedjes", "speech": "broedjes", "category": "lexical" },
+        "groot": { "display": "groet", "speech": "groet", "category": "lexical" },
+        "deze": { "display": "dees", "speech": "dees", "category": "lexical" },
+        "hebben": { "display": "höbbe", "speech": "heubbe", "category": "lexical" },
+        "zien": { "display": "zeen", "speech": "zeen", "category": "lexical" },
+        "mensen": { "display": "luuj", "speech": "luuj", "category": "lexical" },
+        "vriend": { "display": "vrind", "speech": "vrind", "category": "lexical" },
+        "nacht": { "display": "nach", "speech": "nag", "category": "lexical" },
+        "licht": { "display": "leech", "speech": "leeg", "category": "lexical" },
+        "slecht": { "display": "sjlech", "speech": "sjleg", "category": "lexical" },
+        "huis": { "display": "hoes", "speech": "hoes", "category": "diphthong" },
+        "buiten": { "display": "boete", "speech": "boete", "category": "diphthong" },
+        "uit": { "display": "oet", "speech": "oet", "category": "diphthong" },
+        "tijd": { "display": "tied", "speech": "tied", "category": "diphthong" },
+        "mijn": { "display": "mien", "speech": "mien", "category": "diphthong" },
+        "zijn": { "display": "zien", "speech": "zien", "category": "diphthong" },
+        "kijken": { "display": "kieke", "speech": "kieke", "category": "diphthong" },
+        "blijven": { "display": "blieve", "speech": "blieve", "category": "diphthong" },
+        "schrijven": { "display": "sjrieve", "speech": "sjrieve", "category": "diphthong" },
+        "blij": { "display": "blie", "speech": "blie", "category": "diphthong" },
+        "water": { "display": "waoter", "speech": "wooter", "category": "vowel" },
+        "kaas": { "display": "kaos", "speech": "koos", "category": "vowel" },
+        "straat": { "display": "sjtraot", "speech": "sjtroot", "category": "vowel" },
+        "daar": { "display": "daor", "speech": "door", "category": "vowel" },
+        "naar": { "display": "naor", "speech": "noor", "category": "vowel" },
+        "gaan": { "display": "gaon", "speech": "goon", "category": "vowel" },
+        "staan": { "display": "sjtaon", "speech": "sjtoon", "category": "vowel" },
+        "laat": { "display": "laot", "speech": "loot", "category": "vowel" },
+        "jaar": { "display": "jaor", "speech": "joor", "category": "vowel" },
+        "waar": { "display": "wao", "speech": "woo", "category": "vowel" }
+      }
+    },
+    "N39": {
+      "name": "네덜란드 북홀란드 방언",
+      "voice": "nl-NL-MaartenNeural",
+      "rate": 0.96,
+      "presets": [
+        {
+          "id": "n39_westfries",
+          "presetId": "west_frisian_rural",
+          "label": "서프리슬란트 시골",
+          "enabledRules": [
+            "sch_to_sk",
+            "aa_to_ee",
+            "ui_ij_frisian",
+            "svarabhakti_mono_only",
+            "en_drop_safe"
+          ]
+        },
+        {
+          "id": "n39_amsterdam",
+          "presetId": "amsterdam_coastal",
+          "label": "암스테르담 해안 ★",
+          "enabledRules": [
+            "devoicing_vz",
+            "d_weakening",
+            "diminutive_ie",
+            "svarabhakti_mono_only",
+            "en_drop_safe"
+          ]
+        },
+        {
+          "id": "n39_zaandam",
+          "presetId": "zaandam_zaans",
+          "label": "자안담 방언",
+          "sub_label": "Zaans · Zaanstreek",
+          "rate": 0.95,
+          "enabledRules": [
+            "sch_to_sk",
+            "devoicing_vz",
+            "aa_to_ee",
+            "ui_ij_frisian",
+            "d_weakening",
+            "diminutive_ie",
+            "svarabhakti_mono_only",
+            "en_drop_safe",
+            "zaans_lexicon"
+          ]
+        },
+        {
+          "id": "n39_dike_max",
+          "presetId": "seawall_max",
+          "label": "🔥 북홀란드 방파제 극강",
+          "enabledRules": [
+            "sch_to_sk",
+            "devoicing_vz",
+            "aa_to_ee",
+            "ui_ij_frisian",
+            "d_weakening",
+            "diminutive_ie",
+            "svarabhakti_mono_only",
+            "en_drop_safe"
+          ]
+        }
+      ],
+      "d_weakening_map": {
+        "oude": "ouwe",
+        "goede": "goeie",
+        "rode": "rooie",
+        "koude": "kouwe",
+        "houden": "houwe",
+        "rijden": "rije"
+      },
+      "diminutive_ie_map": {
+        "huisje": "huisie",
+        "huisjes": "huisies",
+        "broodje": "broodjie",
+        "broodjes": "broodjies",
+        "koekje": "koekie",
+        "koekjes": "koekies",
+        "bakje": "bakkie",
+        "kopje": "koppie",
+        "biertje": "biertjie",
+        "meisje": "meisie",
+        "stukje": "stukkie"
+      },
+      "aa_to_ee_map": {
+        "kaas": { "display": "kèès", "speech": "kees" },
+        "daar": { "display": "dèèr", "speech": "deer" },
+        "water": { "display": "wèter", "speech": "weter" },
+        "schaap": { "display": "skeep", "speech": "skeep" },
+        "smaken": { "display": "smèke", "speech": "smaake" },
+        "jaar": { "display": "jèèr", "speech": "jeer" },
+        "waar": { "display": "wèèr", "speech": "weer" },
+        "vandaag": { "display": "vandèèg", "speech": "vandeeg" }
+      },
+      "ui_ij_frisian_map": {
+        "buiten": "buute",
+        "huis": "huus",
+        "kijken": "kieke"
+      }
+    }
+  },
   "new_preset_definition": {
     "id": "nl_nh_zaandam",
     "presetId": "zaandam_zaans",
@@ -27,86 +229,73 @@
     "rate": 0.95,
     "historical_context": {
       "classification": "북홀란드 방언군(Noord-Hollands) 내 독립적 핵심 하위 방언(Zaans)",
-      "frisian_substrate": "고대 서프리슬란트어(West Frisian) 기층이 강하게 잔존하여 암스테르담 도시 방언보다 보수적인 모음 체계(aa → èè/ee)와 경음화(sch → sk) 및 고유 어휘를 보존함.",
+      "frisian_substrate": "고대 서프리슬란트어(West Frisian) 기층이 강하게 잔존하여 암스테르담 도시 방언보다 보수적인 모음 체계(aa → èè/ee, ui/ij 미이중모음화 buute/huus/kieke)와 경음화(sch → sk) 및 고유 어휘를 보존함.",
       "cultural_background": "17~19세기 유럽 최초의 산업지대(수백 기의 풍차 제재소·조선·제분·제유·종이·코코아 공업)인 잔스트레이크(Zaanstreek: Zaandam, Koog aan de Zaan, Zaandijk, Wormerveer, Krommenie)의 노동·장인·상업 공동체에서 독자적으로 발달."
     },
     "phonological_features": [
       {
         "id": "zaans_sk_retention",
         "name": "sch → sk 경음화 보존",
-        "description": "표준어 sch-([sx])를 서프리슬란트 기층의 영향으로 경구개 파열음 sk-([sk])로 발음 (예: school → skool, schip → skip, schrijven → skrijve)"
+        "description": "표준어 sch-([sx])를 서프리슬란트 기층의 영향으로 경구개 파열음 sk-([sk])로 발음 (예: school → skool, schip → skip, schijnt → skijnt, schone → skone)"
       },
       {
         "id": "zaans_devoicing",
         "name": "초성 v→f / z→s 무성화",
-        "description": "어두 유성 마찰음 v, z의 철저한 무성화 (예: verse → ferse, deze → dese, windmolen → windmole)"
+        "description": "어두 유성 마찰음 v, z의 철저한 무성화 (예: verse → ferse, vrienden → friende, Zaan → Saan, zon → son, deze → dese)"
       },
       {
         "id": "zaans_vowel_raising",
-        "name": "장모음 aa → èè / ee 전설화 및 단모음 변이",
-        "description": "자안담 특유의 전설화·상승화 경향 및 장모음 구별 (예: schaap → skeep, kaas → kees, water → wèter)"
+        "name": "장모음 aa → èè(Display)/ee(Speech) 전설화 및 ui/ij 미이중모음화",
+        "description": "표기(Display)는 kèès/dèèr/wèter/smèke를 유지하되, TTS(Speech)에서는 2중 방화벽으로 정식 장모음 kees/deer/weter/smaake로 안전 송출. 서프리슬란트 기층 buiten→buute, huis→huus, kijken→kieke 반영"
       },
       {
-        "id": "zaans_n_drop_safe",
-        "name": "어말 -en 탈락 (장모음 이중 표기 보호 적용)",
-        "description": "동사 부정사 및 복수형 어말 -n 탈락 시 개음절 장모음 오독 방지 규칙(smaake, maake, loope, eete 등) 전 단어 일괄 적용"
+        "id": "zaans_d_weakening_and_diminutive",
+        "name": "모음 간 -d- 약화 및 -ie 축소사",
+        "description": "oude→ouwe, goede→goeie, rode→rooie, koude→kouwe, houden→houwe, rijden→rije 및 huisie/huusie, broodjies, koekies 등 생동감 있는 구어 형태"
       },
       {
-        "id": "zaans_h_and_r",
-        "name": "유성 전설 r 및 단음절 어말 자음군 안전 삽입모음",
-        "description": "단음절 어말 자음군(melk → mellek, werk → werrek, warm → warrem)에만 안전 삽입모음 적용, 다음절어(warme 등) 오강세 차단"
+        "id": "zaans_svarabhakti_and_n_drop",
+        "name": "단음절 안전 삽입모음 & 개음절 장모음 보호 어말 -en 탈락",
+        "description": "단음절 어말 자음군(melk→mellek, kerk→kerrek, warm→warrem)에만 삽입모음 적용(warme/sterke 원형 보존). 어말 -en 탈락 시 smaake/praate/loope/eete 복원 및 skepen→skepe 영어식 오독 차단"
       }
     ],
     "lexical_and_grammatical_features": [
       "고유 어휘: allegaar(모두), bar(매우/몹시), krasse(건강한/기운찬), skaft(식사 시간/휴식), opdoffertje(차려입기/단장)",
-      "문법 특징: 축소사(-ie/-tje: huisie, broodje, bakkie)의 빈번한 사용, 복수형 -e 약화, 완료형 조동사 및 인칭대명사 약형(ie, we, ze, me) 발달"
+      "문법 특징: 축소사(-ie/-jies: huisie, huusie, broodjies, koekies)의 빈번한 사용, 모음 간 -d- 탈락·활음화, 복수형 -ens→-es(windmoles) 및 인칭대명사 약형(ie, we, ze) 발달"
     ]
   },
   "global_tts_bugfix_rules": {
-    "apply_scope": "ALL_WORDS_GLOBAL_REGEX",
+    "apply_scope": "ALL_WORDS_GLOBAL_5LAYER_FIREWALL",
     "rules": [
       {
-        "id": "fix_n38_ech_spelling_out",
+        "id": "firewall_1_n38_abbreviation_block",
+        "layer": 1,
         "target_blocks": ["N38"],
-        "description": "3~4글자 -ch 어말 단축어가 nl-BE에서 약어(E-C-H)로 철자 낭독되는 현상 및 영어 철자 충돌 전 단어 차단",
-        "display_pattern": "\\b([a-zà-ÿ]{1,3})ch\\b",
-        "tts_replacement": "$1g",
-        "exceptions": {
-          "ech": "echt",
-          "good": "goot"
-        }
+        "description": "약어 철자 낭독(E-C-H, M-I-T, I-G, M-E-R) 원천 차단: ig/ich→iech, mich→miech, dich→diech, mit→mèt, mer→mèr, ech→echt, ouch→ooch, good→goot, höbbe→heubbe 및 기타 1~3글자 -ch 어말 단축어 $1g 치환"
       },
       {
-        "id": "fix_n39_svarabhakti_overstress",
-        "target_blocks": ["N39"],
-        "description": "삽입모음 적용 시 2음절 이상 단어(warme→warreme)의 제2음절 오강세(wa-RÉÉ-me) 전 단어 차단",
-        "safe_monosyllabic_only_regex": "\\b([bcdfghjklmnpqrstvwxz]*[aeiouyà-ÿ]+[rl])([mkpfgn])\\b",
-        "safe_replacement": "$1e$2",
-        "block_polysyllabic_open_syllable": true,
-        "polysyllabic_fallback": "KEEP_ORIGINAL_OR_DOUBLE_CONSONANT"
-      },
-      {
-        "id": "fix_global_en_drop_english_misread",
+        "id": "firewall_2_diacritic_and_ao_block",
+        "layer": 2,
         "target_blocks": ["N38", "N39"],
-        "description": "어말 -en 탈락 시 개음절 단일 모음(smake, make, lope, ete 등)이 영어식 [eɪ]로 오독되는 현상 전 단어 차단",
-        "regex_pipeline": [
-          {
-            "pattern": "(^|[bcdfghjklmnpqrstvwxz])a([bcdfghjklmnpqrstvwxz])en\\b",
-            "replace": "$1aa$2e"
-          },
-          {
-            "pattern": "(^|[bcdfghjklmnpqrstvwxz])o([bcdfghjklmnpqrstvwxz])en\\b",
-            "replace": "$1oo$2e"
-          },
-          {
-            "pattern": "(^|[bcdfghjklmnpqrstvwxz])u([bcdfghjklmnpqrstvwxz])en\\b",
-            "replace": "$1uu$2e"
-          },
-          {
-            "pattern": "(^|[bcdfghjklmnpqrstvwxz])e([bcdfghjklmnpqrstvwxz])en\\b",
-            "replace": "$1ee$2e"
-          }
-        ]
+        "description": "N39 speechText èè→ee(kèès→kees, dèèr→deer, wèter→weter) 및 N38 speechText ao→oo(waoter→wooter, kaos→koos, daor→door, naor→noor) 일괄 치환"
+      },
+      {
+        "id": "firewall_3_english_misread_block",
+        "layer": 3,
+        "target_blocks": ["N38", "N39"],
+        "description": "N39 skee+C+e 영어식 [iː] 오독(skeepe→스키퍼) 차단(\\bskee([ptkmnlrs]e)\\b→ske$1) 및 어말 -en 탈락 개음절 장모음 이중 표기 복원(smaken→smaake, lopen→loope, eten→eete, skepen→skepe 예외 보호)"
+      },
+      {
+        "id": "firewall_4_svarabhakti_overstress_block",
+        "layer": 4,
+        "target_blocks": ["N39"],
+        "description": "단음절 어말 자음군(\\b([bcdfghjklmnpqrstvwxz]*[aeiouyà-ÿ]+)([rl])([mkpfgn])\\b→$1$2$2e$3)에만 삽입모음 허용, 2음절 이상(warme, sterke) 원형 보존 및 오강세 복원"
+      },
+      {
+        "id": "firewall_5_long_breath_chunking",
+        "layer": 5,
+        "target_blocks": ["N37", "N38", "N39"],
+        "description": "minChunkSplitChars 260자 상향 및 240자 이하 쉼표 강제 분할 차단으로 200자 내외 복문 무끊김 1회 호흡 송출"
       }
     ]
   },
@@ -122,7 +311,7 @@
       "male": "nl-BE-ArnaudNeural",
       "defaultGender": "female",
       "rate": 0.94,
-      "note": "벨기에 남부 nl-BE 화자로 부드러운 Zachte G & 고지대 성조 구현 (Display/Speech 분리로 E-C-H 약어 낭독 0%)"
+      "note": "벨기에 남부 nl-BE 화자로 부드러운 Zachte G & 고지대 성조 구현 (2단 파이프라인 + 5중 TTS 방화벽)"
     },
     "N39": {
       "female": "nl-NL-FennaNeural",
@@ -130,59 +319,72 @@
       "defaultGender": "male",
       "rate": 0.96,
       "zaansRate": 0.95,
-      "note": "북부 nl-NL 화자로 거친 연구개 마찰음 & 무성화(f/s) 및 자안담(Zaans) 방언 구현"
+      "note": "북부 nl-NL 화자로 북홀란드 4대 프리셋(서프리슬란트·암스테르담·자안담·방파제 극강) 및 5중 TTS 방화벽 구현"
     }
   },
   "limburgLexicon": {
     "ik": "ich",
     "mij": "mich",
+    "jou": "dich",
+    "jij": "dich",
+    "met": "mit",
+    "maar": "mer",
     "ook": "ouch",
     "niet": "neet",
+    "echt": "ech",
     "goed": "good",
-    "huis": "hoes",
-    "uit": "oet",
-    "brood": "broed",
-    "groot": "groet",
-    "bakkerij": "bekkerie",
-    "deze": "dees",
-    "maar": "mer",
     "wij": "veer",
-    "jij": "dich",
-    "mijn": "mien",
-    "zijn": "zien",
-    "tijd": "tied",
-    "spreken": "kalle",
+    "van": "vaan",
+    "hier": "hei",
     "praten": "kalle",
+    "spreken": "kalle",
+    "bakkerij": "bekkerie",
+    "brood": "broed",
+    "broodje": "broedje",
+    "broodjes": "broedjes",
+    "groot": "groet",
+    "deze": "dees",
+    "hebben": "höbbe",
+    "zien": "zeen",
     "mensen": "luuj",
     "vriend": "vrind",
-    "licht": "leech",
     "nacht": "nach",
+    "licht": "leech",
     "slecht": "sjlech",
-    "met": "mit",
-    "van": "vaan",
-    "naar": "nao",
-    "hier": "hei",
-    "daar": "dao",
-    "echt": "ech"
+    "huis": "hoes",
+    "buiten": "boete",
+    "uit": "oet",
+    "tijd": "tied",
+    "mijn": "mien",
+    "zijn": "zien",
+    "kijken": "kieke",
+    "blijven": "blieve",
+    "schrijven": "sjrieve",
+    "blij": "blie"
   },
   "limburgVowelMap": {
     "water": "waoter",
-    "straat": "straot",
+    "kaas": "kaos",
+    "straat": "sjtraot",
+    "daar": "daor",
+    "naar": "naor",
+    "gaan": "gaon",
+    "staan": "sjtaon",
+    "laat": "laot",
     "jaar": "jaor",
     "waar": "wao",
     "warme": "wèrme",
-    "warm": "wèrm",
-    "verse": "vèrse"
+    "warm": "wèrm"
   },
   "northHollandFrisianMap": {
-    "smaken": "smèke",
-    "water": "wèter",
     "kaas": "kèès",
+    "daar": "dèèr",
+    "water": "wèter",
+    "schaap": "skeep",
+    "smaken": "smèke",
     "jaar": "jèèr",
     "waar": "wèèr",
-    "daar": "dèèr",
-    "vandaag": "vandèèg",
-    "schaap": "skèèp"
+    "vandaag": "vandèèg"
   },
   "zaansLexicon": {
     "allemaal": "allegaar",
@@ -190,17 +392,14 @@
     "erg": "bar",
     "heel": "bar",
     "zeer": "bar",
-    "echt": "bar",
     "sterk": "krasse",
     "gezond": "krasse",
     "pauze": "skaft",
     "lunch": "skaft",
     "etenstijd": "skaft",
     "schaap": "skeep",
-    "kaas": "kees",
-    "water": "wèter",
-    "huis": "huisie",
     "windmolen": "windmole",
+    "windmolens": "windmoles",
     "school": "skool",
     "schip": "skip",
     "schrijven": "skrijve",

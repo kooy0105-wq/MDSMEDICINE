@@ -1,0 +1,116 @@
+# 상트페테르부르크(레닌그라드) 탭 — ❄️ [살아숨쉰2] 얼음버튼 신설 명세 및 엔진 코드
+
+## 1. 버튼 UI 및 테마 명세 (얼음버튼)
+- **배치 위치:** 상트페테르부르크 탭 내 기존 `[살아숨쉰1]` 버튼 바로 오른쪽
+- **버튼 ID:** `spb_alive_2_ice`
+- **표시 라벨:** `❄️ 살아숨쉰2`
+- **서브 라벨:** `에까니예 극강 (강세 Е/Я→ЬЭЭ · 무강세 Е/Я→ЬЭ + 살아숨쉰1 통합)`
+- **얼음버튼 스타일(CSS/Tailwind 권장):**
+  - 배경: `bg-gradient-to-r from-cyan-500/20 via-sky-400/25 to-blue-500/20`
+  - 활성(Active) 상태: `bg-gradient-to-r from-cyan-400 to-sky-500 text-slate-950 font-bold shadow-[0_0_15px_rgba(56,189,248,0.6)] border border-cyan-200`
+  - 테두리: `border border-cyan-400/50 text-cyan-200`
+
+---
+
+## 2. [살아숨쉰2] 통합 음운 변환 파이프라인 (전 단어 일괄 적용)
+
+1. **1단계 — `[살아숨쉰1]` 기존 규칙 100% 계승 실행**
+   - 기존 `[살아숨쉰1]` 버튼에 등록된 모든 상트페테르부르크 음운·어휘 규칙(예: `чн → шн`, 장음 `щ`, 경음화, 어휘 치환 등)을 먼저 그대로 실행합니다.
+2. **2단계 — 강세(`́`, `\u0301`) 판별 및 전 단어 `Е/Я` 일괄 변환**
+   - **강세 있는 `Е`, `Я` (`е́`, `я́` 또는 단음절 강세 `е`, `я`):** 무조건 **`ЬЭЭ` (`ьээ`)**로 변환
+   - **강세 없는 `Е`, `Я` (`е`, `я`):** 무조건 **`ЬЭ` (`ьэ`)**로 변환
+3. **3단계 — TTS 안전화 후처리 (철자 충돌 방지)**
+   - 앞 글자에 이미 연음부호(`ь`)가 있는 경우 중복 방지: `ььэ → ьэ`, `ььээ → ьээ`
+   - 대소문자 보존: 단어 첫 글자가 대문자(`Е`, `Я`)인 경우 문맥에 맞게 처리.
+
+---
+
+## 3. JSON 설정 데이터 (`spb_alive2_ice_config.json`)
+
+```json
+{
+  "tab": "st_petersburg",
+  "new_preset_button": {
+    "id": "spb_alive_2_ice",
+    "label": "❄️ 살아숨쉰2",
+    "theme": "ice",
+    "inherit_from": "spb_alive_1",
+    "description": "살아숨쉰1 전체 규칙 + 모든 단어 강세 Е/Я→ЬЭЭ, 무강세 Е/Я→ЬЭ (상트페테르부르크 에까니예 극강 결계)",
+    "rules": [
+      {
+        "id": "inherit_spb_alive_1",
+        "type": "INHERIT_PRESET",
+        "target": "spb_alive_1"
+      },
+      {
+        "id": "spb_ekanye_stressed_e_ya",
+        "name": "강세 Е/Я → ЬЭЭ",
+        "scope": "ALL_WORDS_GLOBAL",
+        "pattern": "[еяЕЯ]\\u0301",
+        "replace": "ьээ"
+      },
+      {
+        "id": "spb_ekanye_unstressed_e_ya",
+        "name": "무강세 Е/Я → ЬЭ",
+        "scope": "ALL_WORDS_GLOBAL",
+        "pattern": "[еяЕЯ](?!\\u0301)",
+        "replace": "ьэ"
+      }
+    ]
+  }
+}
+```
+
+---
+
+## 4. TypeScript / JavaScript 전역 변환 엔진 코드
+
+```typescript
+/**
+ * 상트페테르부르크 [❄️ 살아숨쉰2] 얼음버튼 전역 변환 엔진
+ * - 1단계: 기존 [살아숨쉰1] 규칙 전체 적용
+ * - 2단계: 모든 단어의 강세 있는 Е/Я -> ЬЭЭ, 강세 없는 Е/Я -> ЬЭ 일괄 적용
+ */
+export function applySpbAlive2IceRule(
+  text: string,
+  applySpbAlive1Rule: (input: string) => string
+): string {
+  // 1단계: 살아숨쉰1의 모든 규칙을 먼저 적용
+  let result = applySpbAlive1Rule(text);
+
+  // 2단계: 단어 단위로 순회하며 모든 러시아어 단어에 Е/Я 규칙 일괄 적용
+  result = result.replace(/[А-Яа-яЁё\u0301]+/g, (word) => {
+    const hasExplicitStress = /\u0301/.test(word);
+    const vowelMatches = word.match(/[АЕЁИОУЫЭЮЯаеёиоуыэюя]/g);
+    const vowelCount = vowelMatches ? vowelMatches.length : 0;
+
+    let transformed = word;
+
+    if (hasExplicitStress) {
+      // 명시적 강세 부호(\u0301)가 있는 경우
+      // 강세 있는 Е́, Я́ -> ьээ
+      transformed = transformed.replace(/[ея]\u0301/g, 'ьээ');
+      transformed = transformed.replace(/[ЕЯ]\u0301/g, 'ЬЭЭ');
+      // 강세 없는 나머지 е, я -> ьэ
+      transformed = transformed.replace(/[ея]/g, 'ьэ');
+      transformed = transformed.replace(/[ЕЯ]/g, 'ЬЭ');
+    } else if (vowelCount === 1) {
+      // 모음이 1개뿐인 단음절어는 해당 모음이 강세 모음 (예: лес -> льээс, я -> ьээ)
+      transformed = transformed.replace(/[ея]/g, 'ьээ');
+      transformed = transformed.replace(/[ЕЯ]/g, 'ЬЭЭ');
+    } else {
+      // 강세 표기가 없는 다음절어의 경우 기본적으로 무강세 에까니예(ьэ) 일괄 적용
+      // (앱 내 강세 사전이 연동되어 있다면 사전에 따라 강세 음절에 \u0301를 먼저 부여한 뒤 위 분기로 진입)
+      transformed = transformed.replace(/[ея]/g, 'ьэ');
+      transformed = transformed.replace(/[ЕЯ]/g, 'ЬЭ');
+    }
+
+    // 3단계: 연음부호 중복 방지 (ььэ -> ьэ, ььээ -> ьээ)
+    transformed = transformed.replace(/ььэ/gi, (m) => (m[0] === 'Ь' ? 'ЬЭ' : 'ьэ'));
+
+    return transformed;
+  });
+
+  return result;
+}
+```

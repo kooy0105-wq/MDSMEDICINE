@@ -1,0 +1,50 @@
+{
+  "tab": "st_petersburg",
+  "targetBlock": "B07",
+  "version": "1.0.0-spb-alive2-ice",
+  "new_preset_button": {
+    "id": "spb_alive_2_ice",
+    "label": "❄️ 살아숨쉰2",
+    "subLabel": "에까니예 극강 (강세 Е/Я→ЬЭЭ · 무강세 Е/Я→ЬЭ + 살아숨쉰1 통합)",
+    "theme": "ice",
+    "inherit_from": "living_spb_hyper_max",
+    "placement": {
+      "anchor_id": "living_spb_hyper_max",
+      "position": "immediately_right"
+    },
+    "audioProsodyLock": {
+      "playbackRate": 0.96,
+      "preservesPitch": false,
+      "interChunkPoisePauseMs": 130
+    },
+    "description": "살아숨쉰1 전체 규칙 + 모든 단어 강세 Е/Я→ЬЭЭ, 무강세 Е/Я→ЬЭ (상트페테르부르크 에까니예 극강 결계)",
+    "rules": [
+      {
+        "id": "inherit_spb_alive_1",
+        "type": "INHERIT_PRESET",
+        "target": "living_spb_hyper_max"
+      },
+      {
+        "id": "spb_ekanye_stressed_e_ya",
+        "name": "강세 Е/Я → ЬЭЭ",
+        "scope": "ALL_WORDS_GLOBAL",
+        "pattern": "[еяЕЯ]\\u0301",
+        "replace": "ьээ"
+      },
+      {
+        "id": "spb_ekanye_unstressed_e_ya",
+        "name": "무강세 Е/Я → ЬЭ",
+        "scope": "ALL_WORDS_GLOBAL",
+        "pattern": "[еяЕЯ](?!\\u0301)",
+        "replace": "ьэ"
+      },
+      {
+        "id": "spb_dedupe_double_soft_sign",
+        "name": "연음부호 중복 충돌 방지",
+        "scope": "ALL_WORDS_GLOBAL",
+        "pattern": "([ьЬ]){2,}(?=[эЭ])",
+        "replace": "$1"
+      }
+    ]
+  }
+}

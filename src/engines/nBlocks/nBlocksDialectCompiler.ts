@@ -2,9 +2,7 @@ import nRules from './n_blocks_dialect_p2g_rules_v103.json';
 import {
   applySafeFinalEnDrop,
   applySafeNorthHollandSvarabhakti,
-  sanitizeDroppedEnOpenVowelTtsToken,
-  sanitizeN38LimburgTtsText,
-  sanitizePolysyllabicSvarabhaktiTts,
+  sanitizeForDutchTTS,
 } from '../dutch/dutchDialectCompiler';
 
 export type NDialectId =
@@ -48,7 +46,7 @@ function applyLexicalMap(text: string, map: Record<string, string>): { out: stri
 }
 
 /**
- * N38: 네덜란드 림뷔르흐 방언 (고지대 성조 + sj 구개음화 + aa→ao + 전역 TTS 버그 차단)
+ * N38: 네덜란드 림뷔르흐 방언 (Display/Speech 2단 분리 + 5중 TTS 방화벽)
  */
 function compileN38Limburg(text: string): NDialectCompileResult {
   const lex = applyLexicalMap(text, nRules.dialects.n38_nl_limburg.lexicalMap);
@@ -60,7 +58,7 @@ function compileN38Limburg(text: string): NDialectCompileResult {
     hits++;
     return `${s}j${c}`;
   });
-  // [버그 수정 3] 어말 -en 탈락 시 개음절 장모음 이중 표기 복원 (smaken→smaake, sjmaken→sjmaake)
+  // [방화벽 3] 어말 -en 탈락 시 개음절 장모음 이중 표기 복원
   out = out.replace(/[\p{L}]+/gu, (word) => {
     const dropped = applySafeFinalEnDrop(word);
     if (dropped.applied) {
@@ -69,13 +67,13 @@ function compileN38Limburg(text: string): NDialectCompileResult {
     }
     return word;
   });
-  // [버그 수정 1] Display는 방언 표기 유지, TTS Speech는 약어 철자 낭독(E-C-H) 및 good 오독 전역 차단
-  const ttsText = sanitizeN38LimburgTtsText(out).replace(/,\s*/g, ', ');
+  // [5중 TTS 방화벽] Display는 정통 방언 표기 유지, Speech는 1~4중 방화벽 전역 통과
+  const ttsText = sanitizeForDutchTTS(out, 'N38').replace(/,\s*/g, ', ');
   return { dialectDisplayText: out, ttsText, appliedRulesCount: hits };
 }
 
 /**
- * N39: 네덜란드 북홀란드 방언 (sch→sk, 단음절 삽입모음 제한, 장모음 보호 어말 -en 탈락)
+ * N39: 네덜란드 북홀란드·자안담 방언 (Display/Speech 2단 분리 + 5중 TTS 방화벽)
  */
 function compileN39NorthHolland(text: string): NDialectCompileResult {
   const lex = applyLexicalMap(text, nRules.dialects.n39_nl_nholland.lexicalMap);
@@ -87,7 +85,7 @@ function compileN39NorthHolland(text: string): NDialectCompileResult {
     hits++;
     return m[0] === 'S' ? 'Sk' : 'sk';
   });
-  // [버그 수정 2 & 3] 단음절 어말 자음군에만 안전 삽입모음 + 개음절 장모음 보호 어말 -en 탈락
+  // [방화벽 3 & 4] 단음절 어말 자음군 안전 삽입모음 + 개음절 장모음 보호 어말 -en 탈락
   out = out.replace(/[\p{L}]+/gu, (word) => {
     let cur = word;
     const svara = applySafeNorthHollandSvarabhakti(cur);
@@ -102,9 +100,7 @@ function compileN39NorthHolland(text: string): NDialectCompileResult {
     }
     return cur;
   });
-  const ttsText = sanitizePolysyllabicSvarabhaktiTts(out).replace(/[\p{L}]+/gu, (word) =>
-    sanitizeDroppedEnOpenVowelTtsToken(word),
-  );
+  const ttsText = sanitizeForDutchTTS(out, 'N39');
   return { dialectDisplayText: out, ttsText, appliedRulesCount: hits };
 }
 
