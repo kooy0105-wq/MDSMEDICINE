@@ -1308,28 +1308,28 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
     engineId: 'N11',
     gridSlot: 'G34',
     order: 45,
-    flag: '🇹🇯',
-    nameKo: '타지키스탄어 ★',
-    nativeSubtitle: 'Тоҷикӣ (uz-UZ IPA)',
-    deckTitle: '타지크어★',
-    deckSubtitle: 'TG→UZ',
-    scriptLabel: '타지크 키릴 UI / uz-UZ 1:1 IPA P2G',
+    flag: '🏛️',
+    nameKo: '차가타이어 (Chagatai · چاغاتای) ★',
+    nativeSubtitle: 'چاغاتای (이란문자 · 우즈벡어 매핑)',
+    deckTitle: '차가타이어★',
+    deckSubtitle: 'CHG·RTL',
+    scriptLabel: '이란문자(페르시아-아랍 RTL) · 우즈벡어 매핑 · 고전 0.90x TTS',
     group: 'classical_p2g',
-    regionFamily: 'iranic',
+    regionFamily: 'turkic',
     pastelHex: '#E8D5FF',
-    primaryVoice: 'uz-UZ-MadinaNeural',
-    secondaryVoice: 'uz-UZ-SardorNeural',
-    primarySymbol: '♀',
-    secondarySymbol: '♂',
+    primaryVoice: 'uz-UZ-SardorNeural',
+    secondaryVoice: 'uz-UZ-MadinaNeural',
+    primarySymbol: '♂',
+    secondarySymbol: '♀',
     fallbackLang: 'uz-UZ',
-    defaultRate: 0.94,
-    preservesPitch: false,
-    interChunkPauseMs: 90,
+    defaultRate: 0.9,
+    preservesPitch: true,
+    interChunkPauseMs: 95,
     isDialect: false,
-    isRtl: false,
+    isRtl: true,
     fullWordInflection: false,
     usesP2gEngine: true,
-    p2gBadgeText: '타지크 키릴 UI → uz-UZ 1:1 IPA & 두샨베 억양 P2G',
+    p2gBadgeText: '이란문자(چاغاتای) 우즈벡어 매핑 · 고전 낭독 0.90x',
   },
   {
     id: 'B24',
@@ -1485,6 +1485,8 @@ export interface MultilingualSentenceBundle {
   chineseSimplifiedText: string;
   englishUsText: string;
   englishUkText: string;
+  /** 우즈벡어(B24/G35) 슬롯 내 [🇹🇯 타지키스탄어 ON] 토글용 타지크어(tg) 원문 */
+  tajikCompanionText?: string;
   rawBlockTexts: Record<string, string>;
   ipaOverrides: Record<string, string>;
 }
@@ -1499,6 +1501,7 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
     chineseSimplifiedText: '现在这家面包店里温热的面包和新鲜的甜甜圈真的非常好吃。',
     englishUsText: 'Right now the warm bread and fresh donuts at this bakery taste really good.',
     englishUkText: 'Right now the warm bread and fresh doughnuts at this bakery taste really lovely.',
+    tajikCompanionText: 'Ҳозир дар ин нонвойхона нони гарм ва пончикҳои тару тоза хеле бомазза ҳастанд.',
     rawBlockTexts: {
       B01: 'Juuri nyt lämmin leipä ja tuoreet munkit tässä leipomossa maistuvat todella hyviltä.',
       B02: 'Juuri nyt lämmin leipä ja tuareet munkit täsä leipomosa maistuu toella hyvältä.',
@@ -1584,7 +1587,7 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
       B22: '/tʃe aˈoɾa ˈmizmo el paŋ kalenˈtito i las fakˈtuɾas reˈsjen saˈliðaz ðe ˈesta panaðeˈɾia esˈtan re ˈrikas ˈbaɾβaɾas/ [AR Voseo/Che]',
       B23: '/aˈɡɔɾɐ ˈmezmu u pɐ̃w̃ kẽˈtʃĩɲu i us ˈsõɲus fɾesˈkĩɲus ˈdɛstɐ padaˈɾiɐ isˈtɐ̃w̃ delisiˈɔzus/',
       N10: '/ʃu anˈda bu fɯɾɯndaˈci sɯˈdʒak ecˈmec ve taˈze tʃøɾecˈleɾ ɟeɾtʃecˈten tʃok lezzeˈtli/ [Türkçe · 0.99x]',
-      N11: '/hɒˈzir dar in nɒnvɒjxɒˈna ˈnɒni ɡarm va pɒntʃikˈhɒji ˈtaru tɒˈza ˈxele bɒmazˈza hasˈtand/ [Тоҷикӣ → uz-UZ IPA 0.94x]',
+      N11: '/hɒˈzɪr ɑjˈnæn ʃu nɒvvɒjxɒnædæˈɡɪ ɪsˈsɪq nɒn væ jæŋˈɡɪ pɪʃˈɡæn pɒntʃɪkˈlær dʒuˈdæ mæzæˈlɪ/ [Chagatai · چاغاتای RTL ← uz-UZ 0.90x]',
       B24: '/hɒˈzɪr ɑjˈnæn ʃu nɒvvɒjxɒnædæˈɡɪ ɪsˈsɪq nɒn væ jæŋˈɡɪ pɪʃˈɡæn pɒntʃɪkˈlær dʒuˈdæ mæzæˈlɪ/ [Ўзбек 키릴 → 라틴 P2G]',
       B25: '/dæl qɑˈzɪr woˈsə nɑwbɑjxɑnɑdɑˈʁə ʒəˈlə nɑn mʲen ʒɑˈŋɑ pɪsˈkʲen bɑwərsɑqˈtɑr wøˈtʲe dæmˈdɪ/',
       N37: '/ɔp dɪt moːˈmɛnt ˈsmaːkə(n) hɛt ˈʋɑrmə broːt ɛn də ˈvɛrsə ˈdoːnʏts ɪn ˈdeːzə bɑkəˈrɛi ɛxt ɣut/ [NL-STD]',
@@ -1611,6 +1614,7 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
     chineseSimplifiedText: '门厅前的路缘正下着雨，但依然还有温热的面包和罗宋汤。',
     englishUsText: 'Rain is falling on the curb outside the entrance, yet warm bread and borscht still remain.',
     englishUkText: 'Rain is falling on the kerb outside the entrance, yet warm bread and borscht still remain.',
+    tajikCompanionText: 'Дар назди даромадгоҳ борон меборад, вале ҳанӯз нони гарм ва борш боқӣ мондааст.',
     rawBlockTexts: {
       B01: 'Sisäänkäynnin edessä reunakivelle sataa vettä, mutta lämmintä leipää ja borssia on vielä jäljellä.',
       B02: 'Sisähäkäynnin eessä reunakivelle sataa vettä, mutta lämmintä leipää ja borssia on vielä jäljellä.',
@@ -1699,6 +1703,7 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
     chineseSimplifiedText: '在宁静的早晨，真理总是像清澈的光芒一样唤醒心灵。',
     englishUsText: 'In the quiet morning, truth always awakens the mind like clear light.',
     englishUkText: 'In the quiet morning, truth always awakens the mind like clear light.',
+    tajikCompanionText: 'Дар субҳи ором ҳақиқат ҳамеша мисли нури равшан ақлро бедор мекунад.',
     rawBlockTexts: {
       B01: 'Hiljaisena aamuna totuus herättää mielen aina kuin kirkas valo.',
       B02: 'Hilijasena aamuna totuus herättää mielen aina ko kirkas valo.',
@@ -1787,6 +1792,7 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
     chineseSimplifiedText: '明天早上我去药店拿处方药，然后乘电梯回公寓。',
     englishUsText: 'Tomorrow morning I check my schedule at the pharmacy and take the elevator to my apartment.',
     englishUkText: 'Tomorrow morning I check my schedule at the chemist and take the lift to my flat.',
+    tajikCompanionText: 'Пагоҳ пагоҳӣ дар дорухона ҷадвали худро месанҷам ва бо лифт ба хонаам мебароям.',
     rawBlockTexts: {
       B01: 'Huomenaamulla tarkistan aikatauluni apteekissa ja nousen hissillä asuntooni.',
       B02: 'Huomenaamula tarkistan aikatauluni apteekisa ja nousen hissilä asuntohon.',

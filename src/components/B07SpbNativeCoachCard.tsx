@@ -37,6 +37,7 @@ export interface B07SpbNativeCoachCardProps {
   onCompareMoscowVsSpb?: (spbVoiceId?: string) => Promise<void> | void;
   onOpenGrammarTab?: () => void;
   onRun3StepCycle?: (p2gText: string, displayText: string, voiceId?: string) => Promise<void> | void;
+  allCoachesCollapsed?: boolean;
 }
 
 export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React.memo(({
@@ -55,14 +56,20 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
   onCompareMoscowVsSpb,
   onOpenGrammarTab,
   onRun3StepCycle,
+  allCoachesCollapsed = false,
 }) => {
   const [localOpts, setLocalOpts] = useState<SpbCompilerOptions>(DEFAULT_SPB_COMPILER_OPTIONS);
   const opts = options ?? localOpts;
 
   const [selectedWordIdx, setSelectedWordIdx] = useState<number>(0);
   const [showCoachDrawer, setShowCoachDrawer] = useState<boolean>(true);
+  const [isCoachCollapsed, setIsCoachCollapsed] = useState<boolean>(allCoachesCollapsed);
   const [isComparing, setIsComparing] = useState<boolean>(false);
   const [isDirectSpbLoading, setIsDirectSpbLoading] = useState<boolean>(false);
+
+  useEffect(() => {
+    setIsCoachCollapsed(allCoachesCollapsed);
+  }, [allCoachesCollapsed]);
 
   const spbGender: SpbVoiceGender = genderSlot === 'secondary' ? 'male' : 'female';
   const voiceMeta = resolveB07EdgeVoice(spbGender);
@@ -248,8 +255,44 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
               {genderLabel}
             </button>
           )}
+          <button
+            type="button"
+            className="mds-b07-gender-btn"
+            onClick={() => setIsCoachCollapsed((v) => !v)}
+            aria-expanded={!isCoachCollapsed}
+            title={isCoachCollapsed ? '사투리 코치 패널 펼치기' : '사투리 코치 패널 접기'}
+            data-testid="b07_collapse_toggle_btn"
+          >
+            {isCoachCollapsed ? '📂 펼치기' : '📦 접기'}
+          </button>
         </div>
       </div>
+
+      {isCoachCollapsed ? (
+        <div
+          className="mds-b07-action-row"
+          style={{ marginTop: 8, alignItems: 'center', justifyContent: 'space-between' }}
+          data-testid="b07_collapsed_preview"
+        >
+          <p
+            className="mds-b07-stage-text text-display"
+            lang="ru"
+            style={{ margin: 0, flex: 1, minWidth: 0 }}
+          >
+            {packet.displayText}
+          </p>
+          <button
+            type="button"
+            onClick={() => void handleDirectSpbClick()}
+            disabled={isComparing}
+            className="mds-b07-action-btn btn-play"
+            data-testid="b07_collapsed_play_btn"
+          >
+            {isDirectSpbPlaying ? '🔊 재생 중...' : '▶ 피테르 듣기'}
+          </button>
+        </div>
+      ) : (
+        <>
 
       {/* V1.03 신설: 3대 시대 상호 배타 토글 (1841고어체 ON / 1920근대체 ON / 2026현대체 ON — 에까니예 4단계와 독립 조합) */}
       <div className="mds-b07-toggle-row" role="group" aria-label="B07 3대 시대 선택 (상호 배타)">
@@ -665,6 +708,8 @@ export const B07SpbNativeCoachCard: React.FC<B07SpbNativeCoachCardProps> = React
             </div>
           )}
         </div>
+      )}
+        </>
       )}
     </article>
   );

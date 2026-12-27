@@ -1,0 +1,209 @@
+{
+  "version": "1.04",
+  "schemaVersion": "1.0.4-expanded-7-dialect-panels",
+  "expanded_dialect_panels": [
+    {
+      "blockId": "G02",
+      "engineId": "B02",
+      "standardRefId": "B01",
+      "standardRefLabel": "G01 핀란드 표준어 기준",
+      "flag": "🇫🇮",
+      "langAttr": "fi-FI",
+      "ttsLangAttr": "fi-FI",
+      "name": "페래포흐욜라 사투리 (핀란드 북부)",
+      "shortTitle": "페래포흐욜라 사투리 ★",
+      "subtitle": "(라플란드·토르니오 북부 음운 코치)",
+      "familyLabel": "Peräpohjola",
+      "voice": "fi-FI-HarriNeural",
+      "secondaryVoice": "fi-FI-NooraNeural",
+      "primaryGenderLabel": "♂ Harri (fi-FI)",
+      "secondaryGenderLabel": "♀ Noora (fi-FI)",
+      "baseRate": 0.92,
+      "presets": [
+        { "id": "basic", "label": "북부 기본", "toggles": [true, false, true, false] },
+        { "id": "enhanced", "label": "라플란드 강화 ★", "toggles": [true, true, true, false] },
+        { "id": "max", "label": "🔥 페래포흐욜라 극강", "toggles": [true, true, true, true] }
+      ],
+      "toggles": [
+        { "key": "rule1", "label": "어중 h 삽입 (saunhaan)", "color": "active-mint" },
+        { "key": "rule2", "label": "어말 모음 탈락", "color": "active-sky" },
+        { "key": "rule3", "label": "장모음/이중모음 보존", "color": "active-butter" },
+        { "key": "rule4", "label": "북부 고유어 치환", "color": "active-pink" }
+      ]
+    },
+    {
+      "blockId": "N42",
+      "engineId": "N42",
+      "standardRefId": "B01",
+      "standardRefLabel": "G01 핀란드 표준어 기준",
+      "flag": "🇫🇮",
+      "langAttr": "fi-FI",
+      "ttsLangAttr": "fi-FI",
+      "name": "핀란드 사보 사투리 (Savolaismurteet)",
+      "shortTitle": "핀란드 사보 사투리 ★",
+      "subtitle": "(쿠오피오·동부 호수 이중모음 코치)",
+      "familyLabel": "Savolaismurteet",
+      "voice": "fi-FI-NooraNeural",
+      "secondaryVoice": "fi-FI-HarriNeural",
+      "primaryGenderLabel": "♀ Noora (fi-FI)",
+      "secondaryGenderLabel": "♂ Harri (fi-FI)",
+      "baseRate": 0.95,
+      "presets": [
+        { "id": "basic", "label": "사보 기본", "toggles": [true, false, false, true] },
+        { "id": "enhanced", "label": "쿠오피오 강화 ★", "toggles": [true, true, true, false] },
+        { "id": "max", "label": "🔥 사보 극강", "toggles": [true, true, true, true] }
+      ],
+      "toggles": [
+        { "key": "rule1", "label": "aa→oa / ää→eä 이중모음화", "color": "active-mint" },
+        { "key": "rule2", "label": "삽입모음 (ilima/kylymä)", "color": "active-sky" },
+        { "key": "rule3", "label": "자음 중복 (yleisgeminaatio)", "color": "active-butter" },
+        { "key": "rule4", "label": "t→0 약화", "color": "active-pink" }
+      ]
+    },
+    {
+      "blockId": "G04",
+      "engineId": "B04",
+      "standardRefId": "B03",
+      "standardRefLabel": "G03 폴란드 표준어 기준",
+      "flag": "🇵🇱",
+      "langAttr": "pl-PL",
+      "ttsLangAttr": "pl-PL",
+      "name": "비엘코폴스카 사투리 (폴란드 서부)",
+      "shortTitle": "비엘코폴스카 사투리 ★",
+      "subtitle": "(포즈난 서부 구어·억양 코치)",
+      "familyLabel": "Gwara wielkopolska",
+      "voice": "pl-PL-MarekNeural",
+      "secondaryVoice": "pl-PL-ZofiaNeural",
+      "primaryGenderLabel": "♂ Marek (pl-PL)",
+      "secondaryGenderLabel": "♀ Zofia (pl-PL)",
+      "baseRate": 1.05,
+      "presets": [
+        { "id": "basic", "label": "포즈난 기본", "toggles": [true, true, false, false] },
+        { "id": "enhanced", "label": "비엘코폴스카 강화 ★", "toggles": [true, true, true, false] },
+        { "id": "max", "label": "🔥 서부 극강", "toggles": [true, true, true, true] }
+      ],
+      "toggles": [
+        { "key": "rule1", "label": "Tej! 감탄사", "color": "active-mint" },
+        { "key": "rule2", "label": "ej→yj / o→uo 이중모음", "color": "active-sky" },
+        { "key": "rule3", "label": "어말 비모음 ą→om", "color": "active-butter" },
+        { "key": "rule4", "label": "경쾌 억양 1.05x", "color": "active-pink" }
+      ]
+    },
+    {
+      "blockId": "G05",
+      "engineId": "B05",
+      "standardRefId": "B03",
+      "standardRefLabel": "G03 폴란드 표준어 기준",
+      "flag": "🇵🇱",
+      "langAttr": "pl-PL",
+      "ttsLangAttr": "sk-SK",
+      "name": "폴란드 구랄 사투리 (Gwara podhalańska)",
+      "shortTitle": "폴란드 구랄 사투리 ★",
+      "subtitle": "(포드할레 타트라 산악 · 첫음절 강세 코치)",
+      "familyLabel": "Gwara podhalańska",
+      "voice": "sk-SK-LukasNeural",
+      "secondaryVoice": "sk-SK-ViktoriaNeural",
+      "primaryGenderLabel": "♂ Lukas (sk-SK)",
+      "secondaryGenderLabel": "♀ Viktoria (sk-SK)",
+      "baseRate": 0.92,
+      "presets": [
+        { "id": "basic", "label": "타트라 기본", "toggles": [true, true, false, false] },
+        { "id": "enhanced", "label": "자코파네 강화 ★", "toggles": [true, true, true, false] },
+        { "id": "max", "label": "🔥 구랄 극강", "toggles": [true, true, true, true] }
+      ],
+      "toggles": [
+        { "key": "rule1", "label": "마주레니예 (sz/cz/ż→s/c/z)", "color": "active-mint" },
+        { "key": "rule2", "label": "첫음절 강세 고정", "color": "active-sky" },
+        { "key": "rule3", "label": "어말 ch→k", "color": "active-butter" },
+        { "key": "rule4", "label": "구랄 고유어 (hej/dyć)", "color": "active-pink" }
+      ]
+    },
+    {
+      "blockId": "G06",
+      "engineId": "N01",
+      "standardRefId": "B03",
+      "standardRefLabel": "G03 폴란드 표준어 기준",
+      "flag": "🇵🇱",
+      "langAttr": "pl-PL",
+      "ttsLangAttr": "pl-PL",
+      "name": "폴란드 실레시아 사투리 (Ślōnsko godka)",
+      "shortTitle": "폴란드 실레시아 사투리 ★",
+      "subtitle": "(카토비체 광산·중후 저속 코치)",
+      "familyLabel": "Ślōnsko godka",
+      "voice": "pl-PL-MarekNeural",
+      "secondaryVoice": "pl-PL-ZofiaNeural",
+      "primaryGenderLabel": "♂ Marek (pl-PL)",
+      "secondaryGenderLabel": "♀ Zofia (pl-PL)",
+      "baseRate": 0.88,
+      "presets": [
+        { "id": "basic", "label": "카토비체 기본", "toggles": [true, true, false, false] },
+        { "id": "enhanced", "label": "실레시아 강화 ★", "toggles": [true, true, true, false] },
+        { "id": "max", "label": "🔥 실레시아 극강", "toggles": [true, true, true, true] }
+      ],
+      "toggles": [
+        { "key": "rule1", "label": "Słuchej! 도입", "color": "active-mint" },
+        { "key": "rule2", "label": "o→ō / ó→u 폐음화", "color": "active-sky" },
+        { "key": "rule3", "label": "어말 ę→a / ą→ōm", "color": "active-butter" },
+        { "key": "rule4", "label": "중후 저속 0.88x", "color": "active-pink" }
+      ]
+    },
+    {
+      "blockId": "G07",
+      "engineId": "N02",
+      "standardRefId": "B03",
+      "standardRefLabel": "G03 폴란드 표준어 기준",
+      "flag": "🇵🇱",
+      "langAttr": "pl-PL",
+      "ttsLangAttr": "pl-PL",
+      "name": "폴란드 쿠야비 사투리 (Gwara kujawska)",
+      "shortTitle": "폴란드 쿠야비 사투리 ★",
+      "subtitle": "(토룬·비드고슈치 중부 순음화 코치)",
+      "familyLabel": "Gwara kujawska",
+      "voice": "pl-PL-ZofiaNeural",
+      "secondaryVoice": "pl-PL-MarekNeural",
+      "primaryGenderLabel": "♀ Zofia (pl-PL)",
+      "secondaryGenderLabel": "♂ Marek (pl-PL)",
+      "baseRate": 0.94,
+      "presets": [
+        { "id": "basic", "label": "쿠야비 기본", "toggles": [true, true, false, false] },
+        { "id": "enhanced", "label": "토룬·비드고슈치 강화 ★", "toggles": [true, true, true, false] },
+        { "id": "max", "label": "🔥 쿠야비 극강", "toggles": [true, true, true, true] }
+      ],
+      "toggles": [
+        { "key": "rule1", "label": "Łoj! 감탄사", "color": "active-mint" },
+        { "key": "rule2", "label": "복합 o→łu", "color": "active-sky" },
+        { "key": "rule3", "label": "비모음 ą→om / ę→em", "color": "active-butter" },
+        { "key": "rule4", "label": "중부 억양 0.94x", "color": "active-pink" }
+      ]
+    },
+    {
+      "blockId": "N43",
+      "engineId": "N43",
+      "standardRefId": "B06",
+      "standardRefLabel": "G08 러시아 표준어 기준",
+      "flag": "🇷🇺",
+      "langAttr": "ru-RU",
+      "ttsLangAttr": "ru-RU",
+      "name": "러시아 북부 포모르 사투리 (Поморская говоря)",
+      "shortTitle": "러시아 북부 포모르 사투리 ★",
+      "subtitle": "(아르한겔스크·백해 완전 오까니예·초까니예 코치)",
+      "familyLabel": "Поморская говоря",
+      "voice": "ru-RU-SvetlanaNeural",
+      "secondaryVoice": "ru-RU-DmitryNeural",
+      "primaryGenderLabel": "♀ Svetlana (ru-RU)",
+      "secondaryGenderLabel": "♂ Dmitry (ru-RU)",
+      "baseRate": 0.95,
+      "presets": [
+        { "id": "basic", "label": "아르한겔스크 기본", "toggles": [true, false, true, false] },
+        { "id": "enhanced", "label": "백해 해안 강화 ★", "toggles": [true, true, true, false] },
+        { "id": "max", "label": "🔥 포모르 극강", "toggles": [true, true, true, true] }
+      ],
+      "toggles": [
+        { "key": "rule1", "label": "완전 오까니예 (о→о)", "color": "active-mint" },
+        { "key": "rule2", "label": "초까니예 (ч→ц)", "color": "active-sky" },
+        { "key": "rule3", "label": "어미 -ого→-ово", "color": "active-butter" },
+        { "key": "rule4", "label": "북부 고유어 (што/баско)", "color": "active-pink" }
+      ]
+    }
+  ]
+}

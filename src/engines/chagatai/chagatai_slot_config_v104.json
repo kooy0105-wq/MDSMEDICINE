@@ -1,0 +1,35 @@
+{
+  "version": "1.04",
+  "slot_updates": {
+    "tajik_slot_replaced_by": {
+      "id": "chagatai_persoarabic",
+      "blockId": "G34",
+      "engineId": "N11",
+      "name": "차가타이어 (Chagatai · چاغاتای)",
+      "sub_label": "이란문자(페르시아-아랍) 기반 우즈벡어 매핑 · 티무르 제국 고전 튀르크어",
+      "script_dir": "rtl",
+      "source_mapping_lang": "uz",
+      "tts_voice": "uz-UZ-SardorNeural",
+      "secondary_tts_voice": "uz-UZ-MadinaNeural",
+      "tts_rate": 0.9
+    },
+    "uzbek_slot_preserved": {
+      "id": "uzbek_primary",
+      "blockId": "G35",
+      "engineId": "B24",
+      "name": "우즈벡어 (Oʻzbekcha)",
+      "preserve_mandatory": true,
+      "default_mode": "uz",
+      "tajik_toggle": {
+        "id": "uzbek_slot_tajik_on",
+        "label_off": "🇹🇯 타지키스탄어 OFF",
+        "label_on": "🇹🇯 타지키스탄어 ON",
+        "default": false,
+        "target_lang": "tg",
+        "tts_voice": "uz-UZ-MadinaNeural",
+        "secondary_tts_voice": "uz-UZ-SardorNeural",
+        "tts_rate": 0.94
+      }
+    }
+  }
+}

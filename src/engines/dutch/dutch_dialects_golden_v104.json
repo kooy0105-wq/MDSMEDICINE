@@ -7,8 +7,8 @@
       "presetId": "maastricht_max",
       "input": "Buiten bij de oude houten windmolens langs de Zaan schijnt de zon helder op het schone water, terwijl goede vrienden rustig praten, lachen en verse broodjes met gele kaas en warme melk eten.",
       "expectedDisplay": "Boete bij de oude houte windmoles langs de Zaan schijnt de zon helder op het schone waoter, terwijl goede vriende rustig kalle, lache en verse broedjes mit gele kaos en wèrme melk eete.",
-      "expectedSpeech": "Boete bij de oude houte windmoles langs de Zaan schijnt de zon helder op het schone wooter, terwijl goede vriende rustig kalle, lache en verse broedjes mèt gele koos en wèrme melk eete.",
-      "mustNotContainInSpeech": ["waoter", "kaos", " mit ", " mer ", " ech ", " good"],
+      "expectedSpeech": "Boete bij de oude houte windmoles langs de Zaan schijnt de zon helder op het schone wooter, terwijl goede vriende rustig kalle, lache en verse broedjes met gele koos en wèrme melk eete.",
+      "mustNotContainInSpeech": ["waoter", "kaos", " mit ", " mèt ", " mer ", " mèr ", " ech ", " good", " woo "],
       "expectedVoice": "nl-BE-DenaNeural",
       "expectedRate": 0.94,
       "expectedChunkCount": 1
@@ -31,7 +31,7 @@
       "presetId": "maastricht_max",
       "input": "Ik heb ook maar met mij en jou echt goed gepraat in de bakkerij.",
       "expectedDisplayContains": ["Ich", "ouch", "mer", "mit", "mich", "dich", "ech", "good", "bekkerie"],
-      "expectedSpeechContains": ["Iech", "ooch", "mèr", "mèt", "miech", "diech", "echt", "goot", "bekkerie"],
+      "expectedSpeechContains": ["Iech", "ooch", "maar", "met", "miech", "diech", "echt", "goot", "bekkerie"],
       "expectedVoice": "nl-BE-DenaNeural"
     },
     {

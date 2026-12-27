@@ -37,6 +37,14 @@ import {
   type NorthHollandFlags,
 } from './engines/dutch/dutchDialectCompiler';
 import {
+  createDefaultExpandedDialectFlagsMap,
+  getExpandedDialectPanelSpec,
+  isExpandedDialectEngineId,
+  type ExpandedDialectEngineId,
+  type ExpandedDialectFlags,
+  type ExpandedDialectFlagsMap,
+} from './engines/regional/expandedDialectPanelsCompiler';
+import {
   SCRIPT_MISMATCH_ERROR_MESSAGE,
   beginTrackedFetchAbortController,
   build3StepCycleMasterMp3Blob,
@@ -68,6 +76,8 @@ import {
   type ShadowingProgress,
 } from './services/polyglotTrainingRunner';
 import { translateAll25Blocks } from './engines/fastParallelTranslator';
+import { translateSingleLanguageResilient } from './services/universal36FastTranslator';
+import { buildTajikUzIpaPacket } from './engines/new_dialects/newDialectsP2gCompiler';
 import { GlobalHeaderBar } from './components/GlobalHeaderBar';
 import { HeroBanner } from './components/HeroBanner';
 import { SpeedGapModal } from './components/SpeedGapModal';
@@ -170,6 +180,12 @@ export default function App() {
   const [n39Flags, setN39Flags] = useState<NorthHollandFlags>(() => ({
     ...DEFAULT_NORTH_HOLLAND_FLAGS,
   }));
+  const [allDialectCoachesCollapsed, setAllDialectCoachesCollapsed] = useState<boolean>(false);
+  const [expandedDialectFlags, setExpandedDialectFlags] = useState<ExpandedDialectFlagsMap>(() =>
+    createDefaultExpandedDialectFlagsMap(),
+  );
+  const [uzbekTajikEnabled, setUzbekTajikEnabled] = useState<boolean>(false);
+  const [isLoadingTajikCompanion, setIsLoadingTajikCompanion] = useState<boolean>(false);
   const [latinMode, setLatinMode] = useState<LatinPronunciationMode>(() =>
     safeReadStorage(LATIN_MODE_KEY, 'classical') === 'ecclesiastical'
       ? 'ecclesiastical'
@@ -598,57 +614,6 @@ export default function App() {
     [genders.B07, packets, speakPacketInternal, stopPlayback],
   );
 
-  const handleSpeakB05CustomText = useCallback(
-    async (p2gText: string, displayText: string) => {
-      const b05Pkt = packets.B05;
-      if (!b05Pkt) return;
-      const cleanP2g = p2gText.trim();
-      const cleanDisplay = assertPurePolishGoralUi(displayText.trim() || cleanP2g);
-      if (!cleanP2g) return;
-      setSelectedBlockId('B05');
-      stopPlayback();
-      const seqId = playbackSeqRef.current;
-      const customPacket: RenderedBlockPacket = {
-        ...b05Pkt,
-        displayText: cleanDisplay,
-        edgeTtsInputText: cleanP2g,
-        safeFallbackP2gText: buildGoralAsciiSafeRetryText(cleanP2g),
-      };
-      await speakPacketInternal(customPacket, seqId, cleanDisplay === b05Pkt.displayText).finally(
-        () => {
-          if (playbackSeqRef.current === seqId) {
-            setPlayingBlockId(null);
-            setActivePlayingLabel(null);
-          }
-        },
-      );
-    },
-    [packets, speakPacketInternal, stopPlayback],
-  );
-
-  const handleComparePolishVsGoral = useCallback(async () => {
-    const standardPlPkt = packets.B03;
-    const goralPkt = packets.B05;
-    if (!standardPlPkt || !goralPkt) return;
-    setSelectedBlockId('B05');
-    stopPlayback();
-    const seqId = playbackSeqRef.current;
-    try {
-      setStatusNotice('⚖️ 귀비교 1/2: B03 표준 폴란드어 재생 중...');
-      await speakPacketInternal(standardPlPkt, seqId, false);
-      if (playbackSeqRef.current !== seqId) return;
-      await new Promise<void>((resolve) => window.setTimeout(resolve, 450));
-      if (playbackSeqRef.current !== seqId) return;
-      setStatusNotice('⚖️ 귀비교 2/2: B05 포드할레 구랄 사투리 재생 중...');
-      await speakPacketInternal(goralPkt, seqId, true);
-    } finally {
-      if (playbackSeqRef.current === seqId) {
-        setPlayingBlockId(null);
-        setActivePlayingLabel(null);
-      }
-    }
-  }, [packets, speakPacketInternal, stopPlayback]);
-
   const handleSpeakDutchCustomText = useCallback(
     async (blockId: 'N38' | 'N39', ttsText: string, displayText: string) => {
       const dutchPkt = packets[blockId];
@@ -675,6 +640,277 @@ export default function App() {
       );
     },
     [packets, speakPacketInternal, stopPlayback],
+  );
+
+  const handleSpeakExpandedDialectText = useCallback(
+    async (
+      engineId: ExpandedDialectEngineId,
+      ttsText: string,
+      displayText: string,
+      rateOverride?: number,
+    ) => {
+      const dialectPkt = packets[engineId];
+      if (!dialectPkt) return;
+      const cleanTts = ttsText.trim();
+      const rawDisplay = displayText.trim() || cleanTts;
+      const cleanDisplay =
+        engineId === 'B05' ? assertPurePolishGoralUi(rawDisplay) : rawDisplay;
+      if (!cleanTts) return;
+      setSelectedBlockId(engineId);
+      stopPlayback();
+      const seqId = playbackSeqRef.current;
+      const adjustedRate =
+        typeof rateOverride === 'number'
+          ? Math.min(
+              1.15,
+              Math.max(0.75, Number((rateOverride * (1 + rateOffsetPercent / 100)).toFixed(2))),
+            )
+          : dialectPkt.playbackRate;
+      const customPacket: RenderedBlockPacket = {
+        ...dialectPkt,
+        playbackRate: adjustedRate,
+        displayText: cleanDisplay,
+        edgeTtsInputText: cleanTts,
+        safeFallbackP2gText:
+          engineId === 'B05' ? buildGoralAsciiSafeRetryText(cleanTts) : cleanTts,
+      };
+      await speakPacketInternal(customPacket, seqId, cleanDisplay === dialectPkt.displayText).finally(
+        () => {
+          if (playbackSeqRef.current === seqId) {
+            setPlayingBlockId(null);
+            setActivePlayingLabel(null);
+          }
+        },
+      );
+    },
+    [packets, rateOffsetPercent, speakPacketInternal, stopPlayback],
+  );
+
+  const handleCompareStandardVsExpandedDialect = useCallback(
+    async (
+      engineId: ExpandedDialectEngineId,
+      ttsText: string,
+      displayText: string,
+      rateOverride?: number,
+    ) => {
+      const panelSpec = getExpandedDialectPanelSpec(engineId);
+      const standardPkt = packets[panelSpec.standardRefId];
+      const dialectPkt = packets[engineId];
+      if (!standardPkt || !dialectPkt) return;
+      const cleanTts = ttsText.trim() || dialectPkt.edgeTtsInputText;
+      const rawDisplay = displayText.trim() || dialectPkt.displayText;
+      const cleanDisplay =
+        engineId === 'B05' ? assertPurePolishGoralUi(rawDisplay) : rawDisplay;
+      const adjustedRate =
+        typeof rateOverride === 'number'
+          ? Math.min(
+              1.15,
+              Math.max(0.75, Number((rateOverride * (1 + rateOffsetPercent / 100)).toFixed(2))),
+            )
+          : dialectPkt.playbackRate;
+      const customDialectPkt: RenderedBlockPacket = {
+        ...dialectPkt,
+        playbackRate: adjustedRate,
+        displayText: cleanDisplay,
+        edgeTtsInputText: cleanTts,
+        safeFallbackP2gText:
+          engineId === 'B05' ? buildGoralAsciiSafeRetryText(cleanTts) : cleanTts,
+      };
+      setSelectedBlockId(engineId);
+      stopPlayback();
+      const seqId = playbackSeqRef.current;
+      try {
+        setStatusNotice(
+          `⚖️ 귀비교 1/2: ${standardPkt.spec.gridSlot} ${standardPkt.spec.nameKo} 재생 중...`,
+        );
+        await speakPacketInternal(standardPkt, seqId, false);
+        if (playbackSeqRef.current !== seqId) return;
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 450));
+        if (playbackSeqRef.current !== seqId) return;
+        setStatusNotice(
+          `⚖️ 귀비교 2/2: ${panelSpec.blockId} ${panelSpec.name} 재생 중 (${dialectPkt.voice} · ${adjustedRate.toFixed(2)}x)...`,
+        );
+        await speakPacketInternal(customDialectPkt, seqId, true);
+      } finally {
+        if (playbackSeqRef.current === seqId) {
+          setPlayingBlockId(null);
+          setActivePlayingLabel(null);
+        }
+      }
+    },
+    [packets, rateOffsetPercent, speakPacketInternal, stopPlayback],
+  );
+
+  const handleToggleAllDialectCoachesCollapsed = useCallback(() => {
+    setAllDialectCoachesCollapsed((prev) => {
+      const next = !prev;
+      setStatusNotice(
+        next
+          ? '📦 10개 사투리 코치 패널 일괄 접기 완료 (헤더·미리보기·빠른재생 유지)'
+          : '📂 10개 사투리 코치 패널 일괄 펼치기 완료',
+      );
+      return next;
+    });
+  }, []);
+
+  const handleChangeExpandedDialectFlags = useCallback(
+    (engineId: ExpandedDialectEngineId, next: ExpandedDialectFlags) => {
+      const panelSpec = getExpandedDialectPanelSpec(engineId);
+      setExpandedDialectFlags((prev) => ({
+        ...prev,
+        [engineId]: next,
+      }));
+      setStatusNotice(`${panelSpec.blockId} ${panelSpec.name} 음운 매핑 실시간 반영 완료`);
+    },
+    [],
+  );
+
+  const handleToggleUzbekTajik = useCallback(() => {
+    setUzbekTajikEnabled((prev) => {
+      const next = !prev;
+      setStatusNotice(
+        next
+          ? '🇹🇯 우즈벡어(G35) 슬롯 타지키스탄어 대조 ON (우즈벡어 100% 보존)'
+          : '🇺🇿 우즈벡어(G35) 기본 모드 복귀 (타지키스탄어 OFF)',
+      );
+      if (next && !currentBundle.tajikCompanionText?.trim() && currentBundle.sourceInput.trim()) {
+        setIsLoadingTajikCompanion(true);
+        void translateSingleLanguageResilient(currentBundle.sourceInput, 'auto', 'tg')
+          .then((tgText) => {
+            const cleanTg = tgText.trim();
+            if (cleanTg) {
+              setCurrentBundle((prevBundle) =>
+                prevBundle.id === currentBundle.id
+                  ? { ...prevBundle, tajikCompanionText: cleanTg }
+                  : prevBundle,
+              );
+            }
+          })
+          .finally(() => {
+            setIsLoadingTajikCompanion(false);
+          });
+      }
+      return next;
+    });
+  }, [currentBundle.id, currentBundle.sourceInput, currentBundle.tajikCompanionText]);
+
+  const handleSpeakTajikCompanion = useCallback(
+    async (tajikText: string) => {
+      const cleanTg = tajikText.trim();
+      if (!cleanTg) return;
+      const tg = buildTajikUzIpaPacket(cleanTg);
+      const voice =
+        genders.B24 === 'secondary' ? 'uz-UZ-SardorNeural' : 'uz-UZ-MadinaNeural';
+      const rate = Math.min(
+        1.0,
+        Math.max(0.75, Number((0.94 * (1 + rateOffsetPercent / 100)).toFixed(2))),
+      );
+      setSelectedBlockId('B24');
+      stopPlayback();
+      const seqId = playbackSeqRef.current;
+      setPlayingBlockId('B24');
+      setActivePlayingLabel('🇹🇯 타지키스탄어 (우즈벡 슬롯 대조)');
+      try {
+        await playStreamingTtsWithA35Guard({
+          blockId: 'TAJIK_COMPANION',
+          blockNameKo: '타지키스탄어 (Тоҷикӣ)',
+          voice,
+          fallbackLang: 'uz-UZ',
+          playbackRate: rate,
+          useSharpCrispEq: false,
+          edgeEnabled,
+          workerUrl,
+          primaryText: tg.edgeTtsInputText,
+          safeFallbackText: tg.safeFallbackP2gText,
+          displayText: tg.displayText,
+          seqId,
+          getCurrentSeqId: () => playbackSeqRef.current,
+          fetchEntry: getOrFetchEdgeEntry,
+          playUrl: playAudioUrl,
+          onStatusNotice: setStatusNotice,
+          onToast: showBottomToast,
+        });
+      } finally {
+        if (playbackSeqRef.current === seqId) {
+          setPlayingBlockId(null);
+          setActivePlayingLabel(null);
+        }
+      }
+    },
+    [
+      edgeEnabled,
+      genders.B24,
+      getOrFetchEdgeEntry,
+      playAudioUrl,
+      rateOffsetPercent,
+      showBottomToast,
+      stopPlayback,
+      workerUrl,
+    ],
+  );
+
+  const handleCompareUzbekVsTajik = useCallback(
+    async (tajikText: string) => {
+      const uzbekPkt = packets.B24;
+      const cleanTg = tajikText.trim();
+      if (!uzbekPkt || !cleanTg) return;
+      const tg = buildTajikUzIpaPacket(cleanTg);
+      const tajikVoice =
+        genders.B24 === 'secondary' ? 'uz-UZ-SardorNeural' : 'uz-UZ-MadinaNeural';
+      const tajikRate = Math.min(
+        1.0,
+        Math.max(0.75, Number((0.94 * (1 + rateOffsetPercent / 100)).toFixed(2))),
+      );
+      setSelectedBlockId('B24');
+      stopPlayback();
+      const seqId = playbackSeqRef.current;
+      try {
+        setStatusNotice('⚖️ 귀비교 1/2: G35 우즈벡어 (Ўзбек тили) 재생 중...');
+        await speakPacketInternal(uzbekPkt, seqId, false);
+        if (playbackSeqRef.current !== seqId) return;
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 450));
+        if (playbackSeqRef.current !== seqId) return;
+        setPlayingBlockId('B24');
+        setActivePlayingLabel('🇹🇯 타지키스탄어 (우즈벡 슬롯 대조)');
+        setStatusNotice(`⚖️ 귀비교 2/2: 🇹🇯 타지키스탄어 (Тоҷикӣ) 재생 중 (${tajikVoice})...`);
+        await playStreamingTtsWithA35Guard({
+          blockId: 'TAJIK_COMPANION',
+          blockNameKo: '타지키스탄어 (Тоҷикӣ)',
+          voice: tajikVoice,
+          fallbackLang: 'uz-UZ',
+          playbackRate: tajikRate,
+          useSharpCrispEq: false,
+          edgeEnabled,
+          workerUrl,
+          primaryText: tg.edgeTtsInputText,
+          safeFallbackText: tg.safeFallbackP2gText,
+          displayText: tg.displayText,
+          seqId,
+          getCurrentSeqId: () => playbackSeqRef.current,
+          fetchEntry: getOrFetchEdgeEntry,
+          playUrl: playAudioUrl,
+          onStatusNotice: setStatusNotice,
+          onToast: showBottomToast,
+        });
+      } finally {
+        if (playbackSeqRef.current === seqId) {
+          setPlayingBlockId(null);
+          setActivePlayingLabel(null);
+        }
+      }
+    },
+    [
+      edgeEnabled,
+      genders.B24,
+      getOrFetchEdgeEntry,
+      packets,
+      playAudioUrl,
+      rateOffsetPercent,
+      showBottomToast,
+      speakPacketInternal,
+      stopPlayback,
+      workerUrl,
+    ],
   );
 
   const handleCompareDutchStandardVsDialect = useCallback(
@@ -968,7 +1204,12 @@ export default function App() {
         );
         return;
       }
-      if (blockId === 'B07' || blockId === 'N38' || blockId === 'N39') {
+      if (
+        blockId === 'B07' ||
+        blockId === 'N38' ||
+        blockId === 'N39' ||
+        isExpandedDialectEngineId(blockId)
+      ) {
         // 성별 전환 시 진행 중이던 오디오·AbortController를 즉시 중단해 전환 직후 남성/여성 재생 보장
         stopPlayback();
       }
@@ -1287,7 +1528,11 @@ export default function App() {
                   : 'female',
             ).voiceId
           : pkt.voice;
-      const allowTextOverride = blockId === 'B07' || blockId === 'N38' || blockId === 'N39';
+      const allowTextOverride =
+        blockId === 'B07' ||
+        blockId === 'N38' ||
+        blockId === 'N39' ||
+        isExpandedDialectEngineId(blockId);
       const resolvedP2gText =
         allowTextOverride && b07Override?.p2gText?.trim()
           ? b07Override.p2gText.trim()
@@ -1502,6 +1747,10 @@ export default function App() {
                 spbCompilerOptions={spbCompilerOptions}
                 n38Flags={n38Flags}
                 n39Flags={n39Flags}
+                allDialectCoachesCollapsed={allDialectCoachesCollapsed}
+                expandedDialectFlags={expandedDialectFlags}
+                uzbekTajikEnabled={uzbekTajikEnabled}
+                isLoadingTajikCompanion={isLoadingTajikCompanion}
                 interBlockSilenceMs={interBlockSilenceMs}
                 echoSilenceMs={echoSilenceMs}
                 trainingProgress={trainingProgress}
@@ -1510,6 +1759,10 @@ export default function App() {
                 onTranslateSubmit={() => void handleTranslateSubmit()}
                 onSelectCatchphrase={handleSelectCatchphrase}
                 onCycleCatchphrase={handleCycleCatchphrase}
+                onToggleAllDialectCoachesCollapsed={handleToggleAllDialectCoachesCollapsed}
+                onToggleUzbekTajik={handleToggleUzbekTajik}
+                onSpeakTajikCompanion={handleSpeakTajikCompanion}
+                onCompareUzbekVsTajik={handleCompareUzbekVsTajik}
                 onChangeFilter={setFilterMode}
                 onToggleP2gDebug={() => setShowP2gDebug((v) => !v)}
                 onToggleLatinMode={handleToggleLatinMode}
@@ -1525,12 +1778,13 @@ export default function App() {
                   setN39Flags(next);
                   setStatusNotice('N39 북홀란드 방언 음운 매핑 실시간 반영 완료');
                 }}
-                onSpeakB05CustomText={handleSpeakB05CustomText}
-                onComparePolishVsGoral={handleComparePolishVsGoral}
+                onChangeExpandedDialectFlags={handleChangeExpandedDialectFlags}
                 onSpeakB07CustomText={handleSpeakB07CustomText}
                 onCompareMoscowVsSpb={handleCompareMoscowVsSpb}
                 onSpeakDutchCustomText={handleSpeakDutchCustomText}
                 onCompareDutchStandardVsDialect={handleCompareDutchStandardVsDialect}
+                onSpeakExpandedDialectText={handleSpeakExpandedDialectText}
+                onCompareStandardVsExpandedDialect={handleCompareStandardVsExpandedDialect}
                 onSelectAndPlay={handleSelectAndPlay}
                 onPlayPacket={handlePlayPacket}
                 onStart3StepCycle={handleStart3StepCycle}

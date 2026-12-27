@@ -12,6 +12,7 @@ import {
 } from './arabicTashkeelEnricher';
 import { transformToBritishCitizenEnglish } from './britishCitizenEngine';
 import { uzbekLatinToCyrillicDisplay } from './uzbekCyrillicP2gEngine';
+import { buildChagataiPersoArabicPacket } from './chagatai/chagataiPersoArabicEngine';
 import {
   buildArgentineEnhancedPacket,
   buildColombianEnhancedPacket,
@@ -332,6 +333,7 @@ export async function translateAll25Blocks(
   let enPivot = '';
   let koText = '';
   let zhText = '';
+  let tajikCompanionText = '';
   let ukIpaOverride = '';
   let auxNetworkSuccess = 0;
 
@@ -356,6 +358,7 @@ export async function translateAll25Blocks(
       chineseSimplifiedText: zhText || enPivot || query,
       englishUsText: enPivot || filledTexts.B13 || query,
       englishUkText: filledTexts.B15 || enPivot || query,
+      tajikCompanionText: tajikCompanionText || undefined,
       rawBlockTexts: filledTexts,
       ipaOverrides: ukIpaOverride ? { B15: ukIpaOverride } : {},
     };
@@ -426,7 +429,24 @@ export async function translateAll25Blocks(
         if (payload.baseLang === 'en' && payload.baseText.trim()) {
           enPivot = payload.baseText.trim();
         }
+        if (payload.baseLang === 'tg' && textOut) {
+          // 우즈벡어(B24/G35) 슬롯의 [🇹🇯 타지키스탄어 ON] 토글용 타지크어(tg) 원문 보존
+          tajikCompanionText = textOut;
+          if (!rawBlockTexts.N11) {
+            rawBlockTexts.N11 = rawBlockTexts.B24
+              ? buildChagataiPersoArabicPacket(rawBlockTexts.B24).displayText
+              : textOut;
+          }
+          completedEngineIds.add('N11');
+          return;
+        }
         rawBlockTexts[engineId] = textOut;
+        if (engineId === 'B24') {
+          // G34(N11) 차가타이어 슬롯: 우즈벡어(uz) 번역문을 이란문자(페르시아-아랍) 차가타이어로 자동 매핑
+          const uzBase = decodeHtmlEntities(payload.baseText).trim() || textOut;
+          rawBlockTexts.N11 = buildChagataiPersoArabicPacket(uzBase).displayText;
+          completedEngineIds.add('N11');
+        }
         completedEngineIds.add(engineId);
       },
       onBaseLangComplete: () => {
@@ -446,6 +466,10 @@ export async function translateAll25Blocks(
       rawBlockTexts[engineId] = finalFallback;
       failedBlockIds.push(engineId);
     }
+  }
+  // N11 차가타이어는 항상 B24 우즈벡어 원문에서 매핑되도록 최종 동기화
+  if (rawBlockTexts.B24 && rawBlockTexts.B24.trim()) {
+    rawBlockTexts.N11 = buildChagataiPersoArabicPacket(rawBlockTexts.B24).displayText;
   }
 
   const allNetworkFailed = batchResult.networkSuccessCount === 0 && auxNetworkSuccess === 0;

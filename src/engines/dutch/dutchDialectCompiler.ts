@@ -238,8 +238,12 @@ const N38_FIREWALL1_EXACT_MAP: Record<string, string> = {
   ich: 'iech',
   mich: 'miech',
   dich: 'diech',
-  mit: 'mèt',
-  mer: 'mèr',
+  mit: 'met',
+  mèt: 'met',
+  mer: 'maar',
+  mèr: 'maar',
+  wao: 'woor',
+  woo: 'woor',
   ech: 'echt',
   ouch: 'ooch',
   good: 'goot',
@@ -377,16 +381,35 @@ export function applySafeFinalEnDrop(word: string): { result: string; applied: b
 }
 
 /**
+ * [V1.04 핀셋 수정] 네덜란드어 잔여 4단어 TTS 오독 차단 패치
+ * - N38 (nl-BE): mèr→maar (M-R 차단), mèt→met (M-T 차단), woo→woor (영어 [wuː] 차단)
+ * - N39 (nl-NL): \bsee\b→zee (영어 [siː] 차단)
+ */
+export function patchDutch4WordBugs(speech: string, block: 'N38' | 'N39'): string {
+  let s = speech;
+  if (block === 'N38') {
+    s = s.replace(/\bmèr\b/gi, (m) => preserveCase(m, 'maar'));
+    s = s.replace(/\bmèt\b/gi, (m) => preserveCase(m, 'met'));
+    s = s.replace(/\bwoo\b/gi, (m) => preserveCase(m, 'woor'));
+  }
+  if (block === 'N39') {
+    s = s.replace(/\bsee\b/gi, (m) => preserveCase(m, 'zee'));
+  }
+  return s;
+}
+
+/**
  * [5중 TTS 오독 방화벽 — 전역 진입점]
  * displayText를 받아 Edge TTS(nl-BE / nl-NL) 전용 speechText로 안전 변환합니다.
- * - 1중: N38 2~3글자 약어 철자 낭독(E-C-H, M-I-T, I-G, M-E-R) 및 good/höbbe 차단
- * - 2중: 이중 악센트(èè -> ee, wèter -> weter) 및 N38 개음절 ao 찢어짐(ao -> oo) 차단
- * - 3중: N39 skee+C+e -> ske+C+e (skeepe -> skepe) 및 개음절 단일 모음(smake -> smaake) 영어식 오독 차단
+ * - 1중: N38 2~3글자 약어 철자 낭독(E-C-H, M-I-T, M-T, M-R, I-G, M-E-R) 및 good/höbbe/woo 차단
+ * - 2중: 이중 악센트(èè -> ee, wèter -> weter) 및 N38 개음절 ao 찢어짐(ao -> oo, wao -> woor) 차단
+ * - 3중: N39 영어식 오독(\bsee\b -> zee, skee+C+e -> ske+C+e) 및 개음절 단일 모음(smake -> smaake) 차단
  * - 4중: 2음절 이상 삽입모음 오강세(warreme -> warme, sterreke -> sterke) 안전 복원
  * - 5중: 260자 청크 상향은 splitDutchTextIntoSafeChunks에서 적용
  */
 export function sanitizeForDutchTTS(text: string, block: 'N38' | 'N39'): string {
-  return text.replace(/[\p{L}]+/gu, (tok) => sanitizeDutchWordForTTS(tok, block));
+  const tokenized = text.replace(/[\p{L}]+/gu, (tok) => sanitizeDutchWordForTTS(tok, block));
+  return patchDutch4WordBugs(tokenized, block);
 }
 
 export function sanitizeDutchWordForTTS(token: string, block: 'N38' | 'N39'): string {
@@ -433,9 +456,19 @@ export function sanitizeDutchWordForTTS(token: string, block: 'N38' | 'N39'): st
       cur = preserveCase(token, low.replace(/ao/gi, 'oo'));
       low = cur.toLowerCase();
     }
+    // [V1.04 잔여 버그 차단] wao→woo가 영어 [wuː]로 읽히는 오독 방지 → woor
+    if (low === 'woo') {
+      cur = preserveCase(token, 'woor');
+      low = cur.toLowerCase();
+    }
   }
 
   // [방화벽 3] 영어식 오독 차단
+  // 3-0) N39 \bsee\b -> zee 예외 보호 (zee→see 무성화 시 영어 [siː] 오독 원천 차단)
+  if (block === 'N39' && low === 'see') {
+    cur = preserveCase(token, 'zee');
+    low = cur.toLowerCase();
+  }
   // 3-1) N39 sk + ee + C + e (skeepe -> 스키퍼) 차단 -> ske + C + e (skepe)
   if (block === 'N39' && /^skee([ptkmnlrs]e)$/i.test(low)) {
     cur = preserveCase(token, low.replace(/^skee([ptkmnlrs]e)$/i, 'ske$1'));
@@ -792,7 +825,8 @@ export function compileN39NorthHollandInteractive(
       tags.push('sch→sk');
     }
 
-    // 8) 초성 마찰음 무성화 v->f / z->s (verse->ferse, vrienden->friende, Zaan->Saan, zon->son, deze->dese)
+    // 8) 초성 마찰음 무성화 v->f / z->s (반드시 flags.devoiceFricatives === true 일 때만 적용!)
+    //    서프리슬란트 시골(devoiceFricatives: false)에서는 Vandaag→Vandeeg(Fandeeg 금지) 엄격 유지
     if (flags.devoiceFricatives) {
       if (/^v(?=[aeiouyèér])/i.test(disp)) {
         disp = disp.replace(/^v/i, (m) => (m === 'V' ? 'F' : 'f'));
@@ -809,6 +843,10 @@ export function compileN39NorthHollandInteractive(
         spch = preserveCase(spch, 'dese');
         tags.push('z→s');
       }
+    } else if (low === 'vandaag' && /^f/i.test(disp)) {
+      // 무성화 OFF 안전 복원 가드: Vandaag는 절대 Fandeeg/Fandèèg로 변하지 않고 V- 유지
+      disp = disp.replace(/^f/i, (m) => (m === 'F' ? 'V' : 'v'));
+      spch = spch.replace(/^f/i, (m) => (m === 'F' ? 'V' : 'v'));
     }
 
     // 9) [방화벽 3] 어말 -en 탈락 + 개음절 장모음 보호 (smaken->smaake, praten->praate, eten->eete, skepen->skepe)

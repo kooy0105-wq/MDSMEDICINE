@@ -15,9 +15,9 @@ import type {
   ShadowingProgress,
 } from '../services/polyglotTrainingRunner';
 import { MasterLed25Deck } from '../components/MasterLed25Deck';
-import { B05PodhaleGoralCoachCard } from '../components/B05PodhaleGoralCoachCard';
 import { B07SpbNativeCoachCard } from '../components/B07SpbNativeCoachCard';
 import { DutchDialectCoachCard } from '../components/DutchDialectCoachCard';
+import { ExpandedDialectCoachCard } from '../components/ExpandedDialectCoachCard';
 import { LanguageBlockCard } from '../components/LanguageBlockCard';
 import { A35ErrorBoundary } from '../components/A35ErrorBoundary';
 import { AutoDetectLanguageBoard } from '../components/AutoDetectLanguageBoard';
@@ -26,6 +26,13 @@ import type {
   LimburgFlags,
   NorthHollandFlags,
 } from '../engines/dutch/dutchDialectCompiler';
+import {
+  getExpandedDialectPanelSpec,
+  isExpandedDialectEngineId,
+  type ExpandedDialectEngineId,
+  type ExpandedDialectFlags,
+  type ExpandedDialectFlagsMap,
+} from '../engines/regional/expandedDialectPanelsCompiler';
 
 interface LanguageEngineTabProps {
   inputText: string;
@@ -44,6 +51,10 @@ interface LanguageEngineTabProps {
   spbCompilerOptions: SpbCompilerOptions;
   n38Flags: LimburgFlags;
   n39Flags: NorthHollandFlags;
+  allDialectCoachesCollapsed: boolean;
+  expandedDialectFlags: ExpandedDialectFlagsMap;
+  uzbekTajikEnabled: boolean;
+  isLoadingTajikCompanion: boolean;
   interBlockSilenceMs: number;
   echoSilenceMs: EchoSilenceMs;
   trainingProgress: ShadowingProgress;
@@ -52,6 +63,10 @@ interface LanguageEngineTabProps {
   onTranslateSubmit: () => void;
   onSelectCatchphrase: (bundle: MultilingualSentenceBundle) => void;
   onCycleCatchphrase: () => void;
+  onToggleAllDialectCoachesCollapsed: () => void;
+  onToggleUzbekTajik: () => void;
+  onSpeakTajikCompanion: (tajikText: string) => Promise<void>;
+  onCompareUzbekVsTajik: (tajikText: string) => Promise<void>;
   onChangeFilter: (mode: BlockFilterMode) => void;
   onToggleP2gDebug: () => void;
   onToggleLatinMode: () => void;
@@ -61,8 +76,10 @@ interface LanguageEngineTabProps {
   onChangeSpbCompilerOptions: (next: SpbCompilerOptions) => void;
   onChangeN38Flags: (next: LimburgFlags) => void;
   onChangeN39Flags: (next: NorthHollandFlags) => void;
-  onSpeakB05CustomText: (p2gText: string, displayText: string) => Promise<void>;
-  onComparePolishVsGoral: () => Promise<void>;
+  onChangeExpandedDialectFlags: (
+    engineId: ExpandedDialectEngineId,
+    next: ExpandedDialectFlags,
+  ) => void;
   onSpeakB07CustomText: (p2gText: string, displayText: string, voiceId?: string) => Promise<void>;
   onCompareMoscowVsSpb: (spbVoiceId?: string) => Promise<void>;
   onSpeakDutchCustomText: (
@@ -71,6 +88,18 @@ interface LanguageEngineTabProps {
     displayText: string,
   ) => Promise<void>;
   onCompareDutchStandardVsDialect: (blockId: 'N38' | 'N39') => Promise<void>;
+  onSpeakExpandedDialectText: (
+    engineId: ExpandedDialectEngineId,
+    ttsText: string,
+    displayText: string,
+    rateOverride?: number,
+  ) => Promise<void>;
+  onCompareStandardVsExpandedDialect: (
+    engineId: ExpandedDialectEngineId,
+    ttsText: string,
+    displayText: string,
+    rateOverride?: number,
+  ) => Promise<void>;
   onSelectAndPlay: (blockId: string) => void;
   onPlayPacket: (blockId: string) => void;
   onStart3StepCycle: (
@@ -104,6 +133,10 @@ export function LanguageEngineTab({
   spbCompilerOptions,
   n38Flags,
   n39Flags,
+  allDialectCoachesCollapsed,
+  expandedDialectFlags,
+  uzbekTajikEnabled,
+  isLoadingTajikCompanion,
   interBlockSilenceMs,
   echoSilenceMs,
   trainingProgress,
@@ -112,6 +145,10 @@ export function LanguageEngineTab({
   onTranslateSubmit,
   onSelectCatchphrase,
   onCycleCatchphrase,
+  onToggleAllDialectCoachesCollapsed,
+  onToggleUzbekTajik,
+  onSpeakTajikCompanion,
+  onCompareUzbekVsTajik,
   onChangeFilter,
   onToggleP2gDebug,
   onToggleLatinMode,
@@ -121,12 +158,13 @@ export function LanguageEngineTab({
   onChangeSpbCompilerOptions,
   onChangeN38Flags,
   onChangeN39Flags,
-  onSpeakB05CustomText,
-  onComparePolishVsGoral,
+  onChangeExpandedDialectFlags,
   onSpeakB07CustomText,
   onCompareMoscowVsSpb,
   onSpeakDutchCustomText,
   onCompareDutchStandardVsDialect,
+  onSpeakExpandedDialectText,
+  onCompareStandardVsExpandedDialect,
   onSelectAndPlay,
   onPlayPacket,
   onStart3StepCycle,
@@ -188,7 +226,7 @@ export function LanguageEngineTab({
     if (blockId === 'N05') return '이집트 방언(Masri · ar-EG-ShakirNeural 0.98x) 구어 P2G 입력:';
     if (blockId === 'N06') return '카타르 방언(Khaliji · ar-QA-MoazNeural 0.97x) 걸프 P2G 입력:';
     if (blockId === 'N07') return '티베트어 UI(བོད་སྐད་) 유지 · 음성 ne-NP 데바나가리 P2G 자동 전송:';
-    if (blockId === 'N11') return '타지크 키릴 UI → uz-UZ 1:1 IPA & 두샨베 억양 P2G:';
+    if (blockId === 'N11') return '이란문자(چاغاتای RTL) UI → 우즈벡어 고전 낭독(uz-UZ 0.90x) P2G:';
     if (blockId === 'N37') return '네덜란드 표준어(ABN · nl-NL · 160자 무끊김) 원어 발음 P2G:';
     if (blockId === 'N38') return '네덜란드 림뷔르흐(Limburgs · nl-BE Zachte G · 0.94x · 160자 무끊김) P2G:';
     if (blockId === 'N39') return '네덜란드 북홀란드(Noord-Hollands · nl-NL · 0.96x · 160자 무끊김) P2G:';
@@ -267,6 +305,22 @@ export function LanguageEngineTab({
             onClick={onCycleCatchphrase}
           >
             🎲 다음 핵심 예문
+          </button>
+
+          <button
+            type="button"
+            className="mds-pastel-btn"
+            style={{
+              backgroundColor: allDialectCoachesCollapsed ? '#D4F4DD' : '#E2E8F0',
+              color: '#1A1D24',
+            }}
+            onClick={onToggleAllDialectCoachesCollapsed}
+            aria-pressed={allDialectCoachesCollapsed}
+            data-testid="toggle_all_dialect_coaches_btn"
+          >
+            {allDialectCoachesCollapsed
+              ? '📂 모든 사투리 코치 펼치기'
+              : '📦 모든 사투리 코치 접기'}
           </button>
 
           <button
@@ -445,32 +499,44 @@ export function LanguageEngineTab({
           const isSelected = selectedBlockId === spec.id;
           const slot = genders[spec.id] ?? 'primary';
 
-          if (spec.id === 'B05') {
-            const rawPolishSource =
-              currentBundle.rawBlockTexts.B05 ??
-              currentBundle.rawBlockTexts.B03 ??
+          if (isExpandedDialectEngineId(spec.id)) {
+            const panelSpec = getExpandedDialectPanelSpec(spec.id);
+            const rawStandardSource =
+              currentBundle.rawBlockTexts[panelSpec.standardRefId] ??
+              currentBundle.rawBlockTexts[spec.id] ??
               packet.displayText;
-            const standardPolishRef = packets.B03?.displayText ?? currentBundle.rawBlockTexts.B03;
+            const standardRef =
+              packets[panelSpec.standardRefId]?.displayText ??
+              currentBundle.rawBlockTexts[panelSpec.standardRefId];
             return (
               <A35ErrorBoundary
                 key={spec.id}
-                sectionTitle="B05 포드할레 구랄 사투리 코치"
+                sectionTitle={`${panelSpec.blockId} ${panelSpec.name} 코치`}
                 onReset={onStopPlayback}
               >
-                <B05PodhaleGoralCoachCard
-                  polishSourceText={rawPolishSource}
-                  standardPolishReferenceText={standardPolishRef}
+                <ExpandedDialectCoachCard
+                  engineId={spec.id}
+                  standardSourceText={rawStandardSource}
+                  standardReferenceText={standardRef}
+                  flags={expandedDialectFlags[spec.id]}
+                  onChangeFlags={(next) => onChangeExpandedDialectFlags(spec.id, next)}
+                  allCoachesCollapsed={allDialectCoachesCollapsed}
                   genderSlot={slot}
                   activeVoice={packet.voice}
-                  playbackRate={packet.playbackRate}
                   isSelected={isSelected}
                   isPlaying={isPlaying}
-                  isCached={cachedBlockIds.has('B05')}
-                  onToggleGender={() => onToggleGender('B05')}
-                  onSpeakGoralText={onSpeakB05CustomText}
-                  onComparePolishVsGoral={onComparePolishVsGoral}
-                  onOpenGrammarTab={() => onOpenGrammarForBlock('B05')}
-                  onRun3StepCycle={() => onStart3StepCycle('B05')}
+                  isCached={cachedBlockIds.has(spec.id)}
+                  onToggleGender={() => onToggleGender(spec.id)}
+                  onSpeakDialectText={(ttsText, displayText, rateOverride) =>
+                    onSpeakExpandedDialectText(spec.id, ttsText, displayText, rateOverride)
+                  }
+                  onCompareStandardVsDialect={(ttsText, displayText, rateOverride) =>
+                    onCompareStandardVsExpandedDialect(spec.id, ttsText, displayText, rateOverride)
+                  }
+                  onOpenGrammarTab={() => onOpenGrammarForBlock(spec.id)}
+                  onRun3StepCycle={(ttsText, displayText) =>
+                    onStart3StepCycle(spec.id, { p2gText: ttsText, displayText })
+                  }
                 />
               </A35ErrorBoundary>
             );
@@ -493,6 +559,7 @@ export function LanguageEngineTab({
                   moscowReferenceText={moscowRef}
                   options={spbCompilerOptions}
                   onChangeOptions={onChangeSpbCompilerOptions}
+                  allCoachesCollapsed={allDialectCoachesCollapsed}
                   genderSlot={slot}
                   activeVoice={packet.voice}
                   playbackRate={packet.playbackRate}
@@ -536,6 +603,7 @@ export function LanguageEngineTab({
                   northHollandFlags={n39Flags}
                   onChangeLimburgFlags={onChangeN38Flags}
                   onChangeNorthHollandFlags={onChangeN39Flags}
+                  allCoachesCollapsed={allDialectCoachesCollapsed}
                   genderSlot={slot}
                   activeVoice={packet.voice}
                   playbackRate={packet.playbackRate}
@@ -569,7 +637,23 @@ export function LanguageEngineTab({
               showP2gDebug={showP2gDebug}
               latinMode={latinMode}
               p2gBoxLabel={getP2gBoxLabel(spec.id)}
+              uzbekTajikEnabled={spec.id === 'B24' ? uzbekTajikEnabled : false}
+              tajikCompanionText={
+                spec.id === 'B24' ? currentBundle.tajikCompanionText : undefined
+              }
+              isLoadingTajik={spec.id === 'B24' ? isLoadingTajikCompanion : false}
               onToggleLatinMode={onToggleLatinMode}
+              onToggleUzbekTajik={spec.id === 'B24' ? onToggleUzbekTajik : undefined}
+              onSpeakTajikCompanion={
+                spec.id === 'B24'
+                  ? (tgText) => void onSpeakTajikCompanion(tgText)
+                  : undefined
+              }
+              onCompareUzbekVsTajik={
+                spec.id === 'B24'
+                  ? (tgText) => void onCompareUzbekVsTajik(tgText)
+                  : undefined
+              }
               onToggleGender={onToggleGender}
               onStart3StepCycle={onStart3StepCycle}
               onOpenGrammarForBlock={onOpenGrammarForBlock}

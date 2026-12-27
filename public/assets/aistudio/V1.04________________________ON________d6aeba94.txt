@@ -1,0 +1,119 @@
+# 쥐룡기어 V1.04 — 차가타이어(이란문자 기반 우즈벡어 매핑) 신설 & 우즈벡어 슬롯 [타지키스탄어 ON] 토글 명세서
+
+## 1. 핵심 배치 및 절대 보존 원칙
+1. **기존 타지키스탄 슬롯 ➔ `차가타이어 (Chagatai · چاغاتای)` 신설**
+   - **표기 체계:** 이란문자(페르시아-아랍 문자: `پ`, `چ`, `ژ`, `گ`, `ق`, `غ`, `ش` 등) 기반의 정통 차가타이어 표기(`Display`, `dir="rtl"` 우횡서 적용).
+   - **번역·생성 파이프라인:** 49블록 번역 시 우즈벡어(`uz`) 표준 번역문을 기반으로 **우즈벡어 → 이란문자(페르시아-아랍 문자) 차가타이어 매핑 엔진**을 거쳐 변환.
+   - **TTS 발화(`Speech`):** Edge TTS가 이란문자 차가타이어를 직접 오독하지 않도록, 발화용 문자열은 **우즈벡어 신경망 화자(`uz-UZ-SardorNeural` / `uz-UZ-MadinaNeural`, 고전 낭독 배속 `0.90x`)**로 우즈벡어 기반 원음(또는 고전 차가타이 음가 보정문)을 안정 발화.
+2. **기존 우즈벡어 슬롯 ➔ 우즈벡어 100% 절대 보존 + `🇹🇯 타지키스탄어 ON` 토글 신설**
+   - **절대 원칙:** **우즈벡어(`uz`)는 어떤 경우에도 삭제하거나 대체하지 않으며, 슬롯의 기본값(Default)은 항상 우즈벡어(OFF 상태)로 유지.**
+   - **`🇹🇯 타지키스탄어 ON` 토글 동작:**
+     - **OFF (기본값):** 기존 우즈벡어(`uz`) 원문, 문법, TTS(`uz-UZ`) 100% 정상 표시 및 발화.
+     - **ON (활성화 시):** 우즈벡어 아래(또는 전환 뷰)에 **타지키스탄어(`tg`, 키릴 문자)** 번역문과 타지키스탄어 TTS를 즉시 활성화하여 우즈벡어와 타지키스탄어를 한 슬롯에서 대조·청취 가능.
+
+---
+
+## 2. 우즈벡어 → 이란문자(페르시아-아랍 문자) 차가타이어 매핑 JSON
+
+```json
+{
+  "version": "1.04",
+  "slot_updates": {
+    "tajik_slot_replaced_by": {
+      "id": "chagatai_persoarabic",
+      "name": "차가타이어 (Chagatai · چاغاتای)",
+      "sub_label": "이란문자(페르시아-아랍) 기반 우즈벡어 매핑 · 티무르 제국 고전 튀르크어",
+      "script_dir": "rtl",
+      "source_mapping_lang": "uz",
+      "tts_voice": "uz-UZ-SardorNeural",
+      "tts_rate": 0.90
+    },
+    "uzbek_slot_preserved": {
+      "id": "uzbek_primary",
+      "name": "우즈벡어 (Oʻzbekcha)",
+      "preserve_mandatory": true,
+      "default_mode": "uz",
+      "tajik_toggle": {
+        "id": "uzbek_slot_tajik_on",
+        "label_off": "🇹🇯 타지키스탄어 OFF (우즈벡어 기본)",
+        "label_on": "🇹🇯 타지키스탄어 ON",
+        "default": false,
+        "target_lang": "tg"
+      }
+    }
+  }
+}
+```
+
+---
+
+## 3. TypeScript / JavaScript 차가타이어 매핑 엔진 코드
+
+```typescript
+/**
+ * [V1.04] 우즈벡어(라틴) -> 이란문자(페르시아-아랍 문자) 기반 차가타이어 매핑 변환기
+ * - 페르시아 고유 4문자(پ, چ, ژ, گ) 및 차가타이 정통 철자(ق, غ, ش, نگ, و, ی) 반영
+ */
+export function mapUzbekToChagataiPersoArabic(uzbekText: string): string {
+  if (!uzbekText) return '';
+
+  // 1) 다중 문자(이중자음/어포스트로피 조합) 최우선 정규화
+  let s = uzbekText
+    .replace(/o['‘’ʻ`]/gi, 'و') // o‘ -> و
+    .replace(/g['‘’ʻ`]/gi, 'غ') // g‘ -> غ
+    .replace(/sh/gi, 'ش')
+    .replace(/ch/gi, 'چ')
+    .replace(/ng/gi, 'نگ')
+    .replace(/zh/gi, 'ژ')
+    .replace(/ts/gi, 'تس');
+
+  // 2) 단일 문자 매핑 (이란문자/페르시아-아랍 문자 기반)
+  const charMap: Record<string, string> = {
+    a: 'ا',
+    b: 'ب',
+    d: 'د',
+    e: 'ی',
+    f: 'ف',
+    g: 'گ',
+    h: 'ه',
+    i: 'ی',
+    j: 'ج',
+    k: 'ک',
+    l: 'ل',
+    m: 'م',
+    n: 'ن',
+    o: 'ا',
+    p: 'پ',
+    q: 'ق',
+    r: 'ر',
+    s: 'س',
+    t: 'ت',
+    u: 'و',
+    v: 'و',
+    x: 'خ',
+    y: 'ی',
+    z: 'ز',
+    'ʼ': 'ع',
+    "'": 'ع',
+  };
+
+  let out = '';
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    const lower = ch.toLowerCase();
+    // 어두 a/o/u/i 모음에 알리프(ا) 보강 처리
+    const isWordStart = i === 0 || /[\s.,!?;:()\[\]"'-]/.test(s[i - 1]);
+    if (isWordStart && (lower === 'u' || lower === 'o')) {
+      out += 'او';
+    } else if (isWordStart && (lower === 'i' || lower === 'e')) {
+      out += 'ای';
+    } else if (charMap[lower]) {
+      out += charMap[lower];
+    } else {
+      out += ch;
+    }
+  }
+
+  return out;
+}
+```

@@ -34,6 +34,7 @@ export interface DutchDialectCoachCardProps {
   onCompareStandardVsDialect?: () => Promise<void> | void;
   onOpenGrammarTab?: () => void;
   onRun3StepCycle?: (ttsText: string, displayText: string) => Promise<void> | void;
+  allCoachesCollapsed?: boolean;
 }
 
 function flagsEqualLimburg(a: LimburgFlags, b: LimburgFlags): boolean {
@@ -66,7 +67,7 @@ function getDutchCoachTip(blockId: 'N38' | 'N39', chip: DutchWordChip): string {
   const tag = chip.ruleTag || '';
   if (blockId === 'N38') {
     if (tag.includes('TTS') || chip.ttsAdjusted) {
-      return `화면(Display)에는 정통 림뷔르흐 표기(${chip.compiled})를 유지하되, 1~2중 TTS 방화벽(ich→iech, mit→mèt, ech→echt, ao→oo 등)을 거쳐 발화 문자열(${chip.ttsText})로 안전하게 전송합니다.`;
+      return `화면(Display)에는 정통 림뷔르흐 표기(${chip.compiled})를 유지하되, 1~2중 TTS 방화벽(ich→iech, mit→met, mer→maar, wao→woor, ech→echt, ao→oo 등)을 거쳐 발화 문자열(${chip.ttsText})로 안전하게 전송합니다.`;
     }
     if (tag.includes('sj구개음')) {
       return '림뷔르흐 핵심 자음 변화: 어두 st/sp/sm/sl/sn이 구개음화되어 sjt/sjp/sjm/sjl/sjn([ʃ])로 부드럽게 발음됩니다.';
@@ -75,7 +76,7 @@ function getDutchCoachTip(blockId: 'N38' | 'N39', chip: DutchWordChip): string {
       return '림뷔르흐 고지대 미이중모음화(ui→oe, ij→ie: huis→hoes, buiten→boete, tijd→tied, kijken→kieke)가 적용되었습니다.';
     }
     if (tag.includes('어휘') || tag.includes('기능어')) {
-      return '마스트리흐트·림뷔르흐 고빈도 기능어·핵심 어휘(iech/miech/diech, mèt, mèr, ooch, kalle, bekkerie, broed, heubbe)가 적용되었습니다.';
+      return '마스트리흐트·림뷔르흐 고빈도 기능어·핵심 어휘(Display: iech/mit/mer/wao/hoes/kalle → Speech: iech/met/maar/woor/hoes/kalle)가 적용되었습니다.';
     }
     if (tag.includes('고지대모음') || tag.includes('aa→ao')) {
       return '림뷔르흐 남부 고지대 원순화(Display aa→ao / Speech oo, warme→wèrme)로 2중 방화벽을 통해 이중모음 찢어짐 없이 깊은 남부 음색을 구현합니다.';
@@ -132,11 +133,17 @@ export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React
   onCompareStandardVsDialect,
   onOpenGrammarTab,
   onRun3StepCycle,
+  allCoachesCollapsed = false,
 }) => {
   const [selectedWordIdx, setSelectedWordIdx] = useState<number>(0);
   const [showCoachDrawer, setShowCoachDrawer] = useState<boolean>(true);
+  const [isCoachCollapsed, setIsCoachCollapsed] = useState<boolean>(allCoachesCollapsed);
   const [isComparing, setIsComparing] = useState<boolean>(false);
   const [isDirectLoading, setIsDirectLoading] = useState<boolean>(false);
+
+  useEffect(() => {
+    setIsCoachCollapsed(allCoachesCollapsed);
+  }, [allCoachesCollapsed]);
 
   const isLimburg = blockId === 'N38';
   const isZaansActive = !isLimburg && Boolean(northHollandFlags.zaansDialect);
@@ -270,8 +277,43 @@ export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React
               {genderLabel}
             </button>
           )}
+          <button
+            type="button"
+            className="mds-b07-gender-btn"
+            onClick={() => setIsCoachCollapsed((v) => !v)}
+            aria-expanded={!isCoachCollapsed}
+            title={isCoachCollapsed ? '사투리 코치 패널 펼치기' : '사투리 코치 패널 접기'}
+            data-testid={`${blockId.toLowerCase()}_collapse_toggle_btn`}
+          >
+            {isCoachCollapsed ? '📂 펼치기' : '📦 접기'}
+          </button>
         </div>
       </div>
+
+      {isCoachCollapsed ? (
+        <div
+          className="mds-b07-action-row"
+          style={{ marginTop: 8, alignItems: 'center', justifyContent: 'space-between' }}
+          data-testid={`${blockId.toLowerCase()}_collapsed_preview`}
+        >
+          <p
+            className="mds-b07-stage-text text-stressed"
+            lang={isLimburg ? 'nl-BE' : 'nl-NL'}
+            style={{ margin: 0, flex: 1, minWidth: 0 }}
+          >
+            {compiled.dialectText}
+          </p>
+          <button
+            type="button"
+            onClick={() => void handleDirectSpeakClick()}
+            className="mds-b07-action-btn btn-play"
+            data-testid={`${blockId.toLowerCase()}_collapsed_play_button`}
+          >
+            {isDirectPlaying ? '🔊 재생 중...' : '▶ 현지인 듣기'}
+          </button>
+        </div>
+      ) : (
+        <>
 
       {/* 1행: 프리셋 버튼 (N39: [서프리슬란트 시골] - [암스테르담 해안 ★] - [자안담 방언] - [🔥 북홀란드 방파제 극강]) */}
       <div
@@ -666,6 +708,8 @@ export const DutchDialectCoachCard: React.FC<DutchDialectCoachCardProps> = React
             </div>
           )}
         </div>
+      )}
+        </>
       )}
     </article>
   );

@@ -70,8 +70,8 @@
         "mij": { "display": "mich", "speech": "miech", "category": "function" },
         "jou": { "display": "dich", "speech": "diech", "category": "function" },
         "jij": { "display": "dich", "speech": "diech", "category": "function" },
-        "met": { "display": "mit", "speech": "mèt", "category": "function" },
-        "maar": { "display": "mer", "speech": "mèr", "category": "function" },
+        "met": { "display": "mit", "speech": "met", "category": "function" },
+        "maar": { "display": "mer", "speech": "maar", "category": "function" },
         "ook": { "display": "ouch", "speech": "ooch", "category": "function" },
         "niet": { "display": "neet", "speech": "neet", "category": "function" },
         "echt": { "display": "ech", "speech": "echt", "category": "function" },
@@ -115,7 +115,7 @@
         "staan": { "display": "sjtaon", "speech": "sjtoon", "category": "vowel" },
         "laat": { "display": "laot", "speech": "loot", "category": "vowel" },
         "jaar": { "display": "jaor", "speech": "joor", "category": "vowel" },
-        "waar": { "display": "wao", "speech": "woo", "category": "vowel" }
+        "waar": { "display": "wao", "speech": "woor", "category": "vowel" }
       }
     },
     "N39": {
@@ -271,19 +271,19 @@
         "id": "firewall_1_n38_abbreviation_block",
         "layer": 1,
         "target_blocks": ["N38"],
-        "description": "약어 철자 낭독(E-C-H, M-I-T, I-G, M-E-R) 원천 차단: ig/ich→iech, mich→miech, dich→diech, mit→mèt, mer→mèr, ech→echt, ouch→ooch, good→goot, höbbe→heubbe 및 기타 1~3글자 -ch 어말 단축어 $1g 치환"
+        "description": "약어 철자 낭독(E-C-H, M-I-T, M-T, M-R, I-G, M-E-R) 및 영어 오독(woo→woor) 원천 차단: ig/ich→iech, mich→miech, dich→diech, mit/mèt→met, mer/mèr→maar, wao/woo→woor, ech→echt, ouch→ooch, good→goot, höbbe→heubbe 및 기타 1~3글자 -ch 어말 단축어 $1g 치환"
       },
       {
         "id": "firewall_2_diacritic_and_ao_block",
         "layer": 2,
         "target_blocks": ["N38", "N39"],
-        "description": "N39 speechText èè→ee(kèès→kees, dèèr→deer, wèter→weter) 및 N38 speechText ao→oo(waoter→wooter, kaos→koos, daor→door, naor→noor) 일괄 치환"
+        "description": "N39 speechText èè→ee(kèès→kees, dèèr→deer, wèter→weter, vandèèg→vandeeg) 및 N38 speechText ao→oo(waoter→wooter, kaos→koos, daor→door, naor→noor, wao→woor) 일괄 치환"
       },
       {
         "id": "firewall_3_english_misread_block",
         "layer": 3,
         "target_blocks": ["N38", "N39"],
-        "description": "N39 skee+C+e 영어식 [iː] 오독(skeepe→스키퍼) 차단(\\bskee([ptkmnlrs]e)\\b→ske$1) 및 어말 -en 탈락 개음절 장모음 이중 표기 복원(smaken→smaake, lopen→loope, eten→eete, skepen→skepe 예외 보호)"
+        "description": "N39 영어식 [iː] 오독 차단(\\bsee\\b→zee, \\bskee([ptkmnlrs]e)\\b→ske$1) 및 어말 -en 탈락 개음절 장모음 이중 표기 복원(smaken→smaake, lopen→loope, eten→eete, skepen→skepe 예외 보호)"
       },
       {
         "id": "firewall_4_svarabhakti_overstress_block",

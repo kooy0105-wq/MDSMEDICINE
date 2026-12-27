@@ -62,9 +62,9 @@ import {
   buildGermanSwabianPacket,
   buildPolishKuyavianPacket,
   buildPolishSilesianPacket,
-  buildTajikUzIpaPacket,
   buildTibetanNeNpPacket,
 } from '../engines/new_dialects/newDialectsP2gCompiler';
+import { buildChagataiPersoArabicPacket } from '../engines/chagatai/chagataiPersoArabicEngine';
 import {
   compilePolishExtremeDialect,
   isPolishExtremeDialectBlock,
@@ -325,8 +325,8 @@ export function convertTextForBlockP2g(
     return { primary: bo.edgeTtsInputText, safeFallback: bo.safeFallbackP2gText };
   }
   if (resolvedId === 'N11') {
-    const tg = buildTajikUzIpaPacket(text);
-    return { primary: tg.edgeTtsInputText, safeFallback: tg.safeFallbackP2gText };
+    const chag = buildChagataiPersoArabicPacket(text);
+    return { primary: chag.edgeTtsInputText, safeFallback: chag.safeFallbackP2gText };
   }
   if (resolvedId === 'N38') {
     const nlLimb = compileN38LimburgInteractive(text, opts.n38Flags ?? DEFAULT_LIMBURG_FLAGS);
@@ -586,10 +586,14 @@ export function buildAllPackets(
       edgeTtsInputText = bo.edgeTtsInputText;
       safeFallbackP2gText = bo.safeFallbackP2gText;
     } else if (spec.id === 'N11') {
-      const tg = buildTajikUzIpaPacket(raw);
-      displayText = tg.displayText;
-      edgeTtsInputText = tg.edgeTtsInputText;
-      safeFallbackP2gText = tg.safeFallbackP2gText;
+      const uzbekSource =
+        (bundle.rawBlockTexts.B24 && bundle.rawBlockTexts.B24.trim()) || raw;
+      const chag = buildChagataiPersoArabicPacket(uzbekSource);
+      displayText = chag.displayText;
+      stressedText = chag.uzbekLatinSource;
+      edgeTtsInputText = chag.edgeTtsInputText;
+      safeFallbackP2gText = chag.safeFallbackP2gText;
+      if (!ipaText) ipaText = chag.ipaHint;
     } else if (spec.id === 'N38') {
       const standardNl = (bundle.rawBlockTexts.N38 ?? bundle.rawBlockTexts.N37 ?? raw).trim();
       const nlLimb = compileN38LimburgInteractive(standardNl, n38Flags);
@@ -645,7 +649,11 @@ export function buildAllPackets(
       } else if (spec.id === 'N07') {
         edgeTtsInputText = buildTibetanNeNpPacket(displayText).edgeTtsInputText;
       } else if (spec.id === 'N11') {
-        edgeTtsInputText = buildTajikUzIpaPacket(displayText).edgeTtsInputText;
+        const uzbekSource =
+          (bundle.rawBlockTexts.B24 && bundle.rawBlockTexts.B24.trim()) || displayText;
+        const chag = buildChagataiPersoArabicPacket(uzbekSource);
+        displayText = chag.displayText;
+        edgeTtsInputText = chag.edgeTtsInputText;
       } else if (spec.id === 'N38') {
         edgeTtsInputText = compileN38LimburgInteractive(displayText, n38Flags).ttsText || displayText;
       } else if (spec.id === 'N39') {

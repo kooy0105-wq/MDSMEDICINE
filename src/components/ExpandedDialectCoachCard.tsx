@@ -1,0 +1,441 @@
+// MDSMEDICINE · 쥐룡기어 V1.04 — 핀란드(G02/N42) · 폴란드(G04/G05/G06/G07) · 포모르(N43) 네덜란드식 5단 사투리 코치 패널
+// - 프리셋 3종 + 개별 음운 규칙 4종 ON/OFF 토글 + ①표준어/②방언 Display/③TTS Speech 3단 비교 박스
+// - [현지인 듣기 / 3단 체화 / 표준↔방언 귀비교 / 문법 / 단어 칩 접기] + 1:1 단어 칩 단독 TTS 발화
+// - 전역 allCoachesCollapsed 상태와 연동되어 [📦 모든 사투리 코치 접기] 클릭 시 일괄 접힘/펼침
+
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  compileExpandedDialectInteractive,
+  getExpandedDialectPanelSpec,
+  type ExpandedDialectEngineId,
+  type ExpandedDialectFlags,
+  type ExpandedDialectWordChip,
+} from '../engines/regional/expandedDialectPanelsCompiler';
+import type { GenderSlot } from '../engine/mdsSpecs';
+import { stopAllVoicePlayback } from '../engine/edgeAudioService';
+
+export interface ExpandedDialectCoachCardProps {
+  engineId: ExpandedDialectEngineId;
+  standardSourceText: string;
+  standardReferenceText?: string;
+  flags: ExpandedDialectFlags;
+  onChangeFlags: (next: ExpandedDialectFlags) => void;
+  allCoachesCollapsed?: boolean;
+  genderSlot?: GenderSlot;
+  activeVoice: string;
+  isSelected?: boolean;
+  isPlaying?: boolean;
+  isCached?: boolean;
+  onToggleGender?: () => void;
+  onSpeakDialectText: (
+    ttsText: string,
+    displayText: string,
+    rateOverride?: number,
+  ) => Promise<void> | void;
+  onCompareStandardVsDialect?: (
+    ttsText: string,
+    displayText: string,
+    rateOverride?: number,
+  ) => Promise<void> | void;
+  onOpenGrammarTab?: () => void;
+  onRun3StepCycle?: (ttsText: string, displayText: string) => Promise<void> | void;
+}
+
+function flagsMatchPreset(
+  flags: ExpandedDialectFlags,
+  toggles: [boolean, boolean, boolean, boolean],
+): boolean {
+  return (
+    flags.rule1 === toggles[0] &&
+    flags.rule2 === toggles[1] &&
+    flags.rule3 === toggles[2] &&
+    flags.rule4 === toggles[3]
+  );
+}
+
+export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> = React.memo(({
+  engineId,
+  standardSourceText,
+  standardReferenceText,
+  flags,
+  onChangeFlags,
+  allCoachesCollapsed = false,
+  genderSlot = 'primary',
+  activeVoice,
+  isSelected = false,
+  isPlaying = false,
+  isCached = false,
+  onToggleGender,
+  onSpeakDialectText,
+  onCompareStandardVsDialect,
+  onOpenGrammarTab,
+  onRun3StepCycle,
+}) => {
+  const spec = getExpandedDialectPanelSpec(engineId);
+  const [selectedWordIdx, setSelectedWordIdx] = useState<number>(0);
+  const [showCoachDrawer, setShowCoachDrawer] = useState<boolean>(true);
+  const [isCoachCollapsed, setIsCoachCollapsed] = useState<boolean>(allCoachesCollapsed);
+  const [isComparing, setIsComparing] = useState<boolean>(false);
+  const [isDirectLoading, setIsDirectLoading] = useState<boolean>(false);
+
+  // 전역 '모든 사투리 코치 접기/펼치기' 토글과 즉시 동기화
+  useEffect(() => {
+    setIsCoachCollapsed(allCoachesCollapsed);
+  }, [allCoachesCollapsed]);
+
+  const compiled = useMemo(
+    () => compileExpandedDialectInteractive(engineId, standardSourceText, flags),
+    [engineId, flags, standardSourceText],
+  );
+
+  useEffect(() => {
+    setSelectedWordIdx(0);
+  }, [standardSourceText, engineId]);
+
+  useEffect(() => {
+    setIsDirectLoading(false);
+    setIsComparing(false);
+  }, [genderSlot]);
+
+  const activeChip: ExpandedDialectWordChip | undefined =
+    compiled.chips[selectedWordIdx] ?? compiled.chips[0];
+
+  const handleGenderToggleClick = () => {
+    stopAllVoicePlayback();
+    setIsDirectLoading(false);
+    setIsComparing(false);
+    onToggleGender?.();
+  };
+
+  const handleDirectSpeakClick = async () => {
+    if (isComparing) return;
+    setIsDirectLoading(true);
+    try {
+      await onSpeakDialectText(compiled.speechText, compiled.displayText, compiled.effectiveRate);
+    } finally {
+      setIsDirectLoading(false);
+    }
+  };
+
+  const handleCompareClick = async () => {
+    if (isComparing || !onCompareStandardVsDialect) return;
+    setIsComparing(true);
+    try {
+      await onCompareStandardVsDialect(
+        compiled.speechText,
+        compiled.displayText,
+        compiled.effectiveRate,
+      );
+    } finally {
+      setIsComparing(false);
+    }
+  };
+
+  const isDirectPlaying = !isComparing && (isDirectLoading || isPlaying);
+  const voiceShort = activeVoice.replace('Neural', '');
+  const genderLabel =
+    genderSlot === 'primary' ? spec.primaryGenderLabel : spec.secondaryGenderLabel;
+
+  const toggleFlag = (key: keyof ExpandedDialectFlags) => {
+    onChangeFlags({ ...flags, [key]: !flags[key] });
+  };
+
+  return (
+    <article
+      className={`mds-b07-card ${isSelected ? 'selected' : ''} ${isPlaying ? 'playing' : ''}`}
+      data-testid={`${spec.blockId.toLowerCase()}_expanded_dialect_coach_card`}
+    >
+      {/* 헤더: 사투리 코치 배지 + 규칙 카운트 + 성별 토글 + 개별 접기/펼치기 */}
+      <div className="mds-b07-header">
+        <div className="mds-b07-title-col">
+          <div className="mds-b07-title-row">
+            <span className="mds-b07-id-badge">{spec.blockId}</span>
+            <h3 className="mds-b07-title">
+              {spec.flag} {spec.shortTitle}{' '}
+              <span className="mds-b07-title-sub">{spec.subtitle}</span>
+            </h3>
+            {isCached && <span className="mds-b07-cache-pill">⚡캐시</span>}
+          </div>
+          <p className="mds-b07-subtitle">
+            {spec.familyLabel} · {voiceShort} ({compiled.effectiveRate.toFixed(2)}x) · Display↔Speech 2단 파이프라인
+          </p>
+        </div>
+
+        <div className="mds-b07-header-right">
+          <span className="mds-b07-rule-count-badge">
+            규칙 {compiled.appliedCount}건
+            {compiled.ttsAdjustedCount > 0 ? ` · TTS보정 ${compiled.ttsAdjustedCount}` : ''}
+          </span>
+          {onToggleGender && (
+            <button
+              type="button"
+              className="mds-b07-gender-btn"
+              onClick={handleGenderToggleClick}
+              title={`${spec.blockId} 화자 성별 전환 (${spec.voice} / ${spec.secondaryVoice})`}
+              data-testid={`${spec.blockId.toLowerCase()}_gender_toggle_btn`}
+            >
+              {genderLabel}
+            </button>
+          )}
+          <button
+            type="button"
+            className="mds-b07-gender-btn"
+            onClick={() => setIsCoachCollapsed((prev) => !prev)}
+            aria-expanded={!isCoachCollapsed}
+            data-testid={`${spec.blockId.toLowerCase()}_panel_collapse_btn`}
+          >
+            {isCoachCollapsed ? '📂 펼치기' : '📦 접기'}
+          </button>
+        </div>
+      </div>
+
+      {/* 접힘 상태: 1줄 요약 + 즉시 듣기 버튼만 깔끔히 표시 */}
+      {isCoachCollapsed ? (
+        <div className="mds-b07-action-row" style={{ marginTop: '6px' }}>
+          <p
+            className="mds-b07-stage-text text-stressed"
+            lang={spec.langAttr}
+            style={{ flex: 1, margin: 0 }}
+            data-testid={`${spec.blockId.toLowerCase()}_collapsed_preview`}
+          >
+            {compiled.displayText}
+          </p>
+          <button
+            type="button"
+            onClick={() => void handleDirectSpeakClick()}
+            className="mds-b07-action-btn btn-play"
+            data-testid={`${spec.blockId.toLowerCase()}_collapsed_play_btn`}
+          >
+            {isDirectPlaying ? '🔊 재생 중...' : '▶ 현지인 듣기'}
+          </button>
+        </div>
+      ) : (
+        <>
+          {/* 1행: 프리셋 3종 버튼 */}
+          <div
+            className="mds-b07-toggle-row"
+            role="group"
+            aria-label={`${spec.blockId} ${spec.name} 프리셋 3종`}
+          >
+            {spec.presets.map((preset) => {
+              const isActive = flagsMatchPreset(flags, preset.toggles);
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() =>
+                    onChangeFlags({
+                      rule1: preset.toggles[0],
+                      rule2: preset.toggles[1],
+                      rule3: preset.toggles[2],
+                      rule4: preset.toggles[3],
+                    })
+                  }
+                  className={`mds-b07-toggle-chip ${
+                    isActive
+                      ? preset.id === 'max'
+                        ? 'active-coral'
+                        : preset.id === 'enhanced'
+                          ? 'active-mint'
+                          : 'active-sky'
+                      : ''
+                  }`}
+                  data-testid={`${spec.blockId.toLowerCase()}_preset_${preset.id}`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* 2행: 개별 음운 규칙 4종 ON/OFF 토글 칩 */}
+          <div
+            className="mds-b07-toggle-row"
+            role="group"
+            aria-label={`${spec.blockId} 개별 음운 규칙 4종 토글`}
+          >
+            {spec.toggles.map((tg) => {
+              const isOn = flags[tg.key];
+              return (
+                <button
+                  key={tg.key}
+                  type="button"
+                  aria-pressed={isOn}
+                  onClick={() => toggleFlag(tg.key)}
+                  className={`mds-b07-toggle-chip ${isOn ? tg.color : ''}`}
+                  data-testid={`${spec.blockId.toLowerCase()}_toggle_${tg.key}`}
+                >
+                  {tg.label} {isOn ? 'ON' : 'OFF'}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* 핵심 3단 비교 박스: ① 표준어 원문 -> ② 방언 표기문 (Display) -> ③ TTS 안전 발화문 (Speech) */}
+          <div className="mds-b07-three-stage">
+            <div className="mds-b07-stage-row">
+              <span className="mds-b07-stage-pill pill-display">
+                ① 표준어 원문 ({spec.standardRefLabel})
+              </span>
+              <p
+                className="mds-b07-stage-text text-display"
+                lang={spec.langAttr}
+                data-testid={`${spec.blockId.toLowerCase()}_standard_text`}
+              >
+                {compiled.standardText}
+              </p>
+            </div>
+
+            <div className="mds-b07-stage-row stage-divider">
+              <span className="mds-b07-stage-pill pill-stressed">
+                ② 방언 표기문 (Display · 적용 규칙 {compiled.appliedCount}건)
+              </span>
+              <p
+                className="mds-b07-stage-text text-stressed"
+                lang={spec.langAttr}
+                data-testid={`${spec.blockId.toLowerCase()}_dialect_text`}
+              >
+                {compiled.displayText}
+              </p>
+            </div>
+
+            <div className="mds-b07-stage-row stage-divider">
+              <span className="mds-b07-stage-pill pill-p2g">
+                ③ TTS 안전 발화문 (Speech · {voiceShort} · {compiled.effectiveRate.toFixed(2)}x)
+              </span>
+              <p
+                className="mds-b07-stage-text text-p2g"
+                lang={spec.ttsLangAttr}
+                data-testid={`${spec.blockId.toLowerCase()}_tts_text`}
+              >
+                {compiled.speechText}
+              </p>
+            </div>
+          </div>
+
+          {/* 액션 버튼 바: [▶ 현지인 듣기] [🧠 3단 체화] [⚖️ 표준↔방언 귀비교] [🧩 문법] [단어 칩 접기] */}
+          <div className="mds-b07-action-row">
+            <button
+              type="button"
+              onClick={() => void handleDirectSpeakClick()}
+              className="mds-b07-action-btn btn-play"
+              data-testid={`${spec.blockId.toLowerCase()}_play_button`}
+            >
+              {isDirectPlaying ? '🔊 현지인 재생 중...' : '▶ 현지인 듣기'}
+            </button>
+
+            {onRun3StepCycle && (
+              <button
+                type="button"
+                onClick={() => void onRun3StepCycle(compiled.speechText, compiled.displayText)}
+                className="mds-b07-action-btn btn-cycle"
+                data-testid={`${spec.blockId.toLowerCase()}_3step_cycle_button`}
+              >
+                🧠 3단 체화
+              </button>
+            )}
+
+            {onCompareStandardVsDialect && (
+              <button
+                type="button"
+                onClick={() => void handleCompareClick()}
+                disabled={isComparing}
+                className="mds-b07-action-btn btn-compare"
+                title={
+                  standardReferenceText
+                    ? `표준어(${standardReferenceText}) → ${spec.blockId} 방언 연속 귀비교`
+                    : `${spec.standardRefLabel} → ${spec.blockId} 방언 연속 귀비교`
+                }
+                data-testid={`${spec.blockId.toLowerCase()}_compare_button`}
+              >
+                {isComparing ? '⚖️ 비교 재생 중...' : '⚖️ 표준↔방언 귀비교'}
+              </button>
+            )}
+
+            {onOpenGrammarTab && (
+              <button
+                type="button"
+                onClick={onOpenGrammarTab}
+                className="mds-b07-action-btn btn-grammar"
+                data-testid={`${spec.blockId.toLowerCase()}_open_grammar_button`}
+              >
+                🧩 문법
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setShowCoachDrawer((v) => !v)}
+              className="mds-b07-action-btn btn-drawer"
+              data-testid={`${spec.blockId.toLowerCase()}_coach_drawer_toggle`}
+            >
+              {showCoachDrawer ? '단어 칩 접기' : '단어 칩 펼치기'}
+            </button>
+          </div>
+
+          {/* 하단 1:1 단어 칩 드로어 */}
+          {showCoachDrawer && (
+            <div className="mds-b07-coach-drawer">
+              <div className="mds-b07-coach-heading">
+                {spec.flag} {spec.name} 1:1 단어 칩 — 단어를 누르면 해당 단어의 방언 규칙 확인 및 단독 TTS 발화를 실행합니다
+              </div>
+
+              <div className="mds-b07-word-chips">
+                {compiled.chips.map((chip, idx) => {
+                  const isChipSelected = idx === selectedWordIdx;
+                  return (
+                    <button
+                      key={`${chip.original}_${idx}`}
+                      type="button"
+                      onClick={() => {
+                        setSelectedWordIdx(idx);
+                        void onSpeakDialectText(chip.ttsText, chip.compiled, compiled.effectiveRate);
+                      }}
+                      title={
+                        chip.ttsAdjusted
+                          ? `${chip.original} → 표기: ${chip.compiled} / TTS: ${chip.ttsText} (${chip.ruleTag})`
+                          : chip.changed && chip.ruleTag
+                            ? `${chip.original} → ${chip.compiled} (${chip.ruleTag})`
+                            : chip.original
+                      }
+                      className={`mds-b07-word-chip ${
+                        isChipSelected ? 'chip-selected' : chip.changed ? 'chip-rule' : 'chip-plain'
+                      }`}
+                      lang={spec.langAttr}
+                      data-testid={`${spec.blockId.toLowerCase()}_word_chip_${idx}`}
+                    >
+                      <span>{chip.original}</span>
+                      {chip.changed && (
+                        <span className="mds-b07-word-arrow"> → {chip.compiled}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {activeChip && (
+                <div className="mds-b07-word-detail">
+                  <div className="mds-b07-word-detail-top">
+                    <span className="mds-b07-word-detail-title" lang={spec.langAttr}>
+                      {activeChip.original}{' '}
+                      <span className="mds-b07-word-detail-tts">
+                        → 표기: {activeChip.compiled} · TTS: {activeChip.ttsText}
+                      </span>
+                    </span>
+                    <span className="mds-b07-stress-pos-badge">
+                      {activeChip.ruleTag ? `적용 규칙: ${activeChip.ruleTag}` : '표준 철자 유지'}
+                    </span>
+                  </div>
+                  <p className="mds-b07-coach-tip">💬 {activeChip.coachTip}</p>
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </article>
+  );
+});
+
+ExpandedDialectCoachCard.displayName = 'ExpandedDialectCoachCard';

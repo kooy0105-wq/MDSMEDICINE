@@ -1,0 +1,126 @@
+# 쥐룡기어 V1.04 — 네덜란드 4단어 TTS 수정 · 핀란드/폴란드/포모르 사투리 패널 전면 확장 · 전체 코치 접기 버튼 명세서
+
+## 1. 네덜란드어(N38 · N39) 잔여 4단어 TTS 발음 버그 핀셋 수정
+- **`N38` 림뷔르흐 (`nl-BE-ArnaudNeural`):**
+  - `mèr` (`M-R` 철자 낭독) ➔ Speech에서 **`maar`** (또는 `meer`)로 안전 매핑 (Display `mer` 유지)
+  - `mèt` (`M-T` 철자 낭독) ➔ Speech에서 **`met`**으로 안전 매핑 (Display `mit` 유지)
+  - `woo` (영어 `[wuː]` 오독) ➔ Speech에서 **`woor`**로 안전 매핑 (`waar → wao(Display) → woor(Speech)`)
+- **`N39` 북홀란드 · 자안담 (`nl-NL-MaartenNeural`):**
+  - `see` (영어 `[siː]` 오독) ➔ 3중 방화벽에 `\bsee\b → zee` 예외 보호 추가
+  - `서프리슬란트 시골`에서 `v→f/z→s 무성화` 토글이 `OFF`일 때 `Vandaag`가 `Fandeeg`로 바뀌지 않고 **`Vandeeg`**로 유지되도록 조건 분기
+
+---
+
+## 2. `🎲 다음 핵심 예문` 바로 옆 `모든 사투리 코치 접기` 버튼 신설
+- **배치 위치:** 자유 입력창 하단 버튼 1행의 `[🎲 다음 핵심 예문]` 버튼 바로 오른쪽
+  - 버튼 행 구성: `[🌐 49블록 번역 적용]` · `[🗑️ 지우기]` · `[🎲 다음 핵심 예문]` · **`[📦 모든 사투리 코치 접기]`**
+- **동작 방식 (전역 토글 상태 `allDialectCoachesCollapsed`):**
+  - 클릭 시 49블록 전체에 존재하는 모든 사투리 코치 패널(네덜란드 `N38/N39`, 상트페테르부르크 `G09`, 핀란드 `G02/N42`, 폴란드 `G04/G05/G06/G07`, 포모르 `N43` 등)의 상세 영역(프리셋·규칙 토글·①②③ 3단 비교·1:1 단어 칩)을 한 번에 접거나 펼침.
+  - 상태에 따라 버튼 라벨 자동 전환: `📦 모든 사투리 코치 접기` ↔ `📂 모든 사투리 코치 펼치기`
+
+---
+
+## 3. 핀란드 · 폴란드 · 포모르 사투리에 네덜란드식 사투리 패널 전면 추가
+기존 `N38/N39` 네덜란드 방언 카드와 동일한 **프리미엄 5단 사투리 패널 구조**를 아래 7개 사투리 블록 전체에 통일 적용합니다.
+- **공통 패널 구성 요소:**
+  1. **상단 프리셋 버튼 3~4종** (표준 방언 / 지역 강화 ★ / 극강 🔥)
+  2. **개별 음운 규칙 ON/OFF 토글 칩**
+  3. **3단 비교 박스:** ① 표준어 원문 / ② 방언 표기문(Display) / ③ TTS 안전 발화문(Speech)
+  4. **액션 버튼 바:** `[현지인 듣기]` · `[3단 체화]` · `[표준↔방언 귀비교]` · `[문법]` · `[단어 칩 접기]`
+  5. **1:1 단어 칩 영역:** 단어 클릭 시 해당 단어의 방언 변환 규칙 확인 및 단독 TTS 발화
+
+### 확장 대상 7개 블록 및 프리셋/규칙 JSON 명세
+
+```json
+{
+  "version": "1.04",
+  "expanded_dialect_panels": [
+    {
+      "blockId": "G02",
+      "name": "페래포흐욜라 사투리 (핀란드 북부)",
+      "voice": "fi-FI-HarriNeural",
+      "presets": ["북부 기본", "라플란드 강화 ★", "🔥 페래포흐욜라 극강"],
+      "toggles": ["어중 h 삽입 (saunhaan)", "어말 모음 탈락", "장모음/이중모음 보존", "북부 고유어 치환"]
+    },
+    {
+      "blockId": "N42",
+      "name": "핀란드 사보 사투리 (Savolaismurteet)",
+      "voice": "fi-FI-NooraNeural",
+      "presets": ["사보 기본", "쿠오피오 강화 ★", "🔥 사보 극강"],
+      "toggles": ["aa→oa / ää→eä 이중모음화", "삽입모음 (ilima/kylymä)", "자음 중복 (yleisgeminaatio)", "t→0 약화"]
+    },
+    {
+      "blockId": "G04",
+      "name": "비엘코폴스카 사투리 (폴란드 서부)",
+      "voice": "pl-PL-MarekNeural",
+      "presets": ["포즈난 기본", "비엘코폴스카 강화 ★", "🔥 서부 극강"],
+      "toggles": ["Tej! 감탄사", "ej→yj / o→uo 이중모음", "어말 비모음 ą→om", "경쾌 억양 1.05x"]
+    },
+    {
+      "blockId": "G05",
+      "name": "폴란드 구랄 사투리 (Gwara podhalańska)",
+      "voice": "pl-PL-MarekNeural",
+      "presets": ["타트라 기본", "자코파네 강화 ★", "🔥 구랄 극강"],
+      "toggles": ["마주레니예 (sz/cz/ż→s/c/z)", "첫음절 강세 고정", "어말 ch→k", "구랄 고유어 (hej/dyć)"]
+    },
+    {
+      "blockId": "G06",
+      "name": "폴란드 실레시아 사투리 (Ślōnsko godka)",
+      "voice": "pl-PL-MarekNeural",
+      "presets": ["카토비체 기본", "실레시아 강화 ★", "🔥 실레시아 극강"],
+      "toggles": ["Słuchej! 도입", "o→ō / ó→u 폐음화", "어말 ę→a / ą→ōm", "중후 저속 0.88x"]
+    },
+    {
+      "blockId": "G07",
+      "name": "폴란드 쿠야비 사투리 (Gwara kujawska)",
+      "voice": "pl-PL-ZofiaNeural",
+      "presets": ["쿠야비 기본", "토룬·비드고슈치 강화 ★", "🔥 쿠야비 극강"],
+      "toggles": ["Łoj! 감탄사", "복합 o→łu", "비모음 ą→om / ę→em", "중부 억양 0.94x"]
+    },
+    {
+      "blockId": "N43",
+      "name": "러시아 북부 포모르 사투리 (Поморская говоря)",
+      "voice": "ru-RU-SvetlanaNeural",
+      "presets": ["아르한겔스크 기본", "백해 해안 강화 ★", "🔥 포모르 극강"],
+      "toggles": ["완전 오까니예 (о→о)", "초까니예 (ч→ц)", "어미 -ого→-ово", "북부 고유어 (што/баско)"]
+    }
+  ]
+}
+```
+
+---
+
+## 4. 핵심 React / TypeScript 구현 코드 스니펫
+
+```typescript
+// 1) 네덜란드어 4단어 핀셋 버그 수정 (sanitizeForDutchTTS 내부 추가)
+export function patchDutch4WordBugs(speech: string, block: 'N38' | 'N39'): string {
+  let s = speech;
+  if (block === 'N38') {
+    s = s.replace(/\bmèr\b/gi, 'maar');
+    s = s.replace(/\bmèt\b/gi, 'met');
+    s = s.replace(/\bwoo\b/gi, 'woor');
+  }
+  if (block === 'N39') {
+    s = s.replace(/\bsee\b/gi, 'zee');
+  }
+  return s;
+}
+
+// 2) 전역 '모든 사투리 코치 접기' 상태 및 버튼 컴포넌트
+const [allDialectCoachesCollapsed, setAllDialectCoachesCollapsed] = useState<boolean>(false);
+
+// [🎲 다음 핵심 예문] 버튼 바로 옆에 배치:
+/*
+<button
+  type="button"
+  onClick={() => setAllDialectCoachesCollapsed((prev) => !prev)}
+  className="px-4 py-2.5 rounded-2xl font-bold text-sm bg-slate-700/80 hover:bg-slate-600 text-amber-100 border border-amber-300/30 transition-all"
+>
+  {allDialectCoachesCollapsed ? '📂 모든 사투리 코치 펼치기' : '📦 모든 사투리 코치 접기'}
+</button>
+*/
+
+// 3) 개별 사투리 패널(N38, N39, G09, G02, N42, G04, G05, G06, G07, N43)은
+//    allDialectCoachesCollapsed === true 일 때 상세 코치 영역(프리셋/토글/3단박스/단어칩)을 일괄 접음.
+```

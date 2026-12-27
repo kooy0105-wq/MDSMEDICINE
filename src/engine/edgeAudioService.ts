@@ -501,7 +501,7 @@ export function playAudioUrlWithGeneration(
         playbackRate: rate,
         preservesPitch: polishProfile.preservesPitch,
       });
-    } else if (polishDialectBlockId === 'N11') {
+    } else if (polishDialectBlockId === 'TAJIK_COMPANION') {
       applyTajikDushanbeAudioProfile(audio, rate);
     } else if (nBlockProfile) {
       applyNBlockAudioProfile(audio, nBlockProfile, rate);
@@ -840,8 +840,11 @@ export function makeEdgeCacheKey(
   if (polishDialectKey) {
     return buildPolishShield7CacheKey(polishDialectKey, cleanText, voice);
   }
-  if (blockId === 'N11') {
+  if (blockId === 'TAJIK_COMPANION') {
     return buildG34TajikCacheKey(voice, cleanText);
+  }
+  if (blockId === 'N11') {
+    return `v104_g34_chagatai_uz_v1::${voice}::${cleanText}`;
   }
   if (blockId && getNBlockAudioProfile(blockId)) {
     return buildNBlockAudioCacheKey(blockId, voice, cleanText);
