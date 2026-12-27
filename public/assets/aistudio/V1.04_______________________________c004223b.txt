@@ -1,0 +1,89 @@
+# 쥐룡기어 V1.04 — 자동캐치(실시간 감지) 삭제 & 전 언어 범용 번역 패치 명세서
+
+## 1. 영상 비교 분석: 현 어플 오작동 원인 vs 타 어플 정상 구조
+- **현 어플(`쥐룡기어 V1.04`) 치명 버그:**
+  - 입력창 하단의 자체 정규식 기반 `실시간 감지(자동캐치)` 함수가 네덜란드어(`Elke ochtend...`, `Het koude water...`)를 **스페인어(`es`, 신뢰도 99%)**로, 조지아어(`კავკასიონის...`)를 **폴란드어(`pl`, 신뢰도 70%)**로 오판함.
+  - 잘못 판정된 `sl=es`, `sl=pl`을 번역 API에 그대로 넘겨서 핀란드어·폴란드어 블록에 원문이 그대로 통과하거나, 러시아어(`О О О წმენდს`)·독일어(`Uber Uber წმენდს`)처럼 문자 깨짐/오역이 발생함.
+- **타 어플 정상 구조 (목표):**
+  - 불완전한 자체 언어 자동캐치 UI/로직을 아예 두지 않고, **어떤 언어(한국어, 네덜란드어, 조지아어, 아랍어, 러시아어, 라틴어 등)를 넣어도 `sl=auto`(또는 LLM 자동 인식)로 49블록 전체를 직접 번역**함.
+
+---
+
+## 2. 핵심 수정 사항 4가지
+1. **자동캐치(`실시간 감지`) UI 및 함수 완전 삭제:**
+   - `detectLanguage()` / `autoDetectSourceLang()` 등 클라이언트 측 휴리스틱 언어 판별 함수 제거.
+   - 입력창 내부의 `실시간 감지 | 스페인어(ES) · 신뢰도 99%` 배지 및 안내 문구 삭제.
+2. **번역 API 소스 언어 `auto` 완전 고정 (`sl=auto`):**
+   - 모든 번역 요청(Google GTX / Worker / Gemini API 등)에서 추측한 `sourceLang`을 절대 넘기지 않고, 무조건 **`sl=auto`**(자동 원문 인식)로 통일.
+3. **잘못된 스킵 조건(`sourceLang === targetLang`) 제거:**
+   - 오인식된 `pl` 때문에 폴란드어 블록 번역을 건너뛰는 현상을 막기 위해, 클라이언트 추측 기반 스킵 로직을 삭제하고 API가 실제 번역 결과를 반환하도록 처리.
+4. **전 언어(비라틴 문자 포함) 번역 무결성 보장:**
+   - 조지아어(`U+10A0–U+10FF`), 그리스어, 키릴문자, 아랍어, 한국어, 네덜란드어 등 어떤 스크립트가 들어와도 UTF-8 URL 인코딩(`encodeURIComponent`) 후 `sl=auto`로 번역하여 49블록 전체에 정상 출력.
+
+---
+
+## 3. TypeScript / JavaScript 범용 번역 엔진 교체 코드
+
+```typescript
+/**
+ * [V1.04] 자동캐치 완전 삭제 — 전 언어 범용 번역 함수 (sl=auto 고정)
+ * - 한국어, 네덜란드어, 조지아어, 러시아어, 아랍어 등 어떤 언어를 넣어도 정확히 번역
+ */
+export async function translateUniversal(
+  rawText: string,
+  targetLangCode: string,
+  workerBaseUrl?: string
+): Promise<string> {
+  const text = rawText.trim();
+  if (!text) return '';
+
+  // 1) 항상 sourceLang을 'auto'로 고정 (클라이언트 추측 sl=es, sl=pl 주입 원천 차단)
+  const sl = 'auto';
+  const tl = normalizeTargetLang(targetLangCode);
+
+  const endpoint = workerBaseUrl
+    ? `${workerBaseUrl}/translate?sl=${sl}&tl=${encodeURIComponent(tl)}&q=${encodeURIComponent(text)}`
+    : `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${encodeURIComponent(tl)}&dt=t&q=${encodeURIComponent(text)}`;
+
+  const res = await fetch(endpoint);
+  if (!res.ok) {
+    throw new Error(`Translation failed (${tl}): HTTP ${res.status}`);
+  }
+
+  const data = await res.json();
+
+  // Google GTX 응답 파싱: data[0]의 모든 문장 조각 결합
+  if (Array.isArray(data) && Array.isArray(data[0])) {
+    const translated = data[0]
+      .map((seg: unknown) => (Array.isArray(seg) && typeof seg[0] === 'string' ? seg[0] : ''))
+      .join('')
+      .trim();
+    return translated || text;
+  }
+
+  // Worker JSON 응답 파싱 ({ translatedText } 또는 { text })
+  if (data && typeof data === 'object') {
+    return (data.translatedText || data.text || text).trim();
+  }
+
+  return text;
+}
+
+/**
+ * 타겟 언어 코드 정규화 (49블록 표준어 코드 매핑)
+ */
+function normalizeTargetLang(code: string): string {
+  const c = code.toLowerCase();
+  if (c.startsWith('nl')) return 'nl';
+  if (c.startsWith('ru')) return 'ru';
+  if (c.startsWith('pl')) return 'pl';
+  if (c.startsWith('de')) return 'de';
+  if (c.startsWith('fi')) return 'fi';
+  if (c.startsWith('et')) return 'et';
+  if (c.startsWith('ka')) return 'ka';
+  if (c.startsWith('ko')) return 'ko';
+  if (c.startsWith('en')) return 'en';
+  if (c.startsWith('la')) return 'la';
+  return c.split('-')[0];
+}
+```

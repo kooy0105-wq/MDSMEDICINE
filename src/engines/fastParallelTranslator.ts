@@ -1,8 +1,8 @@
-// MDSMEDICINE · 쥐룡기어 V1.03 — 36블록 빈칸 0% 보장 · 5~8초 초고속 병렬 자유번역 어댑터
-// - universal36FastTranslator.ts (CONCURRENCY=5, 60ms 스태거링, GTX→Clients5→MyMemory 3중 폴백, bo/sa/tg/la 피벗) 직결
-// - 19개 고유 기준 언어 1회 번역 → 36블록(G01~G36) 짝꿍 사투리 슬롯 0ms 로컬 P2G 팬아웃
-// - onSlotReady 스트리밍 콜백으로 1~2초 만에 카드 실시간 렌더링 + 빈칸("") 0% 보장
-// - 🔒 G09(B07) 상트페테르부르크 V9.1(ьэ·О강세 보호) 및 폴란드 4대 사투리 7중 보호막 100% 보존
+// MDSMEDICINE · 쥐룡기어 V1.04 — 49블록 빈칸 0% 보장 · 전 언어 범용(sl=auto 고정) 초고속 병렬 자유번역 어댑터
+// - 클라이언트 휴리스틱 자동캐치(detectInputLanguageInstant) 및 sourceLang === targetLang 스킵 로직 완전 삭제
+// - universal36FastTranslator.ts (sl=auto 고정, CONCURRENCY=6, 55ms 스태거링, GTX→Clients5→MyMemory 3중 폴백) 직결
+// - 27개 고유 기준 언어 1회 번역 → 49블록(G01~G36 + N37~N49) 짝꿍 사투리 슬롯 0ms 로컬 P2G 팬아웃
+// - 🔒 G09(B07) 상트페테르부르크 V1.04(살아숨쉰1·2 · 발트 귀족 오까니예 · 4대 핀셋 수정), N38/N39 네덜란드 자안담·5중 방화벽, 폴란드 4대 사투리 7중 보호막 100% 보존
 
 import { CATCHPHRASE_BANK, type MultilingualSentenceBundle } from '../engine/mdsSpecs';
 import {
@@ -20,16 +20,11 @@ import {
 } from './v102DialectAccentEngines';
 import { buildCanadianLocalizedPacket } from './v102EnglishDialectEngines';
 import { sanitizeClassicalFreeTranslation } from './dualLayerProtectionGuard';
-import {
-  detectSourceLangCodeA35,
-  type SourceLangCodeA35,
-} from './a35TranslationQueueGuard';
+import type { SourceLangCodeA35 } from './a35TranslationQueueGuard';
 import { a35TranslationBundleLru } from '../utils/a35StorageLruGuard';
 import { decodeHtmlEntities, hasRawHtmlEntity } from '../utils/htmlEntityDecoder';
 import {
-  detectInputLanguageInstant,
-  normalizeLangCodeForGtx,
-  resolveGtxDetectedLanguage,
+  AUTO_UNIVERSAL_LANGUAGE_MODE,
   type DetectedLanguageResult,
 } from './translate/languageAutoDetector';
 import { ensureDialectTextDiffersFromStandard } from './translate/dialectDifferentiationGate';
@@ -55,8 +50,11 @@ export function hasKoreanHangul(text: string): boolean {
   return HANGUL_RE.test(text);
 }
 
-export function detectSourceLangCode(text: string): SourceLangCodeA35 {
-  return detectSourceLangCodeA35(text);
+/**
+ * [V1.04] 클라이언트 휴리스틱 추측 삭제 — 항상 'auto' 반환
+ */
+export function detectSourceLangCode(_text: string): SourceLangCodeA35 {
+  return 'auto';
 }
 
 export interface TranslateAll25Result {
@@ -71,18 +69,14 @@ export interface TranslateAll25Options {
   onPartialBundle?: (
     bundle: MultilingualSentenceBundle,
     completedSlotCount: number,
-    detectedLanguage: DetectedLanguageResult,
   ) => void;
 }
 
 // 0ms 즉시 반환용 인메모리 완성 번들 LRU 캐시 (최대 32문장)
 const MAX_MEM_BUNDLE_LRU = 32;
-const memoryBundleLru = new Map<
-  string,
-  { bundle: MultilingualSentenceBundle; detectedLanguage: DetectedLanguageResult }
->();
+const memoryBundleLru = new Map<string, MultilingualSentenceBundle>();
 
-function getMemoryBundleLru(key: string) {
+function getMemoryBundleLru(key: string): MultilingualSentenceBundle | null {
   const hit = memoryBundleLru.get(key);
   if (hit) {
     memoryBundleLru.delete(key);
@@ -91,12 +85,9 @@ function getMemoryBundleLru(key: string) {
   return hit ?? null;
 }
 
-function setMemoryBundleLru(
-  key: string,
-  val: { bundle: MultilingualSentenceBundle; detectedLanguage: DetectedLanguageResult },
-) {
+function setMemoryBundleLru(key: string, bundle: MultilingualSentenceBundle): void {
   if (memoryBundleLru.has(key)) memoryBundleLru.delete(key);
-  memoryBundleLru.set(key, val);
+  memoryBundleLru.set(key, bundle);
   while (memoryBundleLru.size > MAX_MEM_BUNDLE_LRU) {
     const oldest = memoryBundleLru.keys().next().value;
     if (oldest === undefined) break;
@@ -114,7 +105,7 @@ function hasAll49BlocksPopulated(rawBlockTexts: Record<string, string> | undefin
 }
 
 /**
- * 기준 언어 1회 번역 결과를 해당 언어권 사투리 슬롯(G01~G36)에 0ms 로컬 P2G로 즉시 분배
+ * 기준 언어 1회 번역 결과를 해당 언어권 사투리 슬롯(G01~G36 + N37~N49)에 0ms 로컬 P2G로 즉시 분배
  */
 function deriveEngineBlockText(
   engineId: string,
@@ -161,7 +152,7 @@ function deriveEngineBlockText(
         ).displayText,
       };
     case 'B07':
-      // 🔒 G09(B07) 상트페테르부르크 V9.1 불가침 — buildAllPackets/B07SpbNativeCoachCard 자체 컴파일러 전권 위임
+      // 🔒 G09(B07) 상트페테르부르크 V1.04 불가침 — buildAllPackets/B07SpbNativeCoachCard 자체 컴파일러 전권 위임
       return { text: clean };
     case 'B09':
       return {
@@ -257,7 +248,7 @@ function deriveEngineBlockText(
       return { text: uzbekLatinToCyrillicDisplay(clean) };
     case 'N38':
     case 'N39':
-      // N38 림뷔르흐 / N39 북홀란드 — SPb급 인터랙티브 매핑 컴파일러(buildAllPackets/DutchDialectCoachCard)에 표준 원문 그대로 전달
+      // N38 림뷔르흐 / N39 북홀란드(자안담 포함) — SPb급 인터랙티브 매핑 컴파일러(buildAllPackets/DutchDialectCoachCard)에 표준 원문 그대로 전달
       return { text: clean };
     default: {
       const nDialectId = getNBlockDialectIdForBlockId(engineId);
@@ -271,17 +262,16 @@ function deriveEngineBlockText(
 }
 
 /**
- * 36블록 5~8초 이내 빈칸 0% 초고속 병렬 자유번역 메인 엔트리:
+ * 49블록 빈칸 0% 전 언어 범용(sl=auto 고정) 초고속 병렬 자유번역 메인 엔트리:
  * - 0단계: 오프라인 프리셋 & 메모리 LRU(0ms) & localStorage LRU 캐시 조회
- * - 1단계: universal36FastTranslator (CONCURRENCY=5, 60ms 스태거링, GTX→Clients5→MyMemory 3중 폴백, bo/sa/tg/la 피벗)
- * - 2단계: onSlotReady 콜백 즉시 스트리밍 렌더링 + 36블록 빈칸("") 0% 보장
+ * - 1단계: universal36FastTranslator (sl=auto 고정, CONCURRENCY=6, 55ms 스태거링, GTX→Clients5→MyMemory 3중 폴백)
+ * - 2단계: onSlotReady 콜백 즉시 스트리밍 렌더링 + 49블록 빈칸("") 0% 보장
  */
 export async function translateAll25Blocks(
   rawInput: string,
   options?: TranslateAll25Options,
 ): Promise<TranslateAll25Result> {
   const query = decodeHtmlEntities(rawInput).trim();
-  const instantDetected = detectInputLanguageInstant(query);
 
   const offlineHit = CATCHPHRASE_BANK.find(
     (b) =>
@@ -292,7 +282,7 @@ export async function translateAll25Blocks(
   if (offlineHit) {
     return {
       bundle: offlineHit,
-      detectedLanguage: { ...instantDetected, confidence: 100, source: 'gtx_confirmed' },
+      detectedLanguage: AUTO_UNIVERSAL_LANGUAGE_MODE,
       failedBlockIds: [],
       succeededCount: 49,
       allNetworkFailed: false,
@@ -303,10 +293,10 @@ export async function translateAll25Blocks(
 
   // 0-a) 메모리 LRU 캐시 히트 → 0ms 즉시 반환!
   const memHit = getMemoryBundleLru(cacheKey);
-  if (memHit && hasAll49BlocksPopulated(memHit.bundle.rawBlockTexts)) {
+  if (memHit && hasAll49BlocksPopulated(memHit.rawBlockTexts)) {
     return {
-      bundle: memHit.bundle,
-      detectedLanguage: memHit.detectedLanguage,
+      bundle: memHit,
+      detectedLanguage: AUTO_UNIVERSAL_LANGUAGE_MODE,
       failedBlockIds: [],
       succeededCount: 49,
       allNetworkFailed: false,
@@ -315,46 +305,40 @@ export async function translateAll25Blocks(
 
   // 0-b) localStorage LRU-15 캐시 히트 → 0ms 즉시 반환!
   const cachedEntry = a35TranslationBundleLru.get(cacheKey) as
-    | { bundle: MultilingualSentenceBundle; detectedLanguage?: DetectedLanguageResult }
+    | { bundle: MultilingualSentenceBundle }
     | MultilingualSentenceBundle
     | null;
   const cachedBundle =
     cachedEntry && 'bundle' in cachedEntry
       ? cachedEntry.bundle
       : (cachedEntry as MultilingualSentenceBundle | null);
-  const cachedDetected =
-    cachedEntry && 'bundle' in cachedEntry && cachedEntry.detectedLanguage
-      ? cachedEntry.detectedLanguage
-      : { ...instantDetected, source: 'gtx_confirmed' as const, confidence: 100 };
 
   if (
     cachedBundle &&
     hasAll49BlocksPopulated(cachedBundle.rawBlockTexts) &&
     !hasRawHtmlEntity(JSON.stringify(cachedBundle.rawBlockTexts))
   ) {
-    setMemoryBundleLru(cacheKey, { bundle: cachedBundle, detectedLanguage: cachedDetected });
+    setMemoryBundleLru(cacheKey, cachedBundle);
     return {
       bundle: cachedBundle,
-      detectedLanguage: cachedDetected,
+      detectedLanguage: AUTO_UNIVERSAL_LANGUAGE_MODE,
       failedBlockIds: [],
       succeededCount: 49,
       allNetworkFailed: false,
     };
   }
 
-  // ── 1단계: 27개 고유 기준언어 CONCURRENCY=6 + 3중 폴백 병렬 번역 + onSlotReady 스트리밍 ──
-  let detectedLanguage: DetectedLanguageResult = instantDetected;
-  let sourceLang: SourceLangCodeA35 = normalizeLangCodeForGtx(instantDetected.code);
-  let enPivot = sourceLang === 'en' ? query : '';
-  let koText = sourceLang === 'ko' ? query : '';
-  let zhText = sourceLang === 'zh-CN' ? query : '';
+  // ── 1단계: 27개 고유 기준언어 sl=auto 고정 · CONCURRENCY=6 + 3중 폴백 병렬 번역 + onSlotReady 스트리밍 ──
+  let enPivot = '';
+  let koText = '';
+  let zhText = '';
   let ukIpaOverride = '';
+  let auxNetworkSuccess = 0;
 
   const bundleId = `custom_${Date.now()}`;
   const rawBlockTexts: Record<string, string> = {};
   const standardTextByBaseLang: Record<string, string> = {};
   const completedEngineIds = new Set<string>();
-  let nonEchoTranslations = 0;
 
   const buildCurrentBundle = (isFinal: boolean): MultilingualSentenceBundle => {
     const fallbackDisplay = enPivot || query;
@@ -377,33 +361,27 @@ export async function translateAll25Blocks(
     };
   };
 
-  // 헤더용 한국어·중국어(간체) 번역도 19개 기준언어와 동시에 병렬 실행 (동일 언어면 0ms)
+  // 헤더용 한국어·중국어(간체) 번역도 클라이언트 추측 스킵 없이 항상 sl=auto로 병렬 실행
   const auxPromise = Promise.all([
-    sourceLang === 'ko'
-      ? Promise.resolve(query)
-      : translateSingleLanguageResilient(query, sourceLang, 'ko', {
-          onDetectedSourceLang: (code) => {
-            detectedLanguage = resolveGtxDetectedLanguage(code, detectedLanguage);
-            sourceLang = normalizeLangCodeForGtx(detectedLanguage.code);
-          },
-        }),
-    sourceLang === 'zh-CN'
-      ? Promise.resolve(query)
-      : translateSingleLanguageResilient(query, sourceLang, 'zh-CN'),
+    translateSingleLanguageResilient(query, 'auto', 'ko', {
+      onNetworkSuccess: () => {
+        auxNetworkSuccess++;
+      },
+    }),
+    translateSingleLanguageResilient(query, 'auto', 'zh-CN', {
+      onNetworkSuccess: () => {
+        auxNetworkSuccess++;
+      },
+    }),
   ]).then(([koRes, zhRes]) => {
     if (koRes && koRes.trim()) koText = koRes.trim();
     if (zhRes && zhRes.trim()) zhText = zhRes.trim();
   });
 
-  await Promise.all([
+  const [, batchResult] = await Promise.all([
     auxPromise,
     translateAll36BlocksResilient({
       sourceText: query,
-      detectedSourceLang: sourceLang,
-      onDetectedSourceLang: (code) => {
-        detectedLanguage = resolveGtxDetectedLanguage(code, detectedLanguage);
-        sourceLang = normalizeLangCodeForGtx(detectedLanguage.code);
-      },
       compileSlotDialectAndTts: (slotId, baseLang, baseTranslated) => {
         const engineId = SLOT_TO_ENGINE_ID_49_RESILIENT[slotId];
         const cleanVal = decodeHtmlEntities(baseTranslated).trim();
@@ -448,20 +426,13 @@ export async function translateAll25Blocks(
         if (payload.baseLang === 'en' && payload.baseText.trim()) {
           enPivot = payload.baseText.trim();
         }
-        if (textOut !== query || payload.baseLang === sourceLang) {
-          nonEchoTranslations++;
-        }
         rawBlockTexts[engineId] = textOut;
         completedEngineIds.add(engineId);
       },
       onBaseLangComplete: () => {
         // 기준 언어 1개(및 짝꿍 사투리 슬롯 전체)가 끝날 때마다 즉시 스트리밍 렌더링!
         if (options?.onPartialBundle && completedEngineIds.size > 0) {
-          options.onPartialBundle(
-            buildCurrentBundle(false),
-            completedEngineIds.size,
-            detectedLanguage,
-          );
+          options.onPartialBundle(buildCurrentBundle(false), completedEngineIds.size);
         }
       },
     }),
@@ -477,20 +448,19 @@ export async function translateAll25Blocks(
     }
   }
 
-  const allNetworkFailed = nonEchoTranslations === 0 && !enPivot;
+  const allNetworkFailed = batchResult.networkSuccessCount === 0 && auxNetworkSuccess === 0;
   const finalBundle = buildCurrentBundle(true);
 
   if (!allNetworkFailed && hasAll49BlocksPopulated(finalBundle.rawBlockTexts)) {
-    setMemoryBundleLru(cacheKey, { bundle: finalBundle, detectedLanguage });
+    setMemoryBundleLru(cacheKey, finalBundle);
     a35TranslationBundleLru.set(cacheKey, {
       bundle: finalBundle,
-      detectedLanguage,
     });
   }
 
   return {
     bundle: finalBundle,
-    detectedLanguage,
+    detectedLanguage: AUTO_UNIVERSAL_LANGUAGE_MODE,
     failedBlockIds,
     succeededCount: 49 - failedBlockIds.length,
     allNetworkFailed,

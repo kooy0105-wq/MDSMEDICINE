@@ -1,6 +1,6 @@
 {
-  "schemaVersion": "1.0.3-49blocks-zero-empty-fast",
-  "appVersion": "V1.03",
+  "schemaVersion": "1.0.4-49blocks-universal-auto",
+  "appVersion": "V1.04",
   "totalBlocks": 49,
   "pipelineConfig": {
     "concurrency": 6,
@@ -49,5 +49,5 @@
     "lv": "lt",
     "lt": "lv"
   },
-  "cachePrefix": "trans_49_zero_empty_v103::"
+  "cachePrefix": "trans_49_universal_auto_v104::"
 }

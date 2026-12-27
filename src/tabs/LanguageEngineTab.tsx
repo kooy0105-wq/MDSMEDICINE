@@ -26,11 +26,9 @@ import type {
   LimburgFlags,
   NorthHollandFlags,
 } from '../engines/dutch/dutchDialectCompiler';
-import type { DetectedLanguageResult } from '../engines/translate/languageAutoDetector';
 
 interface LanguageEngineTabProps {
   inputText: string;
-  detectedLanguage: DetectedLanguageResult;
   isTranslating: boolean;
   currentBundle: MultilingualSentenceBundle;
   packets: Record<string, RenderedBlockPacket>;
@@ -91,7 +89,6 @@ interface LanguageEngineTabProps {
 
 export function LanguageEngineTab({
   inputText,
-  detectedLanguage,
   isTranslating,
   currentBundle,
   packets,
@@ -216,7 +213,7 @@ export function LanguageEngineTab({
           <div>
             <h2 className="mds-section-title">자유 입력 · 전언어 49블록 (7×7) 실시간 병렬 번역</h2>
             <p className="mds-helper-text">
-              한국어·영어·러시아어·네덜란드어·스웨덴어·노르웨이어·에스토니아어·그리스어·히브리어·라트비아어·리투아니아어 등 어떤 언어든 자동 감지되며, 49블록(표준 {standardCount} + 사투리·고전·특수 P2G {dialectCount + classicalCount})이 100% 차별화 변환됩니다.
+              한국어·네덜란드어·조지아어·영어·러시아어·아랍어·스웨덴어·노르웨이어·에스토니아어·그리스어·히브리어·라트비아어·리투아니아어 등 어떤 언어든 <strong>sl=auto</strong>로 자동 번역되며, 49블록(표준 {standardCount} + 사투리·고전·특수 P2G {dialectCount + classicalCount})이 100% 차별화 변환됩니다.
             </p>
           </div>
           <span className="mds-pastel-badge" style={{ backgroundColor: '#FFE4C4' }}>
@@ -225,7 +222,6 @@ export function LanguageEngineTab({
         </div>
 
         <AutoDetectLanguageBoard
-          detected={detectedLanguage}
           isTranslating={isTranslating}
           charCount={inputText.trim().length}
         />
@@ -236,7 +232,7 @@ export function LanguageEngineTab({
           rows={2}
           value={inputText}
           onChange={(e) => onInputChange(e.target.value)}
-          placeholder="한국어·영어·러시아어·스페인어·폴란드어·아랍어 등 어떤 언어든 입력하세요..."
+          placeholder="한국어·네덜란드어·조지아어·영어·러시아어·아랍어 등 어떤 언어든 입력하세요..."
           aria-label="번역할 다국어 문장 자유 입력"
         />
 

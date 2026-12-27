@@ -68,10 +68,6 @@ import {
   type ShadowingProgress,
 } from './services/polyglotTrainingRunner';
 import { translateAll25Blocks } from './engines/fastParallelTranslator';
-import {
-  detectInputLanguageInstant,
-  type DetectedLanguageResult,
-} from './engines/translate/languageAutoDetector';
 import { GlobalHeaderBar } from './components/GlobalHeaderBar';
 import { HeroBanner } from './components/HeroBanner';
 import { SpeedGapModal } from './components/SpeedGapModal';
@@ -185,19 +181,7 @@ export default function App() {
     CATCHPHRASE_BANK[0],
   );
   const [inputText, setInputText] = useState<string>(CATCHPHRASE_BANK[0].sourceInput);
-  const [gtxConfirmedDetection, setGtxConfirmedDetection] = useState<{
-    text: string;
-    result: DetectedLanguageResult;
-  } | null>(null);
   const [isTranslating, setIsTranslating] = useState<boolean>(false);
-
-  const detectedInputLanguage = useMemo<DetectedLanguageResult>(() => {
-    const trimmed = inputText.trim();
-    if (trimmed && gtxConfirmedDetection && gtxConfirmedDetection.text === trimmed) {
-      return gtxConfirmedDetection.result;
-    }
-    return detectInputLanguageInstant(inputText);
-  }, [gtxConfirmedDetection, inputText]);
   const [selectedBlockId, setSelectedBlockId] = useState<string>(() =>
     resolveSafeBlockId('B07', 'B01'),
   );
@@ -835,18 +819,16 @@ export default function App() {
     const trimmed = inputText.trim();
     if (!trimmed) return;
     setIsTranslating(true);
-    setStatusNotice('⚡ 27개 기준언어 3중 폴백 초고속 병렬 번역 시작 (49블록 빈칸 0% 완주)...');
+    setStatusNotice('⚡ 모든 언어 자동 번역 (sl=auto) · 27개 기준언어 초고속 병렬 번역 시작...');
     try {
       const result = await translateAll25Blocks(trimmed, {
-        onPartialBundle: (partialBundle, completedCount, det) => {
+        onPartialBundle: (partialBundle, completedCount) => {
           setCurrentBundle(partialBundle);
-          setGtxConfirmedDetection({ text: trimmed, result: det });
           setStatusNotice(
-            `⚡ 49블록 실시간 스트리밍 번역 중 (${completedCount}/49블록 완료 · 로컬 방언 P2G 즉시 반영)`,
+            `⚡ 49블록 실시간 스트리밍 번역 중 (${completedCount}/49블록 완료 · sl=auto · 로컬 방언 P2G 즉시 반영)`,
           );
         },
       });
-      setGtxConfirmedDetection({ text: trimmed, result: result.detectedLanguage });
       const translated = result.bundle;
       setCurrentBundle(translated);
       const newPackets = buildAllPackets(
@@ -868,7 +850,7 @@ export default function App() {
         showBottomToast('⚠️ 네트워크 연결을 확인한 뒤 다시 번역해 주세요.');
       } else {
         setStatusNotice(
-          `${result.detectedLanguage.flag} ${result.detectedLanguage.nameKo}(${result.detectedLanguage.code.toUpperCase()}) 확정 · 49블록 빈칸 0% 완주 완료`,
+          '🌐 모든 언어 자동 번역 (sl=auto) · 49블록 빈칸 0% 완주 완료',
         );
       }
     } catch {
@@ -910,7 +892,6 @@ export default function App() {
           showBottomToast(SCRIPT_MISMATCH_ERROR_MESSAGE);
           return;
         }
-        setGtxConfirmedDetection({ text: cleanTranscript, result: result.detectedLanguage });
         const translated = result.bundle;
         setCurrentBundle(translated);
         const newPackets = buildAllPackets(
@@ -1506,7 +1487,6 @@ export default function App() {
             >
               <LanguageEngineTab
                 inputText={inputText}
-                detectedLanguage={detectedInputLanguage}
                 isTranslating={isTranslating}
                 currentBundle={currentBundle}
                 packets={packets}
