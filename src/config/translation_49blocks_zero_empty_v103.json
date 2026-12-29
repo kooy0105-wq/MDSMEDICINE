@@ -1,6 +1,6 @@
 {
-  "schemaVersion": "1.0.4-49blocks-universal-auto",
-  "appVersion": "V1.04",
+  "schemaVersion": "1.0.5-49blocks-universal-auto",
+  "appVersion": "V1.05",
   "totalBlocks": 49,
   "pipelineConfig": {
     "concurrency": 6,
@@ -12,10 +12,11 @@
   "baseLanguageFanOutMap": {
     "fi": ["G01", "G02"],
     "et": ["N43"],
-    "pl": ["G03", "G04", "G05", "G06", "G07"],
+    "pl": ["G03", "G04", "G05", "G06"],
     "ru": ["G08", "G09", "N42"],
     "de": ["G10", "G11", "G12", "G13", "N44"],
     "nl": ["N37", "N38", "N39"],
+    "fy": ["FY"],
     "sv": ["N40"],
     "no": ["N41"],
     "en": ["G19", "G20", "G21"],
@@ -44,6 +45,7 @@
     "sa": "hi",
     "tg": "fa",
     "ka": "en",
+    "fy": "nl",
     "la": "it",
     "he": "en",
     "el": "en",
@@ -51,5 +53,5 @@
     "lv": "lt",
     "lt": "lv"
   },
-  "cachePrefix": "trans_49_universal_auto_v104_ka::"
+  "cachePrefix": "trans_49_universal_auto_v105_fy::"
 }

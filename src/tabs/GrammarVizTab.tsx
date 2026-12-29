@@ -623,8 +623,8 @@ export function GrammarVizTab({
                     ? 'UI 우즈벡 키릴 유지 · 발화 시 1:1 무손실 라틴 P2G 전송:'
                     : selectedBlockId === 'N01'
                       ? 'UI 실레시아어(ō) 유지 · 발화 시 TTS o 치환 P2G 전송:'
-                      : selectedBlockId === 'N02'
-                        ? 'UI 쿠야비 방언(어두 o→ło) 유지 · 발화 시 P2G 전송:'
+                      : selectedBlockId === 'FY'
+                        ? 'UI 서프리슬란트어 정자체(Frysk · fy) 유지 · 발화 시 nl-NL 6대 치환 P2G 전송:'
                         : selectedBlockId === 'N03'
                           ? 'UI 바이에른 방언 유지 · de-AT-JonasNeural P2G 전송:'
                           : selectedBlockId === 'N04'
@@ -636,7 +636,7 @@ export function GrammarVizTab({
                                 : selectedBlockId === 'N07'
                                   ? 'UI 순수 티베트 문자 유지 · 발화 시 ne-NP 데바나가리 P2G 전송:'
                                   : selectedBlockId === 'N11'
-                                    ? 'UI 타지크 키릴 유지 · 발화 시 fa-IR 페르시아어 P2G 전송:'
+                                    ? 'UI 이란문자 차가타이어(چاغاتای RTL) 유지 · 발화 시 uz-UZ 고전 낭독 전송:'
                                     : 'Edge TTS P2G 전송:';
 
   return (

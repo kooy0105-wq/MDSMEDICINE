@@ -198,7 +198,11 @@ export function LanguageEngineTab({
         ? '핀란드 사보(Savolaismurteet · 🌲 사보사투리 ON · 0.95x) 이중모음·자음겹침·슈바 P2G:'
         : '페래포흐욜라(Peräpohjola / Perho · 0.92x) 북부 사투리 P2G (d→r · ts→tt · h-음위전환):';
     }
-    if (blockId === 'B04') return '포즈난 비엘코폴스카(Wielkopolska) 사투리 P2G (Tej/tera/fest):';
+    if (blockId === 'B04') {
+      return expandedDialectFlags.B04?.kuyaviaMode
+        ? '폴란드 쿠야비(Gwara kujawska · 🌾 쿠야비사투리 ON · Zofia 0.94x · Łoj!/o→łu) P2G:'
+        : '포즈난 비엘코폴스카(Wielkopolska · Marek 1.05x · Tej/tera/fest) 사투리 P2G:';
+    }
     if (blockId === 'B05') return 'sk-SK Edge TTS P2G 입력 (UI 폴란드 문자 유지):';
     if (blockId === 'B06') return '모스크바 표준 [ʂn] 대비 Edge P2G (UI 정서법 булочной 유지):';
     if (blockId === 'B07') {
@@ -227,7 +231,6 @@ export function LanguageEngineTab({
     if (blockId === 'B22') return 'es-AR 아르헨티나식 강화(Che/Voseo/facturas/re ricas) 입력:';
     if (blockId === 'B24') return '우즈벡 키릴 UI → 1:1 무손실 라틴 Edge TTS P2G 입력:';
     if (blockId === 'N01') return '실레시아 사투리(Ślōnsko godka) UI ō 유지 · TTS o 치환 P2G 입력:';
-    if (blockId === 'N02') return '쿠야비 사투리(Gwara kujawska · 어두 o→ło 순음화) P2G 입력:';
     if (blockId === 'N03') return '바이에른 사투리(Bairisch · de-AT-JonasNeural 0.95x) P2G 입력:';
     if (blockId === 'N04') return '슈바벤 사투리(Schwäbisch · st→scht · -le 지소사) P2G 입력:';
     if (blockId === 'N05') return '이집트 방언(Masri · ar-EG-ShakirNeural 0.98x) 구어 P2G 입력:';
@@ -235,6 +238,7 @@ export function LanguageEngineTab({
     if (blockId === 'N07') return '티베트어 UI(བོད་སྐད་) 유지 · 음성 ne-NP 데바나가리 P2G 자동 전송:';
     if (blockId === 'N11') return '이란문자(چاغاتای RTL) UI → 우즈벡어 고전 낭독(uz-UZ 0.90x) P2G:';
     if (blockId === 'N37') return '네덜란드 표준어(ABN · nl-NL · 160자 무끊김) 원어 발음 P2G:';
+    if (blockId === 'FY') return '서프리슬란트어(Frysk · fy 정자체 ↔ nl-NL 6대 치환 · Maarten/Fenna 0.95x) P2G:';
     if (blockId === 'N38') return '네덜란드 림뷔르흐(Limburgs · nl-BE Zachte G · 0.94x · 160자 무끊김) P2G:';
     if (blockId === 'N39') return '네덜란드 북홀란드(Noord-Hollands · nl-NL · 0.96x · 160자 무끊김) P2G:';
     if (blockId === 'N40') return '스웨덴 달라르나(Dalmål · sv-SE) 고형 모음·멜로디 억양 P2G:';
@@ -258,7 +262,7 @@ export function LanguageEngineTab({
           <div>
             <h2 className="mds-section-title">자유 입력 · 전언어 49블록 (7×7) 실시간 병렬 번역</h2>
             <p className="mds-helper-text">
-              한국어·네덜란드어·조지아어·영어·러시아어·아랍어·스웨덴어·노르웨이어·에스토니아어·그리스어·히브리어·라트비아어·리투아니아어 등 어떤 언어든 <strong>sl=auto</strong>로 자동 번역되며, 49블록(표준 {standardCount} + 사투리·고전·특수 P2G {dialectCount + classicalCount})이 100% 차별화 변환됩니다.
+              한국어·네덜란드어·서프리슬란트어(Frysk)·조지아어·영어·러시아어·아랍어·스웨덴어·노르웨이어·에스토니아어·그리스어·히브리어·라트비아어·리투아니아어 등 어떤 언어든 <strong>sl=auto</strong>로 자동 번역되며, 49블록(표준 {standardCount} + 사투리·고전·특수 P2G {dialectCount + classicalCount})이 100% 차별화 변환됩니다.
             </p>
           </div>
           <span className="mds-pastel-badge" style={{ backgroundColor: '#FFE4C4' }}>
@@ -509,9 +513,11 @@ export function LanguageEngineTab({
           if (isExpandedDialectEngineId(spec.id)) {
             const panelSpec = getExpandedDialectPanelSpec(spec.id);
             const rawStandardSource =
-              currentBundle.rawBlockTexts[panelSpec.standardRefId] ??
-              currentBundle.rawBlockTexts[spec.id] ??
-              packet.displayText;
+              spec.id === 'FY'
+                ? (currentBundle.rawBlockTexts.FY ?? packet.displayText)
+                : (currentBundle.rawBlockTexts[panelSpec.standardRefId] ??
+                  currentBundle.rawBlockTexts[spec.id] ??
+                  packet.displayText);
             const standardRef =
               packets[panelSpec.standardRefId]?.displayText ??
               currentBundle.rawBlockTexts[panelSpec.standardRefId];

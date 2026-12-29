@@ -1,6 +1,6 @@
 {
-  "version": "1.04",
-  "schemaVersion": "1.0.4-expanded-6-dialect-panels-with-b02-savo-toggle",
+  "version": "1.05",
+  "schemaVersion": "1.0.5-expanded-6-dialect-panels-b02-savo-b04-kuyavia-fy-frysk",
   "expanded_dialect_panels": [
     {
       "blockId": "G02",
@@ -53,13 +53,18 @@
       "ttsLangAttr": "pl-PL",
       "name": "비엘코폴스카 사투리 (폴란드 서부)",
       "shortTitle": "비엘코폴스카 사투리 ★",
-      "subtitle": "(포즈난 서부 구어·억양 코치)",
+      "subtitle": "(포즈난 서부 · 🌾 쿠야비사투리 ON 통합 코치)",
       "familyLabel": "Gwara wielkopolska",
       "voice": "pl-PL-MarekNeural",
       "secondaryVoice": "pl-PL-ZofiaNeural",
       "primaryGenderLabel": "♂ Marek (pl-PL)",
       "secondaryGenderLabel": "♀ Zofia (pl-PL)",
       "baseRate": 1.05,
+      "kuyaviaRate": 0.94,
+      "kuyaviaVoice": "pl-PL-ZofiaNeural",
+      "kuyaviaSecondaryVoice": "pl-PL-MarekNeural",
+      "kuyaviaPrimaryGenderLabel": "♀ Zofia (pl-PL)",
+      "kuyaviaSecondaryGenderLabel": "♂ Marek (pl-PL)",
       "presets": [
         { "id": "basic", "label": "포즈난 기본", "toggles": [true, true, false, false] },
         { "id": "enhanced", "label": "비엘코폴스카 강화 ★", "toggles": [true, true, true, false] },
@@ -70,6 +75,17 @@
         { "key": "rule2", "label": "ej→yj / o→uo 이중모음", "color": "active-sky" },
         { "key": "rule3", "label": "어말 비모음 ą→om", "color": "active-butter" },
         { "key": "rule4", "label": "경쾌 억양 1.05x", "color": "active-pink" }
+      ],
+      "kuyaviaPresets": [
+        { "id": "basic", "label": "쿠야비 기본", "toggles": [true, true, false, false] },
+        { "id": "enhanced", "label": "토룬·비드고슈치 강화 ★", "toggles": [true, true, true, false] },
+        { "id": "max", "label": "🔥 쿠야비 극강", "toggles": [true, true, true, true] }
+      ],
+      "kuyaviaToggles": [
+        { "key": "rule1", "label": "Łoj! 감탄사", "color": "active-mint" },
+        { "key": "rule2", "label": "복합 o→łu", "color": "active-sky" },
+        { "key": "rule3", "label": "비모음 ą→om / ę→em", "color": "active-butter" },
+        { "key": "rule4", "label": "중부 억양 0.94x", "color": "active-pink" }
       ]
     },
     {
@@ -131,32 +147,32 @@
       ]
     },
     {
-      "blockId": "G07",
-      "engineId": "N02",
-      "standardRefId": "B03",
-      "standardRefLabel": "G03 폴란드 표준어 기준",
-      "flag": "🇵🇱",
-      "langAttr": "pl-PL",
-      "ttsLangAttr": "pl-PL",
-      "name": "폴란드 쿠야비 사투리 (Gwara kujawska)",
-      "shortTitle": "폴란드 쿠야비 사투리 ★",
-      "subtitle": "(토룬·비드고슈치 중부 순음화 코치)",
-      "familyLabel": "Gwara kujawska",
-      "voice": "pl-PL-ZofiaNeural",
-      "secondaryVoice": "pl-PL-MarekNeural",
-      "primaryGenderLabel": "♀ Zofia (pl-PL)",
-      "secondaryGenderLabel": "♂ Marek (pl-PL)",
-      "baseRate": 0.94,
+      "blockId": "FY",
+      "engineId": "FY",
+      "standardRefId": "N37",
+      "standardRefLabel": "N37 네덜란드 표준어 대조",
+      "flag": "🇳🇱",
+      "langAttr": "fy-NL",
+      "ttsLangAttr": "nl-NL",
+      "name": "서프리슬란트어 (Frysk · 바덴해 빙하 방파제)",
+      "shortTitle": "서프리슬란트어 (Frysk) ★",
+      "subtitle": "(바덴해 빙하 방파제 · fy 정자체 ↔ nl-NL 6대 치환 코치)",
+      "familyLabel": "West Frisian (Frysk · Leeuwarden)",
+      "voice": "nl-NL-MaartenNeural",
+      "secondaryVoice": "nl-NL-FennaNeural",
+      "primaryGenderLabel": "♂ Maarten (nl-NL)",
+      "secondaryGenderLabel": "♀ Fenna (nl-NL)",
+      "baseRate": 0.95,
       "presets": [
-        { "id": "basic", "label": "쿠야비 기본", "toggles": [true, true, false, false] },
-        { "id": "enhanced", "label": "토룬·비드고슈치 강화 ★", "toggles": [true, true, true, false] },
-        { "id": "max", "label": "🔥 쿠야비 극강", "toggles": [true, true, true, true] }
+        { "id": "basic", "label": "프리슬란트 기본", "toggles": [true, false, true, false] },
+        { "id": "enhanced", "label": "바덴해 강화 ★", "toggles": [true, true, true, false] },
+        { "id": "max", "label": "🔥 빙하 방파제 극강", "toggles": [true, true, true, true] }
       ],
       "toggles": [
-        { "key": "rule1", "label": "Łoj! 감탄사", "color": "active-mint" },
-        { "key": "rule2", "label": "복합 o→łu", "color": "active-sky" },
-        { "key": "rule3", "label": "비모음 ą→om / ę→em", "color": "active-butter" },
-        { "key": "rule4", "label": "중부 억양 0.94x", "color": "active-pink" }
+        { "key": "rule1", "label": "분음부호 6대 치환", "color": "active-mint" },
+        { "key": "rule2", "label": "강철 자음군(sk·tsj) 강조", "color": "active-sky" },
+        { "key": "rule3", "label": "이중·삼중모음 보정", "color": "active-butter" },
+        { "key": "rule4", "label": "치경 r 묵음(rt/rd/rn)", "color": "active-pink" }
       ]
     },
     {

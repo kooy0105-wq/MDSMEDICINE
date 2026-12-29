@@ -1141,15 +1141,15 @@ export const COMPARE_FAMILY_GROUPS: CompareFamilyGroup[] = [
   },
   {
     id: 'cmp_west_slavic',
-    familyTitle: '2. 서슬라브 5종 — 폴란드 표준(B03) · 비엘코폴스카(B04) · 구랄(B05) · 실레시아(N01) · 쿠야비(N02) ★',
-    shortTitle: '서슬라브 5종 (G03~G07)',
-    blocksLabel: 'B03 · B04 · B05 · N01 실레시아 · N02 쿠야비',
+    familyTitle: '2. 서슬라브 4블록 — 폴란드 표준(B03) · 비엘코폴스카+🌾쿠야비(B04) · 구랄(B05) · 실레시아(N01) ★',
+    shortTitle: '서슬라브 (G03~G06)',
+    blocksLabel: 'B03 · B04 비엘코+쿠야비 · B05 구랄 · N01 실레시아',
     pastelHex: '#FFC3A0',
-    blockIds: ['B03', 'B04', 'B05', 'N01', 'N02'],
+    blockIds: ['B03', 'B04', 'B05', 'N01'],
     structuralHighlights: [
-      'B03 폴란드 표준(뒤 2음절 강세, 7격 굴절) ↔ B04 포즈난 비엘코폴스카(Tej/tera/fest/chlyb, 0.97x)',
+      'B03 폴란드 표준(뒤 2음절 강세, 7격 굴절) ↔ B04 포즈난 비엘코폴스카(Tej/tera/fest 1.05x) + 🌾 쿠야비 ON(Łoj/o→łu Zofia 0.94x)',
       'B05 구랄 사투리: 타트라 첫 음절 강세 + 마주르화 + UI 폴란드 문자 유지 · 음성 sk-SK P2G',
-      'N01 실레시아(terozki/fest/chlyb/kreple/bekeraju, UI ō→TTS o) · N02 쿠야비(tera/barzo/어두 o→ło)',
+      'N01 실레시아(terozki/fest/chlyb/kreple/bekeraju, UI ō→TTS o, 0.88x 중후 저속)',
     ],
   },
   {

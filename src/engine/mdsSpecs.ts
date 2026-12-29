@@ -1,5 +1,5 @@
-export const APP_VERSION = 'V1.04';
-export const APP_VERSION_CODE = 104;
+export const APP_VERSION = 'V1.05';
+export const APP_VERSION_CODE = 105;
 
 export const DEFAULT_EDGE_TTS_WORKER_URL =
   'https://cloudflare-edge-tts.kooy0105.workers.dev/tts';
@@ -20,12 +20,12 @@ export type MdsTabId =
 
 export type GridSlot =
   | 'G01' | 'G02' | 'G03' | 'G04' | 'G05' | 'G06'
-  | 'G07' | 'G08' | 'G09' | 'G10' | 'G11' | 'G12'
+  | 'G08' | 'G09' | 'G10' | 'G11' | 'G12'
   | 'G13' | 'G14' | 'G15' | 'G16' | 'G17' | 'G18'
   | 'G19' | 'G20' | 'G21' | 'G22' | 'G23' | 'G24'
   | 'G25' | 'G26' | 'G27' | 'G28' | 'G29' | 'G30'
   | 'G31' | 'G32' | 'G33' | 'G34' | 'G35' | 'G36'
-  | 'N37' | 'N38' | 'N39' | 'N40' | 'N41' | 'N42'
+  | 'N37' | 'FY' | 'N38' | 'N39' | 'N40' | 'N41' | 'N42'
   | 'N43' | 'N44' | 'N45' | 'N46' | 'N47' | 'N48' | 'N49';
 
 export type BlockId =
@@ -34,9 +34,9 @@ export type BlockId =
   | 'B11' | 'B12' | 'B13' | 'B14' | 'B15'
   | 'B16' | 'B17' | 'B18' | 'B19' | 'B20'
   | 'B21' | 'B22' | 'B23' | 'B24' | 'B25'
-  | 'N01' | 'N02' | 'N03' | 'N04' | 'N05'
+  | 'N01' | 'N03' | 'N04' | 'N05'
   | 'N06' | 'N07' | 'N08' | 'N09' | 'N10' | 'N11'
-  | 'N37' | 'N38' | 'N39' | 'N40' | 'N41'
+  | 'N37' | 'FY' | 'N38' | 'N39' | 'N40' | 'N41'
   | 'N43' | 'N44' | 'N45' | 'N46' | 'N47' | 'N48' | 'N49'
   | 'KA';
 
@@ -246,10 +246,10 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
     order: 5,
     flag: '🇵🇱',
     nameKo: '비엘코폴스카 사투리 ★',
-    nativeSubtitle: 'Gwara wielkopolska (Poznań)',
+    nativeSubtitle: 'Gwara wielkopolska (+ 🌾 쿠야비사투리 ON)',
     deckTitle: '비엘코★',
-    deckSubtitle: 'PL-포즈난',
-    scriptLabel: '포즈난 비엘코폴스카 P2G (7격)',
+    deckSubtitle: 'PL-비·쿠야',
+    scriptLabel: '포즈난 비엘코폴스카 + 쿠야비(Gwara kujawska) 통합 P2G (7격)',
     group: 'dialect_regional',
     regionFamily: 'slavic',
     pastelHex: '#FFD8BE',
@@ -263,7 +263,7 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
     isRtl: false,
     fullWordInflection: true,
     usesP2gEngine: true,
-    p2gBadgeText: 'Tej! · 경쾌 1.05x 피치↑ · OOV -ej→-yj/-ą→-om',
+    p2gBadgeText: 'Tej! 1.05x(Marek) ↔ 🌾쿠야비 Łoj! 0.94x(Zofia)',
   },
   {
     id: 'B05',
@@ -317,38 +317,12 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
     usesP2gEngine: true,
     p2gBadgeText: 'Słuchej! · 중후 저음 0.88x · 단절 160ms · OOV ło-/łu-',
   },
-  // ── ROW 2 (#08 ~ #14): 서슬라브 1 + 동슬라브(러시아) 3 + 서게르만(독일) 3 ─────
-  {
-    id: 'N02',
-    engineId: 'N02',
-    gridSlot: 'G07',
-    order: 8,
-    flag: '🇵🇱',
-    nameKo: '폴란드 쿠야비 사투리 ★',
-    nativeSubtitle: 'Gwara kujawska',
-    deckTitle: '쿠야비★',
-    deckSubtitle: 'PL-쿠야',
-    scriptLabel: '쿠야비 Gwara kujawska P2G (7격)',
-    group: 'dialect_regional',
-    regionFamily: 'slavic',
-    pastelHex: '#FDE2E4',
-    primaryVoice: 'pl-PL-ZofiaNeural',
-    secondaryVoice: 'pl-PL-MarekNeural',
-    primarySymbol: '♀',
-    secondarySymbol: '♂',
-    fallbackLang: 'pl-PL',
-    defaultRate: 0.94,
-    isDialect: true,
-    isRtl: false,
-    fullWordInflection: true,
-    usesP2gEngine: true,
-    p2gBadgeText: 'Łoj! · 구수한 ♀ 0.94x · 비음 o→u · OOV ło-/ie→iy',
-  },
+  // ── ROW 2 (#08 ~ #14): 동슬라브(러시아) 3 + 서게르만(독일) 4 ─────────────────
   {
     id: 'B06',
     engineId: 'B06',
     gridSlot: 'G08',
-    order: 9,
+    order: 8,
     flag: '🇷🇺',
     nameKo: '러시아 표준어 (모스크바)',
     nativeSubtitle: 'Московская · Иканье [ʂn]',
@@ -374,7 +348,7 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
     id: 'B07',
     engineId: 'B07',
     gridSlot: 'G09',
-    order: 10,
+    order: 9,
     flag: '🇷🇺',
     nameKo: '상트페테르부르크 사투리 ★',
     nativeSubtitle: 'Петербургская · Эканье (23세 ♀)',
@@ -401,7 +375,7 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
     id: 'N43',
     engineId: 'N43',
     gridSlot: 'N42',
-    order: 11,
+    order: 10,
     flag: '🇷🇺',
     nameKo: '러시아 북부 포모르 사투리 ★',
     nativeSubtitle: 'Поморская говоря (Оканье · Цоканье)',
@@ -429,7 +403,7 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
     id: 'B08',
     engineId: 'B08',
     gridSlot: 'G10',
-    order: 12,
+    order: 11,
     flag: '🇩🇪',
     nameKo: '독일 표준어',
     nativeSubtitle: 'Hochdeutsch',
@@ -454,7 +428,7 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
     id: 'B09',
     engineId: 'B09',
     gridSlot: 'G11',
-    order: 13,
+    order: 12,
     flag: '🇩🇪',
     nameKo: '북독일 저지 방언 ★',
     nativeSubtitle: 'Plattdeutsch (Niederdeutsch)',
@@ -476,12 +450,11 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
     usesP2gEngine: true,
     p2gBadgeText: 'Moin/wat/dat/ik · sp/st 비구개음화',
   },
-
   {
     id: 'N03',
     engineId: 'N03',
     gridSlot: 'G12',
-    order: 14,
+    order: 13,
     flag: '🇩🇪',
     nameKo: '독일 바이에른 사투리 ★',
     nativeSubtitle: 'Bairisch (de-AT P2G)',
@@ -503,13 +476,11 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
     usesP2gEngine: true,
     p2gBadgeText: 'Servus/iatz/sakrisch/guad/Broud/ned',
   },
-
-  // ── ROW 3 (#15 ~ #21): 서게르만(독일/스위스/네덜란드) 5 + 북게르만(스웨덴/노르웨이) 2 ──
   {
     id: 'N04',
     engineId: 'N04',
     gridSlot: 'G13',
-    order: 15,
+    order: 14,
     flag: '🇩🇪',
     nameKo: '독일 슈바벤 사투리 ★',
     nativeSubtitle: 'Schwäbisch',
@@ -531,11 +502,13 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
     usesP2gEngine: true,
     p2gBadgeText: 'jetzetle/guat/Brötle/isch · st→scht',
   },
+
+  // ── ROW 3 (#15 ~ #21): 서게르만(스위스/네덜란드/서프리슬란트) 5 + 북게르만(스웨덴/노르웨이) 2 ──
   {
     id: 'N45',
     engineId: 'N45',
     gridSlot: 'N44',
-    order: 16,
+    order: 15,
     flag: '🇨🇭',
     nameKo: '스위스 발리스 독일어 ★',
     nativeSubtitle: 'Walliserdeutsch (DE-Valais)',
@@ -563,7 +536,7 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
     id: 'N37',
     engineId: 'N37',
     gridSlot: 'N37',
-    order: 17,
+    order: 16,
     flag: '🇳🇱',
     nameKo: '네덜란드 표준어',
     nativeSubtitle: 'Nederlands (NL-STD)',
@@ -586,6 +559,34 @@ export const MDS_BLOCKS: LanguageBlockSpec[] = [
     fullWordInflection: false,
     usesP2gEngine: true,
     p2gBadgeText: '네덜란드 표준어 · 1.00x 명료 호흡',
+  },
+  {
+    id: 'FY',
+    engineId: 'FY',
+    gridSlot: 'FY',
+    order: 17,
+    flag: '🇳🇱',
+    nameKo: '서프리슬란트어 (Frysk) ★',
+    nativeSubtitle: 'West Frisian · 바덴해 빙하 방파제 (fy ↔ nl-NL)',
+    deckTitle: '서프리슬란트★',
+    deckSubtitle: 'FY-Frysk',
+    scriptLabel: '서프리슬란트어 Frysk (â/ê/î/ô/û/ú → nl-NL 6대 치환 · sk/tsj)',
+    group: 'dialect_regional',
+    regionFamily: 'germanic',
+    pastelHex: '#FFD9B3',
+    primaryVoice: 'nl-NL-MaartenNeural',
+    secondaryVoice: 'nl-NL-FennaNeural',
+    primarySymbol: '♂',
+    secondarySymbol: '♀',
+    fallbackLang: 'nl-NL',
+    defaultRate: 0.95,
+    preservesPitch: true,
+    interChunkPauseMs: 80,
+    isDialect: true,
+    isRtl: false,
+    fullWordInflection: false,
+    usesP2gEngine: true,
+    p2gBadgeText: 'Frysk(fy) · nl-NL 6대 치환(â/ô→oo·ê→èè·û→oe) · 0.95x',
   },
   {
     id: 'N38',
@@ -1461,6 +1462,8 @@ const LEGACY_V101_TO_V102_BLOCK_ID: Record<string, BlockId> = {
   B14: 'B22',
   B15: 'B23',
   B16: 'B25',
+  N02: 'B04',
+  G07: 'B04',
 };
 
 const GRID_SLOT_TO_ENGINE_ID: Record<string, BlockId> = Object.fromEntries(
@@ -1511,7 +1514,6 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
       B04: 'Tej, tera w tej piekarni wszytko jest fest smaczne, cieplutki chlyb i świeżutkie pączki.',
       B05: 'Teraz w tej piekarni wszystko jest bardzo smaczne, ciepły chleb i świeże pączki.',
       N01: 'Terozki w tyj bekeraju wszyjsko je fest szmakowite, ciepły chlyb i świyże kreple.',
-      N02: 'Tera w tyj piekarni wszytko jest barzo smaczne, ciepły chlyb i świyże pączki.',
       B06: 'Сейчас в этой булочной тёплый батон и свежие пончики очень вкусные.',
       B07: 'Сейчас в этой булочной тёплый батон и свежие пончики очень вкусные.',
       B08: 'Gerade jetzt schmecken das warme Brot und die frischen Berliner in dieser Bäckerei sehr gut.',
@@ -1542,6 +1544,7 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
       B24: 'Ҳозир айнан шу новвойхонадаги иссиқ нон ва янги пишган пончиклар жуда мазали.',
       B25: 'Дәл қазір осы наубайханадағы жылы нан мен жаңа піскен бауырсақтар өте дәмді.',
       N37: 'Op dit moment smaken het warme brood en de verse donuts in deze bakkerij echt goed.',
+      FY: 'Krekt no smakje it waarme brea en de farske bôle yn dizze bakkerij echt bêst en hiel moai.',
       N38: 'Op dit moment smaken het warme brood en de verse donuts in deze bakkerij echt goed.',
       N39: 'Op dit moment smaken het warme brood en de verse donuts in deze bakkerij echt goed.',
       N40: 'Just nu smakar det varma brödet och de färska munkarna i detta bageri mycket bra.',
@@ -1562,7 +1565,6 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
       B04: '/tɛj | ˈtɛra f tɛj pjɛˈkarɲi ˈfʂɨtkɔ jɛst fɛst ˈsmatʂnɛ ˈtɕɛplutkʲi xlɨp i ɕfjɛˈʐutkʲɛ ˈpɔntʂkʲi/ [Poznań · 0.97x]',
       B05: '/ˈtɛrɔs v tɛj ˈpjɛkarɲi ˈsɨtɕkɔ jɛst barz ˈsmatsnɛ ˈtɕɛpwɨ xlɨp i ˈɕfjɛzɛ ˈpɔntskʲi/ [Góralska · 첫음절 강세]',
       N01: '/tɛˈrɔskʲi f tɨj bɛkɛˈraju ˈfʂɨjskɔ jɛ fɛst ʂmakɔˈvitɛ ˈtɕɛpwɨ xlɨp i ˈɕfʲijʐɛ ˈkrɛplɛ/ [Ślōnsko godka · 0.96x]',
-      N02: '/ˈtɛra f tɨj pjɛˈkarɲi ˈfʂɨtkɔ jɛst ˈbarzɔ ˈsmatʂnɛ ˈtɕɛpwɨ xlɨp i ˈɕfʲijʐɛ ˈpɔntʂkʲi/ [Gwara kujawska · 0.97x]',
       B06: '/sʲɪjˈtɕas v ˈɛtəj ˈbuɫəʂnəj ˈtʲɵpɫɨj bɐˈton i ˈsvʲeʐɨjə ˈpontɕɪkʲɪ ˈotɕɪnʲ ˈfkusnɨjə/ [모스크바 이까니예 · [ʂn]]',
       B07: '/ˈnɨnʲtɕe | v ˈɛtəj ˈbuɫətɕnəj ˈtʲɵpɫəjə ˈbuɫkə i ˈsvʲeʐɨje ˈpɨʂkʲi | vʲesʲˈma ˈfkusnɨje ↘/ [SPb 정통 에까니예 · 23세♀]',
       B08: '/ɡəˈʁaːdə jɛt͡st ˈʃmɛkn̩ das ˈvaʁmə bʁoːt ʊnt diː ˈfʁɪʃn̩ bɛʁˈliːnɐ ɪn ˈdiːzɐ bɛkəˈʁaɪ̯ zeːɐ̯ ɡuːt/',
@@ -1593,6 +1595,7 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
       B24: '/hɒˈzɪr ɑjˈnæn ʃu nɒvvɒjxɒnædæˈɡɪ ɪsˈsɪq nɒn væ jæŋˈɡɪ pɪʃˈɡæn pɒntʃɪkˈlær dʒuˈdæ mæzæˈlɪ/ [Ўзбек 키릴 → 라틴 P2G]',
       B25: '/dæl qɑˈzɪr woˈsə nɑwbɑjxɑnɑdɑˈʁə ʒəˈlə nɑn mʲen ʒɑˈŋɑ pɪsˈkʲen bɑwərsɑqˈtɑr wøˈtʲe dæmˈdɪ/',
       N37: '/ɔp dɪt moːˈmɛnt ˈsmaːkə(n) hɛt ˈʋɑrmə broːt ɛn də ˈvɛrsə ˈdoːnʏts ɪn ˈdeːzə bɑkəˈrɛi ɛxt ɣut/ [NL-STD]',
+      FY: '/krɛkt noː ˈsmɑkjə ɪt ˈʋɑːrmə brɪə ɛn də ˈfɑrskə ˈboːlə ɪn ˈdɪzə bɑkəˈrɛi ɛxt bɛːst ɛn hil moːi/ [West Frisian · Frysk · 0.95x]',
       N38: '/ɔp dɪt moːˈmɛnt ˈʃmaːkə hɛt ˈʋɛrmə bruːt ɛn də ˈvɛrsə ˈdoːnʏts ɪn deːs bɛkəˈri ɛç ʝoːt/ [Limburgs · nl-BE 0.94x]',
       N39: '/ɔp dɪt moːˈmɛnt ˈsmɛːkə hɛt ˈʋɑrəmə broːt ɛn də ˈfɛrsə ˈdoːnʏts ɪn ˈdeːsə bɑkəˈrɛi ɛxt χut/ [Noord-Hollands · 0.96x]',
       N40: '/jɵst nʉː ˈsmɑːkar deː ˈvarmɑ ˈbrøːdə ɔ deː ˈfæʂkɑ ˈmɵŋkanɑ ˈmʏtːɕʏ ɡuː/ [Dalmål · 0.96x]',
@@ -1624,7 +1627,6 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
       B04: 'Tej, przed wejściem na krawężnik pada deszcz, ale wciąż został cieplutki chlyb i barszcz.',
       B05: 'Przed wejściem na krawężnik pada deszcz, ale jeszcze został ciepły chleb i barszcz.',
       N01: 'Przed wejściem na krawężnik padze dyszcz, ale jeszcze łostoł ciepły chlyb i barszcz.',
-      N02: 'Przed wejściem na krawężnik pada dyszcz, ale jesce został ciepły chlyb i barszcz.',
       B06: 'У подъезда на бордюр идёт дождь, но ещё остались тёплый батон и борщ.',
       B07: 'У подъезда на бордюр идёт дождь, но ещё остались тёплый батон и борщ.',
       B08: 'Am Eingang fällt Regen auf den Bordstein, aber es gibt noch warmes Brot und Borschtsch.',
@@ -1655,6 +1657,7 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
       B24: 'Кириш олдидаги йўл четига ёмғир ёғмоқда, лекин иссиқ нон ва борш ҳали ҳам бор.',
       B25: 'Кіреберіс алдындағы жиектасқа жаңбыр жауып тұр, бірақ жылы нан мен борщ әлі бар.',
       N37: 'Er valt regen op de stoeprand voor de ingang, maar er is nog warm brood en borsjtsj.',
+      FY: 'Foar de yngong falt iiskâlde rein op de stoepe, mar der bliuwt noch waarm brea en borsjtsj oer.',
       N38: 'Er valt regen op de straat voor het huis, maar er is nog warm brood en soep.',
       N39: 'Het water valt vandaag op de straat voor het huis, maar er is nog warm brood.',
       N40: 'Det regnar utanför ingången här, men det finns fortfarande varmt bröd och borsjtj kvar.',
@@ -1695,6 +1698,7 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
       B24: '/kɪˈrɪʃ eʃɪˈɡɪ ɒldɪdæˈɡɪ joˈlæk tʃetɪˈɡæ jɒmˈʁɪr jɒʁmɒqˈdæ | æmˈmɒ hæˈlɪ ɪsˈsɪq nɒn væ borʃtʃ bɒr/',
       B25: '/kɪrʲebʲerʲɪs ɑɫdəndɑˈʁə ʒijektɑsˈqɑ ʒɑŋˈbər ʒɑwəp tʊr | bɪrɑq ʒəˈlə nɑn mʲen borɕtɕ æˈlɪ bɑr/',
       KA: '/ʃesɑsvlelis t͡sʼin bordiurze t͡sʼvimɑ modis | mɑɡrɑm tʰbili pʼuri dɑ borʃt͡ʃʰi d͡ʒer kʼidev dɑrt͡ʃʰɑ/ [ქართული · 방출음 t͡sʼ/pʼ/kʼ · 0.96x]',
+      FY: '/fɔːr də ˈɪŋɡɔŋ fɑlt ˈiːskɔːldə rɛin ɔp də ˈstupə mɑr dɛr bljuːt nɔx ʋɑːrm brɪə ɛn ˈbɔrʃtʃ uər/ [Frysk · â→oo · iuw→iew · 0.95x]',
     },
   },
   {
@@ -1714,7 +1718,6 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
       B04: 'Tej, w cichy poranek prawda zawsze budzi umysł jak czyste światło.',
       B05: 'W cichy poranek prowda zawse budzi umysł jak cyste światło.',
       N01: 'W cichy rano prowda zowsze budzi umysł jak czyste światło.',
-      N02: 'W cichy poranek prowda zawse budzi umysł jak czyste światło.',
       B06: 'Тихим утром истина всегда пробуждает разум, словно чистый свет.',
       B07: 'Тихим утром истина всегда пробуждает разум, точно чистый свет.',
       B08: 'An einem stillen Morgen weckt die Wahrheit den Geist immer wie klares Licht.',
@@ -1745,6 +1748,7 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
       B24: 'Сокин тонгда ҳақиқат ҳар доим тиниқ нурдек онгни уйғотади.',
       B25: 'Тыныш таңда шындық әрқашан мөлдір нұрдай сананы оятады.',
       N37: 'Op een stille ochtend wekt de waarheid altijd de geest als helder licht.',
+      FY: 'Yn in rêstige moarn wekket de wierheid altyd de geast lykas helder ljocht oer de see.',
       N38: 'Op een stille dag wekt de waarheid altijd de geest als helder licht.',
       N39: 'Op een stille morgen wekt de waarheid altijd de geest als helder licht.',
       N40: 'En stilla morgon väcker sanningen alltid sinnet som ett klart ljus.',
@@ -1785,6 +1789,7 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
       B24: '/sɒˈkɪn tɒŋˈdæ hæqɪˈqæt hær dɒˈɪm tɪˈnɪq nur kæˈbɪ ɒŋˈnɪ ujʁɒtæˈdɪ/',
       B25: '/təˈnəʃ tɑŋˈdɑ ʃənˈdəq ærqɑˈʃɑn mølˈdɪr nʊrˈdɑj sɑnɑˈnə wojɑtɑˈdə/',
       KA: '/mʃvid dilɑs simɑrtʰle qʼoveltʰvis supʰtʰɑ sinɑtʰlesɑvitʰ ɑʁvid͡zebs ɡonebɑs/ [ქართული · 방출음 qʼ · 구개수음 ʁ · 0.96x]',
+      FY: '/ɪn ɪn ˈrɛːstɪɣə mɔːrn ˈʋɛkət də ˈʋiərhɛit ˈɑltid də ɡɪəst ˈlikɑs ˈhɛldər ljɔxt uər də seː/ [Frysk · ê→èè · oa→oo · see→zee · 0.95x]',
     },
   },
   {
@@ -1804,7 +1809,6 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
       B04: 'Tej, jutro rano sprawdzę harmonogram w aptece i pojadę windą do chaty.',
       B05: 'Jutro rano sprawdzę harmonogram w aptece i pojadę windą do mojego domu.',
       N01: 'Jutro rano sprawdze harmonogram w aptyce i pojada windōm do chałupy.',
-      N02: 'Jutro rano sprawdza harmonogram w aptece i pojada windom do domu.',
       B06: 'Завтра утром я проверю расписание в аптеке и поднимусь на лифте в квартиру.',
       B07: 'Завтра утром я проверю расписание в аптеке и поднимусь на лифте через подъезд в квартиру.',
       B08: 'Morgen früh prüfe ich meinen Zeitplan in der Apotheke und fahre mit dem Aufzug in meine Wohnung.',
@@ -1835,6 +1839,7 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
       B24: 'Эртага эрталаб дорихонада жадвалимни текшираман ва лифтда квартирамга чиқаман.',
       B25: 'Ертең таңертең дәріханада кестемді тексеріп, лифтпен пәтеріме көтерілемін.',
       N37: 'Morgenochtend haal ik mijn recept bij de apotheek en ga met de lift naar mijn appartement.',
+      FY: 'Moarntiid helje ik myn medisinen by de apteek en gean ik mei de lift nei myn hûs thús.',
       N38: 'Morgen haal ik mijn medicijn bij de apotheek en loop naar mijn huis.',
       N39: 'Morgen haal ik mijn recept bij de apotheek en ga naar mijn huis.',
       N40: 'Imorgon bitti hämtar jag min medicin på apoteket och tar hissen hem till lägenheten.',
@@ -1853,6 +1858,7 @@ export const CATCHPHRASE_BANK: MultilingualSentenceBundle[] = [
       B14: '/ˈʃedʒuːl/ · /ˈfɑɹməsi/ · /ˈelɪveɪtɚ/ · /əˈpɑɹtmənt/ (CA)',
       B15: '/ˈʃedjuːl/ · /ˈkemɪst/ · /lɪft/ · /flæt/ [Everyday UK · RyanNeural 0.98x]',
       KA: '/χvɑl dilitʰ ɑpʰtʰiɑkʰʃi t͡ʃʰems ɡɑnriɡs ʃevɑmot͡sʼmeb dɑ lipʰtʼitʰ t͡ʃʰems binɑʃi ɑvɑl/ [ქართული · 방출음 t͡sʼ/tʼ · 구개수음 χ · 0.96x]',
+      FY: '/ˈmɔːrntiːt ˈhɛljə ɪk min meːdiˈsinən bi də ɑpˈteːk ɛn ɡɪən ɪk mɛi də lɪft nɛi min huːs tyːs/ [Frysk · ii→ie · û→oe · ú→uu · 0.95x]',
     },
   },
 ];

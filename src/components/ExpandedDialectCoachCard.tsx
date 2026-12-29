@@ -1,5 +1,5 @@
-// MDSMEDICINE · 쥐룡기어 V1.04 — 핀란드(G02/N42) · 폴란드(G04/G05/G06/G07) · 포모르(N43) 네덜란드식 5단 사투리 코치 패널
-// - 프리셋 3종 + 개별 음운 규칙 4종 ON/OFF 토글 + ①표준어/②방언 Display/③TTS Speech 3단 비교 박스
+// MDSMEDICINE · 쥐룡기어 V1.05 — 핀란드(G02 Perho+🌲사보) · 폴란드(G04 비엘코+🌾쿠야비 / G05 구랄 / G06 실레시아) · 서프리슬란트(FY) · 포모르(N43) 네덜란드식 5단 사투리 코치 패널
+// - 프리셋 3종 + 개별 음운 규칙 4종 ON/OFF 토글 + ①대조원문/②방언 Display/③TTS Speech 3단 비교 박스
 // - [현지인 듣기 / 3단 체화 / 표준↔방언 귀비교 / 문법 / 단어 칩 접기] + 1:1 단어 칩 단독 TTS 발화
 // - 전역 allCoachesCollapsed 상태와 연동되어 [📦 모든 사투리 코치 접기] 클릭 시 일괄 접힘/펼침
 
@@ -73,21 +73,42 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
 }) => {
   const spec = getExpandedDialectPanelSpec(engineId);
   const isB02 = engineId === 'B02';
+  const isB04 = engineId === 'B04';
+  const isFrysk = engineId === 'FY';
   const isSavoMode = isB02 && Boolean(flags.savoMode);
+  const isKuyaviaMode = isB04 && Boolean(flags.kuyaviaMode);
   const activePresets =
-    isSavoMode && spec.savoPresets ? spec.savoPresets : spec.presets;
+    isSavoMode && spec.savoPresets
+      ? spec.savoPresets
+      : isKuyaviaMode && spec.kuyaviaPresets
+        ? spec.kuyaviaPresets
+        : spec.presets;
   const activeToggles =
-    isSavoMode && spec.savoToggles ? spec.savoToggles : spec.toggles;
-  const activeShortTitle = isSavoMode ? '사보 사투리 ★' : spec.shortTitle;
+    isSavoMode && spec.savoToggles
+      ? spec.savoToggles
+      : isKuyaviaMode && spec.kuyaviaToggles
+        ? spec.kuyaviaToggles
+        : spec.toggles;
+  const activeShortTitle = isSavoMode
+    ? '사보 사투리 ★'
+    : isKuyaviaMode
+      ? '쿠야비 사투리 ★'
+      : spec.shortTitle;
   const activeSubtitle = isSavoMode
     ? '(Savolaismurteet 동부 · 🌲 사보사투리 ON 활성)'
-    : spec.subtitle;
+    : isKuyaviaMode
+      ? '(토룬·비드고슈치 · 🌾 쿠야비사투리 ON 활성 · Zofia 0.94x)'
+      : spec.subtitle;
   const activeFamilyLabel = isSavoMode
     ? 'Savolaismurteet (Kuopio / Savo)'
-    : spec.familyLabel;
+    : isKuyaviaMode
+      ? 'Gwara kujawska (Toruń / Bydgoszcz)'
+      : spec.familyLabel;
   const activeDisplayName = isSavoMode
     ? '핀란드 사보 사투리 (Savolaismurteet)'
-    : spec.name;
+    : isKuyaviaMode
+      ? '폴란드 쿠야비 사투리 (Gwara kujawska)'
+      : spec.name;
 
   const [selectedWordIdx, setSelectedWordIdx] = useState<number>(0);
   const [showCoachDrawer, setShowCoachDrawer] = useState<boolean>(true);
@@ -107,7 +128,7 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
 
   useEffect(() => {
     setSelectedWordIdx(0);
-  }, [standardSourceText, engineId, isSavoMode]);
+  }, [standardSourceText, engineId, isSavoMode, isKuyaviaMode]);
 
   useEffect(() => {
     setIsDirectLoading(false);
@@ -132,6 +153,17 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
     onChangeFlags({
       ...flags,
       savoMode: !flags.savoMode,
+    });
+  };
+
+  const handleToggleKuyaviaMode = () => {
+    if (!isB04) return;
+    stopAllVoicePlayback();
+    setIsDirectLoading(false);
+    setIsComparing(false);
+    onChangeFlags({
+      ...flags,
+      kuyaviaMode: !flags.kuyaviaMode,
     });
   };
 
@@ -161,8 +193,19 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
 
   const isDirectPlaying = !isComparing && (isDirectLoading || isPlaying);
   const voiceShort = activeVoice.replace('Neural', '');
-  const genderLabel =
-    genderSlot === 'primary' ? spec.primaryGenderLabel : spec.secondaryGenderLabel;
+  const genderLabel = isKuyaviaMode
+    ? genderSlot === 'primary'
+      ? (spec.kuyaviaPrimaryGenderLabel ?? '♀ Zofia')
+      : (spec.kuyaviaSecondaryGenderLabel ?? '♂ Marek')
+    : genderSlot === 'primary'
+      ? spec.primaryGenderLabel
+      : spec.secondaryGenderLabel;
+  const activePrimaryVoiceName = isKuyaviaMode
+    ? (spec.kuyaviaVoice ?? 'pl-PL-ZofiaNeural')
+    : spec.voice;
+  const activeSecondaryVoiceName = isKuyaviaMode
+    ? (spec.kuyaviaSecondaryVoice ?? 'pl-PL-MarekNeural')
+    : spec.secondaryVoice;
 
   const toggleFlag = (key: 'rule1' | 'rule2' | 'rule3' | 'rule4') => {
     onChangeFlags({ ...flags, [key]: !flags[key] });
@@ -206,6 +249,22 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
               🌲 사보사투리 {isSavoMode ? 'ON' : 'OFF'}
             </button>
           )}
+          {isB04 && (
+            <button
+              type="button"
+              className={`mds-b07-toggle-chip ${isKuyaviaMode ? 'active-amber' : ''}`}
+              aria-pressed={isKuyaviaMode}
+              onClick={handleToggleKuyaviaMode}
+              title={
+                isKuyaviaMode
+                  ? '현재 🌾 쿠야비 사투리(Gwara kujawska · Zofia 0.94x · Łoj!) 활성 — 클릭 시 비엘코폴스카(Poznań · Marek 1.05x)로 복귀'
+                  : '클릭 시 폴란드 중부 🌾 쿠야비 사투리(Gwara kujawska · Zofia 0.94x · Łoj!)로 즉시 전환'
+              }
+              data-testid="b04_kuyavia_toggle_btn"
+            >
+              🌾 쿠야비사투리 {isKuyaviaMode ? 'ON' : 'OFF'}
+            </button>
+          )}
           <span className="mds-b07-rule-count-badge">
             규칙 {compiled.appliedCount}건
             {compiled.ttsAdjustedCount > 0 ? ` · TTS보정 ${compiled.ttsAdjustedCount}` : ''}
@@ -215,7 +274,7 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
               type="button"
               className="mds-b07-gender-btn"
               onClick={handleGenderToggleClick}
-              title={`${spec.blockId} 화자 성별 전환 (${spec.voice} / ${spec.secondaryVoice})`}
+              title={`${spec.blockId} 화자 성별 전환 (${activePrimaryVoiceName} / ${activeSecondaryVoiceName})`}
               data-testid={`${spec.blockId.toLowerCase()}_gender_toggle_btn`}
             >
               {genderLabel}
@@ -317,24 +376,28 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
             })}
           </div>
 
-          {/* 핵심 3단 비교 박스: ① 표준어 원문 -> ② 방언 표기문 (Display) -> ③ TTS 안전 발화문 (Speech) */}
+          {/* 핵심 3단 비교 박스: ① 표준어 대조 원문 -> ② 방언/정자체 표기문 (Display) -> ③ TTS 안전 발화문 (Speech) */}
           <div className="mds-b07-three-stage">
             <div className="mds-b07-stage-row">
               <span className="mds-b07-stage-pill pill-display">
-                ① 표준어 원문 ({spec.standardRefLabel})
+                {isFrysk
+                  ? `① 네덜란드 표준어 대조 (${spec.standardRefLabel})`
+                  : `① 표준어 원문 (${spec.standardRefLabel})`}
               </span>
               <p
                 className="mds-b07-stage-text text-display"
-                lang={spec.langAttr}
+                lang={isFrysk ? 'nl-NL' : spec.langAttr}
                 data-testid={`${spec.blockId.toLowerCase()}_standard_text`}
               >
-                {compiled.standardText}
+                {isFrysk ? (standardReferenceText || compiled.standardText) : compiled.standardText}
               </p>
             </div>
 
             <div className="mds-b07-stage-row stage-divider">
               <span className="mds-b07-stage-pill pill-stressed">
-                ② 방언 표기문 (Display · 적용 규칙 {compiled.appliedCount}건)
+                {isFrysk
+                  ? `② 서프리슬란트어 정자체 (Frysk · fy Display · 적용 규칙 ${compiled.appliedCount}건)`
+                  : `② 방언 표기문 (Display · 적용 규칙 ${compiled.appliedCount}건)`}
               </span>
               <p
                 className="mds-b07-stage-text text-stressed"
@@ -347,7 +410,9 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
 
             <div className="mds-b07-stage-row stage-divider">
               <span className="mds-b07-stage-pill pill-p2g">
-                ③ TTS 안전 발화문 (Speech · {voiceShort} · {compiled.effectiveRate.toFixed(2)}x)
+                {isFrysk
+                  ? `③ TTS 안전 발화문 (Speech · ${voiceShort} · ${compiled.effectiveRate.toFixed(2)}x · nl-NL 6대 치환)`
+                  : `③ TTS 안전 발화문 (Speech · ${voiceShort} · ${compiled.effectiveRate.toFixed(2)}x)`}
               </span>
               <p
                 className="mds-b07-stage-text text-p2g"

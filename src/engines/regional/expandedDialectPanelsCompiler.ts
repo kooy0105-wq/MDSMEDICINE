@@ -1,6 +1,8 @@
-// MDSMEDICINE · 쥐룡기어 V1.04 — 핀란드(G02 Perho+🌲사보통합) · 폴란드(G04/G05/G06/G07) · 포모르(N42) 6대 사투리 인터랙티브 컴파일러
-// - N38/N39 네덜란드식 5단 사투리 패널 구조(프리셋 3종 · 규칙 토글 4종 · ①표준어/②방언 Display/③TTS Speech · 1:1 단어 칩)와 100% 직결
+// MDSMEDICINE · 쥐룡기어 V1.05 — 핀란드(G02 Perho+🌲사보통합) · 폴란드(G04 비엘코+🌾쿠야비통합 / G05 구랄 / G06 실레시아) · 서프리슬란트(FY) · 포모르(N42) 6대 사투리 인터랙티브 컴파일러
+// - N38/N39 네덜란드식 5단 사투리 패널 구조(프리셋 3종 · 규칙 토글 4종 · ①대조원문/②방언 Display/③TTS Speech · 1:1 단어 칩)와 100% 직결
 // - G02(B02) 패레포흐욜라(Perho) 패널 내부에 `🌲 사보사투리 ON/OFF` 토글 통합 (OFF: Perho 0.92x ↔ ON: Savolaismurteet 0.95x)
+// - G04(B04) 비엘코폴스카 패널 내부에 `🌾 쿠야비사투리 ON/OFF` 토글 통합 (OFF: Marek 1.05x Tej! ↔ ON: Zofia 0.94x Łoj!)
+// - FY 서프리슬란트어(Frysk · fy ↔ nl-NL 6대 치환 · Maarten/Fenna 0.95x) 신설
 // - 🔒 G09(B07) 상트페테르부르크 사투리와 N42(engineId: N43) 포모르 사투리는 100% 독립 격리!
 
 import specRaw from './expanded_dialect_panels_v104.json';
@@ -8,8 +10,14 @@ import {
   assertPurePolishGoralUi,
   compilePodhaleGoralSentence,
 } from '../goral/podhaleGoralCompiler';
+import {
+  analyzeFryskWordForCoach,
+  FRYSK_DEFAULT_RATE,
+  FRYSK_PRIMARY_VOICE,
+  FRYSK_SECONDARY_VOICE,
+} from '../dutch/fryskDialectEngine';
 
-export type ExpandedDialectEngineId = 'B02' | 'B04' | 'B05' | 'N01' | 'N02' | 'N43';
+export type ExpandedDialectEngineId = 'B02' | 'B04' | 'B05' | 'N01' | 'FY' | 'N43';
 
 export type ExpandedDialectRuleKey = 'rule1' | 'rule2' | 'rule3' | 'rule4';
 
@@ -20,6 +28,8 @@ export interface ExpandedDialectFlags {
   rule4: boolean;
   /** G02(B02) 패레포흐욜라(Perho) 전용 — 🌲 사보사투리 ON/OFF (기본값 OFF) */
   savoMode?: boolean;
+  /** G04(B04) 비엘코폴스카 전용 — 🌾 쿠야비사투리 ON/OFF (기본값 OFF) */
+  kuyaviaMode?: boolean;
 }
 
 export type ExpandedDialectFlagsMap = Record<ExpandedDialectEngineId, ExpandedDialectFlags>;
@@ -54,10 +64,17 @@ export interface ExpandedDialectPanelSpec {
   secondaryGenderLabel: string;
   baseRate: number;
   savoRate?: number;
+  kuyaviaRate?: number;
+  kuyaviaVoice?: string;
+  kuyaviaSecondaryVoice?: string;
+  kuyaviaPrimaryGenderLabel?: string;
+  kuyaviaSecondaryGenderLabel?: string;
   presets: ExpandedDialectPresetSpec[];
   toggles: ExpandedDialectToggleSpec[];
   savoPresets?: ExpandedDialectPresetSpec[];
   savoToggles?: ExpandedDialectToggleSpec[];
+  kuyaviaPresets?: ExpandedDialectPresetSpec[];
+  kuyaviaToggles?: ExpandedDialectToggleSpec[];
 }
 
 export interface ExpandedDialectWordChip {
@@ -80,6 +97,11 @@ export interface ExpandedDialectCompileOutput {
   ttsAdjustedCount: number;
   chips: ExpandedDialectWordChip[];
   savoModeActive?: boolean;
+  kuyaviaModeActive?: boolean;
+  effectiveVoiceOverride?: {
+    primary: string;
+    secondary: string;
+  };
 }
 
 export const EXPANDED_DIALECT_PANELS_SPEC = specRaw;
@@ -94,7 +116,7 @@ export const EXPANDED_DIALECT_ENGINE_IDS: readonly ExpandedDialectEngineId[] = [
   'B04',
   'B05',
   'N01',
-  'N02',
+  'FY',
   'N43',
 ];
 
@@ -111,10 +133,10 @@ export function getExpandedDialectPanelSpec(
 export function createDefaultExpandedDialectFlagsMap(): ExpandedDialectFlagsMap {
   return {
     B02: { rule1: true, rule2: true, rule3: true, rule4: true, savoMode: false },
-    B04: { rule1: true, rule2: true, rule3: true, rule4: true },
+    B04: { rule1: true, rule2: true, rule3: true, rule4: true, kuyaviaMode: false },
     B05: { rule1: true, rule2: true, rule3: true, rule4: true },
     N01: { rule1: true, rule2: true, rule3: true, rule4: true },
-    N02: { rule1: true, rule2: true, rule3: true, rule4: true },
+    FY: { rule1: true, rule2: true, rule3: true, rule4: false },
     N43: { rule1: true, rule2: true, rule3: true, rule4: true },
   };
 }
@@ -922,8 +944,27 @@ function prependOpenerIfNeeded(
   };
 }
 
+// ── 6B. FY 서프리슬란트어 (West Frisian · Frysk · fy ↔ nl-NL 6대 치환 · 0.95x) ──
+function compileFryskWord(tok: string, flags: ExpandedDialectFlags): ExpandedDialectWordChip {
+  const analyzed = analyzeFryskWordForCoach(tok, {
+    diacritics6: flags.rule1,
+    steelClusters: flags.rule2,
+    triphthongs: flags.rule3,
+    silentRBeforeAlveolar: flags.rule4,
+  });
+  return {
+    original: tok,
+    compiled: analyzed.displayWord,
+    ttsText: analyzed.speechWord,
+    changed: analyzed.changed,
+    ttsAdjusted: analyzed.ttsAdjusted,
+    ruleTag: analyzed.ruleTags.join('·'),
+    coachTip: analyzed.coachTip,
+  };
+}
+
 /**
- * [V1.04 통합 진입점] 6개 확장 사투리 블록(G02[Perho+🌲사보]/G04/G05/G06/G07/N42[포모르]) 인터랙티브 2단 컴파일러
+ * [V1.05 통합 진입점] 6개 확장 사투리 블록(G02[Perho+🌲사보] / G04[비엘코+🌾쿠야비] / G05[구랄] / G06[실레시아] / FY[서프리슬란트] / N42[포모르]) 인터랙티브 2단 컴파일러
  */
 export function compileExpandedDialectInteractive(
   engineId: ExpandedDialectEngineId,
@@ -933,6 +974,18 @@ export function compileExpandedDialectInteractive(
   const cleanStandard = (standardText || '').trim();
   const spec = getExpandedDialectPanelSpec(engineId);
   const isB02Savo = engineId === 'B02' && Boolean(flags.savoMode);
+  const isB04Kuyavia = engineId === 'B04' && Boolean(flags.kuyaviaMode);
+  const effectiveVoiceOverride = isB04Kuyavia
+    ? {
+        primary: spec.kuyaviaVoice ?? 'pl-PL-ZofiaNeural',
+        secondary: spec.kuyaviaSecondaryVoice ?? 'pl-PL-MarekNeural',
+      }
+    : engineId === 'FY'
+      ? {
+          primary: FRYSK_PRIMARY_VOICE,
+          secondary: FRYSK_SECONDARY_VOICE,
+        }
+      : undefined;
 
   if (!cleanStandard) {
     return {
@@ -940,11 +993,17 @@ export function compileExpandedDialectInteractive(
       standardText: '',
       displayText: '',
       speechText: '',
-      effectiveRate: isB02Savo ? (spec.savoRate ?? 0.95) : spec.baseRate,
+      effectiveRate: isB02Savo
+        ? (spec.savoRate ?? 0.95)
+        : isB04Kuyavia
+          ? (spec.kuyaviaRate ?? 0.94)
+          : spec.baseRate,
       appliedCount: 0,
       ttsAdjustedCount: 0,
       chips: [],
       savoModeActive: isB02Savo,
+      kuyaviaModeActive: isB04Kuyavia,
+      effectiveVoiceOverride,
     };
   }
 
@@ -1014,7 +1073,7 @@ export function compileExpandedDialectInteractive(
         chip = isB02Savo ? compileB02SavoWord(tok, flags) : compileB02PerhoWord(tok, flags);
         break;
       case 'B04':
-        chip = compileB04Word(tok, flags);
+        chip = isB04Kuyavia ? compileN02Word(tok, flags) : compileB04Word(tok, flags);
         break;
       case 'B05':
         chip = compileB05Word(tok, flags, goralBaseMap);
@@ -1022,8 +1081,8 @@ export function compileExpandedDialectInteractive(
       case 'N01':
         chip = compileN01Word(tok, flags);
         break;
-      case 'N02':
-        chip = compileN02Word(tok, flags);
+      case 'FY':
+        chip = compileFryskWord(tok, flags);
         break;
       case 'N43':
         chip = compileN43Word(tok, flags);
@@ -1042,7 +1101,8 @@ export function compileExpandedDialectInteractive(
 
   // 문두 고유 감탄사 / 도입어 토글 반영
   if (engineId === 'B04' && flags.rule1) {
-    const p = prependOpenerIfNeeded('Tej,', displayText, speechText);
+    const opener = isB04Kuyavia ? 'Łoj,' : 'Tej,';
+    const p = prependOpenerIfNeeded(opener, displayText, speechText);
     displayText = p.displayText;
     speechText = p.speechText;
     if (p.added) appliedCount++;
@@ -1053,11 +1113,6 @@ export function compileExpandedDialectInteractive(
     if (p.added) appliedCount++;
   } else if (engineId === 'N01' && flags.rule1) {
     const p = prependOpenerIfNeeded('Słuchej,', displayText, speechText);
-    displayText = p.displayText;
-    speechText = p.speechText;
-    if (p.added) appliedCount++;
-  } else if (engineId === 'N02' && flags.rule1) {
-    const p = prependOpenerIfNeeded('Łoj,', displayText, speechText);
     displayText = p.displayText;
     speechText = p.speechText;
     if (p.added) appliedCount++;
@@ -1073,9 +1128,13 @@ export function compileExpandedDialectInteractive(
 
   // 억양 속도 토글 연동
   let effectiveRate = isB02Savo ? (spec.savoRate ?? 0.95) : spec.baseRate;
-  if (engineId === 'B04') effectiveRate = flags.rule4 ? 1.05 : 1.0;
+  if (engineId === 'B04') {
+    effectiveRate = isB04Kuyavia
+      ? (flags.rule4 ? (spec.kuyaviaRate ?? 0.94) : 1.0)
+      : (flags.rule4 ? 1.05 : 1.0);
+  }
   if (engineId === 'N01') effectiveRate = flags.rule4 ? 0.88 : 0.96;
-  if (engineId === 'N02') effectiveRate = flags.rule4 ? 0.94 : 1.0;
+  if (engineId === 'FY') effectiveRate = FRYSK_DEFAULT_RATE;
 
   return {
     engineId,
@@ -1087,5 +1146,7 @@ export function compileExpandedDialectInteractive(
     ttsAdjustedCount,
     chips,
     savoModeActive: isB02Savo,
+    kuyaviaModeActive: isB04Kuyavia,
+    effectiveVoiceOverride,
   };
 }

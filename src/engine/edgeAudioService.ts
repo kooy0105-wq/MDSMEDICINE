@@ -34,6 +34,7 @@ import {
   buildNBlockAudioCacheKey,
   getNBlockAudioProfile,
 } from '../engines/nBlocks/nBlocksAudioProfile';
+import { FRYSK_CACHE_PREFIX } from '../engines/dutch/fryskDialectEngine';
 
 const WORKER_STORAGE_KEY = 'mdsmedicine_edge_worker_url_v100';
 export const EDGE_TTS_CACHE_PREFIX = 'v102_5x5_25block_v1::';
@@ -497,9 +498,11 @@ export function playAudioUrlWithGeneration(
     const nBlockProfile = getNBlockAudioProfile(polishDialectBlockId);
     audio.src = objectUrl;
     if (polishProfile) {
+      const effectivePreservesPitch =
+        polishDialectBlockId === 'B04' && rate <= 1.0 ? true : polishProfile.preservesPitch;
       applyPolishDialectAudioProfile(audio, {
         playbackRate: rate,
-        preservesPitch: polishProfile.preservesPitch,
+        preservesPitch: effectivePreservesPitch,
       });
     } else if (polishDialectBlockId === 'TAJIK_COMPANION') {
       applyTajikDushanbeAudioProfile(audio, rate);
@@ -851,6 +854,9 @@ export function makeEdgeCacheKey(
   }
   if (blockId === 'B02') {
     return `v104_b02_perho_savo_v1::${voice}::${cleanText}`;
+  }
+  if (blockId === 'FY') {
+    return `${FRYSK_CACHE_PREFIX}${voice}::${cleanText}`;
   }
   if (blockId && getNBlockAudioProfile(blockId)) {
     return buildNBlockAudioCacheKey(blockId, voice, cleanText);

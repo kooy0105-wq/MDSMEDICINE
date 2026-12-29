@@ -52,7 +52,6 @@ export function getSourceLangCodeForBlock(blockId: string): string {
     case 'B04':
     case 'B05':
     case 'N01':
-    case 'N02':
       return 'pl';
     case 'B06':
     case 'B07':
@@ -104,6 +103,8 @@ export function getSourceLangCodeForBlock(blockId: string): string {
     case 'N38':
     case 'N39':
       return 'nl';
+    case 'FY':
+      return 'fy';
     case 'N40':
       return 'sv';
     case 'N41':

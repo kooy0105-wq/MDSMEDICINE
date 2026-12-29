@@ -1,8 +1,8 @@
-// MDSMEDICINE · 쥐룡기어 V1.04 — 49블록(7×7) 전 언어 범용(sl=auto 고정) 초고속 병렬 번역 오케스트레이터
+// MDSMEDICINE · 쥐룡기어 V1.05 — 49블록(7×7) 전 언어 범용(sl=auto 고정) 초고속 병렬 번역 오케스트레이터
 // - 클라이언트 휴리스틱 자동캐치(sl=es, sl=pl 등 오추정) 및 잘못된 스킵 조건(sourceLang === targetLang) 완전 제거
-// - 모든 원문 요청을 UTF-8 안전 인코딩(encodeURIComponent) + sl=auto 고정으로 전송 (네덜란드어·조지아어·한국어·러시아어·아랍어 등 전 언어 무손실)
-// - 1차 Google GTX(sl=auto) → 2차 Google Clients5(sl=auto) → 3차 영어 피벗/MyMemory 3중 폴백 + 9종 친족 피벗으로 빈칸("") 0% 보장
-// - CONCURRENCY = 6 + 55ms 스태거링으로 HTTP 429 차단 방지 (27개 고유 기준언어 → 49블록 팬아웃)
+// - 모든 원문 요청을 UTF-8 안전 인코딩(encodeURIComponent) + sl=auto 고정으로 전송 (네덜란드어·서프리슬란트어·조지아어·한국어·러시아어·아랍어 등 전 언어 무손실)
+// - 1차 Google GTX(sl=auto) → 2차 Google Clients5(sl=auto) → 3차 영어 피벗/MyMemory 3중 폴백 + 10종 친족 피벗으로 빈칸("") 0% 보장
+// - CONCURRENCY = 6 + 55ms 스태거링으로 HTTP 429 차단 방지 (28개 고유 기준언어 → 49블록 팬아웃)
 // - 기준 언어 완료 즉시 onSlotReady 스트리밍 콜백으로 49개 슬롯 실시간 렌더링
 
 import transCfgRaw from '../config/translation_49blocks_zero_empty_v103.json';
@@ -30,7 +30,6 @@ export const SLOT_TO_ENGINE_ID_49_RESILIENT: Readonly<Record<string, string>> = 
   G04: 'B04',
   G05: 'B05',
   G06: 'N01',
-  G07: 'N02',
   G08: 'B06',
   G09: 'B07',
   G10: 'B08',
@@ -61,6 +60,7 @@ export const SLOT_TO_ENGINE_ID_49_RESILIENT: Readonly<Record<string, string>> = 
   G35: 'B24',
   G36: 'B25',
   N37: 'N37',
+  FY: 'FY',
   N38: 'N38',
   N39: 'N39',
   N40: 'N40',
@@ -128,6 +128,7 @@ export function normalizeTargetLang(code: string): string {
   if (c === 'zh' || c === 'zh-cn' || c === 'zh-hans') return 'zh-CN';
   if (c.startsWith('zh-tw') || c.startsWith('zh-hant')) return 'zh-TW';
   if (c.startsWith('nl')) return 'nl';
+  if (c.startsWith('fy')) return 'fy';
   if (c.startsWith('ru')) return 'ru';
   if (c.startsWith('pl')) return 'pl';
   if (c.startsWith('de')) return 'de';
@@ -443,6 +444,7 @@ export async function translateAll36BlocksResilient(params: {
     'es',
     'fi',
     'nl',
+    'fy',
     'fr',
     'pt',
     'sv',

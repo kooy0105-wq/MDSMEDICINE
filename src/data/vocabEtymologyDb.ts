@@ -955,6 +955,17 @@ export const BLOCK_ETYMOLOGY_DB: Record<string, BlockEtymologyProfile> = {
       { word: 'łokno', meaningKo: '창문', meaningEn: 'window', originTag: '어두 순음화', originHex: '#F9A8D4', etymologyNote: '표준 okno의 어두 o 앞에 순음 ł이 덧나는 쿠야비 핵심 음운 규칙' },
     ],
   },
+  FY: {
+    blockId: 'FY',
+    familyTree: '인도유럽어족 > 서게르만어군 > 앵글로-프리지아어파 > 서프리슬란트어 (Frysk)',
+    substrates: '고대 프리지아어(영어와 가장 가까운 대륙 서게르만 친족어) + 북해 방파제 해양 어휘 + 네덜란드어 접촉층',
+    items: [
+      { word: 'iiskâlde', meaningKo: '얼음처럼 차가운', meaningEn: 'ice-cold', originTag: '프리지아 장모음·분음부호', originHex: '#BAE6FD', etymologyNote: 'iis(얼음, 영 ice) + kâld(차가운, 영 cold) — â는 깊은 장모음 [ɔː]로 발음' },
+      { word: 'moai', meaningKo: '아름다운/좋은', meaningEn: 'beautiful / nice', originTag: '서게르만 삼중모음', originHex: '#BAE6FD', etymologyNote: '네덜란드어 mooi와 동원어이며 서프리슬란트어 특유의 oai 삼중모음을 유지' },
+      { word: 'thús', meaningKo: '집(에)', meaningEn: 'home', originTag: '고대 프리지아 고유어', originHex: '#BAE6FD', etymologyNote: 'te hús(집으로)의 축약형 — ú는 네덜란드어 uu[yː] 음가와 일치' },
+      { word: 'tsjerke', meaningKo: '교회', meaningEn: 'church', originTag: '프리지아 구개음화 tsj', originHex: '#BAE6FD', etymologyNote: '고대 게르만어 *kirikō에서 영어 church와 평행하게 k→tsj 구개음화 발생' },
+    ],
+  },
   N03: {
     blockId: 'N03',
     familyTree: '인도유럽어족 > 서게르만어군 > 상부 독일어 > 바이에른 방언 (Bairisch)',

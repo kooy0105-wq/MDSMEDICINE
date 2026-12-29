@@ -231,7 +231,9 @@ export async function playStreamingTtsWithA35Guard(
     isB07 &&
     (activeB07Boost === 'living_spb_hyper_max' || activeB07Boost === 'spb_alive_2_ice');
 
-  const isDutchNoOrphanBlock = blockId === 'N37' || blockId === 'N38' || blockId === 'N39';
+  const isDutchNoOrphanBlock =
+    blockId === 'N37' || blockId === 'N38' || blockId === 'N39' || blockId === 'FY';
+  const isB04KuyaviaRate = blockId === 'B04' && clampedRate <= 1.0;
   const maxChars = isDutchNoOrphanBlock
     ? DUTCH_MIN_CHUNK_SPLIT_CHARS
     : isGeorgian
@@ -240,7 +242,7 @@ export async function playStreamingTtsWithA35Guard(
         ? 135
         : (nBlockProfile?.maxCharsOverride ?? getSafeMaxCharsForBlock(blockId, resolvedVoice));
 
-  // 사전 분할 청크: B07 초극강모드 평탄억양 / 폴란드 4대 사투리 Shield 4 / 네덜란드 N37~N39 260자 / 조지아어 KA 240자 무끊김 호흡 존중
+  // 사전 분할 청크: B07 초극강모드 평탄억양 / 폴란드 4대 사투리 Shield 4 / 네덜란드·서프리슬란트 N37~N39·FY 260자 / 조지아어 KA 240자 무끊김 호흡 존중
   const preSplitChunks = isB07LivingHyperMax
     ? buildUniversalSpbFlatChunks(primaryText)
     : isB07
@@ -255,15 +257,19 @@ export async function playStreamingTtsWithA35Guard(
 
   const interChunkPauseMs = isB07LivingHyperMax
     ? SPB_INTER_CHUNK_POISE_MS
-    : polishProfile
-      ? polishProfile.interChunkPauseMs
-      : isG34Tajik
-        ? G34_TAJIK_INTER_CHUNK_PAUSE_MS
-        : isGeorgian
-          ? GEORGIAN_INTER_CHUNK_PAUSE_MS
-          : nBlockProfile
-            ? nBlockProfile.interChunkPauseMs
-            : 0;
+    : isB04KuyaviaRate
+      ? 75
+      : polishProfile
+        ? polishProfile.interChunkPauseMs
+        : blockId === 'FY'
+          ? 80
+          : isG34Tajik
+            ? G34_TAJIK_INTER_CHUNK_PAUSE_MS
+            : isGeorgian
+              ? GEORGIAN_INTER_CHUNK_PAUSE_MS
+              : nBlockProfile
+                ? nBlockProfile.interChunkPauseMs
+                : 0;
 
   const safeChunkTransform = isB07
     ? (chunk: string) => stripB07InternalHyphensAndSafeP2g(chunk)
@@ -282,15 +288,19 @@ export async function playStreamingTtsWithA35Guard(
     blockId,
     workerUrl: activeWorkerUrl,
     playbackRate: clampedRate,
-    preservesPitch: polishProfile
-      ? polishProfile.preservesPitch
-      : isG34Tajik
-        ? G34_TAJIK_PRESERVES_PITCH
-        : isGeorgian
-          ? GEORGIAN_PRESERVES_PITCH
-          : nBlockProfile
-            ? nBlockProfile.preservesPitch
-            : !isB07LivingHyperMax,
+    preservesPitch: isB04KuyaviaRate
+      ? true
+      : polishProfile
+        ? polishProfile.preservesPitch
+        : blockId === 'FY'
+          ? true
+          : isG34Tajik
+            ? G34_TAJIK_PRESERVES_PITCH
+            : isGeorgian
+              ? GEORGIAN_PRESERVES_PITCH
+              : nBlockProfile
+                ? nBlockProfile.preservesPitch
+                : !isB07LivingHyperMax,
     interChunkPauseMs,
     maxCharsOverride: maxChars,
     preSplitChunks,

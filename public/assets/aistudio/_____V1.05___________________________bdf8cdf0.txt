@@ -1,0 +1,106 @@
+# 쥐룡기어 V1.05 업그레이드 — 폴란드 사투리 통합(비엘코폴스카+쿠야비 ON) & 네덜란드 표준어 아래 🇳🇱 서프리슬란트어(Frysk) 신설 명세서
+
+## 1. 버전 및 49블록(7×7) 슬롯 재배치 결정
+- **버전 업그레이드:** `V1.04` ➔ **`V1.05`** (앱 헤더, 배지, 타이틀, 설정값 모두 `V1.05` 반영)
+- **폴란드 사투리 통합 결정 (`비엘코폴스카 + 쿠야비` 통합 / `실레시아` 독립 유지):**
+  - **통합 이유:** `G04 비엘코폴스카`와 `G07 쿠야비`는 같은 서북부 대폴란드(Wielkopolska) 방언권이자 `pl-PL` 끝에서 2번째 음절 강세 체계를 공유합니다. 반면 `G06 실레시아`는 독자적인 광산 중후 저속(`0.88x`)·`Słuchej!`·폐음화(`o→ō`) 체계이므로 독립 유지가 최적입니다. (`G05 구랄`은 `sk-SK` 독립 코어 유지)
+  - **통합 방식:** `G04 비엘코폴스카` 탭 상단에 **`🌾 쿠야비사투리 ON`** 토글 버튼을 신설하고, `ON` 시 기존 `G07 쿠야비`의 모든 프리셋(`쿠야비 기본`, `토룬·비드고슈치 강화 ★`, `🔥 쿠야비 극강`), 토글(`Łoj! 감탄사`, `복합 o→łu`, `비모음 ą→om/ę→em`, `중부 억양 0.94x`), 화자(`Zofia pl-PL 0.94x`)를 100% 계승합니다.
+- **신규 슬롯 신설 (`네덜란드 표준어(N37)` 바로 아래):**
+  - `G07 쿠야비` 단독 블록을 회수해 확보한 1칸을 **네덜란드 표준어(`N37`) 바로 아래**에 배치하여 **`🇳🇱 서프리슬란트어 (Frysk · 바덴해 빙하 방파제)`** 블록을 신설합니다. (총량 정확히 **49/49블록 · 7×7** 유지)
+
+---
+
+## 2. 🇳🇱 서프리슬란트어(Frysk) 블록 아키텍처 명세
+- **번역 연동:** `sl=auto` 범용 번역 파이프라인에 Google Translate 공식 코드 **`fy` (West Frisian)** 직결
+- **Edge TTS 화자:** `nl-NL-MaartenNeural` (1순위 남성, `0.95x`) / `nl-NL-FennaNeural` (2순위 여성)
+- **Display ↔ Speech 2단 분리 (nl-NL 6대 발음 최적화 치환 엔진):**
+  - **① Display (원문 표기):** `fy` 정자체 (`â, ê, é, î, ô, û, ú, sk-, tsj-, wr-`) 그대로 표시
+  - **② Speech (TTS 최종 발화문):** `nl-NL` 엔진이 100% 원어민처럼 낭독하도록 아래 6대 규칙 자동 치환:
+    1. `â / ô` ➔ **`oo`** (`iiskâlde → iiskoolde`, `dôch → dooch`)
+    2. `ê` ➔ **`èè`** (`rêstich → rèèstich`, `bêd → bèèd`)
+    3. `é` ➔ **`ee`** (`sé → see` → 영어 오독 방지 시 `zee` 보호)
+    4. `î / ii` ➔ **`ie`** (`iis → ies`, `tiid → tied`)
+    5. `û` ➔ **`oe`** (`hûs → hoes`, `ûnoantaastber → oenoantaastber`)
+    6. `ú / ü` ➔ **`uu`** (`thús → thuus`, `tút → tuut`)
+    7. 삼중모음·이중모음 보정: `iuw → iew` (`bliuw → bliew`), `oai → ooi` (`moai → mooi`), `oa / uo → oo` (`moanne → moonne`)
+- **프리셋 3종:** `프리슬란트 기본` / `바덴해 강화 ★` / `🔥 빙하 방파제 극강`
+- **개별 규칙 토글 4종:** `분음부호 6대 치환 ON` / `강철 자음군(sk·tsj) 강조 ON` / `이중·삼중모음 보정 ON` / `치경 r 묵음(rt/rd/rn) ON`
+
+---
+
+## 3. TypeScript / JavaScript 핵심 엔진 코드 (`V1.05`)
+
+```typescript
+/**
+ * [V1.05] 🇳🇱 서프리슬란트어(Frysk) -> Edge TTS nl-NL 원어민 발음 최적화 치환 엔진
+ */
+export function convertFryskToNlSpeech(
+  fryskText: string,
+  options = {
+    diacritics6: true,
+    triphthongs: true,
+    silentRBeforeAlveolar: false,
+  }
+): string {
+  if (!fryskText) return '';
+  let s = fryskText;
+
+  // 1) 삼중모음 및 상승/하강 이중모음 보정
+  if (options.triphthongs) {
+    s = s
+      .replace(/iuw/gi, (m) => (m[0] === 'I' ? 'Iew' : 'iew'))
+      .replace(/oai/gi, (m) => (m[0] === 'O' ? 'Ooi' : 'ooi'))
+      .replace(/oa/gi, (m) => (m[0] === 'O' ? 'Oo' : 'oo'))
+      .replace(/uo/gi, (m) => (m[0] === 'U' ? 'Oo' : 'oo'));
+  }
+
+  // 2) 분음 부호 6대 핵심 치환 (â/ô->oo, ê->èè, é->ee, î/ii->ie, û->oe, ú/ü->uu)
+  if (options.diacritics6) {
+    s = s
+      .replace(/[âô]/g, 'oo')
+      .replace(/[ÂÔ]/g, 'Oo')
+      .replace(/ê/g, 'èè')
+      .replace(/Ê/g, 'Èè')
+      .replace(/é/g, 'ee')
+      .replace(/É/g, 'Ee')
+      .replace(/î|ii/g, 'ie')
+      .replace(/Î|Ii|II/g, 'Ie')
+      .replace(/û/g, 'oe')
+      .replace(/Û/g, 'Oe')
+      .replace(/[úü]/g, 'uu')
+      .replace(/[ÚÜ]/g, 'Uu');
+  }
+
+  // 3) 선택 옵션: 치경 자음(t, d, n, l, s, z) 앞 r 묵음화 (원어민 매끄러움 강화)
+  if (options.silentRBeforeAlveolar) {
+    s = s.replace(/([aeiouyè])r([tdnlsz])/gi, '$1$2');
+  }
+
+  // 4) 영어식 오독 방화벽 ('see' -> 'zee')
+  s = s.replace(/\bsee\b/gi, (m) => (m[0] === 'S' ? 'Zee' : 'zee'));
+
+  return s;
+}
+
+/**
+ * [V1.05] 폴란드 G04 비엘코폴스카 + 🌾 쿠야비사투리 ON 통합 모드 설정
+ */
+export const POLAND_G04_UNIFIED_CONFIG = {
+  blockId: 'G04',
+  toggleId: 'g04_kuyavia_on',
+  toggleLabelOff: '🌾 쿠야비사투리 OFF (비엘코폴스카)',
+  toggleLabelOn: '🌾 쿠야비사투리 ON (토룬·비드고슈치)',
+  wielkopolska: {
+    voice: 'pl-PL-MarekNeural',
+    rate: 1.05,
+    presets: ['포즈난 기본', '비엘코폴스카 강화 ★', '🔥 서부 극강'],
+    toggles: ['Tej! 감탄사', 'ej→yj / o→uo 이중모음', '어말 비모음 ą→om', '경쾌 억양 1.05x'],
+  },
+  kuyavia: {
+    voice: 'pl-PL-ZofiaNeural',
+    rate: 0.94,
+    presets: ['쿠야비 기본', '토룬·비드고슈치 강화 ★', '🔥 쿠야비 극강'],
+    toggles: ['Łoj! 감탄사', '복합 o→łu', '비모음 ą→om / ę→em', '중부 억양 0.94x'],
+  },
+};
+```

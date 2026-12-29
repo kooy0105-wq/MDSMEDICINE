@@ -309,10 +309,14 @@ export default function App() {
         n38Flags,
         n39Flags,
         expandedDialectFlags.B02,
+        expandedDialectFlags.B04,
+        expandedDialectFlags.FY,
       ),
     [
       currentBundle,
       expandedDialectFlags.B02,
+      expandedDialectFlags.B04,
+      expandedDialectFlags.FY,
       genders,
       rateOffsetPercent,
       spbClassicShchEnabled,
@@ -729,8 +733,14 @@ export default function App() {
         if (playbackSeqRef.current !== seqId) return;
         await new Promise<void>((resolve) => window.setTimeout(resolve, 450));
         if (playbackSeqRef.current !== seqId) return;
+        const activeDialectLabel =
+          engineId === 'B04' && expandedDialectFlags.B04?.kuyaviaMode
+            ? '폴란드 쿠야비 사투리 (Gwara kujawska)'
+            : engineId === 'B02' && expandedDialectFlags.B02?.savoMode
+              ? '핀란드 사보 사투리 (Savolaismurteet)'
+              : panelSpec.name;
         setStatusNotice(
-          `⚖️ 귀비교 2/2: ${panelSpec.blockId} ${panelSpec.name} 재생 중 (${dialectPkt.voice} · ${adjustedRate.toFixed(2)}x)...`,
+          `⚖️ 귀비교 2/2: ${panelSpec.blockId} ${activeDialectLabel} 재생 중 (${dialectPkt.voice} · ${adjustedRate.toFixed(2)}x)...`,
         );
         await speakPacketInternal(customDialectPkt, seqId, true);
       } finally {
@@ -740,7 +750,14 @@ export default function App() {
         }
       }
     },
-    [packets, rateOffsetPercent, speakPacketInternal, stopPlayback],
+    [
+      expandedDialectFlags.B02?.savoMode,
+      expandedDialectFlags.B04?.kuyaviaMode,
+      packets,
+      rateOffsetPercent,
+      speakPacketInternal,
+      stopPlayback,
+    ],
   );
 
   const handleToggleAllDialectCoachesCollapsed = useCallback(() => {
@@ -748,8 +765,8 @@ export default function App() {
       const next = !prev;
       setStatusNotice(
         next
-          ? '📦 10개 사투리·조지아어 코치 패널 일괄 접기 완료 (헤더·미리보기·빠른재생 유지)'
-          : '📂 10개 사투리·조지아어 코치 패널 일괄 펼치기 완료',
+          ? '📦 10개 사투리·조지아어·서프리슬란트 코치 패널 일괄 접기 완료 (헤더·미리보기·빠른재생 유지)'
+          : '📂 10개 사투리·조지아어·서프리슬란트 코치 패널 일괄 펼치기 완료',
       );
       return next;
     });
@@ -764,6 +781,12 @@ export default function App() {
             next.savoMode
               ? 'G02 핀란드 🌲 사보 사투리(Savolaismurteet · 0.95x) 모드 ON 전환 완료'
               : 'G02 핀란드 패레호올레나(Perho · 0.92x) 기본 모드 복귀 완료',
+          );
+        } else if (engineId === 'B04' && prev.B04?.kuyaviaMode !== next.kuyaviaMode) {
+          setStatusNotice(
+            next.kuyaviaMode
+              ? 'G04 폴란드 🌾 쿠야비 사투리(Gwara kujawska · Zofia 0.94x · Łoj!) ON 전환 완료'
+              : 'G04 폴란드 비엘코폴스카(Poznań · Marek 1.05x · Tej!) 기본 모드 복귀 완료',
           );
         } else {
           setStatusNotice(`${panelSpec.blockId} ${panelSpec.name} 음운 매핑 실시간 반영 완료`);
@@ -1119,6 +1142,8 @@ export default function App() {
         n38Flags,
         n39Flags,
         expandedDialectFlags.B02,
+        expandedDialectFlags.B04,
+        expandedDialectFlags.FY,
       );
       const preview = newPackets[selectedBlockId]?.displayText ?? translated.englishUsText;
       pushReviewHistory(translated, selectedBlockId, preview);
@@ -1138,6 +1163,8 @@ export default function App() {
     }
   }, [
     expandedDialectFlags.B02,
+    expandedDialectFlags.B04,
+    expandedDialectFlags.FY,
     genders,
     inputText,
     latinMode,
@@ -1184,6 +1211,8 @@ export default function App() {
           n38Flags,
           n39Flags,
           expandedDialectFlags.B02,
+          expandedDialectFlags.B04,
+          expandedDialectFlags.FY,
         );
         const targetPkt = newPackets[resolvedTargetId];
         if (
@@ -1224,6 +1253,8 @@ export default function App() {
     },
     [
       expandedDialectFlags.B02,
+      expandedDialectFlags.B04,
+      expandedDialectFlags.FY,
       genders,
       latinMode,
       n38Flags,
@@ -1509,10 +1540,14 @@ export default function App() {
         n38Flags,
         n39Flags,
         b02Flags: expandedDialectFlags.B02,
+        b04Flags: expandedDialectFlags.B04,
+        fyFlags: expandedDialectFlags.FY,
         isSnippet: true,
       }),
     [
       expandedDialectFlags.B02,
+      expandedDialectFlags.B04,
+      expandedDialectFlags.FY,
       latinMode,
       n38Flags,
       n39Flags,
@@ -1984,6 +2019,8 @@ export default function App() {
                     n38Flags,
                     n39Flags,
                     expandedDialectFlags.B02,
+                    expandedDialectFlags.B04,
+                    expandedDialectFlags.FY,
                   );
                   const pkt = rebuilt[resolvedId];
                   if (pkt) {
