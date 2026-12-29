@@ -18,6 +18,7 @@ import { MasterLed25Deck } from '../components/MasterLed25Deck';
 import { B07SpbNativeCoachCard } from '../components/B07SpbNativeCoachCard';
 import { DutchDialectCoachCard } from '../components/DutchDialectCoachCard';
 import { ExpandedDialectCoachCard } from '../components/ExpandedDialectCoachCard';
+import { GeorgianCoachCard } from '../components/GeorgianCoachCard';
 import { LanguageBlockCard } from '../components/LanguageBlockCard';
 import { A35ErrorBoundary } from '../components/A35ErrorBoundary';
 import { AutoDetectLanguageBoard } from '../components/AutoDetectLanguageBoard';
@@ -100,6 +101,7 @@ interface LanguageEngineTabProps {
     displayText: string,
     rateOverride?: number,
   ) => Promise<void>;
+  onSpeakGeorgianCustomText: (ttsText: string, displayText: string) => Promise<void>;
   onSelectAndPlay: (blockId: string) => void;
   onPlayPacket: (blockId: string) => void;
   onStart3StepCycle: (
@@ -165,6 +167,7 @@ export function LanguageEngineTab({
   onCompareDutchStandardVsDialect,
   onSpeakExpandedDialectText,
   onCompareStandardVsExpandedDialect,
+  onSpeakGeorgianCustomText,
   onSelectAndPlay,
   onPlayPacket,
   onStart3StepCycle,
@@ -190,7 +193,11 @@ export function LanguageEngineTab({
   const trainingSlot = getBlockSpec(trainingProgress.targetBlockId ?? selectedBlockId).gridSlot;
 
   const getP2gBoxLabel = (blockId: string): string => {
-    if (blockId === 'B02') return '페래포흐욜라(Peräpohjola) 북부 사투리 P2G (h-음위전환 · d-탈락):';
+    if (blockId === 'B02') {
+      return expandedDialectFlags.B02?.savoMode
+        ? '핀란드 사보(Savolaismurteet · 🌲 사보사투리 ON · 0.95x) 이중모음·자음겹침·슈바 P2G:'
+        : '페래포흐욜라(Peräpohjola / Perho · 0.92x) 북부 사투리 P2G (d→r · ts→tt · h-음위전환):';
+    }
     if (blockId === 'B04') return '포즈난 비엘코폴스카(Wielkopolska) 사투리 P2G (Tej/tera/fest):';
     if (blockId === 'B05') return 'sk-SK Edge TTS P2G 입력 (UI 폴란드 문자 유지):';
     if (blockId === 'B06') return '모스크바 표준 [ʂn] 대비 Edge P2G (UI 정서법 булочной 유지):';
@@ -232,12 +239,12 @@ export function LanguageEngineTab({
     if (blockId === 'N39') return '네덜란드 북홀란드(Noord-Hollands · nl-NL · 0.96x · 160자 무끊김) P2G:';
     if (blockId === 'N40') return '스웨덴 달라르나(Dalmål · sv-SE) 고형 모음·멜로디 억양 P2G:';
     if (blockId === 'N41') return '북부 노르웨이(Nordnorsk · nb-NO) 애포코페·preservesPitch=false P2G:';
-    if (blockId === 'N42') return '핀란드 사보(Savo · fi-FI) 이중모음 파열·장모음·-n 탈락 P2G:';
-    if (blockId === 'N43') return '북부 러시아 포모르(Поморский · ru-RU) 오카니예(О보존) P2G:';
-    if (blockId === 'N44') return '에스토니아어(Eesti · et-EE) 3단계 장단(Q3) 운율 P2G:';
-    if (blockId === 'N45') return '스위스 발리스 독일어(Walliserdeutsch · de-CH) 고형 알레만 P2G:';
-    if (blockId === 'N46') return '코이네 그리스어(Κοινή · el-GR) 고전 낭송·운율 P2G:';
-    if (blockId === 'N47') return '성서 히브리어(עברית מקראית · he-IL) 티베리아스 낭송 P2G:';
+    if (blockId === 'N43') return '북부 러시아 포모르(Поморский · N42 · ru-RU) 오카니예(О보존) P2G:';
+    if (blockId === 'N44') return '에스토니아어(Eesti · N43 · et-EE) 3단계 장단(Q3) 운율 P2G:';
+    if (blockId === 'N45') return '스위스 발리스 독일어(Walliserdeutsch · N44 · de-CH) 고형 알레만 P2G:';
+    if (blockId === 'N46') return '코이네 그리스어(Κοινή · N45 · el-GR) 고전 낭송·운율 P2G:';
+    if (blockId === 'N47') return '성서 히브리어(עברית מקראית · N46 · he-IL) 티베리아스 낭송 P2G:';
+    if (blockId === 'KA') return '조지아어(ქართული · N47 · ka-GE · 0.96x · 240자 무끊김) 순수 음헤드룰리 TTS:';
     if (blockId === 'N48') return '라트비아어 리가 여성 전담(lv-LV-EveritaNeural ♀ 고정) 운율 P2G:';
     if (blockId === 'N49') return '리투아니아어 👑 49왕관 성역(Lietuvių · lt-LT) 장단·성조 P2G:';
     return 'Edge TTS P2G 입력:';
@@ -620,6 +627,35 @@ export function LanguageEngineTab({
                   onOpenGrammarTab={() => onOpenGrammarForBlock(spec.id)}
                   onRun3StepCycle={(ttsText, displayText) =>
                     onStart3StepCycle(spec.id, { p2gText: ttsText, displayText })
+                  }
+                />
+              </A35ErrorBoundary>
+            );
+          }
+
+          if (spec.id === 'KA') {
+            const rawGeorgianSource =
+              currentBundle.rawBlockTexts.KA ?? packet.displayText;
+            return (
+              <A35ErrorBoundary
+                key={spec.id}
+                sectionTitle="N47 조지아어 (ქართული) 음헤드룰리 코치"
+                onReset={onStopPlayback}
+              >
+                <GeorgianCoachCard
+                  georgianSourceText={rawGeorgianSource}
+                  allCoachesCollapsed={allDialectCoachesCollapsed}
+                  genderSlot={slot}
+                  activeVoice={packet.voice}
+                  playbackRate={packet.playbackRate}
+                  isSelected={isSelected}
+                  isPlaying={isPlaying}
+                  isCached={cachedBlockIds.has('KA')}
+                  onToggleGender={() => onToggleGender('KA')}
+                  onSpeakGeorgianText={onSpeakGeorgianCustomText}
+                  onOpenGrammarTab={() => onOpenGrammarForBlock('KA')}
+                  onRun3StepCycle={(ttsText, displayText) =>
+                    onStart3StepCycle('KA', { p2gText: ttsText, displayText })
                   }
                 />
               </A35ErrorBoundary>

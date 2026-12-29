@@ -1,6 +1,7 @@
-// MDSMEDICINE · 쥐룡기어 V1.04 — 핀란드(G02/N42) · 폴란드(G04/G05/G06/G07) · 포모르(N43) 7대 사투리 인터랙티브 컴파일러
+// MDSMEDICINE · 쥐룡기어 V1.04 — 핀란드(G02 Perho+🌲사보통합) · 폴란드(G04/G05/G06/G07) · 포모르(N42) 6대 사투리 인터랙티브 컴파일러
 // - N38/N39 네덜란드식 5단 사투리 패널 구조(프리셋 3종 · 규칙 토글 4종 · ①표준어/②방언 Display/③TTS Speech · 1:1 단어 칩)와 100% 직결
-// - 🔒 G09(B07) 상트페테르부르크 사투리와 N43 포모르 사투리는 100% 독립 격리!
+// - G02(B02) 패레포흐욜라(Perho) 패널 내부에 `🌲 사보사투리 ON/OFF` 토글 통합 (OFF: Perho 0.92x ↔ ON: Savolaismurteet 0.95x)
+// - 🔒 G09(B07) 상트페테르부르크 사투리와 N42(engineId: N43) 포모르 사투리는 100% 독립 격리!
 
 import specRaw from './expanded_dialect_panels_v104.json';
 import {
@@ -8,13 +9,17 @@ import {
   compilePodhaleGoralSentence,
 } from '../goral/podhaleGoralCompiler';
 
-export type ExpandedDialectEngineId = 'B02' | 'N42' | 'B04' | 'B05' | 'N01' | 'N02' | 'N43';
+export type ExpandedDialectEngineId = 'B02' | 'B04' | 'B05' | 'N01' | 'N02' | 'N43';
+
+export type ExpandedDialectRuleKey = 'rule1' | 'rule2' | 'rule3' | 'rule4';
 
 export interface ExpandedDialectFlags {
   rule1: boolean;
   rule2: boolean;
   rule3: boolean;
   rule4: boolean;
+  /** G02(B02) 패레포흐욜라(Perho) 전용 — 🌲 사보사투리 ON/OFF (기본값 OFF) */
+  savoMode?: boolean;
 }
 
 export type ExpandedDialectFlagsMap = Record<ExpandedDialectEngineId, ExpandedDialectFlags>;
@@ -26,7 +31,7 @@ export interface ExpandedDialectPresetSpec {
 }
 
 export interface ExpandedDialectToggleSpec {
-  key: keyof ExpandedDialectFlags;
+  key: ExpandedDialectRuleKey;
   label: string;
   color: string;
 }
@@ -48,8 +53,11 @@ export interface ExpandedDialectPanelSpec {
   primaryGenderLabel: string;
   secondaryGenderLabel: string;
   baseRate: number;
+  savoRate?: number;
   presets: ExpandedDialectPresetSpec[];
   toggles: ExpandedDialectToggleSpec[];
+  savoPresets?: ExpandedDialectPresetSpec[];
+  savoToggles?: ExpandedDialectToggleSpec[];
 }
 
 export interface ExpandedDialectWordChip {
@@ -71,6 +79,7 @@ export interface ExpandedDialectCompileOutput {
   appliedCount: number;
   ttsAdjustedCount: number;
   chips: ExpandedDialectWordChip[];
+  savoModeActive?: boolean;
 }
 
 export const EXPANDED_DIALECT_PANELS_SPEC = specRaw;
@@ -82,7 +91,6 @@ const SPEC_BY_ENGINE_ID: Record<ExpandedDialectEngineId, ExpandedDialectPanelSpe
 
 export const EXPANDED_DIALECT_ENGINE_IDS: readonly ExpandedDialectEngineId[] = [
   'B02',
-  'N42',
   'B04',
   'B05',
   'N01',
@@ -102,8 +110,7 @@ export function getExpandedDialectPanelSpec(
 
 export function createDefaultExpandedDialectFlagsMap(): ExpandedDialectFlagsMap {
   return {
-    B02: { rule1: true, rule2: true, rule3: true, rule4: true },
-    N42: { rule1: true, rule2: true, rule3: true, rule4: true },
+    B02: { rule1: true, rule2: true, rule3: true, rule4: true, savoMode: false },
     B04: { rule1: true, rule2: true, rule3: true, rule4: true },
     B05: { rule1: true, rule2: true, rule3: true, rule4: true },
     N01: { rule1: true, rule2: true, rule3: true, rule4: true },
@@ -125,10 +132,9 @@ function isWordToken(tok: string): boolean {
   return /^[\p{L}]+$/u.test(tok);
 }
 
-// ── 1. G02 (B02) 페래포흐욜라 사투리 (핀란드 북부) ────────────────────────────
+// ── 1A. G02 (B02) 페래포흐욜라 / 패레호올레나(Perho) 사투리 (핀란드 북부 · savoMode=OFF) ──
 const B02_MEDIAL_H_LEX: Record<string, string> = {
   saunaan: 'saunhaan',
-  metsään: 'methän',
   leipomoon: 'leipomhon',
   tänään: 'tänhän',
   menee: 'menhee',
@@ -139,7 +145,12 @@ const B02_MEDIAL_H_LEX: Record<string, string> = {
   veteen: 'vetheen',
 };
 
-const B02_FINAL_DROP_LEX: Record<string, string> = {
+const B02_FINAL_DROP_TS_LEX: Record<string, string> = {
+  metsä: 'mettä',
+  metsään: 'mettään',
+  katsoa: 'kattoa',
+  katso: 'katto',
+  itse: 'itte',
   tässä: 'täsä',
   missä: 'misä',
   leipomossa: 'leipomosa',
@@ -150,15 +161,18 @@ const B02_FINAL_DROP_LEX: Record<string, string> = {
   että: 'et',
 };
 
-const B02_DIPHTHONG_D_LEX: Record<string, string> = {
-  todella: 'toella',
-  meidän: 'meän',
+const B02_PERHO_D_TO_R_LEX: Record<string, string> = {
+  todella: 'torella',
+  meidän: 'meirän',
+  veden: 'veren',
+  kädet: 'käret',
+  vuoden: 'vuoren',
+  saada: 'saara',
   edessä: 'eessä',
   sydän: 'syän',
   tehdä: 'tehä',
   nähdä: 'nähä',
-  veden: 'veen',
-  uuden: 'uuen',
+  uuden: 'uuren',
   tuoreet: 'tuareet',
   tuore: 'tuare',
   pieni: 'piäni',
@@ -180,7 +194,7 @@ const B02_NORTH_LEX: Record<string, string> = {
   täällä: 'täälä',
 };
 
-function compileB02Word(tok: string, flags: ExpandedDialectFlags): ExpandedDialectWordChip {
+function compileB02PerhoWord(tok: string, flags: ExpandedDialectFlags): ExpandedDialectWordChip {
   let cur = tok;
   const tags: string[] = [];
   const low = tok.toLowerCase();
@@ -189,16 +203,38 @@ function compileB02Word(tok: string, flags: ExpandedDialectFlags): ExpandedDiale
     cur = preserveCase(tok, B02_NORTH_LEX[low]);
     tags.push('북부고유어');
   }
-  if (flags.rule3 && cur.toLowerCase() in B02_DIPHTHONG_D_LEX) {
-    cur = preserveCase(tok, B02_DIPHTHONG_D_LEX[cur.toLowerCase()]);
-    tags.push('이중모음/d탈락');
+  if (flags.rule3) {
+    const cLow = cur.toLowerCase();
+    if (cLow in B02_PERHO_D_TO_R_LEX) {
+      cur = preserveCase(tok, B02_PERHO_D_TO_R_LEX[cLow]);
+      tags.push('d→r/북부탈락');
+    } else if (/^[a-zäö]+[aeiouyäö]d[aeiouyäö][a-zäö]*$/i.test(cLow)) {
+      cur = preserveCase(tok, cLow.replace(/([aeiouyäö])d([aeiouyäö])/i, '$1r$2'));
+      tags.push('d→r');
+    }
+  }
+  if (flags.rule2) {
+    const cLow = cur.toLowerCase();
+    if (cLow in B02_FINAL_DROP_TS_LEX) {
+      cur = preserveCase(tok, B02_FINAL_DROP_TS_LEX[cLow]);
+      tags.push(cLow.includes('ts') ? 'ts→tt' : '어말탈락');
+    } else if (/ts/i.test(cLow)) {
+      cur = preserveCase(tok, cLow.replace(/ts/gi, 'tt'));
+      tags.push('ts→tt');
+    } else if (/^[a-zäö]{3,}ss([aä])$/i.test(cLow)) {
+      cur = preserveCase(tok, cLow.replace(/ss([aä])$/i, 's$1'));
+      tags.push('어말탈락');
+    }
   }
   if (flags.rule1) {
     const cLow = cur.toLowerCase();
     if (cLow in B02_MEDIAL_H_LEX) {
       cur = preserveCase(tok, B02_MEDIAL_H_LEX[cLow]);
       tags.push('어중h삽입');
-    } else if (/^[a-zäö]{2,}[bcdfghjklmnpqrstvwxz]([aäoö])\1n$/i.test(cLow)) {
+    } else if (
+      !tags.includes('ts→tt') &&
+      /^[a-zäö]{2,}[bcdfghjklmnpqrstvwxz]([aäoö])\1n$/i.test(cLow)
+    ) {
       cur = preserveCase(
         tok,
         cLow.replace(/^([a-zäö]{2,}[bcdfghjklmnpqrstvwxz])([aäoö])\2n$/i, '$1h$2$2n'),
@@ -206,27 +242,19 @@ function compileB02Word(tok: string, flags: ExpandedDialectFlags): ExpandedDiale
       tags.push('어중h삽입');
     }
   }
-  if (flags.rule2) {
-    const cLow = cur.toLowerCase();
-    if (cLow in B02_FINAL_DROP_LEX) {
-      cur = preserveCase(tok, B02_FINAL_DROP_LEX[cLow]);
-      tags.push('어말탈락');
-    } else if (/^[a-zäö]{3,}ss([aä])$/i.test(cLow)) {
-      cur = preserveCase(tok, cLow.replace(/ss([aä])$/i, 's$1'));
-      tags.push('어말탈락');
-    }
-  }
 
   const changed = cur !== tok;
   const coachTip = !changed
-    ? '표준 핀란드어 형태를 유지하며 라플란드 북부의 차분한 저속(0.92x) 억양으로 발화합니다.'
-    : tags.includes('어중h삽입')
-      ? '페래포흐욜라 핵심 특징인 입격·어중 h 음위전환(saunaan→saunhaan, metsään→methän, menee→menhee)이 반영되었습니다.'
-      : tags.includes('이중모음/d탈락')
-        ? '북부 핀란드어 특유의 이중모음 열림(tuore→tuare, pieni→piäni) 및 어중 d 탈락(todella→toella, meidän→meän)이 적용되었습니다.'
-        : tags.includes('어말탈락')
-          ? '내격 -ssa/-ssä 단축(-sa/-sä) 및 어말 모음·자음 탈락(kanssa→kans, nyt→ny)으로 생생한 북부 구어 리듬을 구현했습니다.'
-          : '라플란드·토르니오 북부 고유 대명사·구어 어휘(mie/sie/mun/hyvvää)로 치환되었습니다.';
+    ? '패레호올레나(Perho) 방언에서 장모음(aa/ää)을 유지하며 차분한 저속(0.92x) 억양으로 발화합니다.'
+    : tags.includes('ts→tt')
+      ? '서·북부 핀란드어 핵심 규칙 ts → tt(metsä→mettä, katsoa→kattoa, itse→itte)가 적용되었습니다.'
+      : tags.includes('d→r/북부탈락') || tags.includes('d→r')
+        ? '패레호올레나(Perho) 특유의 d → r 탄음화 및 북부 d 탈락(meidän→meirän, veden→veren, kädet→käret)이 반영되었습니다.'
+        : tags.includes('어중h삽입')
+          ? '페래포흐욜라 핵심 특징인 입격·어중 h 음위전환(saunaan→saunhaan, menee→menhee)이 반영되었습니다.'
+          : tags.includes('어말탈락')
+            ? '내격 -ssa/-ssä 단축(-sa/-sä) 및 어말 탈락(kanssa→kans, nyt→ny)으로 생생한 북부 구어 리듬을 구현했습니다.'
+            : '북부 고유 대명사·구어 어휘(mie/sie/mun/hyvvää)로 치환되었습니다.';
 
   return {
     original: tok,
@@ -239,128 +267,185 @@ function compileB02Word(tok: string, flags: ExpandedDialectFlags): ExpandedDiale
   };
 }
 
-// ── 2. N42 핀란드 사보 사투리 (Savolaismurteet) ──────────────────────────────
-const N42_SVARA_LEX: Record<string, string> = {
-  ilma: 'ilima',
+// ── 1B. G02 (B02) 내부 통합 🌲 사보 사투리 (Savolaismurteet · savoMode=ON · 0.95x) ──
+const SAVO_SVARA_LEX: Record<string, string> = {
+  kolme: 'kolome',
   kylmä: 'kylymä',
-  jalka: 'jalaka',
   silmä: 'silimä',
+  jalka: 'jalaka',
   vanha: 'vanaha',
+  ilma: 'ilima',
   paljon: 'palijo',
   kalja: 'kalija',
   neljä: 'nelijä',
 };
 
-const N42_GEM_LEX: Record<string, string> = {
+const SAVO_GEM_LEX: Record<string, string> = {
+  sanoo: 'sannoo',
+  menee: 'mennee',
+  tulee: 'tulloo',
+  kalaa: 'kalloo',
+  puhuu: 'puhhuu',
   puhua: 'puhhuu',
   hyvä: 'hyvvää',
   hyvää: 'hyvvää',
-  tulee: 'tullee',
-  menee: 'mennee',
-  sanoo: 'sannoo',
   tekee: 'tekkee',
   näkee: 'näkkee',
   kiva: 'kivvaa',
 };
 
-const N42_WEAK_LEX: Record<string, string> = {
-  minä: 'miä',
-  sinä: 'siä',
-  me: 'myö',
-  te: 'työ',
-  he: 'hyö',
-  minun: 'miun',
-  sinun: 'siun',
-  minulle: 'miulle',
-  sinulle: 'siulle',
-  tämä: 'tää',
-  vesi: 'ves',
-  mutta: 'mut',
-  että: 'et',
-  kanssa: 'kans',
-  nyt: 'nytten',
-  todella: 'toella',
-  veden: 'veen',
-  meidän: 'meijän',
-  tehdä: 'tehä',
-  nähdä: 'nähä',
-  sydän: 'syän',
+const SAVO_D_TS_PRONOUN_LEX: Record<string, { out: string; tag: string }> = {
+  // 3) d 탈락 및 반모음화
+  meidän: { out: 'meijän', tag: 'd탈락·반모음' },
+  veden: { out: 'veen', tag: 'd탈락' },
+  kädet: { out: 'käet', tag: 'd탈락' },
+  vuoden: { out: 'vuojen', tag: 'd탈락·반모음' },
+  todella: { out: 'toella', tag: 'd탈락' },
+  tehdä: { out: 'tehä', tag: 'd탈락' },
+  nähdä: { out: 'nähä', tag: 'd탈락' },
+  sydän: { out: 'syän', tag: 'd탈락' },
+  uuden: { out: 'uuen', tag: 'd탈락' },
+  // 4) ts → ht
+  metsä: { out: 'mehtä', tag: 'ts→ht' },
+  metsään: { out: 'mehtään', tag: 'ts→ht' },
+  katsoa: { out: 'kahtoo', tag: 'ts→ht' },
+  katso: { out: 'kahto', tag: 'ts→ht' },
+  itse: { out: 'ihtee', tag: 'ts→ht' },
+  // 6) 사보 인칭대명사·구어
+  minä: { out: 'mie', tag: '사보대명사' },
+  sinä: { out: 'sie', tag: '사보대명사' },
+  minun: { out: 'miun', tag: '사보대명사' },
+  sinun: { out: 'siun', tag: '사보대명사' },
+  me: { out: 'myö', tag: '사보대명사' },
+  te: { out: 'työ', tag: '사보대명사' },
+  he: { out: 'hyö', tag: '사보대명사' },
+  minulle: { out: 'miulle', tag: '사보대명사' },
+  sinulle: { out: 'siulle', tag: '사보대명사' },
+  tämä: { out: 'tää', tag: '사보구어' },
+  vesi: { out: 'ves', tag: '사보구어' },
+  mutta: { out: 'mut', tag: '사보구어' },
+  että: { out: 'et', tag: '사보구어' },
+  kanssa: { out: 'kans', tag: '사보구어' },
+  nyt: { out: 'nytten', tag: '사보구어' },
 };
 
-const N42_DIPH_LEX: Record<string, string> = {
+const SAVO_DIPH_LEX: Record<string, string> = {
   maa: 'moa',
   pää: 'peä',
+  täällä: 'teällä',
   tuo: 'tua',
   nuo: 'nua',
   työ: 'tyä',
   yö: 'yä',
   tie: 'tiä',
-  täällä: 'teällä',
 };
 
-function compileN42Word(tok: string, flags: ExpandedDialectFlags): ExpandedDialectWordChip {
+function compileB02SavoWord(tok: string, flags: ExpandedDialectFlags): ExpandedDialectWordChip {
   let cur = tok;
   const tags: string[] = [];
   const low = tok.toLowerCase();
 
-  if (flags.rule4 && low in N42_WEAK_LEX) {
-    cur = preserveCase(tok, N42_WEAK_LEX[low]);
-    tags.push('t→0약화·사보대명사');
-  }
-  if (flags.rule2) {
-    const cLow = cur.toLowerCase();
-    if (cLow in N42_SVARA_LEX) {
-      cur = preserveCase(tok, N42_SVARA_LEX[cLow]);
-      tags.push('삽입모음');
-    } else if (/([aou])lk/i.test(cLow)) {
-      cur = preserveCase(tok, cLow.replace(/([aou])lk/gi, '$1l$1k'));
-      tags.push('삽입모음');
-    } else if (/([äöy])lm/i.test(cLow)) {
-      cur = preserveCase(tok, cLow.replace(/([äöy])lm/gi, '$1l$1m'));
-      tags.push('삽입모음');
+  // 특수 복합어: saada → soaha (aa→oa + d→h)
+  if (low === 'saada') {
+    if (flags.rule1 && flags.rule4) {
+      cur = preserveCase(tok, 'soaha');
+      tags.push('aa→oa', 'd탈락');
+    } else if (flags.rule1) {
+      cur = preserveCase(tok, 'soada');
+      tags.push('aa→oa');
+    } else if (flags.rule4) {
+      cur = preserveCase(tok, 'saaha');
+      tags.push('d탈락');
     }
-  }
-  if (flags.rule3) {
-    const cLow = cur.toLowerCase();
-    if (cLow in N42_GEM_LEX) {
-      cur = preserveCase(tok, N42_GEM_LEX[cLow]);
-      tags.push('자음중복(geminaatio)');
-    } else if (/^[a-zäö]?[aeiouyäö]([klmnpstv])([aäoöeiu])\2$/i.test(cLow)) {
-      cur = preserveCase(
-        tok,
-        cLow.replace(/^([a-zäö]?[aeiouyäö])([klmnpstv])([aäoöeiu])\3$/i, '$1$2$2$3$3'),
-      );
-      tags.push('자음중복(geminaatio)');
+  } else {
+    // 4) d 탈락·반모음화 / ts → ht / 사보 대명사·구어
+    if (flags.rule4) {
+      if (low in SAVO_D_TS_PRONOUN_LEX) {
+        const hit = SAVO_D_TS_PRONOUN_LEX[low];
+        cur = preserveCase(tok, hit.out);
+        tags.push(hit.tag);
+      } else if (/ts/i.test(low)) {
+        cur = preserveCase(tok, low.replace(/ts/gi, 'ht'));
+        tags.push('ts→ht');
+      }
     }
-  }
-  if (flags.rule1) {
-    const cLow = cur.toLowerCase();
-    if (cLow in N42_DIPH_LEX) {
-      cur = preserveCase(tok, N42_DIPH_LEX[cLow]);
-      tags.push('aa→oa/ää→eä');
-    } else if (/(aa|ää|uo|yö)/i.test(cLow)) {
-      const shifted = cLow
-        .replace(/aa/g, 'oa')
-        .replace(/ää/g, 'eä')
-        .replace(/uo/g, 'ua')
-        .replace(/yö/g, 'yä');
-      if (shifted !== cLow) {
-        cur = preserveCase(tok, shifted);
-        tags.push('aa→oa/ää→eä');
+
+    // 2) 삽입모음 Švaa (Svarabhakti: kolme→kolome, kylmä→kylymä, silmä→silimä, jalka→jalaka, vanha→vanaha, ilma→ilima)
+    if (flags.rule2) {
+      const cLow = cur.toLowerCase();
+      if (cLow in SAVO_SVARA_LEX) {
+        cur = preserveCase(tok, SAVO_SVARA_LEX[cLow]);
+        tags.push('삽입모음(Švaa)');
+      } else if (/([aou])l([kmvp])/i.test(cLow)) {
+        cur = preserveCase(tok, cLow.replace(/([aou])l([kmvp])/gi, '$1l$1$2'));
+        tags.push('삽입모음(Švaa)');
+      } else if (/([äöyie])l([kmvp])/i.test(cLow)) {
+        cur = preserveCase(tok, cLow.replace(/([äöyie])l([kmvp])/gi, '$1l$1$2'));
+        tags.push('삽입모음(Švaa)');
+      } else if (/([aouäöy])nh([aäoö])/i.test(cLow)) {
+        cur = preserveCase(tok, cLow.replace(/([aouäöy])nh([aäoö])/gi, '$1n$1h$2'));
+        tags.push('삽입모음(Švaa)');
+      }
+    }
+
+    // 3) 자음 중첩 (Yleisgeminaatio: sanoo→sannoo, menee→mennee, tulee→tulloo, kalaa→kalloo, puhuu→puhhuu)
+    let skipDiphAfterExactGem = false;
+    if (flags.rule3) {
+      const cLow = cur.toLowerCase();
+      if (cLow in SAVO_GEM_LEX) {
+        cur = preserveCase(tok, SAVO_GEM_LEX[cLow]);
+        tags.push('자음중첩(Yleisgeminaatio)');
+        if (cLow === 'kalaa' || cLow === 'hyvää' || cLow === 'hyvä') {
+          skipDiphAfterExactGem = true;
+        }
+      } else if (/^[a-zäö]?[aeiouyäö]([hklmnpstv])([aäoöeiu])\2$/i.test(cLow)) {
+        cur = preserveCase(
+          tok,
+          cLow.replace(/^([a-zäö]?[aeiouyäö])([hklmnpstv])([aäoöeiu])\3$/i, '$1$2$2$3$3'),
+        );
+        tags.push('자음중첩(Yleisgeminaatio)');
+      }
+    }
+
+    // 1) 장모음 이중모음화 (aa→oa, ää→eä, uo→ua, yö→yä)
+    if (flags.rule1 && !skipDiphAfterExactGem) {
+      const cLow = cur.toLowerCase();
+      if (cLow in SAVO_DIPH_LEX) {
+        cur = preserveCase(tok, SAVO_DIPH_LEX[cLow]);
+        tags.push('장모음이중모음화(aa→oa/ää→eä)');
+      } else if (
+        /(aa|ää|uo|yö)/i.test(cLow) &&
+        !tags.includes('ts→ht') &&
+        !tags.includes('d탈락·반모음') &&
+        !tags.includes('사보대명사')
+      ) {
+        const shifted = cLow
+          .replace(/aa/g, 'oa')
+          .replace(/ää/g, 'eä')
+          .replace(/uo/g, 'ua')
+          .replace(/yö/g, 'yä');
+        if (shifted !== cLow) {
+          cur = preserveCase(tok, shifted);
+          tags.push('장모음이중모음화(aa→oa/ää→eä)');
+        }
       }
     }
   }
 
   const changed = cur !== tok;
   const coachTip = !changed
-    ? '사보 방언에서도 원형을 유지하되 쿠오피오 호수 지방 특유의 유연하고 느긋한 0.95x 리듬으로 발화합니다.'
-    : tags.includes('aa→oa/ää→eä')
-      ? '사보 방언의 대표 표지인 장모음 이중모음화(aa→oa, ää→eä, uo→ua, yö→yä)가 적용되었습니다.'
-      : tags.includes('삽입모음')
-        ? '동부 핀란드어 특유의 유음 자음군 삽입모음(Svarabhakti: ilma→ilima, kylmä→kylymä, jalka→jalaka)이 발동했습니다.'
-        : tags.includes('자음중복(geminaatio)')
-          ? '강세 단모음 뒤 장모음 앞 자음이 겹쳐지는 사보 일반 중복(yleisgeminaatio: puhua→puhhuu, tulee→tullee)이 적용되었습니다.'
-          : '어중 치음(d/t) 약화 및 사보 고유 인칭대명사(miä/siä/myö/työ/hyö)로 치환되었습니다.';
+    ? '동부 사보(Savolaismurteet) 방언에서 원형을 유지하되 쿠오피오 특유의 느긋한 0.95x 억양으로 발화합니다.'
+    : tags.some((t) => t.includes('aa→oa'))
+      ? '사보 방언의 대표 표지인 장모음 이중모음화(aa→oa, ää→eä: maa→moa, pää→peä, täällä→teällä, saada→soaha)가 적용되었습니다.'
+      : tags.includes('삽입모음(Švaa)')
+        ? '사보 유음·비음 자음군 삽입모음(Švaa: kolme→kolome, kylmä→kylymä, silmä→silimä, jalka→jalaka, vanha→vanaha, ilma→ilima)이 발동했습니다.'
+        : tags.includes('자음중첩(Yleisgeminaatio)')
+          ? '사보 일반 자음 중첩(Yleisgeminaatio: sanoo→sannoo, menee→mennee, tulee→tulloo, kalaa→kalloo, puhuu→puhhuu)이 적용되었습니다.'
+          : tags.includes('ts→ht')
+            ? '동부 핀란드어 치찰음 전이(ts→ht: metsä→mehtä, katsoa→kahtoo, itse→ihtee)가 반영되었습니다.'
+            : tags.some((t) => t.includes('d탈락'))
+              ? '사보 어중 d 탈락 및 반모음화(meidän→meijän, veden→veen, kädet→käet, vuoden→vuojen, saada→soaha)가 적용되었습니다.'
+              : '사보 고유 인칭대명사·구어(minä→mie, sinä→sie, minun→miun, sinun→siun, ei ole→ee oo)로 치환되었습니다.';
 
   return {
     original: tok,
@@ -838,7 +923,7 @@ function prependOpenerIfNeeded(
 }
 
 /**
- * [V1.04 통합 진입점] 7개 확장 사투리 블록(G02/N42/G04/G05/G06/G07/N43) 인터랙티브 2단 컴파일러
+ * [V1.04 통합 진입점] 6개 확장 사투리 블록(G02[Perho+🌲사보]/G04/G05/G06/G07/N42[포모르]) 인터랙티브 2단 컴파일러
  */
 export function compileExpandedDialectInteractive(
   engineId: ExpandedDialectEngineId,
@@ -847,6 +932,7 @@ export function compileExpandedDialectInteractive(
 ): ExpandedDialectCompileOutput {
   const cleanStandard = (standardText || '').trim();
   const spec = getExpandedDialectPanelSpec(engineId);
+  const isB02Savo = engineId === 'B02' && Boolean(flags.savoMode);
 
   if (!cleanStandard) {
     return {
@@ -854,10 +940,11 @@ export function compileExpandedDialectInteractive(
       standardText: '',
       displayText: '',
       speechText: '',
-      effectiveRate: spec.baseRate,
+      effectiveRate: isB02Savo ? (spec.savoRate ?? 0.95) : spec.baseRate,
       appliedCount: 0,
       ttsAdjustedCount: 0,
       chips: [],
+      savoModeActive: isB02Savo,
     };
   }
 
@@ -879,20 +966,52 @@ export function compileExpandedDialectInteractive(
   let appliedCount = 0;
   let ttsAdjustedCount = 0;
 
-  for (const tok of tokens) {
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i];
     if (!isWordToken(tok)) {
       dispParts.push(tok);
       speechParts.push(tok);
       continue;
     }
 
+    // 🌲 사보 사투리(B02 + savoMode ON) 전용 2어절 구어 축약:
+    // "ei ole" -> Display: "ee oo", TTS Speech: "eij oo" (약어 철자 오독 방지)
+    if (
+      isB02Savo &&
+      flags.rule4 &&
+      tok.toLowerCase() === 'ei' &&
+      i + 2 < tokens.length &&
+      /^\s+$/.test(tokens[i + 1]) &&
+      tokens[i + 2].toLowerCase() === 'ole'
+    ) {
+      const spaceSep = tokens[i + 1];
+      const nextTok = tokens[i + 2];
+      const origPhrase = `${tok}${spaceSep}${nextTok}`;
+      const dispPhrase = `${preserveCase(tok, 'ee')} ${preserveCase(nextTok, 'oo')}`;
+      const speechPhrase = `${preserveCase(tok, 'eij')} ${preserveCase(nextTok, 'oo')}`;
+      const phraseChip: ExpandedDialectWordChip = {
+        original: origPhrase,
+        compiled: dispPhrase,
+        ttsText: speechPhrase,
+        changed: true,
+        ttsAdjusted: true,
+        ruleTag: '사보구어(ei ole→ee oo)·TTS방화벽(eij oo)',
+        coachTip:
+          '동부 사보 구어 "ei ole → ee oo" 변환입니다. 화면 표기(Display)에는 정통 "ee oo"를 표시하되, Edge TTS가 약어로 오독하지 않도록 발화문(Speech)에서는 "eij oo"로 안전 치환합니다.',
+      };
+      appliedCount++;
+      ttsAdjustedCount++;
+      chips.push(phraseChip);
+      dispParts.push(dispPhrase);
+      speechParts.push(speechPhrase);
+      i += 2;
+      continue;
+    }
+
     let chip: ExpandedDialectWordChip;
     switch (engineId) {
       case 'B02':
-        chip = compileB02Word(tok, flags);
-        break;
-      case 'N42':
-        chip = compileN42Word(tok, flags);
+        chip = isB02Savo ? compileB02SavoWord(tok, flags) : compileB02PerhoWord(tok, flags);
         break;
       case 'B04':
         chip = compileB04Word(tok, flags);
@@ -944,7 +1063,7 @@ export function compileExpandedDialectInteractive(
     if (p.added) appliedCount++;
   }
 
-  // 실레시아(N01) 중후 저속(0.88x) ON 시 쉼표 휴지 강화, 포모르(N43) 완전 오까니예 ON 시 호흡 정리
+  // 실레시아(N01) 중후 저속(0.88x) ON 시 쉼표 휴지 강화, 포모르(N43/N42) 완전 오까니예 ON 시 호흡 정리
   if (engineId === 'N01' && flags.rule4) {
     speechText = speechText.replace(/,\s*/g, '. ');
   }
@@ -953,7 +1072,7 @@ export function compileExpandedDialectInteractive(
   }
 
   // 억양 속도 토글 연동
-  let effectiveRate = spec.baseRate;
+  let effectiveRate = isB02Savo ? (spec.savoRate ?? 0.95) : spec.baseRate;
   if (engineId === 'B04') effectiveRate = flags.rule4 ? 1.05 : 1.0;
   if (engineId === 'N01') effectiveRate = flags.rule4 ? 0.88 : 0.96;
   if (engineId === 'N02') effectiveRate = flags.rule4 ? 0.94 : 1.0;
@@ -967,5 +1086,6 @@ export function compileExpandedDialectInteractive(
     appliedCount,
     ttsAdjustedCount,
     chips,
+    savoModeActive: isB02Savo,
   };
 }

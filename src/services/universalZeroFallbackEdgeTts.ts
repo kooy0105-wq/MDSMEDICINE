@@ -34,6 +34,9 @@ const ASIAN_TIGHT_BLOCK_IDS = new Set(['N07', 'N08', 'N09', 'G24', 'G25', 'G26']
 export function getSafeMaxCharsForBlock(blockId?: string, voice?: string): number {
   const id = (blockId || '').toUpperCase();
   const v = (voice || '').toLowerCase();
+  if (id === 'KA' || v.startsWith('ka-ge')) {
+    return 240;
+  }
   if (
     ASIAN_TIGHT_BLOCK_IDS.has(id) ||
     v.startsWith('th-') ||

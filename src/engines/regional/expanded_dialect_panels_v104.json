@@ -1,6 +1,6 @@
 {
   "version": "1.04",
-  "schemaVersion": "1.0.4-expanded-7-dialect-panels",
+  "schemaVersion": "1.0.4-expanded-6-dialect-panels-with-b02-savo-toggle",
   "expanded_dialect_panels": [
     {
       "blockId": "G02",
@@ -10,15 +10,16 @@
       "flag": "🇫🇮",
       "langAttr": "fi-FI",
       "ttsLangAttr": "fi-FI",
-      "name": "페래포흐욜라 사투리 (핀란드 북부)",
+      "name": "페래포흐욜라 사투리 (핀란드 북부 · Perho)",
       "shortTitle": "페래포흐욜라 사투리 ★",
-      "subtitle": "(라플란드·토르니오 북부 음운 코치)",
-      "familyLabel": "Peräpohjola",
+      "subtitle": "(Perho 북부 · 🌲 사보사투리 ON 통합 코치)",
+      "familyLabel": "Peräpohjola / Perho",
       "voice": "fi-FI-HarriNeural",
       "secondaryVoice": "fi-FI-NooraNeural",
       "primaryGenderLabel": "♂ Harri (fi-FI)",
       "secondaryGenderLabel": "♀ Noora (fi-FI)",
       "baseRate": 0.92,
+      "savoRate": 0.95,
       "presets": [
         { "id": "basic", "label": "북부 기본", "toggles": [true, false, true, false] },
         { "id": "enhanced", "label": "라플란드 강화 ★", "toggles": [true, true, true, false] },
@@ -26,38 +27,20 @@
       ],
       "toggles": [
         { "key": "rule1", "label": "어중 h 삽입 (saunhaan)", "color": "active-mint" },
-        { "key": "rule2", "label": "어말 모음 탈락", "color": "active-sky" },
-        { "key": "rule3", "label": "장모음/이중모음 보존", "color": "active-butter" },
+        { "key": "rule2", "label": "어말 탈락 · ts→tt (mettä)", "color": "active-sky" },
+        { "key": "rule3", "label": "d→r/탈락 · 장모음 유지", "color": "active-butter" },
         { "key": "rule4", "label": "북부 고유어 치환", "color": "active-pink" }
-      ]
-    },
-    {
-      "blockId": "N42",
-      "engineId": "N42",
-      "standardRefId": "B01",
-      "standardRefLabel": "G01 핀란드 표준어 기준",
-      "flag": "🇫🇮",
-      "langAttr": "fi-FI",
-      "ttsLangAttr": "fi-FI",
-      "name": "핀란드 사보 사투리 (Savolaismurteet)",
-      "shortTitle": "핀란드 사보 사투리 ★",
-      "subtitle": "(쿠오피오·동부 호수 이중모음 코치)",
-      "familyLabel": "Savolaismurteet",
-      "voice": "fi-FI-NooraNeural",
-      "secondaryVoice": "fi-FI-HarriNeural",
-      "primaryGenderLabel": "♀ Noora (fi-FI)",
-      "secondaryGenderLabel": "♂ Harri (fi-FI)",
-      "baseRate": 0.95,
-      "presets": [
+      ],
+      "savoPresets": [
         { "id": "basic", "label": "사보 기본", "toggles": [true, false, false, true] },
         { "id": "enhanced", "label": "쿠오피오 강화 ★", "toggles": [true, true, true, false] },
         { "id": "max", "label": "🔥 사보 극강", "toggles": [true, true, true, true] }
       ],
-      "toggles": [
-        { "key": "rule1", "label": "aa→oa / ää→eä 이중모음화", "color": "active-mint" },
-        { "key": "rule2", "label": "삽입모음 (ilima/kylymä)", "color": "active-sky" },
-        { "key": "rule3", "label": "자음 중복 (yleisgeminaatio)", "color": "active-butter" },
-        { "key": "rule4", "label": "t→0 약화", "color": "active-pink" }
+      "savoToggles": [
+        { "key": "rule1", "label": "장모음 이중모음화 (aa→oa/ää→eä)", "color": "active-mint" },
+        { "key": "rule2", "label": "삽입모음 Švaa (kolome/ilima)", "color": "active-sky" },
+        { "key": "rule3", "label": "자음 중첩 (sannoo/tulloo)", "color": "active-butter" },
+        { "key": "rule4", "label": "d탈락·ts→ht·사보대명사(mie/ee oo)", "color": "active-pink" }
       ]
     },
     {
@@ -177,7 +160,7 @@
       ]
     },
     {
-      "blockId": "N43",
+      "blockId": "N42",
       "engineId": "N43",
       "standardRefId": "B06",
       "standardRefLabel": "G08 러시아 표준어 기준",

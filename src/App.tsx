@@ -308,9 +308,11 @@ export default function App() {
         spbCompilerOptions,
         n38Flags,
         n39Flags,
+        expandedDialectFlags.B02,
       ),
     [
       currentBundle,
+      expandedDialectFlags.B02,
       genders,
       rateOffsetPercent,
       spbClassicShchEnabled,
@@ -746,8 +748,8 @@ export default function App() {
       const next = !prev;
       setStatusNotice(
         next
-          ? '📦 10개 사투리 코치 패널 일괄 접기 완료 (헤더·미리보기·빠른재생 유지)'
-          : '📂 10개 사투리 코치 패널 일괄 펼치기 완료',
+          ? '📦 10개 사투리·조지아어 코치 패널 일괄 접기 완료 (헤더·미리보기·빠른재생 유지)'
+          : '📂 10개 사투리·조지아어 코치 패널 일괄 펼치기 완료',
       );
       return next;
     });
@@ -756,13 +758,51 @@ export default function App() {
   const handleChangeExpandedDialectFlags = useCallback(
     (engineId: ExpandedDialectEngineId, next: ExpandedDialectFlags) => {
       const panelSpec = getExpandedDialectPanelSpec(engineId);
-      setExpandedDialectFlags((prev) => ({
-        ...prev,
-        [engineId]: next,
-      }));
-      setStatusNotice(`${panelSpec.blockId} ${panelSpec.name} 음운 매핑 실시간 반영 완료`);
+      setExpandedDialectFlags((prev) => {
+        if (engineId === 'B02' && prev.B02?.savoMode !== next.savoMode) {
+          setStatusNotice(
+            next.savoMode
+              ? 'G02 핀란드 🌲 사보 사투리(Savolaismurteet · 0.95x) 모드 ON 전환 완료'
+              : 'G02 핀란드 패레호올레나(Perho · 0.92x) 기본 모드 복귀 완료',
+          );
+        } else {
+          setStatusNotice(`${panelSpec.blockId} ${panelSpec.name} 음운 매핑 실시간 반영 완료`);
+        }
+        return {
+          ...prev,
+          [engineId]: next,
+        };
+      });
     },
     [],
+  );
+
+  const handleSpeakGeorgianCustomText = useCallback(
+    async (ttsText: string, displayText: string) => {
+      const kaPkt = packets.KA;
+      if (!kaPkt) return;
+      const cleanTts = ttsText.trim();
+      const cleanDisplay = displayText.trim() || cleanTts;
+      if (!cleanTts) return;
+      setSelectedBlockId('KA');
+      stopPlayback();
+      const seqId = playbackSeqRef.current;
+      const customPacket: RenderedBlockPacket = {
+        ...kaPkt,
+        displayText: cleanDisplay,
+        edgeTtsInputText: cleanTts,
+        safeFallbackP2gText: cleanTts,
+      };
+      await speakPacketInternal(customPacket, seqId, cleanDisplay === kaPkt.displayText).finally(
+        () => {
+          if (playbackSeqRef.current === seqId) {
+            setPlayingBlockId(null);
+            setActivePlayingLabel(null);
+          }
+        },
+      );
+    },
+    [packets, speakPacketInternal, stopPlayback],
   );
 
   const handleToggleUzbekTajik = useCallback(() => {
@@ -1078,6 +1118,7 @@ export default function App() {
         spbCompilerOptions,
         n38Flags,
         n39Flags,
+        expandedDialectFlags.B02,
       );
       const preview = newPackets[selectedBlockId]?.displayText ?? translated.englishUsText;
       pushReviewHistory(translated, selectedBlockId, preview);
@@ -1096,6 +1137,7 @@ export default function App() {
       setIsTranslating(false);
     }
   }, [
+    expandedDialectFlags.B02,
     genders,
     inputText,
     latinMode,
@@ -1141,6 +1183,7 @@ export default function App() {
           spbCompilerOptions,
           n38Flags,
           n39Flags,
+          expandedDialectFlags.B02,
         );
         const targetPkt = newPackets[resolvedTargetId];
         if (
@@ -1180,6 +1223,7 @@ export default function App() {
       }
     },
     [
+      expandedDialectFlags.B02,
       genders,
       latinMode,
       n38Flags,
@@ -1464,9 +1508,19 @@ export default function App() {
         latinMode,
         n38Flags,
         n39Flags,
+        b02Flags: expandedDialectFlags.B02,
         isSnippet: true,
       }),
-    [latinMode, n38Flags, n39Flags, spbClassicShchEnabled, spbCompilerOptions, spbEkanyeEnabled, spbEraMode],
+    [
+      expandedDialectFlags.B02,
+      latinMode,
+      n38Flags,
+      n39Flags,
+      spbClassicShchEnabled,
+      spbCompilerOptions,
+      spbEkanyeEnabled,
+      spbEraMode,
+    ],
   );
 
   const handleStartChunkShadowing = useCallback(
@@ -1785,6 +1839,7 @@ export default function App() {
                 onCompareDutchStandardVsDialect={handleCompareDutchStandardVsDialect}
                 onSpeakExpandedDialectText={handleSpeakExpandedDialectText}
                 onCompareStandardVsExpandedDialect={handleCompareStandardVsExpandedDialect}
+                onSpeakGeorgianCustomText={handleSpeakGeorgianCustomText}
                 onSelectAndPlay={handleSelectAndPlay}
                 onPlayPacket={handlePlayPacket}
                 onStart3StepCycle={handleStart3StepCycle}
@@ -1928,6 +1983,7 @@ export default function App() {
                     spbCompilerOptions,
                     n38Flags,
                     n39Flags,
+                    expandedDialectFlags.B02,
                   );
                   const pkt = rebuilt[resolvedId];
                   if (pkt) {

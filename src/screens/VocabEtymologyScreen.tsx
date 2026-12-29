@@ -117,6 +117,7 @@ export function VocabEtymologyScreen({
       iranic: 0,
       hellenic: 0,
       baltic: 0,
+      kartvelian: 0,
     };
     for (const b of MDS_BLOCKS) {
       counts[b.regionFamily] += 1;

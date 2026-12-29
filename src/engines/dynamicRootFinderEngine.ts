@@ -391,6 +391,12 @@ function buildFallbackRoot(
       originHex: '#FFE8A3',
       note: `${spec.nameKo} 원시 인도유럽어 고형 굴절과 억양을 보존한 발트어파 핵심 어휘`,
     },
+    kartvelian: {
+      rootFamily: '카르트벨리어족 (Kartvelian · 코카서스)',
+      rootForm: 'Proto-Kartvelian / ქართული',
+      originHex: '#FFD6E0',
+      note: `${spec.nameKo} 음헤드룰리(Mkhedruli) 표기와 방출음·구개수음·다중일치 동사 체계를 지닌 카르트벨리어족 핵심 어휘`,
+    },
   };
 
   const def = familyDefaults[spec.regionFamily];

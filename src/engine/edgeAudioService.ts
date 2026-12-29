@@ -846,6 +846,12 @@ export function makeEdgeCacheKey(
   if (blockId === 'N11') {
     return `v104_g34_chagatai_uz_v1::${voice}::${cleanText}`;
   }
+  if (blockId === 'KA' || voice.toLowerCase().startsWith('ka-ge')) {
+    return `v104_ka_mkhedruli_v1::${voice}::${cleanText}`;
+  }
+  if (blockId === 'B02') {
+    return `v104_b02_perho_savo_v1::${voice}::${cleanText}`;
+  }
   if (blockId && getNBlockAudioProfile(blockId)) {
     return buildNBlockAudioCacheKey(blockId, voice, cleanText);
   }

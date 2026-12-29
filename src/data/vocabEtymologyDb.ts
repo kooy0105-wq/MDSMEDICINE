@@ -23,6 +23,7 @@ export const VOCAB_FAMILY_FILTERS: VocabFamilyFilterOption[] = [
   { id: 'iranic',        labelKo: '이란어군',   pastelHex: '#D8F3DC' },
   { id: 'hellenic',      labelKo: '헬레닉',     pastelHex: '#C8E6FF' },
   { id: 'baltic',        labelKo: '발트어파',   pastelHex: '#FFE8A3' },
+  { id: 'kartvelian',    labelKo: '카르트벨리', pastelHex: '#FFD6E0' },
 ];
 
 export interface EtymologyVocabItem {

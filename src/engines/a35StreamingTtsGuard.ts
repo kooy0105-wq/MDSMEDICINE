@@ -40,6 +40,12 @@ import {
   DUTCH_MIN_CHUNK_SPLIT_CHARS,
   splitDutchTextIntoSafeChunks,
 } from './dutch/dutchDialectCompiler';
+import {
+  GEORGIAN_INTER_CHUNK_PAUSE_MS,
+  GEORGIAN_MAX_CHUNK_CHARS,
+  GEORGIAN_PRESERVES_PITCH,
+  splitGeorgianTextIntoSafeChunks,
+} from './georgian/georgianMkhedruliCoachEngine';
 
 export const A35_STREAMING_THRESHOLD_CHARS = 75;
 export const A35_OBJECT_URL_LRU_MAX = 12;
@@ -214,7 +220,8 @@ export async function playStreamingTtsWithA35Guard(
   const clampedRate = polishProfile ? Math.min(playbackRate, 1.15) : Math.min(playbackRate, 1.0);
   const isB07 = blockId === 'B07';
   const isB05 = blockId === 'B05';
-  const isG34Tajik = blockId === 'N11';
+  const isG34Tajik = blockId === 'TAJIK_COMPANION';
+  const isGeorgian = blockId === 'KA';
   const nBlockProfile = getNBlockAudioProfile(blockId);
   const resolvedVoice = isB07
     ? resolveB07EdgeVoice(voice.toLowerCase().includes('dmitr') ? 'male' : 'female').voiceId
@@ -227,11 +234,13 @@ export async function playStreamingTtsWithA35Guard(
   const isDutchNoOrphanBlock = blockId === 'N37' || blockId === 'N38' || blockId === 'N39';
   const maxChars = isDutchNoOrphanBlock
     ? DUTCH_MIN_CHUNK_SPLIT_CHARS
-    : isB07LivingHyperMax
-      ? 135
-      : (nBlockProfile?.maxCharsOverride ?? getSafeMaxCharsForBlock(blockId, resolvedVoice));
+    : isGeorgian
+      ? GEORGIAN_MAX_CHUNK_CHARS
+      : isB07LivingHyperMax
+        ? 135
+        : (nBlockProfile?.maxCharsOverride ?? getSafeMaxCharsForBlock(blockId, resolvedVoice));
 
-  // 사전 분할 청크: B07 초극강모드 평탄억양 / 폴란드 4대 사투리 Shield 4 / 네덜란드 N37~N39 260자 5중 방화벽 무끊김 호흡 존중
+  // 사전 분할 청크: B07 초극강모드 평탄억양 / 폴란드 4대 사투리 Shield 4 / 네덜란드 N37~N39 260자 / 조지아어 KA 240자 무끊김 호흡 존중
   const preSplitChunks = isB07LivingHyperMax
     ? buildUniversalSpbFlatChunks(primaryText)
     : isB07
@@ -240,7 +249,9 @@ export async function playStreamingTtsWithA35Guard(
         ? sanitizePolishTtsShield4(primaryText, polishProfile.dialectKey)
         : isDutchNoOrphanBlock
           ? splitDutchTextIntoSafeChunks(primaryText, DUTCH_MIN_CHUNK_SPLIT_CHARS)
-          : undefined;
+          : isGeorgian
+            ? splitGeorgianTextIntoSafeChunks(primaryText, GEORGIAN_MAX_CHUNK_CHARS)
+            : undefined;
 
   const interChunkPauseMs = isB07LivingHyperMax
     ? SPB_INTER_CHUNK_POISE_MS
@@ -248,9 +259,11 @@ export async function playStreamingTtsWithA35Guard(
       ? polishProfile.interChunkPauseMs
       : isG34Tajik
         ? G34_TAJIK_INTER_CHUNK_PAUSE_MS
-        : nBlockProfile
-          ? nBlockProfile.interChunkPauseMs
-          : 0;
+        : isGeorgian
+          ? GEORGIAN_INTER_CHUNK_PAUSE_MS
+          : nBlockProfile
+            ? nBlockProfile.interChunkPauseMs
+            : 0;
 
   const safeChunkTransform = isB07
     ? (chunk: string) => stripB07InternalHyphensAndSafeP2g(chunk)
@@ -273,9 +286,11 @@ export async function playStreamingTtsWithA35Guard(
       ? polishProfile.preservesPitch
       : isG34Tajik
         ? G34_TAJIK_PRESERVES_PITCH
-        : nBlockProfile
-          ? nBlockProfile.preservesPitch
-          : !isB07LivingHyperMax,
+        : isGeorgian
+          ? GEORGIAN_PRESERVES_PITCH
+          : nBlockProfile
+            ? nBlockProfile.preservesPitch
+            : !isB07LivingHyperMax,
     interChunkPauseMs,
     maxCharsOverride: maxChars,
     preSplitChunks,

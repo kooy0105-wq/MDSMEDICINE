@@ -72,6 +72,23 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
   onRun3StepCycle,
 }) => {
   const spec = getExpandedDialectPanelSpec(engineId);
+  const isB02 = engineId === 'B02';
+  const isSavoMode = isB02 && Boolean(flags.savoMode);
+  const activePresets =
+    isSavoMode && spec.savoPresets ? spec.savoPresets : spec.presets;
+  const activeToggles =
+    isSavoMode && spec.savoToggles ? spec.savoToggles : spec.toggles;
+  const activeShortTitle = isSavoMode ? '사보 사투리 ★' : spec.shortTitle;
+  const activeSubtitle = isSavoMode
+    ? '(Savolaismurteet 동부 · 🌲 사보사투리 ON 활성)'
+    : spec.subtitle;
+  const activeFamilyLabel = isSavoMode
+    ? 'Savolaismurteet (Kuopio / Savo)'
+    : spec.familyLabel;
+  const activeDisplayName = isSavoMode
+    ? '핀란드 사보 사투리 (Savolaismurteet)'
+    : spec.name;
+
   const [selectedWordIdx, setSelectedWordIdx] = useState<number>(0);
   const [showCoachDrawer, setShowCoachDrawer] = useState<boolean>(true);
   const [isCoachCollapsed, setIsCoachCollapsed] = useState<boolean>(allCoachesCollapsed);
@@ -90,7 +107,7 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
 
   useEffect(() => {
     setSelectedWordIdx(0);
-  }, [standardSourceText, engineId]);
+  }, [standardSourceText, engineId, isSavoMode]);
 
   useEffect(() => {
     setIsDirectLoading(false);
@@ -105,6 +122,17 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
     setIsDirectLoading(false);
     setIsComparing(false);
     onToggleGender?.();
+  };
+
+  const handleToggleSavoMode = () => {
+    if (!isB02) return;
+    stopAllVoicePlayback();
+    setIsDirectLoading(false);
+    setIsComparing(false);
+    onChangeFlags({
+      ...flags,
+      savoMode: !flags.savoMode,
+    });
   };
 
   const handleDirectSpeakClick = async () => {
@@ -136,7 +164,7 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
   const genderLabel =
     genderSlot === 'primary' ? spec.primaryGenderLabel : spec.secondaryGenderLabel;
 
-  const toggleFlag = (key: keyof ExpandedDialectFlags) => {
+  const toggleFlag = (key: 'rule1' | 'rule2' | 'rule3' | 'rule4') => {
     onChangeFlags({ ...flags, [key]: !flags[key] });
   };
 
@@ -151,17 +179,33 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
           <div className="mds-b07-title-row">
             <span className="mds-b07-id-badge">{spec.blockId}</span>
             <h3 className="mds-b07-title">
-              {spec.flag} {spec.shortTitle}{' '}
-              <span className="mds-b07-title-sub">{spec.subtitle}</span>
+              {spec.flag} {activeShortTitle}{' '}
+              <span className="mds-b07-title-sub">{activeSubtitle}</span>
             </h3>
             {isCached && <span className="mds-b07-cache-pill">⚡캐시</span>}
           </div>
           <p className="mds-b07-subtitle">
-            {spec.familyLabel} · {voiceShort} ({compiled.effectiveRate.toFixed(2)}x) · Display↔Speech 2단 파이프라인
+            {activeFamilyLabel} · {voiceShort} ({compiled.effectiveRate.toFixed(2)}x) · Display↔Speech 2단 파이프라인
           </p>
         </div>
 
         <div className="mds-b07-header-right">
+          {isB02 && (
+            <button
+              type="button"
+              className={`mds-b07-toggle-chip ${isSavoMode ? 'active-mint' : ''}`}
+              aria-pressed={isSavoMode}
+              onClick={handleToggleSavoMode}
+              title={
+                isSavoMode
+                  ? '현재 🌲 사보 사투리(Savolaismurteet · 0.95x) 활성 — 클릭 시 패레호올레나(Perho · 0.92x)로 복귀'
+                  : '클릭 시 핀란드 동부 🌲 사보 사투리(Savolaismurteet · 0.95x)로 즉시 전환'
+              }
+              data-testid="b02_savo_toggle_btn"
+            >
+              🌲 사보사투리 {isSavoMode ? 'ON' : 'OFF'}
+            </button>
+          )}
           <span className="mds-b07-rule-count-badge">
             규칙 {compiled.appliedCount}건
             {compiled.ttsAdjustedCount > 0 ? ` · TTS보정 ${compiled.ttsAdjustedCount}` : ''}
@@ -215,9 +259,9 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
           <div
             className="mds-b07-toggle-row"
             role="group"
-            aria-label={`${spec.blockId} ${spec.name} 프리셋 3종`}
+            aria-label={`${spec.blockId} ${activeDisplayName} 프리셋 3종`}
           >
-            {spec.presets.map((preset) => {
+            {activePresets.map((preset) => {
               const isActive = flagsMatchPreset(flags, preset.toggles);
               return (
                 <button
@@ -226,6 +270,7 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
                   aria-pressed={isActive}
                   onClick={() =>
                     onChangeFlags({
+                      ...flags,
                       rule1: preset.toggles[0],
                       rule2: preset.toggles[1],
                       rule3: preset.toggles[2],
@@ -255,7 +300,7 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
             role="group"
             aria-label={`${spec.blockId} 개별 음운 규칙 4종 토글`}
           >
-            {spec.toggles.map((tg) => {
+            {activeToggles.map((tg) => {
               const isOn = flags[tg.key];
               return (
                 <button
@@ -378,7 +423,7 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
           {showCoachDrawer && (
             <div className="mds-b07-coach-drawer">
               <div className="mds-b07-coach-heading">
-                {spec.flag} {spec.name} 1:1 단어 칩 — 단어를 누르면 해당 단어의 방언 규칙 확인 및 단독 TTS 발화를 실행합니다
+                {spec.flag} {activeDisplayName} 1:1 단어 칩 — 단어를 누르면 해당 단어의 방언 규칙 확인 및 단독 TTS 발화를 실행합니다
               </div>
 
               <div className="mds-b07-word-chips">

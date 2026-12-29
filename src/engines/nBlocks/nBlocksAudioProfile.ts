@@ -54,13 +54,6 @@ export const N_BLOCK_AUDIO_PROFILES: Readonly<Record<string, NBlockAudioProfile>
     preservesPitch: false,
     interChunkPauseMs: 90,
   },
-  N42: {
-    blockId: 'N42',
-    nDialectId: 'n42_fi_savo',
-    rate: 0.95,
-    preservesPitch: true,
-    interChunkPauseMs: 95,
-  },
   N43: {
     blockId: 'N43',
     nDialectId: 'n43_ru_pomor',

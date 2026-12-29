@@ -83,6 +83,15 @@ import {
   type LimburgFlags,
   type NorthHollandFlags,
 } from '../engines/dutch/dutchDialectCompiler';
+import {
+  compileExpandedDialectInteractive,
+  type ExpandedDialectFlags,
+} from '../engines/regional/expandedDialectPanelsCompiler';
+import {
+  compileGeorgianCoachPacket,
+  GEORGIAN_TTS_RATE,
+  sanitizeForGeorgianTTS,
+} from '../engines/georgian/georgianMkhedruliCoachEngine';
 
 const FORBIDDEN_SLOVAK_DISPLAY_RE = /[ľĽôÔäÄŕŔťŤďĎžŽšŠňŇ]/;
 
@@ -197,13 +206,14 @@ export interface BlockP2gRuntimeOptions {
   latinMode: LatinPronunciationMode;
   n38Flags?: LimburgFlags;
   n39Flags?: NorthHollandFlags;
+  b02Flags?: ExpandedDialectFlags;
   /** True when converting an isolated word or short chunk (avoid adding sentence-level prefixes). */
   isSnippet?: boolean;
 }
 
 /**
  * Single source of truth for converting any block's display text / chunk / word into Edge TTS P2G text
- * across all 25 blocks (B01–B25).
+ * across all 49 blocks.
  */
 export function convertTextForBlockP2g(
   blockId: string,
@@ -212,7 +222,17 @@ export function convertTextForBlockP2g(
 ): { primary: string; safeFallback?: string } {
   const resolvedId = normalizeLegacyBlockId(blockId);
   if (resolvedId === 'B02') {
+    if (opts.b02Flags) {
+      return {
+        primary:
+          compileExpandedDialectInteractive('B02', text, opts.b02Flags).speechText ||
+          text.trim(),
+      };
+    }
     return { primary: buildPerapohjolaPacket(text).edgeTtsInputText };
+  }
+  if (resolvedId === 'KA') {
+    return { primary: sanitizeForGeorgianTTS(text) || text.trim() };
   }
   if (resolvedId === 'B04') {
     return {
@@ -355,6 +375,7 @@ export function buildAllPackets(
   spbCompilerOptions?: Partial<SpbCompilerOptions>,
   n38Flags: LimburgFlags = DEFAULT_LIMBURG_FLAGS,
   n39Flags: NorthHollandFlags = DEFAULT_NORTH_HOLLAND_FLAGS,
+  b02Flags?: ExpandedDialectFlags,
 ): Record<string, RenderedBlockPacket> {
   const result: Record<string, RenderedBlockPacket> = {};
   const resolvedSpbOptions: SpbCompilerOptions = {
@@ -379,17 +400,27 @@ export function buildAllPackets(
     let safeFallbackP2gText: string | undefined;
     let ipaText = bundle.ipaOverrides[spec.id] ?? '';
     let b07RateOverride: number | undefined;
+    let b02RateOverride: number | undefined;
 
     if (spec.id === 'B02') {
-      const fiNorth = buildPerapohjolaPacket(raw);
-      const diffed = ensureDialectTextDiffersFromStandard(
-        'B02',
-        result.B01?.displayText ?? bundle.rawBlockTexts.B01 ?? '',
-        fiNorth.displayText,
-        fiNorth.edgeTtsInputText,
-      );
-      displayText = diffed.displayText;
-      edgeTtsInputText = diffed.edgeTtsInputText;
+      if (b02Flags) {
+        const fiSource =
+          (bundle.rawBlockTexts.B01 && bundle.rawBlockTexts.B01.trim()) || raw;
+        const compiledFi = compileExpandedDialectInteractive('B02', fiSource, b02Flags);
+        displayText = compiledFi.displayText || fiSource;
+        edgeTtsInputText = compiledFi.speechText || displayText;
+        b02RateOverride = compiledFi.effectiveRate;
+      } else {
+        const fiNorth = buildPerapohjolaPacket(raw);
+        const diffed = ensureDialectTextDiffersFromStandard(
+          'B02',
+          result.B01?.displayText ?? bundle.rawBlockTexts.B01 ?? '',
+          fiNorth.displayText,
+          fiNorth.edgeTtsInputText,
+        );
+        displayText = diffed.displayText;
+        edgeTtsInputText = diffed.edgeTtsInputText;
+      }
     } else if (spec.id === 'B04') {
       const wlkp = compilePolishExtremeDialect(raw, 'B04_wielkopolska');
       const diffed = ensureDialectTextDiffersFromStandard(
@@ -604,6 +635,11 @@ export function buildAllPackets(
       const nlNh = compileN39NorthHollandInteractive(standardNl, n39Flags);
       displayText = nlNh.dialectText || standardNl;
       edgeTtsInputText = nlNh.ttsText || displayText;
+    } else if (spec.id === 'KA') {
+      const ka = compileGeorgianCoachPacket(raw);
+      displayText = ka.rawMkhedruli || raw.trim();
+      edgeTtsInputText = ka.speechText || displayText;
+      if (!ipaText) ipaText = ka.latinTranscription;
     } else {
       const nDialectId = getNBlockDialectIdForBlockId(spec.id);
       if (nDialectId) {
@@ -658,6 +694,8 @@ export function buildAllPackets(
         edgeTtsInputText = compileN38LimburgInteractive(displayText, n38Flags).ttsText || displayText;
       } else if (spec.id === 'N39') {
         edgeTtsInputText = compileN39NorthHollandInteractive(displayText, n39Flags).ttsText || displayText;
+      } else if (spec.id === 'KA') {
+        edgeTtsInputText = sanitizeForGeorgianTTS(displayText) || displayText;
       } else if (nDialectId) {
         edgeTtsInputText = compileNBlockDialect(nDialectId, displayText).ttsText || displayText;
       } else if (spec.id !== 'B07' && spec.id !== 'B16' && spec.id !== 'B18') {
@@ -674,13 +712,17 @@ export function buildAllPackets(
           : assertMonolingualEdgeVoice(
               slot === 'primary' ? spec.primaryVoice : spec.secondaryVoice,
             );
-    // B07 초극강모드 0.96x 고정, N39 자안담 방언(Zaans) 활성화 시 0.95x 적용
+    // B07 초극강모드 0.96x 고정, B02 사보 ON 0.95x / 페르호 OFF 0.92x, N39 자안담 방언(Zaans) 0.95x, KA 조지아어 0.96x 적용
     const slotBaseRate =
       spec.id === 'B07' && b07RateOverride !== undefined
         ? b07RateOverride
-        : spec.id === 'N39' && n39Flags.zaansDialect
-          ? ZAANS_DIALECT_META.rate
-          : spec.defaultRate;
+        : spec.id === 'B02' && b02RateOverride !== undefined
+          ? b02RateOverride
+          : spec.id === 'KA'
+            ? GEORGIAN_TTS_RATE
+            : spec.id === 'N39' && n39Flags.zaansDialect
+              ? ZAANS_DIALECT_META.rate
+              : spec.defaultRate;
     // B04 비엘코폴스카 경쾌 1.05x(preservesPitch=false) 전용 상한 허용, 그 외 블록은 <= 1.00x 유지
     const upperRateCap = isPolishExtremeDialectBlock(spec.id) && spec.id === 'B04' ? 1.1 : 1.0;
     const playbackRate =

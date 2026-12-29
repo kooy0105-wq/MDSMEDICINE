@@ -108,8 +108,8 @@ export function getSourceLangCodeForBlock(blockId: string): string {
       return 'sv';
     case 'N41':
       return 'no';
-    case 'N42':
-      return 'fi';
+    case 'KA':
+      return 'ka';
     case 'N43':
       return 'ru';
     case 'N44':
