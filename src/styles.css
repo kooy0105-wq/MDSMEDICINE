@@ -940,6 +940,226 @@ button {
   color: #0f766e;
 }
 
+.mds-grammar-tier-card {
+  --mds-puzzle-cutout: var(--mds-panel-bg, #161b26);
+  overflow-x: hidden;
+  max-width: 100%;
+}
+
+[data-theme='light'] .mds-grammar-tier-card {
+  --mds-puzzle-cutout: var(--mds-panel-bg, #ffffff);
+}
+
+.mds-grammar-tier-card.is-primary-pivot {
+  border-width: 2px;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--card-pastel) 65%, transparent),
+    0 6px 18px rgba(15, 23, 42, 0.14);
+}
+
+.mds-tier-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mds-pivot-routing-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 900;
+  padding: 3px 9px;
+  border-radius: 999px;
+  letter-spacing: 0.01em;
+  border: 1.5px solid rgba(15, 23, 42, 0.18);
+  color: #0f172a;
+  white-space: nowrap;
+}
+
+.mds-pivot-routing-badge.en-svo {
+  background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+  border-color: #3b82f6;
+}
+
+.mds-pivot-routing-badge.ko-sov {
+  background: linear-gradient(135deg, #fce7f3 0%, #fbcfe8 100%);
+  border-color: #ec4899;
+}
+
+.mds-pivot-routing-badge.primary {
+  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+  border-color: #f59e0b;
+}
+
+/* Interlocking Jigsaw Puzzle Track (Galaxy A35 Android Chrome overflow-safe) */
+.mds-puzzle-track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  row-gap: 10px;
+  column-gap: 0;
+  padding: 4px 12px 6px 2px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.mds-puzzle-track.rtl {
+  flex-direction: row;
+  padding: 4px 2px 6px 12px;
+}
+
+.mds-puzzle-piece {
+  --pos-pastel: #bfdbfe;
+  --pos-border: #60a5fa;
+  --pos-text: #0f172a;
+  --pos-badge-bg: #93c5fd;
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  min-width: 72px;
+  max-width: calc(100% - 10px);
+  padding: 0;
+  margin: 0;
+  border: 2px solid var(--pos-border);
+  border-radius: 10px;
+  background: var(--pos-pastel);
+  color: var(--pos-text);
+  cursor: pointer;
+  overflow: visible;
+  box-sizing: border-box;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease, filter 0.16s ease;
+}
+
+.mds-puzzle-piece.is-ltr:not(.is-first) {
+  margin-left: -2px;
+}
+
+.mds-puzzle-piece.is-rtl:not(.is-first) {
+  margin-right: -2px;
+}
+
+.mds-puzzle-piece:hover {
+  transform: translateY(-2px);
+  z-index: 55 !important;
+}
+
+.mds-puzzle-piece.cross-dimmed {
+  opacity: 0.34;
+  transform: scale(0.97);
+}
+
+@keyframes mdsPuzzlePulse {
+  0%, 100% {
+    box-shadow: 0 0 0 3px #fef08a, 0 8px 18px rgba(15, 23, 42, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 5px #facc15, 0 10px 24px rgba(15, 23, 42, 0.48);
+  }
+}
+
+.mds-puzzle-piece.cross-highlighted {
+  opacity: 1;
+  transform: translateY(-3px) scale(1.05);
+  border-color: #0f172a;
+  animation: mdsPuzzlePulse 1.35s ease-in-out infinite;
+  z-index: 60 !important;
+}
+
+.mds-puzzle-piece.exact-selected {
+  border-color: #0f172a;
+  box-shadow: 0 0 0 3px #ffc3a0, 0 10px 24px rgba(15, 23, 42, 0.46);
+  z-index: 65 !important;
+}
+
+.mds-puzzle-body {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border-radius: 8px;
+  overflow: hidden;
+  padding-left: 8px;
+  padding-right: 6px;
+  background: var(--pos-pastel);
+}
+
+.mds-puzzle-piece.is-first .mds-puzzle-body {
+  padding-left: 0;
+}
+
+.mds-puzzle-piece.is-rtl .mds-puzzle-body {
+  padding-left: 6px;
+  padding-right: 8px;
+}
+
+.mds-puzzle-piece.is-rtl.is-first .mds-puzzle-body {
+  padding-right: 0;
+}
+
+.mds-puzzle-socket {
+  position: absolute;
+  top: 50%;
+  left: -2px;
+  transform: translateY(-50%);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.mds-puzzle-knob {
+  position: absolute;
+  top: 50%;
+  right: -11px;
+  transform: translateY(-50%);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.mds-puzzle-piece.is-rtl .mds-puzzle-socket {
+  left: auto;
+  right: -2px;
+  transform: translateY(-50%) scaleX(-1);
+}
+
+.mds-puzzle-piece.is-rtl .mds-puzzle-knob {
+  right: auto;
+  left: -11px;
+  transform: translateY(-50%) scaleX(-1);
+}
+
+.mds-puzzle-row1 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.mds-puzzle-num {
+  display: inline-block;
+  font-size: 9.5px;
+  font-weight: 900;
+  padding: 1px 4px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.14);
+  color: #0f172a;
+  letter-spacing: -0.01em;
+}
+
+.mds-puzzle-row2 {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+
+.mds-puzzle-row3 {
+  display: block;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  background: transparent;
+}
+
 .mds-capsule-wrap {
   display: flex;
   flex-wrap: wrap;

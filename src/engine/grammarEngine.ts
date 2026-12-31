@@ -27,6 +27,19 @@ import {
   lookupReversoContextGloss,
 } from '../engines/multiSourceGlossEngine';
 import { findCrossTab10xMatchedIds } from '../engines/crossTab10xSimilarityMatcher';
+import {
+  getCanonicalPosSpec,
+  type CanonicalPosId,
+} from '../engines/grammar/grammarPosColorNormalizer';
+import {
+  analyzeEnglishPOS,
+  analyzeKoreanPOS,
+  forceMatchTargetToPivot,
+  getBlockPivotGroup,
+  segmentTextForGrammar,
+  stripSurfacePunctuation,
+  type PivotGroup,
+} from '../engines/grammar/dualPivotPuzzleAligner';
 
 export interface PosSpec {
   code: string;
@@ -64,6 +77,12 @@ export interface GrammarTokenCapsule {
   extraConceptKeys?: string[];
   poshTag?: string;
   isRtl: boolean;
+  /** 1-based dual-pivot force-alignment link index (#1, #2, ...) */
+  pivotIndex?: number;
+  /** Active dual-pivot routing group for this block */
+  pivotGroup?: PivotGroup;
+  /** Confirmed canonical POS from dual-pivot dynamic analyzer */
+  canonicalPos?: CanonicalPosId;
 }
 
 export interface GrammarCardTier {
@@ -77,6 +96,7 @@ export interface GrammarCardTier {
 
 export interface GrammarVizResult {
   selectedBlockId: string;
+  pivotGroup: PivotGroup;
   topEnglishTier: GrammarCardTier;
   middleKoreanTier: GrammarCardTier;
   chineseTtsBarText: string;
@@ -863,10 +883,13 @@ function tokenizeTier(
   blockId: string,
   isRtl: boolean,
 ): GrammarTokenCapsule[] {
-  const words = text
-    .trim()
-    .split(/\s+/)
-    .filter((w) => w.length > 0 && normalizeToken(w).length > 0);
+  const segmented =
+    tierId === 'BOT_TARGET'
+      ? segmentTextForGrammar(text, blockId)
+      : text.trim().split(/\s+/).filter(Boolean);
+  const words = segmented.filter(
+    (w) => w.length > 0 && stripSurfacePunctuation(w).length > 0,
+  );
 
   const isEnglishTargetBlock =
     blockId === 'B13' || blockId === 'B14' || blockId === 'B15';
@@ -1060,7 +1083,51 @@ export function findCrossTabMatches(
   selected: GrammarTokenCapsule | null,
   allTabTokens: GrammarTokenCapsule[],
 ): Set<string> {
-  return findCrossTab10xMatchedIds(selected, allTabTokens);
+  const matched = findCrossTab10xMatchedIds(selected, allTabTokens);
+  if (!selected || !selected.pivotIndex) return matched;
+
+  // Dual-Pivot #N Force-Link Highlighting:
+  // Highlight all puzzle pieces sharing the same #pivotIndex across active pivot & target tier
+  const targetSample = allTabTokens.find((t) => t.tierId === 'BOT_TARGET');
+  const activePivotGroup: PivotGroup = targetSample?.pivotGroup ?? 'EN_SVO';
+  const activePivotTierId: GrammarTokenCapsule['tierId'] =
+    activePivotGroup === 'KO_SOV' ? 'MID_KO' : 'TOP_EN';
+
+  if (selected.tierId === 'BOT_TARGET' || selected.tierId === activePivotTierId) {
+    for (const tok of allTabTokens) {
+      if (
+        (tok.tierId === 'BOT_TARGET' || tok.tierId === activePivotTierId) &&
+        tok.pivotIndex === selected.pivotIndex
+      ) {
+        matched.add(tok.id);
+      }
+    }
+  }
+  return matched;
+}
+
+const BUILTIN_CURATED_BUNDLE_IDS = new Set([
+  'bakery',
+  'spb_rain_1920',
+  'wisdom',
+  'cp_clinic_schedule',
+]);
+
+function isRawSelfEcho(gloss: string, surface: string): boolean {
+  const g = stripSurfacePunctuation(gloss).toLowerCase();
+  const s = stripSurfacePunctuation(surface).toLowerCase();
+  if (!g) return true;
+  if (g === s) return true;
+  return false;
+}
+
+function makePosSpecFromCanonical(canonicalPos: CanonicalPosId): PosSpec {
+  const spec = getCanonicalPosSpec(canonicalPos);
+  return {
+    code: canonicalPos,
+    labelKo: spec.labelKo,
+    pastelHex: spec.bgHex,
+  };
 }
 
 export function buildThreeTierGrammarViz(
@@ -1069,53 +1136,176 @@ export function buildThreeTierGrammarViz(
   targetPacket: RenderedBlockPacket,
 ): GrammarVizResult {
   const spec = getBlockSpec(selectedBlockId);
+  const pivotGroup: PivotGroup = getBlockPivotGroup(spec.id);
+  const isBuiltinBundle = BUILTIN_CURATED_BUNDLE_IDS.has(bundle.id);
+  const isEnglishTarget =
+    spec.id === 'B13' || spec.id === 'B14' || spec.id === 'B15';
 
-  let topTitle = '영어 기준 피벗 (English Pivot)';
-  let topSubtitle = 'Row 1 품사 · Row 2 한국어 뜻 · Row 3 영어 원문';
+  let topTitle = '🇺🇸 영어 기준 피벗 (English Pivot)';
+  let topSubtitle =
+    pivotGroup === 'EN_SVO'
+      ? '주 피벗 (EN-SVO 강매칭 기준) · Row 1 품사 #번호 · Row 2 한국어 뜻 · Row 3 영어 원문'
+      : '보조 피벗 (영어 대조) · Row 1 품사 #번호 · Row 2 한국어 뜻 · Row 3 영어 원문';
   let topText = bundle.englishUsText;
   let topBlockId = 'B13';
 
   if (selectedBlockId === 'B13' || selectedBlockId === 'B14') {
-    topTitle = '영국식 대조 피벗 (Everyday UK Contrast Pivot)';
+    topTitle = '🇬🇧 영국식 대조 피벗 (Everyday UK Contrast Pivot)';
     topSubtitle = `${selectedBlockId} 북미 영어와 B15 영국식 영어 (영국 시민) · RyanNeural 0.98x 자동 대조`;
     topText = bundle.englishUkText;
     topBlockId = 'B15';
   } else if (selectedBlockId === 'B15') {
-    topTitle = '미국식 대조 피벗 (US NYC Contrast Pivot)';
+    topTitle = '🇺🇸 미국식 대조 피벗 (US NYC Contrast Pivot)';
     topSubtitle = 'B15 영국식 영어 (영국 시민) · RyanNeural 0.98x와 철자·어휘·발음(NYC) 자동 대조';
     topText = bundle.englishUsText;
     topBlockId = 'B13';
   }
 
+  // 1) Tokenize & dynamically tag English Pivot (TOP_EN)
+  const rawEnTokens = tokenizeTier(topText, 'TOP_EN', topBlockId, false);
+  const enAnalyzed = analyzeEnglishPOS(rawEnTokens.map((t) => t.row3Surface));
+  const enTokens: GrammarTokenCapsule[] = rawEnTokens.map((tok, i) => {
+    const a = enAnalyzed[i];
+    if (!a) return tok;
+    const posSpec = makePosSpecFromCanonical(a.pos);
+    const shouldUseDynamicGloss =
+      isRawSelfEcho(tok.row2Gloss, tok.row3Surface) ||
+      (!isBuiltinBundle && a.gloss.length > 0 && !/[가-힣]/.test(tok.row2Gloss));
+    const finalRow2 = shouldUseDynamicGloss && a.gloss ? a.gloss : tok.row2Gloss;
+    return {
+      ...tok,
+      pos: posSpec,
+      canonicalPos: a.pos,
+      row1Label: posSpec.labelKo,
+      row2Gloss: finalRow2,
+      pivotIndex: a.pivotIndex,
+      pivotGroup: 'EN_SVO',
+    };
+  });
+
+  // 2) Tokenize & dynamically tag Korean Pivot (MID_KO)
+  const rawKoTokens = tokenizeTier(bundle.koreanText, 'MID_KO', 'KO', false);
+  const koAnalyzed = analyzeKoreanPOS(rawKoTokens.map((t) => t.row3Surface));
+  const koTokens: GrammarTokenCapsule[] = rawKoTokens.map((tok, i) => {
+    const a = koAnalyzed[i];
+    if (!a) return tok;
+    const posSpec = makePosSpecFromCanonical(a.pos);
+    const shouldUseDynamicGloss =
+      isRawSelfEcho(tok.row2Gloss, tok.row3Surface) ||
+      (!isBuiltinBundle && a.gloss.length > 0 && /[가-힣]/.test(tok.row2Gloss));
+    const finalRow2 = shouldUseDynamicGloss && a.gloss ? a.gloss : tok.row2Gloss;
+    return {
+      ...tok,
+      pos: posSpec,
+      canonicalPos: a.pos,
+      row1Label: posSpec.labelKo,
+      row2Gloss: finalRow2,
+      pivotIndex: a.pivotIndex,
+      pivotGroup: 'KO_SOV',
+    };
+  });
+
+  // 3) Tokenize Target Tier (with Thai/Tibetan/Khmer segmenters) & Force-Align to active pivot!
+  const rawBotTokens = tokenizeTier(
+    targetPacket.displayText,
+    'BOT_TARGET',
+    spec.id,
+    spec.isRtl,
+  );
+  const activePivotAnalyzed = pivotGroup === 'KO_SOV' ? koAnalyzed : enAnalyzed;
+  const alignedTargets = forceMatchTargetToPivot({
+    blockId: spec.id,
+    targetSurfaces: rawBotTokens.map((t) => t.row3Surface),
+    pivotTokens: activePivotAnalyzed,
+    pivotGroup,
+  });
+
+  const botTokens: GrammarTokenCapsule[] = rawBotTokens.map((tok, i) => {
+    const al = alignedTargets[i];
+    if (!al) return { ...tok, pivotGroup };
+    const posSpec = makePosSpecFromCanonical(al.pos);
+
+    let finalRow2 = tok.row2Gloss;
+    if (pivotGroup === 'KO_SOV') {
+      // SOV blocks: ALWAYS display matched Korean pivot eojeol in Row 2 (ZERO English / ZERO self-echo!)
+      finalRow2 = al.pivotWord;
+    } else if (isEnglishTarget) {
+      // English target (B13/B14/B15): keep Korean gloss (or dynamic English->Korean gloss)
+      const enSelf = analyzeEnglishPOS([tok.row3Surface])[0];
+      if (isRawSelfEcho(finalRow2, tok.row3Surface) && enSelf?.gloss) {
+        finalRow2 = enSelf.gloss;
+      }
+    } else {
+      // Non-English EN_SVO blocks:
+      // Keep curated English gloss on built-in presets ONLY if it is clean ASCII non-self-echo;
+      // On ALL external sentences (or any self-echo / non-Latin gloss), force matched English pivot word!
+      const cleanExisting = stripSurfacePunctuation(finalRow2);
+      const isCleanCuratedEnglish =
+        isBuiltinBundle &&
+        cleanExisting.length > 0 &&
+        !isRawSelfEcho(finalRow2, tok.row3Surface) &&
+        /^[A-Za-z0-9\s/'\-.,?!()]+$/.test(cleanExisting);
+      if (!isCleanCuratedEnglish) {
+        finalRow2 = al.pivotWord;
+      }
+    }
+
+    return {
+      ...tok,
+      pos: posSpec,
+      canonicalPos: al.pos,
+      row1Label: posSpec.labelKo,
+      row2Gloss: finalRow2,
+      pivotIndex: al.pivotIndex,
+      pivotGroup,
+    };
+  });
+
   const inflectionNote = spec.fullWordInflection
     ? ' · 굴절어 완전 단어(Full Word) 보존'
     : '';
+  const routingSubtitle =
+    pivotGroup === 'KO_SOV'
+      ? `🇰🇷 KO-SOV 강매칭 · Row 1 품사 #KO번호 · Row 2 한국어 피벗 어절 · Row 3 원문${inflectionNote}`
+      : isEnglishTarget
+        ? `🇺🇸 EN-SVO 대조 · Row 1 품사 #EN번호 · Row 2 한국어 뜻 · Row 3 원문`
+        : `🇺🇸 EN-SVO 강매칭 · Row 1 품사 #EN번호 · Row 2 영어 피벗 단어 · Row 3 원문${inflectionNote}`;
+
+  const koTitle =
+    pivotGroup === 'KO_SOV'
+      ? '🇰🇷 한국어 주 피벗 (KO-SOV 강매칭 기준) · 간체중국어 매핑'
+      : '🇰🇷 한국어 문법 카드 · 간체중국어 매핑';
+  const koSubtitle =
+    pivotGroup === 'KO_SOV'
+      ? '주 피벗 (SOV 어순 1:1 강매칭 기준) · Row 1 품사 #번호 · Row 2 간체중국어 뜻 · Row 3 한국어 원문'
+      : 'Row 1 품사 #번호 · Row 2 간체중국어 뜻 · Row 3 한국어 원문';
 
   return {
     selectedBlockId: spec.id,
+    pivotGroup,
     topEnglishTier: {
       tierId: 'TOP_EN',
       title: topTitle,
       subtitle: topSubtitle,
       cardPastelHex: '#D6ECFF',
-      tokens: tokenizeTier(topText, 'TOP_EN', topBlockId, false),
+      tokens: enTokens,
       isRtl: false,
     },
     middleKoreanTier: {
       tierId: 'MID_KO',
-      title: '한국어 문법 카드 · 간체중국어 매핑',
-      subtitle: 'Row 1 한국어 성분 · Row 2 간체중국어 뜻 · Row 3 원문',
+      title: koTitle,
+      subtitle: koSubtitle,
       cardPastelHex: '#FFE0EB',
-      tokens: tokenizeTier(bundle.koreanText, 'MID_KO', 'KO', false),
+      tokens: koTokens,
       isRtl: false,
     },
     chineseTtsBarText: bundle.chineseSimplifiedText,
     bottomTargetTier: {
       tierId: 'BOT_TARGET',
       title: `${spec.id} ${spec.nameKo} (${spec.nativeSubtitle})`,
-      subtitle: `Row 1 대상 문법/격 · Row 2 영어 피벗 · Row 3 원문${inflectionNote}`,
+      subtitle: routingSubtitle,
       cardPastelHex: spec.pastelHex,
-      tokens: tokenizeTier(targetPacket.displayText, 'BOT_TARGET', spec.id, spec.isRtl),
+      tokens: botTokens,
       isRtl: spec.isRtl,
     },
   };

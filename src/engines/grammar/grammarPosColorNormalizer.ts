@@ -40,6 +40,8 @@ export interface RawGrammarTokenInput {
   englishGloss?: string;        // 예: "at bakery", "really/very", "warm", "this"
   rawPosLabel?: string;         // 기존 블록의 파편화된 라벨 ("핵심 명사", "LOC(처격)", "NOM(복수주격)" 등)
   surfaceWord?: string;
+  /** 듀얼 피벗 정밀 품사 태거(EN_SVO / KO_SOV)가 확정한 표준 품사 */
+  explicitCanonicalPos?: CanonicalPosId;
   /** 현재 문장의 미국식 영어 피벗에서 추출한 실시간 Concept→POS 매핑 (자유입력 문장 동기화용) */
   livePivotPosByConcept?: Record<string, CanonicalPosId>;
 }
@@ -130,8 +132,13 @@ export function resolveCanonicalGrammarChipStyle(
 ): NormalizedGrammarChipStyle {
   let canonicalPos: CanonicalPosId | undefined;
 
+  // 0순위: 듀얼 피벗 정밀 품사 태거(EN_SVO / KO_SOV)가 확정한 표준 품사
+  if (token.explicitCanonicalPos && PALETTE[token.explicitCanonicalPos]) {
+    canonicalPos = token.explicitCanonicalPos;
+  }
+
   // 1순위: Concept ID 상속 (미국식 영어 피벗과 100% 강제 동기화)
-  if (token.conceptId) {
+  if (!canonicalPos && token.conceptId) {
     const cleanConcept = token.conceptId.replace(/[\[\]\s]/g, '').toUpperCase();
     if (CONCEPT_MAP[cleanConcept]) {
       canonicalPos = CONCEPT_MAP[cleanConcept];

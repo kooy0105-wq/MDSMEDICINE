@@ -94,7 +94,7 @@ export function getSourceLangCodeForBlock(blockId: string): string {
     case 'N10':
       return 'tr';
     case 'N11':
-      return 'tg';
+      return 'uz';
     case 'B24':
       return 'uz';
     case 'B25':

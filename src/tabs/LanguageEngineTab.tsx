@@ -236,7 +236,7 @@ export function LanguageEngineTab({
     if (blockId === 'N05') return '이집트 방언(Masri · ar-EG-ShakirNeural 0.98x) 구어 P2G 입력:';
     if (blockId === 'N06') return '카타르 방언(Khaliji · ar-QA-MoazNeural 0.97x) 걸프 P2G 입력:';
     if (blockId === 'N07') return '티베트어 UI(བོད་སྐད་) 유지 · 음성 ne-NP 데바나가리 P2G 자동 전송:';
-    if (blockId === 'N11') return '이란문자(چاغاتای RTL) UI → 우즈벡어 고전 낭독(uz-UZ 0.90x) P2G:';
+    if (blockId === 'N11') return '16세기 고전 차가타이어(چاغاتای RTL) → 고전 전사·낭독(uz-UZ 0.90x):';
     if (blockId === 'N37') return '네덜란드 표준어(ABN · nl-NL · 160자 무끊김) 원어 발음 P2G:';
     if (blockId === 'FY') return '서프리슬란트어(Frysk · fy 정자체 ↔ nl-NL 6대 치환 · Maarten/Fenna 0.95x) P2G:';
     if (blockId === 'N38') return '네덜란드 림뷔르흐(Limburgs · nl-BE Zachte G · 0.94x · 160자 무끊김) P2G:';

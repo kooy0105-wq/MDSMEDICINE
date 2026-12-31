@@ -847,7 +847,7 @@ export function makeEdgeCacheKey(
     return buildG34TajikCacheKey(voice, cleanText);
   }
   if (blockId === 'N11') {
-    return `v104_g34_chagatai_uz_v1::${voice}::${cleanText}`;
+    return `v105_g34_chagatai_16c_v2::${voice}::${cleanText}`;
   }
   if (blockId === 'KA' || voice.toLowerCase().startsWith('ka-ge')) {
     return `v104_ka_mkhedruli_v1::${voice}::${cleanText}`;

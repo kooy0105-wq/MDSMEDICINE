@@ -6,7 +6,7 @@
       "blockId": "G34",
       "engineId": "N11",
       "name": "차가타이어 (Chagatai · چاغاتای)",
-      "sub_label": "이란문자(페르시아-아랍) 기반 우즈벡어 매핑 · 티무르 제국 고전 튀르크어",
+      "sub_label": "16세기 티무르·바부르 시대 고전 차가타이어 · 이란문자(RTL) 정자법",
       "script_dir": "rtl",
       "source_mapping_lang": "uz",
       "tts_voice": "uz-UZ-SardorNeural",

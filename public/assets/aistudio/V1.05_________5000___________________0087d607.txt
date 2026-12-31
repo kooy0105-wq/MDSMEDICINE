@@ -1,0 +1,103 @@
+# 쥐룡기어 V1.05 — 🇳🇱 서프리슬란트어(Frysk) 5,000단어 뉘앙스 사전 통합 엔진 명세서
+
+## 1. 5개 파일(1~5000번) 통합 아키텍처 핵심 설계
+첨부된 5,000단어 사전은 `네덜란드어 원형 - 서프리슬란트어 1순위, 2순위(동의어), 3순위(뉘앙스)` 구조로 되어 있습니다.
+- **1단계 (표준 네덜란드어 확보):** 입력된 원문(한국어·영어·러시아어·조지아어 등)이 `sl=auto`를 통해 **`N37` 네덜란드어 표준문**과 **`fy` 서프리슬란트어 기본 번역문**으로 병렬 변환됨.
+- **2단계 (5,000단어 뉘앙스 사전 하이브리드 보정):**
+  - `N37` 네덜란드어 표준문의 각 단어를 5,000단어 사전(`FRYSK_5000_DICT`)과 대조하여, Google `fy` 번역이 놓치거나 네덜란드어 투로 남겨둔 어휘를 **정통 서프리슬란트어 고유어(1순위)**로 정밀 치환.
+  - **뉘앙스 3단 모드 연동 (프리셋별 뉘앙스 자동 선택):**
+    - `프리슬란트 기본`: 사전의 **1순위 표준 Frysk** 어휘 적용 (예: `water → wetter`, `vader → heit`, `moeder → mem`, `koud → kâld`, `kaas → tsiis`)
+    - `바덴해 강화 ★`: 문맥·강조에 따라 **2순위 고유어·구어 뉘앙스** 적극 반영 (예: `veel → in soad`, `nu → op dit stuit`, `allemaal → allegearre`, `mooi → prachtich`)
+    - `🔥 빙하 방파제 극강`: **강철 자음군(`sk-`, `tsj-`) + 곡절부호 빙하 모음(`â, ê, î, ô, û, ú`) + 3순위 강렬 뉘앙스** 최우선 적용
+- **3단계 (1:1 단어 칩 뉘앙스 카드 표시):**
+  - 하단 `1:1 단어 칩`에서 단어를 클릭하면 해당 단어의 **네덜란드어 원형 + 서프리슬란트어 1·2·3순위 전체 뉘앙스**를 한눈에 보여주고, 단독 `nl-NL` 최적화 TTS로 즉시 발화.
+- **4단계 (`Display ↔ Speech` 2단 분리 · Edge TTS `nl-NL` 6대 치환):**
+  - **Display:** 정통 서프리슬란트어 철자(`â, ê, é, î, ô, û, ú`) 유지
+  - **Speech:** `nl-NL-MaartenNeural` / `FennaNeural` 원어민 발화를 위한 6대 치환(`â/ô→oo`, `ê→èè`, `é→ee`, `î/ii→ie`, `û→oe`, `ú/ü→uu`, `iuw→iew`, `oai→ooi`, `\bsee\b→zee`) 적용
+
+---
+
+## 2. TypeScript / JavaScript 5,000단어 뉘앙스 파서 & 하이브리드 번역기 코드
+
+```typescript
+export interface FryskNuanceEntry {
+  primary: string;      // 1순위 정통 서프리슬란트어
+  nuances: string[];    // 1~3순위 전체 뉘앙스 배열
+}
+
+/**
+ * [V1.05] "1. ik - ik, 'k, iksels" 형식의 5,000단어 사전을 경량 압축 문자열에서 파싱
+ */
+export function parseFryskNuanceDict(rawLines: string): Record<string, FryskNuanceEntry> {
+  const dict: Record<string, FryskNuanceEntry> = {};
+  const lines = rawLines.split('\n');
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    // "번호. 네덜란드어 - 프리슬란트어1, 프리슬란트어2, ..." 파싱
+    const match = trimmed.match(/^(?:\d+\.\s*)?([^\s-]+)\s*-\s*(.+)$/);
+    if (!match) continue;
+    const nlKey = match[1].toLowerCase().trim();
+    const nuances = match[2]
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (nlKey && nuances.length > 0) {
+      dict[nlKey] = {
+        primary: nuances[0],
+        nuances,
+      };
+    }
+  }
+  return dict;
+}
+
+/**
+ * [V1.05] 네덜란드어(N37) 기반 5,000단어 뉘앙스 정밀 매핑 (프리셋별 뉘앙스 깊이 조절)
+ */
+export function translateNlToFryskWithNuance(
+  nlText: string,
+  dict: Record<string, FryskNuanceEntry>,
+  preset: 'basic' | 'wadden' | 'glacier'
+): {
+  display: string;
+  matchedCount: number;
+  chips: Array<{ nl: string; fy: string; allNuances: string[] }>;
+} {
+  let matchedCount = 0;
+  const chips: Array<{ nl: string; fy: string; allNuances: string[] }> = [];
+
+  const display = nlText.replace(/[A-Za-zÀ-ÿ''-]+/g, (token) => {
+    const lower = token.toLowerCase();
+    const entry = dict[lower];
+    if (!entry) {
+      chips.push({ nl: token, fy: token, allNuances: [token] });
+      return token;
+    }
+
+    matchedCount++;
+    // 프리셋에 따른 뉘앙스 선택 전략
+    let chosen = entry.primary;
+    if (preset === 'wadden' && entry.nuances.length >= 2) {
+      // 바덴해 강화: 고유어/문맥 뉘앙스(2순위 우선, 특수 부호 포함 어휘 우대)
+      const rich = entry.nuances.find((n) => /[âêîôûú]|sk|tsj/i.test(n));
+      chosen = rich || entry.primary;
+    } else if (preset === 'glacier') {
+      // 빙하 방파제 극강: 빙하 모음(â,ê,î,ô,û,ú) 또는 강철 자음군(sk,tsj,tj,dj) 포함 어휘 최우선
+      const glacier = entry.nuances.find((n) => /[âêîôûú]|sk|tsj|tj|dj/i.test(n));
+      chosen = glacier || entry.nuances[entry.nuances.length - 1] || entry.primary;
+    }
+
+    // 대소문자 보존
+    const finalWord =
+      token[0] === token[0].toUpperCase()
+        ? chosen.charAt(0).toUpperCase() + chosen.slice(1)
+        : chosen;
+
+    chips.push({ nl: token, fy: finalWord, allNuances: entry.nuances });
+    return finalWord;
+  });
+
+  return { display, matchedCount, chips };
+}
+```

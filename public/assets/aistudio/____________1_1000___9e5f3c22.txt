@@ -1,0 +1,1000 @@
+1. ik - ik, 'k, iksels
+2. je - do, jo, jimme
+3. het - it, 't, dat
+4. de - de, 'e
+5. dat - dat, 't, wat
+6. is - is, 's, bestiet
+7. een - in, ien, 'n
+8. niet - net, gjin
+9. en - en, 'n
+10. van - fan, út, oer
+11. wat - wat, hokker, eat
+12. we - wy, we
+13. in - yn, binnen, oer
+14. ze - sy, se, hja
+15. hij - hy, er
+16. te - te, om, by
+17. zijn - wêze, syn, harren
+18. op - op, oan, boppe
+19. maar - mar, dochs, allinne
+20. er - der, er, dêr
+21. met - mei, tegearre mei
+22. die - dy, dat, dejinge
+23. voor - foar, earder, ta
+24. heb - haw, ha, 'k ha
+25. me - my, mysels
+26. als - as, doe't, lykas
+27. was - wie, wiene
+28. ben - bin, binn'
+29. om - om, rûnom, foar
+30. dit - dit, dizze
+31. mijn - myn, mines
+32. aan - oan, by, op
+33. n - in, 'n
+34. u - jo, jimme
+35. dan - dan, doe, as
+36. naar - nei, ta, ferfelend
+37. weet - wit, ken
+38. hier - hjir, hjirwei
+39. zo - sa, dus, daliks
+40. jij - do, dû, jo
+41. kan - kin, mei
+42. geen - gjin, net ien
+43. nog - noch, hieltyd
+44. heeft - hat, besit
+45. hem - him, er
+46. wel - wol, goed, ja
+47. ja - ja, jawol, wis
+48. moet - moat, hoecht
+49. wil - wol, winsket
+50. hebben - hawwe, ha, besitte
+51. goed - goed, bêst, moai
+52. haar - har, hier, harres
+53. nee - nee, né, net
+54. hoe - hoe, hoefolle, op wat wize
+55. nu - no, op dit stuit, hjoed-de-dei
+56. waar - wêr, wier, guod
+57. over - oer, foarby, oerbleaun
+58. ook - ek, mei, allyksa
+59. doen - dwaan, meitsje, sette
+60. uit - út, ôf, foarby
+61. zou - soe, soene
+62. ga - gean, rint
+63. of - of, oftewol, as
+64. gaan - gean, rinne, reizgje
+65. bent - bist, binne
+66. mij - my, mysels
+67. bij - by, neist, tichtby
+68. al - al, alle, alhiel
+69. ons - ús, ússels
+70. had - hie, hiene
+71. m - him, 'm
+72. iets - eat, wat, in bytsje
+73. daar - dêr, dêre, doe
+74. jullie - jimme, jim
+75. hebt - hast, hawwe
+76. gaat - giet, ferrint
+77. zal - sil, sille
+78. kom - kom, komst
+79. waarom - wêrom, wêrfoar
+80. meer - mear, mar, fierder
+81. deze - dizze, dit
+82. t - it, 't
+83. laat - lit, let, te let
+84. moeten - moatte, hoege
+85. kunnen - kinne, meie, by steat wêze
+86. dus - dus, dêrom, sa
+87. jou - dy, jo, dyn
+88. denk - tink, mien, fyn
+89. wie - wa, hokker
+90. alles - alles, alhiel, elkenien
+91. echt - echt, wier, oprjocht
+92. doe - doch, dwaan, meitsje
+93. door - troch, fia, oan
+94. alleen - allinne, iensum, mar
+95. s - 's, des
+96. toch - dochs, lykwols, wol
+97. zien - sjen, besjen, fernimme
+98. eens - ris, ienris, iens
+99. weg - wei, dyk, paad
+100. man - man, keardel, echtgenoat
+101. misschien - miskien, faaks, mooglik
+102. laten - litte, tastean
+103. nooit - nea, nimmer
+104. nou - no, no ja, bêst
+105. terug - werom, wer
+106. zei - sei, spriek
+107. mee - mei, tegearre
+108. oké - okee, goed, akkoart
+109. niets - neat, gjin ding
+110. iemand - immen, ien
+111. toen - doe, doe't, destiids
+112. komt - komt, oankomt
+113. even - efkes, eefkes, lyk
+114. veel - in soad, folle, ferskate
+115. onze - ús, úzes
+116. gewoon - gewoan, normaal, sljochtwei
+117. weten - witte, kenne
+118. komen - komme, oankomme
+119. mensen - minsken, lju, folk
+120. nodig - nedich, needsaaklik
+121. tot - oant, ta, oan
+122. worden - wurde, reitsje
+123. zeggen - sizze, prate, útdrukke
+124. leven - libben, libje, bestean
+125. tijd - tiid, skoft, perioade
+126. weer - wer, waar, op 'e nij
+127. twee - twa, beide
+128. net - krekt, kreas, net
+129. tegen - tsjin, oan, rûn
+130. z - syn, 's
+131. maken - meitsje, dwaan, feroarsaakje
+132. omdat - omdat, om't, want
+133. zit - sit, befynt him
+134. uw - jo, jins
+135. zeg - sis, hear, fertel
+136. wordt - wurdt, rekket
+137. hou - hâld, hâld fan
+138. kijk - sjoch, besjoch, pas op
+139. wij - wy, we
+140. heel - hiel, tige, hielendal
+141. gedaan - dien, makke, klear
+142. altijd - altyd, hieltyd, ivich
+143. mag - mei, kin
+144. dood - dea, ferstoarn, libbenleas
+145. zeker - wis, grif, seker
+146. af - ôf, klear, wei
+147. jaar - jier, jierren
+148. hun - harren, har
+149. dag - dei, dei!, hoi
+150. jouw - dyn, jo
+151. huis - hûs, wente, thús
+152. dacht - tocht, miende
+153. wilde - woe, wylde, woest
+154. allemaal - allegear, allegearre, alles
+155. vader - heit, faar
+156. doet - docht, makket
+157. wacht - wachtsje, wacht, bewekker
+158. vrouw - frou, wiif, echtgenoate
+159. kunt - kinst, kinne
+160. zie - sjoch, merk op
+161. keer - kear, reis, momint
+162. andere - oare, oars
+163. zoals - lykas, sa't, bygelyks
+164. zij - sy, hja, se
+165. geef - jow, jou, oerlangje
+166. waren - wiene, guod, wêze
+167. anders - oars, oare, oarsom
+168. zich - him, har, himsels
+169. willen - wolle, winskje, ferlangje
+170. dank - tank, tanke, tankberens
+171. erg - slim, tige, erch
+172. bedankt - tanke, tige tank, betanke
+173. wilt - wolst, wolle
+174. geld - jild, sinten, kapitaal
+175. één - ien, inkeld
+176. spijt - spyt, berou
+177. praten - prate, sprekke, kletse
+178. werk - wurk, baan, arbeid
+179. kon - koe, koene
+180. iedereen - elkenien, elk, allegear
+181. beter - better, sûner, foarút
+182. moeder - mem, moer
+183. staat - stiet, steat, tastân
+184. niemand - nimmen, gjinien
+185. gezien - sjoen, besjoen, oangeande
+186. werd - waard, waarden
+187. niks - neat, gjin ding
+188. vinden - fine, tinke, ûntdekke
+189. oh - och, oh, ach
+190. binnen - binnen, yn, oer
+191. zitten - sitte, ferbliuwe
+192. zullen - sille, moatte
+193. na - nei, neidat, efter
+194. wist - wist, koe
+195. vind - fyn, tink, mien
+196. helpen - helpe, bystean, stypje
+197. genoeg - genôch, foldwaande, tefreden
+198. uur - oere, oer
+199. elkaar - elkoar, inoar, mei-inoar
+200. ging - gie, giene
+201. hele - hiele, folsleine, hiel
+202. sorry - sorry, it spyt my, ekskús
+203. vast - fêst, wis, grif
+204. neem - nim, pak, oannimme
+205. leuk - leuk, moai, aardich
+206. klaar - klear, ree, ôf
+207. god - God, de Heare
+208. alle - alle, eltse, allegear
+209. maak - meitsje, doch
+210. natuurlijk - fansels, natuerlik, wis
+211. lang - lang, fier, stadich
+212. bedoel - bedoel, mien
+213. drie - trije
+214. kwam - kaam, kamen
+215. zegt - seit, sprekt
+216. toe - ta, ticht, oan
+217. hé - hé, hei, hoi
+218. graag - graach, mei wille, leafst
+219. eerste - earste, begjin, foarste
+220. maakt - makket, docht
+221. dingen - dingen, saken, guod
+222. krijgen - krije, ûntfange, bemachtigje
+223. alsjeblieft - asjebleaft, asjeblyft, graach
+224. steeds - hieltyd, altyd, mar wer
+225. ziet - sjocht, merkt op
+226. vertellen - fertelle, sizze, ferslach dwaan
+227. zonder - sûnder, bûten
+228. deed - die, diene
+229. houden - hâlde, bewarje, leafhawwe
+230. hallo - hallo, goeie, hoi
+231. idee - idee, gedachte, plan
+232. achter - efter, nei, efteroan
+233. geven - jaan, oerlangje, skinke
+234. geweest - west, kaam
+235. onder - ûnder, minder as, tusken
+236. helemaal - hielendal, alhiel, folslein
+237. mooi - moai, prachtich, kreas
+238. blijven - bliuwe, stean bliuwe
+239. kijken - sjen, besjen, glûpe
+240. moest - moast, moasten
+241. naam - namme, ropnamme
+242. goede - goede, bêste, deugdsume
+243. zag - seach, seagen
+244. auto - auto, wein, koets
+245. grote - grutte, flinke, belangrike
+246. blijf - bliuw, hâld oan
+247. luister - harkje, hear, lústerje
+248. lijkt - liket, skynt
+249. ooit - ea, ienris, oait
+250. snel - fluch, gau, rap
+251. paar - pear, stel, guon
+252. vragen - freegje, fragen, fersykje
+253. kun - kinst, kin
+254. wanneer - wannear, as, hoenear
+255. gebeurd - bard, foarfallen
+256. vriend - freon, maat, kammeraat
+257. meneer - menear, hear, baas
+258. beetje - bytsje, stikje, wat
+259. nieuwe - nije, farske, moderne
+260. gek - gek, mâl, healwiis
+261. want - want, omdat, om't
+262. kinderen - bern, jonges, neiteam
+263. hand - hân, poat, help
+264. zorgen - soargje, soargen, noed
+265. laatste - lêste, meast resinte, uterste
+266. geweldig - geweldich, prachtich, fantastysk
+267. mr - menear, hear
+268. hadden - hiene, hienen
+269. vraag - fraach, fersyk, freegje
+270. zelfs - sels, ek noch
+271. bang - bang, benaud, skrikken
+272. enige - iennige, inkele, guon
+273. eten - ite, iten, miel
+274. nemen - nimme, pakke, meinimme
+275. samen - tegearre, mei-inoar, gear
+276. zelf - sels, eigen
+277. geleden - lyn, ferlyn
+278. hoor - hear, harkje, wis
+279. gevonden - fûn, ûntdutsen
+280. jongen - jonge, fint, knul
+281. staan - stean, oerein stean
+282. o - o, och, oh
+283. denken - tinke, neitinke, miene
+284. vandaag - hjoed, fan 'e dei
+285. gezegd - sein, sprutsen
+286. denkt - tinkt, mient
+287. beste - bêste, leafste, treflikste
+288. thuis - thús, yn hûs
+289. heen - hinne, wei, nei ta
+290. wereld - wrâld, ierde, ierdbol
+291. jongens - jonges, manlju, maten
+292. ken - ken, wit
+293. eerst - earst, foarôf, earstkommende
+294. eigen - eigen, persoanlik
+295. zoon - soan, jonge
+296. vertel - fertel, sis, praat
+297. buiten - bûten, útsein, bûtenút
+298. meisje - famke, faam, dochter
+299. gelijk - gelyk, daliks, rjocht
+300. morgen - moarn, moarntiid, de oare deis
+301. probleem - probleem, swierrichheid, soarch
+302. geloof - leauwe, leau, oertsjûging
+303. alsof - as, krekt as, as wie it
+304. halen - helje, ophelje, berikke
+305. hen - harren, har, se
+306. zouden - soene, soenen
+307. hoop - hoopje, hoop, bult
+308. elke - eltse, elts, iedere
+309. vermoord - fermoarde, ombrocht
+310. familie - famylje, sibben, gesin
+311. politie - plysje, plysjemacht
+312. verdomme - ferdomme, ferhip, bliksem
+313. bijna - hast, skielk, op in hier nei
+314. eigenlijk - eins, feitlik, yn werklikheid
+315. mannen - manlju, mannen, keardels
+316. wou - woe, winske
+317. zat - siet, sêd, genôch
+318. werken - wurkje, arbeidzje, funksjonearje
+319. horen - hearre, harkje, thúshearre
+320. vrienden - freonen, maten, kammeraten
+321. precies - krekt, presys, eksakt
+322. kind - bern, lytse, neikommeling
+323. manier - manier, wize, gedrach
+324. kleine - lytse, behindige, jonge
+325. begrijp - begryp, snap, ferstean
+326. geeft - jout, skinkt
+327. houdt - hâldt, bewarret
+328. hè - hè, net wier?, dochs?
+329. orde - oarder, regel, kreas
+330. verder - fierder, boppedat, foarút
+331. rustig - rêstich, kalm, stil
+332. wachten - wachtsje, ôfwachtsje, opwachtsje
+333. krijg - krij, ûntfang
+334. hoofd - holle, haad, baas
+335. soms - soms, somtiden, wolris
+336. stop - stopje, hâld op, stilstean
+337. vroeg - betiid, frege, iere
+338. daarom - dêrom, om dy reden
+339. gebeurt - bart, fynt plak
+340. volgens - neffens, lykas
+341. dagen - dagen, deien
+342. gehad - hân, meimakke
+343. gemaakt - makke, dien, skepen
+344. open - iepen, frij, oprjocht
+345. krijgt - krijt, ûntfangt
+346. kant - kant, side, râne
+347. voel - fiel, fernim
+348. zoek - sykje, wei, kwyt
+349. vond - fûn, tocht
+350. zaak - saak, winkel, oangelegenheid
+351. bel - belje, skille, bel
+352. werkt - wurket, funksjonearret
+353. volgende - folgjende, oare, kommende
+354. vanavond - fannacht, jûn, fan 'e jûn
+355. kans - kâns, mooglikheid, lot
+356. probeer - besykje, probearje
+357. blij - bliid, lokkich, fleurich
+358. best - bêst, goed, tige
+359. gehoord - heard, fernommen
+360. zoeken - sykje, opsykje, speurje
+361. verteld - ferteld, sein
+362. ding - ding, foarwerp, saak
+363. oude - âlde, eardere, fersliten
+364. tussen - tusken, middenyn
+365. moment - momint, amerij, skoftke
+366. pas - pas, stap, krekt
+367. vijf - fiif
+368. plaats - plak, doarp, stêd
+369. zet - set, pleats, slach
+370. prima - prima, bêst, treflik
+371. geloven - leauwe, betrouwe
+372. vindt - fynt, tinkt
+373. stad - stêd, plak
+374. pijn - pine, sear, fertriet
+375. eruit - derút, út
+376. slecht - min, slim, kwea
+377. minuten - minuten, skoftke
+378. hulp - help, stipe, bystân
+379. brengen - bringe, ôfleverje, meisleepje
+380. pak - pak, pakje, kostúm
+381. school - skoalle, oplieding
+382. jezelf - dysels, josels
+383. hoeveel - hoefolle, watfoar oantal
+384. broer - broer, bruorren
+385. kamer - keamer, fertrek, romte
+386. heet - hjit, hyt, skerp
+387. plan - plan, foarnimmen, idee
+388. spreken - sprekke, prate, rede hâlde
+389. soort - soarte, type, slach
+390. betekent - betsjut, hâldt yn
+391. vier - fjouwer, fier
+392. ligt - leit, rêst
+393. haal - helje, pak, berik
+394. ergens - earne, op in plak
+395. juist - krekt, goed, rjocht
+396. dokter - dokter, arts, genêshear
+397. welke - hokker, watfoar
+398. gebruiken - brûke, tapasse, benutte
+399. ogen - eagen, blik
+400. agent - agint, plysjeman, fertsjintwurdiger
+401. blijft - bliuwt, hâldt oan
+402. proberen - besykje, probearje, testen
+403. later - letter, neitiid, oan 'e ein
+404. ie - hy, er
+405. word - wurd, reitsje
+406. voordat - foardat, eardat, ear't
+407. help - help, helpe, rêd
+408. foto - foto, plaatsje, ôfbylding
+409. vrij - frij, los, frijwat
+410. zodat - sadat, dat
+411. klopt - kloppet, strykt, is wier
+412. dochter - dochter, famke
+413. problemen - problemen, swierrichheden, soargen
+414. gaf - joech, skonk
+415. kent - ken, wit fan
+416. week - wike, weak, sêft
+417. water - wetter, focht
+418. praat - praat, sprek, klets
+419. beginnen - begjinne, úteinsette, starte
+420. handen - hannen, poaten
+421. bellen - belje, skille, bûlen
+422. deur - doar, yngong
+423. mis - mis, misse, mist
+424. boven - boppe, oer, heger
+425. eerder - earder, betider, leaver
+426. groot - grut, flink, rom
+427. plek - plak, stee, lokaasje
+428. echte - echte, wiere, oprjochte
+429. moeilijk - dreech, lestich, swier
+430. baby - poppe, baby, lytse
+431. spelen - boartsje, spylje, meidwaan
+432. hoeft - hoecht, moat
+433. zoveel - safolle, sa'n soad
+434. sinds - sûnt, fan doe ôf
+435. stoppen - stopje, ophâlde, útskeakelje
+436. doden - deadzje, deaden, ombringe
+437. vrouwen - froulju, frouljus, wiven
+438. land - lân, steat, grûn
+439. lekker - lekker, noflik, smaaklik
+440. hetzelfde - itselde, gelyk, deselde
+441. pakken - pakke, gripe, nimme
+442. schat - skat, leafste, rykdom
+443. verhaal - ferhaal, teltsje, ferslach
+444. druk - drok, drokte, druk
+445. waarschijnlijk - wierskynlik, faaks, mooglik
+446. vergeten - ferjitte, fergetten
+447. breng - bring, nim mei
+448. snap - snap, begryp, ferstean
+449. ervan - derfan, dêrfan
+450. gebeuren - barre, foarfalle, plakfine
+451. mooie - moaie, prachtige, kreaze
+452. bloed - bloed, bloeden
+453. bed - bêd, sliepplak, kribbe
+454. dollar - dollar, jild
+455. mevrouw - mefrou, frou
+456. kreeg - krige, ûntfong
+457. nacht - nacht, tsjuster
+458. mogelijk - mooglik, tinkber, faaks
+459. lopen - rinne, kuierje, gean
+460. wees - wês, weesbern
+461. gelukkig - lokkich, bliid, gelokkich
+462. vermoorden - fermoardzje, ombringe, deadzje
+463. maanden - moannen, tiid
+464. nieuws - nijs, berjocht, tyding
+465. waarheid - wierheid, de echte saak
+466. hoi - hoi, goeie, hallo
+467. bezig - dwaande, drok, oan 'e gong
+468. papa - heit, heity, papa
+469. liet - liet, lit
+470. klinkt - klinkt, heart oan
+471. sta - stean, steat
+472. zaken - saken, hannel, dingen
+473. reden - reden, oarsaak, motyf
+474. zorg - soarch, noed, soargje
+475. tien - tsien
+476. voorbij - foarby, oer, lâns
+477. hart - hert, moed, kearn
+478. avond - jûn, jûntiid
+479. schiet - sjit, fluch, sjitte
+480. hoorde - hearde, fernom
+481. terwijl - wylst, ûnderwilens, wêrby't
+482. zes - seis
+483. gekomen - kommen, oankommen
+484. stel - stel, pear, oannimme
+485. baas - baas, haad, lieder
+486. schuld - skuld, ferantwurdlikens
+487. vriendin - freondinne, faam, maat
+488. the - de, it
+489. begin - begjin, oanfang, start
+490. duidelijk - dúdlik, helder, klear
+491. vol - fol, hielendal, sêd
+492. zult - silst, sille
+493. rond - rûn, om, hinne
+494. veilig - feilich, wis, beskerme
+495. klein - lyts, behindich, jong
+496. redden - rêde, befrije, helpe
+497. ander - oar, oare, ferskillend
+498. moord - moard, deaslach
+499. eraan - deroan, dêroan
+500. voelt - fielt, fernimt
+501. jaren - jierren, leeftyd
+502. gezicht - gesicht, antlit, eagen
+503. zoiets - saeat, sawat, sokssawat
+504. lichaam - lichem, liif, gestel
+505. nummer - nûmer, getal, liet
+506. wakker - wekker, wekker wurden, alert
+507. ouders - âlden, âlders, heit en mem
+508. per - per, mei, foar eltse
+509. leren - leare, learen, stúdzje
+510. ver - fier, fiere, ôfstan
+511. eerlijk - earlik, oprjocht, rjochtfeardich
+512. mam - mem, memmy
+513. los - los, frij, ûnbûn
+514. fout - flater, ferkeard, mis
+515. telefoon - telefoan, tastel
+516. fijn - fyn, noflik, moai
+517. liefde - leafde, wille, genegenheid
+518. liggen - lizze, rêste, sitte
+519. meteen - daliks, fuortendaliks, direkt
+520. mama - mem, memmy, mama
+521. slapen - sliepe, rêste, pitten
+522. mogen - meie, tastean, leafhawwe
+523. zeer - sear, tige, hiel
+524. dezelfde - deselde, itselde
+525. vaak - faak, gauris, regelmjittich
+526. alstublieft - asjebleaft, asjeblyft
+527. vallen - falle, delkomme, stroffelje
+528. lk - ik, 'k
+529. houd - hâld, hâld fan
+530. erop - derop, dêrop
+531. neer - del, omleech, nei ûnderen
+532. langs - lâns, foarby, by del
+533. deel - diel, stik, part
+534. oud - âld, earder, fersliten
+535. stond - stie, stiene
+536. buurt - buert, omkriten, wyk
+537. belangrijk - wichtich, belangryk, grut
+538. sterven - stjerre, ferstjerre, deagean
+539. drinken - drinke, slokje, drank
+540. rest - rest, oerbliuwsel, rêst
+541. begrepen - begrepen, snapt, ferstien
+542. baan - baan, wurk, rûte
+543. dicht - ticht, tichtby, sletten
+544. vergeet - ferjit, tink net oan
+545. beneden - ûnder, omleech, ûnderoan
+546. hoort - heart, thúsheart
+547. jack - Jack, jas, jek
+548. geval - gefal, sitewaasje, foarfal
+549. tijdens - ûnder, by, yn 'e tiid fan
+550. team - team, ploech, groep
+551. vooruit - foarút, mar ta, foaroan
+552. gebruikt - brûkt, tapast
+553. kop - kop, holle, kopke
+554. zetten - sette, pleatse, lizze
+555. oke - okee, goed, bêst
+556. oorlog - oarloch, striid, kriich
+557. kennen - kenne, witte fan
+558. vertelde - fertelde, sei
+559. mezelf - mysels, my
+560. hey - hei, hoi, hé
+561. inderdaad - yndie, wier, sekuer
+562. wapen - wapen, gewear, stik ark
+563. john - John, Jan
+564. geluk - lok, gelok, foarspoed
+565. hield - hold, hie leaf
+566. mond - mûle, bek, mûning
+567. maakte - makke, die
+568. rust - rêst, stilte, kalmte
+569. weken - wiken, weake
+570. betalen - betelje, ôfrekkenje, jild jaan
+571. gegeven - jûn, skonk, feit
+572. sir - menear, hear
+573. klootzak - klootsek, smjunt, ezel
+574. vertrouwen - fertrouwe, betrouwen, leauwe
+575. ermee - dermei, dêrmei
+576. overal - oeral, op alle plakken
+577. neemt - nimt, pakt
+578. anderen - oaren, oare minsken
+579. recht - rjocht, rjochtút, wet
+580. elk - elts, eltse, ieder
+581. kantoor - kantoar, buro, wurkplak
+582. tweede - twadde, oare
+583. aardig - aardich, freonlik, leuk
+584. daarna - dêrnei, doe, neitiid
+585. vanaf - fanôf, sûnt, fan
+586. hard - hurd, lûd, swier
+587. vent - fint, keardel, man
+588. liever - leaver, graach, earder
+589. nam - naam, pakte
+590. welkom - wolkom, gastfrij
+591. stuk - stik, diel, stikken
+592. onderzoek - ûndersyk, speurwurk, stúdzje
+593. bewijs - bewiis, oantoaning, teken
+594. eén - ien, inkeld
+595. haat - haat, hate, ôfkear
+596. veranderen - feroarje, wikselje, oanpasse
+597. zin - sin, nocht, betsjutting
+598. woord - wurd, term, belofte
+599. sam - Sam
+600. vandaan - wei, fanôf, hjirwei
+601. straks - aanst, daliks, letter
+602. ontmoeten - moetsje, tsjinkomme, treffe
+603. zus - sus, suster
+604. film - film, bioskoopfilm
+605. ontmoet - moetet, troffen
+606. zichzelf - himsels, harsels
+607. nieuw - nij, farsk, modern
+608. kerel - keardel, fint, man
+609. miljoen - miljoen
+610. gebeld - belle, skille
+611. ok - okee, goed, akkoart
+612. new - nij
+613. kwaad - lulk, kwea, lilk
+614. werden - waarden, wurden
+615. nergens - nearne, op gjin plak
+616. allebei - beide, allebeide, tegearre
+617. lieverd - leafste, skat, leave
+618. gisteren - juster, de dei foar hjoed
+619. minder - minder, leger, lytser
+620. ervoor - derfoar, dêrfoar
+621. verloren - ferlern, kwyt, wei
+622. erin - deryn, dêryn
+623. enkel - inkeld, mar, ankel
+624. stil - stil, rêstich, kalm
+625. boek - boek, wurk, bûk
+626. noemen - neame, hjitte, oantsjutte
+627. antwoord - antwurd, beskie, reaksje
+628. pap - heit, pap, brij
+629. miss - juffer, misse
+630. probeerde - besocht, probearre
+631. valt - falt, komt del
+632. licht - ljocht, helder, net swier
+633. gegaan - gien, rûn
+634. geworden - wurden, rekke
+635. informatie - ynformaasje, gegevens, nijs
+636. pa - heit, pa
+637. kwijt - kwyt, wei, ferlern
+638. aarde - ierde, grûn, wrâld
+639. konden - koene, koenen
+640. gesproken - sprutsen, praat
+641. slechte - minne, slimme, kweade
+642. persoon - persoan, minske, yndividu
+643. ziekenhuis - sikehûs, klinyk
+644. hond - hûn, hûntsje
+645. gevoel - gefoel, emoasje, yndruk
+646. boos - lilk, lulk, kwea
+647. grappig - grappich, komysk, nuver
+648. ten - te, ta, oan
+649. voorzichtig - foarsichtich, sekuer, kalm
+650. normaal - normaal, gewoan, wenst
+651. kapitein - kaptein, skipper, gesachfierder
+652. mens - minske, persoan
+653. meisjes - famkes, fammen
+654. beschermen - beskermje, hoedzje, ferdigenje
+655. nogal - frijwat, nochal, aardich
+656. voelen - fiele, fernimme, taaste
+657. degene - dejinge, dyjinge, wa't
+658. eindelijk - einliks, op 't lêst, úteinlik
+659. heren - hearen, manlju
+660. loopt - rint, kuiert, giet
+661. rijden - ride, fiere, reizgje
+662. prachtig - prachtich, moai, skitterjend
+663. vreemd - frjemd, nuver, ûnbekend
+664. trouwen - trouwe, boaskje, yn it houlik trede
+665. moordenaar - moardner, deadslagger
+666. president - presidint, foarsitter
+667. kopen - keapje, oanskaffe
+668. hoezo - hoe sa?, wêrom?, hoe dat sa?
+669. gevangenis - finzenis, sel, bajes
+670. koffie - kofje, bakje
+671. plezier - wille, nocht, fermaak
+672. verkeerd - ferkeard, mis, fout
+673. punt - punt, stip, saak
+674. vechten - fjochtsje, stride, slaan
+675. contact - kontakt, ferbining, oanrekking
+676. meen - mien, bedoel, serieus
+677. schip - skip, boat, fartúch
+678. einde - ein, slot, ôfrin
+679. verwacht - ferwachtet, rekkenet op
+680. advocaat - abbekaat, rjochtsgelearde
+681. begint - begjint, set útein
+682. begon - begûn, sette útein
+683. ziek - siik, net lekker, mislik
+684. gang - gong, paad, faasje
+685. enkele - inkele, pear, ien
+686. stap - stap, treed, pas
+687. erbij - derby, dêrby
+688. gevraagd - frege, fersocht
+689. heer - hear, menear, Heare
+690. zomaar - samar, sûnder reden, gewoan
+691. getrouwd - troud, boaske
+692. jezus - Jezus, Kristus
+693. serieus - serieus, earnstich, wier
+694. pardon - pardon, ekskús, ferjouwing
+695. herinner - tebinnenbringe, ûnthâlde, werom tinke
+696. spel - spul, boartsjen, wedstriid
+697. controle - kontrôle, tafersjoch, behearsking
+698. he - hé, hè, hei
+699. gebeurde - barde, foel foar
+700. daarmee - dêrmei, dermei
+701. seks - seks, frijen
+702. grond - grûn, ierde, flier
+703. opnieuw - op 'e nij, wer, fannijs
+704. bedoelt - bedoelt, mient
+705. stellen - stelle, pleatse, sette
+706. acht - acht, achtte, oandacht
+707. naartoe - hinne, nei ta
+708. winnen - winne, oerwinne, fertsjinje
+709. beloof - ûnthjit, beloof
+710. perfect - perfekt, folmakke, treflik
+711. waard - wurdich, weardefol
+712. nadat - neidat, nei't
+713. gebruik - gebrûk, gewoante, tapassing
+714. veranderd - feroare, wiksele
+715. mrs - mefrou, frou
+716. gekregen - krigen, ûntfongen
+717. juiste - krekte, goede, rjochte
+718. michael - Michael, Michiel
+719. schatje - skatsje, leafste, popke
+720. begrijpen - begripe, snappe, ferstean
+721. gingen - giene, gienen
+722. leeft - libbet, bestiet
+723. kwamen - kamen, oankamen
+724. vroeger - eartiids, foarhinne, earder
+725. leg - lis, pleats, út lizze
+726. dames - dames, froulju
+727. koning - kening, foarst
+728. verlaten - ferlitte, fuortgean, iensum
+729. lucht - loft, himel, rook
+730. wapens - wapens, gewearen
+731. verliezen - ferlieze, kwytreitsje
+732. schieten - sjitte, fjurje
+733. zeven - sân
+734. probeert - besiket, probearret
+735. langer - langer, mear
+736. half - heal, healwei
+737. charlie - Charlie
+738. behalve - útsein, bûten, op... nei
+739. woorden - wurden, termen, taal
+740. leger - leger, krychsmacht
+741. meest - meast, it measte
+742. slim - tûk, ferstannich, kloeck
+743. ongeveer - sawat, rûchwei, likernôch
+744. toekomst - takomst, moarn
+745. brengt - bringt, leveret op
+746. stuur - stjoer, stjoere, roer
+747. spullen - guod, saken, dingen
+748. geheim - geheim, ferburgen, stil
+749. hierheen - hjirhinne, dizze kant op
+750. sommige - guon, somlike, inkelde
+751. trots - grutsk, trotsk, heechmoedich
+752. relatie - relaasje, ferhâlding, bân
+753. ongeluk - ûngelok, ûnheil, ramp
+754. vraagt - freget, fersiket
+755. gestolen - stellen, rôve, pikt
+756. makkelijk - maklik, ienfâldich, licht
+757. weinig - min, net folle, krap
+758. tenminste - teminsten, alteast, yn alle gefallen
+759. kracht - krêft, macht, sterkte
+760. trek - lûk, nocht, sin oan iten
+761. helpt - helpt, stipet
+762. lief - leaf, aardich, sêft
+763. eet - yt, ite
+764. afgelopen - ôfrûn, foarby, lêst
+765. men - men, immen, de minsken
+766. lijken - lykje, lyk, deaden
+767. frank - Frank, frijmoedich
+768. wilden - woene, woenen
+769. lange - lange, grutte, hege
+770. werkte - wurke, funksjonearre
+771. loop - rin, gong, piip
+772. bekend - bekend, ferneamd, fertroud
+773. york - York
+774. genomen - nommen, pakt
+775. meid - faam, famke, tsjinstfaam
+776. hoef - hoech, hoef
+777. ter - ta, te, oan
+778. volgen - folgje, neirinnen, oerienkomme
+779. gedood - deade, ombrocht
+780. maand - moanne, tiidrek
+781. voelde - fielde, fernom
+782. nietwaar - net wier?, dochs?, of net?
+783. val - fal, fâle, stroffelje
+784. bewijzen - bewize, oantoane, bewizen
+785. idioot - idioat, gek, healwize
+786. belde - belle, skille
+787. via - fia, troch, oer
+788. slechts - mar, allinne, inkeld
+789. slachtoffer - slachtoffer, troffen persoan
+790. dienst - tsjinst, wurk, help
+791. zodra - sadree't, sa gau as
+792. onzin - ûnsin, flauwekul, kletspraat
+793. leek - like, skynde, net-saakkundige
+794. eentje - ientsje, ien
+795. grootste - grutste, wichtichste
+796. sturen - stjoere, ferstjoere, bestjoere
+797. goeie - goeie, goede, bêste
+798. george - George, Joris
+799. feest - feest, partij, wille
+800. vreselijk - ferskriklik, grouwélich, slim
+801. erover - deroer, dêroer
+802. joe - Joe
+803. erger - slimmer, minder, erch
+804. raar - nuver, frjemd, gek
+805. omhoog - omheech, nei boppen
+806. slaap - sliep, sliepe, rêst
+807. succes - súkses, slagjen, lok
+808. wonen - wenje, ferbliuwe, húsmanje
+809. vertrekken - fuortgean, ôfreizgje, fertrekke
+810. gevaar - gefaar, risiko, bedriging
+811. begonnen - begûn, úteinset
+812. ieder - elts, ieder, elkenien
+813. afspraak - ôfspraak, date, oerienkomst
+814. ziens - oant sjen, oant letter
+815. mocht - mocht, koe, leaf hie
+816. absoluut - absolút, perfoarst, hielendal
+817. vorige - foarige, lêste, eardere
+818. lag - lei, leine
+819. ene - iene, ien
+820. hemel - himel, loft, paradys
+821. zwarte - swarte, tsjustere
+822. totdat - oant, oantdat
+823. muziek - muzyk, klanken
+824. oom - omke, oom
+825. fantastisch - fantastysk, geweldich, prachtich
+826. luisteren - harkje, lústerje, hearre
+827. trouwens - trouwens, oerigens, boppedat
+828. lezen - lêze, bestudearje
+829. ruimte - romte, plak, hielal
+830. naast - neist, by, tichtby
+831. schuldig - skuldich, fout, ferantwurdlik
+832. jawel - jawol, wis, grif
+833. gered - rêden, befrijd
+834. begrijpt - begrypt, snapt
+835. vanwege - fanwegen, troch, om
+836. gisteravond - justerjûn, foarige jûn
+837. sterk - sterk, krêftich, fêst
+838. peter - Peter, Piter
+839. pistool - pistoal, gewear, fjoerwapen
+840. noem - neam, hjit
+841. tenzij - útsein as, of it moat wêze dat
+842. droom - dream, dreame, winsk
+843. camera - kamera, fototastel
+844. straat - strjitte, dyk, wei
+845. bank - bank, sitbank, jildbank
+846. viel - foel, foelen
+847. zolang - salang, salang't
+848. vooral - foaral, benammen, yn it bysûnder
+849. meeste - measte, grutste part
+850. geest - geast, siel, spûk
+851. bedrijf - bedriuw, saak, ûndernimming
+852. verkeerde - ferkearde, foute, misse
+853. woont - wennet, ferbliuwt
+854. beide - beide, allebeide, twa
+855. blijkbaar - blykber, nei alle gedachten, skynber
+856. kijkt - sjocht, besjocht
+857. verliefd - fereale, leafhawwend
+858. geprobeerd - besocht, probearre
+859. tom - Tom
+860. moesten - moasten, moast
+861. verkopen - ferkeapje, hannelje
+862. meter - meter, mjitapparaat
+863. vuur - fjoer, brân, sjitte
+864. mike - Mike
+865. slaan - slaan, klappe, reitsje
+866. hotel - hotel, herberch, sliepplak
+867. geweldige - geweldige, prachtige, treflike
+868. gedacht - tocht, miend
+869. rug - rêch, efterkant
+870. drugs - drugs, ferdôvjende middels
+871. let - pas op, let op, oandacht
+872. iedere - eltse, elts, iedere
+873. david - David
+874. gaten - gatten, iepeningen, holten
+875. lieve - leave, aardige, sêfte
+876. doel - doel, bestimming, eachmerk
+877. stierf - stoar, ferstoar
+878. tv - tv, telefyzje
+879. jammer - spitich, jammer, skande
+880. lijst - list, oersjoch, râne
+881. kleren - klean, kledaazje
+882. gevaarlijk - gefaarlik, risikofol, net feilich
+883. stom - dom, stom, ûnnoazel
+884. vliegtuig - fleantúch, fleanmasine
+885. excuseer - ekskusearje, pardon, ferjou
+886. dragen - drage, oanhawwe, tile
+887. jong - jong, jeugdich, lyts
+888. betaald - betelle, ôfrekkene
+889. fbi - FBI
+890. namen - nammen, namen
+891. kende - koe, wist fan
+892. herinneren - tebinnenbringe, ûnthâlde, werom tinke
+893. stomme - domme, stomme, nuvere
+894. welk - hokker, watfoar
+895. groep - groep, ploech, keppel
+896. uh - eh, uh, nou
+897. schrijven - skriuwe, notearje, op papier sette
+898. huwelijk - houlik, trouwen, echt
+899. bestaat - bestiet, libbet
+900. geleerd - leard, bestudearre
+901. schelen - skele, útmeitsje, ferskille
+902. goedemorgen - goeie moarn, goemoarn
+903. regels - regels, wetten, foarskriften
+904. jonge - jonge, jeugdige, lytse
+905. voorstellen - foarstelle, yntrodusearje, oanbiede
+906. lukt - slagget, giet goed
+907. prijs - priis, kosten, beleaning
+908. missen - misse, ferlangje nei, misrinnen
+909. gesprek - petear, praatsje, oerlis
+910. vertelt - fertelt, seit
+911. zover - safier, oant no ta
+912. zak - sek, bûse, tas
+913. deden - diene, dienen
+914. gebracht - brocht, ôflevere
+915. vanuit - fanút, fanôf
+916. vertrouw - fertrou, betrou, leau
+917. trekken - lûke, reizgje, ferfarre
+918. verdomde - ferdomde, ferflokte
+919. onderweg - ûnderweis, op paad
+920. delen - diele, parten, stikken
+921. gemist - mist, misrûn
+922. leuke - leuke, moaie, aardige
+923. direct - direkt, daliks, rjochtstreeks
+924. daarvoor - dêrfoar, derfoar
+925. raken - reitsje, oanreitsje, wurde
+926. geraakt - rekke, troffen
+927. gezin - gesin, húshâlding, famylje
+928. dom - dom, ûnnoazel, stom
+929. keuze - kar, opsje, beslissing
+930. boot - boat, skip, skûtsje
+931. vonden - fûnen, tochten
+932. verleden - ferline, eartiids, foarby
+933. situatie - sitewaasje, tastân, omstannichheid
+934. tafel - tafel, boerd
+935. band - bân, groep, lint
+936. gedachten - tinzen, gedachten, ideeën
+937. moe - wurch, slieperich, ôfmêde
+938. duurt - duorret, nimt tiid
+939. stem - stim, lûd, miening
+940. zwaar - swier, dreech, lestich
+941. vliegen - fleane, miggen
+942. reis - reis, tocht, trip
+943. partner - partner, maat, echtgenoat
+944. shit - skyt, ferhip, rotsoai
+945. vertaling - oersetting, fertaling
+946. gestuurd - stjoerd, ferstjoerd
+947. honger - honger, trek, sin oan iten
+948. gebouw - gebou, pân, hûs
+949. speelt - spilet, boartet
+950. spreek - sprek, praat
+951. geboren - berne, op 'e wrâld kommen
+952. derde - tredde, ien tredde
+953. luitenant - luitenant, ofsier
+954. generaal - generaal, legerlieder
+955. dronken - dronken, sêd, yn 'e oalje
+956. kolonel - kolonel, ofsier
+957. raad - rie, advys, riede
+958. agenten - aginten, plysjes
+959. regel - regel, rigel, foarskrift
+960. red - rêd, befrij, help
+961. henry - Henry, Hindrik
+962. macht - macht, krêft, gesach
+963. seconden - sekonden, amerij
+964. gefeliciteerd - lokwinske, fan herte lokwinske
+965. bureau - buro, kantoar, tafel
+966. gast - gast, besiker, keardel
+967. koud - kâld, fris, kil
+968. dr - dokter, dr.
+969. deal - deal, ôfspraak, hannel
+970. oma - beppe, grutmem
+971. rechter - rjochter, rjochterkant
+972. ruzie - rûzje, striid, spul
+973. vlucht - flecht, ûntsnapping, reis
+974. liep - rûn, kuierre
+975. gelooft - leaut, betrout
+976. james - James, Jakob
+977. tuurlijk - fansels, natuerlik, wis
+978. liefje - leafke, skat, popke
+979. bracht - brocht, levere ôf
+980. arme - earme, stakker, behoeftige
+981. grapje - grapke, aardichheid, gekheid
+982. regelen - regelje, oarderje, yn oarder meitsje
+983. gewerkt - wurke, arbeide
+984. zeiden - seine, sprieken
+985. teken - teken, sinjaal, symboal
+986. lachen - laitsje, glimkje, wille hawwe
+987. bericht - berjocht, tyding, nijs
+988. keek - seach, besocht
+989. oog - each, blik, útsjoch
+990. hel - hel, ellinde, ferskrikking
+991. show - show, foarstelling, sjen litte
+992. arm - earm, earmoedich, lid
+993. dansen - dûnsje, dûnsjen
+994. sleutel - kaai, oplossing
+995. moeite - muoite, ynspanning, lêst
+996. dame - dame, frou
+997. extra - ekstra, boppedat, mear
+998. onmogelijk - ûnmooglik, net te dwaan
+999. gebroken - brutsen, stikken, kapot
+1000. zoekt - siket, speuret

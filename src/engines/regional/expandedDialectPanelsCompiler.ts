@@ -12,9 +12,12 @@ import {
 } from '../goral/podhaleGoralCompiler';
 import {
   analyzeFryskWordForCoach,
+  compileFryskHybridSentence,
+  deriveFryskPresetFromFlags,
   FRYSK_DEFAULT_RATE,
   FRYSK_PRIMARY_VOICE,
   FRYSK_SECONDARY_VOICE,
+  type FryskNuancePreset,
 } from '../dutch/fryskDialectEngine';
 
 export type ExpandedDialectEngineId = 'B02' | 'B04' | 'B05' | 'N01' | 'FY' | 'N43';
@@ -85,6 +88,11 @@ export interface ExpandedDialectWordChip {
   ttsAdjusted: boolean;
   ruleTag: string;
   coachTip: string;
+  /** FY(서프리슬란트어) 5,000단어 뉘앙스 사전 원형·1~3순위 메타데이터 */
+  nlOrigin?: string;
+  allNuances?: string[];
+  selectedNuanceIndex?: number;
+  nuanceMatched?: boolean;
 }
 
 export interface ExpandedDialectCompileOutput {
@@ -98,6 +106,9 @@ export interface ExpandedDialectCompileOutput {
   chips: ExpandedDialectWordChip[];
   savoModeActive?: boolean;
   kuyaviaModeActive?: boolean;
+  fryskNuancePreset?: FryskNuancePreset;
+  fryskNuanceMatchedCount?: number;
+  fryskNuanceUpgradedCount?: number;
   effectiveVoiceOverride?: {
     primary: string;
     secondary: string;
@@ -964,14 +975,16 @@ function compileFryskWord(tok: string, flags: ExpandedDialectFlags): ExpandedDia
 }
 
 /**
- * [V1.05 통합 진입점] 6개 확장 사투리 블록(G02[Perho+🌲사보] / G04[비엘코+🌾쿠야비] / G05[구랄] / G06[실레시아] / FY[서프리슬란트] / N42[포모르]) 인터랙티브 2단 컴파일러
+ * [V1.05 통합 진입점] 6개 확장 사투리 블록(G02[Perho+🌲사보] / G04[비엘코+🌾쿠야비] / G05[구랄] / G06[실레시아] / FY[서프리슬란트·5,000단어 뉘앙스] / N42[포모르]) 인터랙티브 2단 컴파일러
  */
 export function compileExpandedDialectInteractive(
   engineId: ExpandedDialectEngineId,
   standardText: string,
   flags: ExpandedDialectFlags,
+  standardReferenceText?: string,
 ): ExpandedDialectCompileOutput {
   const cleanStandard = (standardText || '').trim();
+  const cleanRef = (standardReferenceText || '').trim();
   const spec = getExpandedDialectPanelSpec(engineId);
   const isB02Savo = engineId === 'B02' && Boolean(flags.savoMode);
   const isB04Kuyavia = engineId === 'B04' && Boolean(flags.kuyaviaMode);
@@ -986,6 +999,47 @@ export function compileExpandedDialectInteractive(
           secondary: FRYSK_SECONDARY_VOICE,
         }
       : undefined;
+
+  // FY(서프리슬란트어): 5,000단어 뉘앙스 사전 하이브리드 번역 + 6대 nl-NL Edge TTS 치환 직결
+  if (engineId === 'FY' && (cleanStandard || cleanRef)) {
+    const fryskPreset = deriveFryskPresetFromFlags(flags);
+    const hybrid = compileFryskHybridSentence(cleanStandard, cleanRef, fryskPreset, {
+      diacritics6: flags.rule1,
+      steelClusters: flags.rule2,
+      triphthongs: flags.rule3,
+      silentRBeforeAlveolar: flags.rule4,
+    });
+    const fyChips: ExpandedDialectWordChip[] = hybrid.wordAnalyses.map((wa) => ({
+      original: wa.original,
+      compiled: wa.displayWord,
+      ttsText: wa.speechWord,
+      changed: wa.changed,
+      ttsAdjusted: wa.ttsAdjusted,
+      ruleTag: wa.ruleTags.join('·'),
+      coachTip: wa.coachTip,
+      nlOrigin: wa.nlOrigin,
+      allNuances: wa.allNuances,
+      selectedNuanceIndex: wa.selectedNuanceIndex,
+      nuanceMatched: wa.nuanceMatched,
+    }));
+    const fyAppliedCount = fyChips.filter((c) => c.changed || c.nuanceMatched).length;
+    const fyTtsAdjustedCount = fyChips.filter((c) => c.ttsAdjusted).length;
+
+    return {
+      engineId: 'FY',
+      standardText: cleanStandard || cleanRef,
+      displayText: hybrid.displayText,
+      speechText: hybrid.speechText,
+      effectiveRate: FRYSK_DEFAULT_RATE,
+      appliedCount: fyAppliedCount,
+      ttsAdjustedCount: fyTtsAdjustedCount,
+      chips: fyChips,
+      fryskNuancePreset: hybrid.preset,
+      fryskNuanceMatchedCount: hybrid.nuanceMatchedCount,
+      fryskNuanceUpgradedCount: hybrid.nuanceUpgradedCount,
+      effectiveVoiceOverride,
+    };
+  }
 
   if (!cleanStandard) {
     return {

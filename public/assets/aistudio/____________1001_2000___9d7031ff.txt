@@ -1,0 +1,1000 @@
+1001. zweer - swar, swerre, ûnthjit
+1002. leggen - lizze, pleatse, delsette
+1003. lijk - lyk, dea lichem, lykje
+1004. kapot - stikken, kapot, brutsen
+1005. paul - Paul, Paulus
+1006. kaart - kaart, kaartsje, lânkaart
+1007. bleef - bleau, bleaune
+1008. harry - Harry
+1009. club - klup, feriening, groep
+1010. dode - deade, ferstoarne, libbenleaze
+1011. ma - mem, ma
+1012. uiteindelijk - úteinlik, op 't lêst, einliks
+1013. sneller - flugger, hurder, rapper
+1014. wet - wet, regel, foarskrift
+1015. brand - brân, fjoer, brâne
+1016. negen - njoggen
+1017. leiden - liede, bestjoere, foargean
+1018. aantal - oantal, tal, hoemannichte
+1019. verdwenen - ferdwûn, wei, fuort
+1020. wegwezen - fuortwêze, opkrassen, meitsje datst fuortkomst
+1021. max - Max, maksimaal
+1022. alex - Alex
+1023. helaas - spitigernôch, helaas, jammer
+1024. mijne - mines, de mine, myn
+1025. zon - sinne, sinneljocht
+1026. volg - folgje, gean efteroan
+1027. bal - bal, kûgel, dûnsfeest
+1028. plannen - plannen, planne, foarnimmens
+1029. zwanger - swier, yn ferwachting
+1030. tijdje - skoftke, tiidsje, momint
+1031. eind - ein, slot, útein
+1032. komaan - kom op, komoan, foarút
+1033. i - ik, I
+1034. amerika - Amearika, de Feriene Steaten
+1035. operatie - operaasje, yngreep, aksje
+1036. betrokken - belutsen, behelle, bewolke
+1037. lastig - lestich, dreech, ferfelend
+1038. gebied - gebiet, krite, terrein
+1039. persoonlijk - persoanlik, eigen, sels
+1040. diep - djip, yntins, leech
+1041. a - a, in
+1042. respect - respekt, earbied, acht
+1043. maat - maat, freon, grutte
+1044. steek - stek, styk, prik
+1045. liegen - lige, ûnwierheid sprekke
+1046. kerk - tsjerke, godshûs
+1047. wedstrijd - wedstriid, spul, striid
+1048. schoenen - skuon, fuotark
+1049. raak - rekke, treffe, reitsje
+1050. bar - bar, kafee, kroech
+1051. rijk - ryk, begoedige, keninkryk
+1052. meestal - meastentiids, meastal, gewoanwei
+1053. witte - wite, blanke, ljochte
+1054. missie - missy, opdracht, taak
+1055. waarvoor - wêrfoar, wêrom
+1056. midden - midden, sintrum, tuskenyn
+1057. lijn - line, streek, tou
+1058. kost - kostet, iten, kost
+1059. waarop - wêrop, dêrop
+1060. brief - brief, skriuwen, berjocht
+1061. mary - Mary, Marije
+1062. rij - rige, ryd, rigele
+1063. beiden - beide, allebeide
+1064. r - r
+1065. getuige - tsjûge, eachtsjûge
+1066. hoeven - hoege, moatte, hoef
+1067. jimmy - Jimmy
+1068. cool - koel, gaaf, moai
+1069. meiden - fammen, famkes
+1070. amerikaanse - Amerikaanske
+1071. rot - rot, ferrotte, min
+1072. gekocht - kocht, oanskaft
+1073. gezet - set, pleatst, dellein
+1074. rode - reade, read
+1075. kwalijk - kwealik, slim, ferkeard
+1076. aanval - oanfal, stoarmrin, bui
+1077. danny - Danny
+1078. adres - adres, wenplak
+1079. feestje - feestje, partijke
+1080. aandacht - oandacht, omtinken, fokus
+1081. eer - ear, eare, respekt
+1082. risico - risiko, gefaar, kâns
+1083. zee - see, oseaan, wetter
+1084. hoog - heech, boppe, lûd
+1085. ziel - siel, geast, hert
+1086. bevel - befel, opdracht, oarder
+1087. rechercheur - resjersjeur, speurder
+1088. kiezen - kieze, útkieze, stimme
+1089. volledig - folslein, hielendal, kompleet
+1090. computer - kompjûter, rekkenmasine
+1091. gelezen - lêzen, bestudearre
+1092. sarah - Sarah, Sara
+1093. kont - kont, efterste, gat
+1094. zelfmoord - selsmoard, selsdeading
+1095. hopelijk - hooplik, sa't wy hoopje
+1096. daarvan - dêrfan, derfan
+1097. nick - Nick
+1098. gewonnen - wûn, oerwûn
+1099. uitleggen - útlizze, ferklearje, dúdlik meitsje
+1100. les - les, ûnderwiis, learing
+1101. paard - hynder, hynst
+1102. slag - slach, klap, striid
+1103. sprak - spriek, prate
+1104. winkel - winkel, saak, hannel
+1105. angst - eangst, bangens, skrik
+1106. sluiten - slute, tichtdwaan, einigje
+1107. zuster - suster, sus, ferpleechster
+1108. planeet - planeet, wrâld
+1109. wagen - wein, auto, weagje
+1110. bereiken - berikke, helje, oankomme
+1111. sluit - slút, docht ticht
+1112. interessant - nijsgjirrich, ynteressant, boeiend
+1113. beloofd - ûnthjitten, beloofd
+1114. dromen - dreame, dreamen, winsken
+1115. muur - muorre, wand, skieding
+1116. verdachte - fertochte, skuldige
+1117. positie - posysje, plak, stân
+1118. laatst - lêst, koartlyn, lêsten
+1119. zaten - sieten, siet
+1120. zul - sil, silst
+1121. bekijken - besjen, oansjen, ûndersykje
+1122. wisten - wisten, koene
+1123. rennen - drave, rinne, flechtsje
+1124. helft - helte, healwei
+1125. zulke - sokke, soksoarte, sa'n
+1126. warm - waarm, hjit, freonlik
+1127. park - park, plantsoen, tún
+1128. ls - is, as
+1129. leeg - leech, iel, sûnder ynhâld
+1130. ontdekt - ûntdutsen, fûn
+1131. broek - broek, bûse
+1132. stelen - stelle, rôvje, pikke
+1133. lul - lul, kletse, ezel
+1134. bezoek - besite, besyk, gast
+1135. sergeant - sersjant, ûnderofsier
+1136. dieren - bisten, dieren
+1137. tony - Tony
+1138. keus - kar, opsje, beslissing
+1139. gewond - ferwûne, sear dien
+1140. gevallen - fallen, gefallen, sitewaasjes
+1141. vanmorgen - fannemoarn, fan 'e moarn
+1142. kort - koart, lyts, gau
+1143. sla - sla, slaan, slaad
+1144. haast - hast, haast, drokte
+1145. geschreven - skreaun, notearre
+1146. onderzoeken - ûndersykje, speurje, besjen
+1147. speel - spylje, boartsje
+1148. neus - noas, snút
+1149. bewegen - bewege, ferpleatse, roere
+1150. heerlijk - hearlik, lekker, prachtich
+1151. jane - Jane, Jantsje
+1152. enig - iennich, inkeld, prachtich
+1153. volk - folk, minsken, naasje
+1154. verdient - fertsjinnet, is wurdich
+1155. meester - master, learaar, baas
+1156. verschillende - ferskate, ferskillende, ûnderskate
+1157. systeem - systeem, stelsel, oarder
+1158. speciale - spesjale, bysûndere, aparte
+1159. verdienen - fertsjinje, wurdich wêze
+1160. spreekt - sprekt, praat
+1161. hangt - hinget, hinget ôf
+1162. vijand - fijân, tsjinstanner
+1163. groter - grutter, heger, flinker
+1164. allen - allegear, elkenien, alle
+1165. ach - ach, och, no ja
+1166. verklaring - ferklearring, útlis, tsjûgenis
+1167. ontslagen - ûntslein, frijlitten
+1168. verkocht - ferkocht, ferhannele
+1169. tante - muoike, tante
+1170. ray - Ray, striel
+1171. vreemde - frjemde, nuvere, ûnbekende
+1172. meegenomen - meinommen, meibrocht
+1173. benen - skonken, biennen
+1174. raam - rút, finster, ramt
+1175. belachelijk - belachlik, healwiis, gek
+1176. geschiedenis - skiednis, ferline, ferhaal
+1177. hoogte - hichte, top, nivo
+1178. ring - ring, bân, rûnte
+1179. weekend - wykein, ein fan 'e wike
+1180. verrassing - ferrassing, skrik
+1181. gehouden - hâlden, bewarre
+1182. wijn - wyn, drank
+1183. erachter - derefter, dêrefter
+1184. bezorgd - besoarge, ûngerêst, bang
+1185. gehaald - helle, berikt
+1186. gelukt - slagge, goed gien
+1187. bus - bus, wein, doaze
+1188. mes - mes, knyft, dolk
+1189. geheime - geheime, ferburgen, stille
+1190. bom - bom, eksplosyf
+1191. weggaan - fuortgean, fertrekke, wei gean
+1192. vrede - frede, rêst, stilte
+1193. liegt - liicht, sprekt ûnwierheid
+1194. belt - bellet, skillet
+1195. ongelooflijk - ûnleauwich, ûnbidich, net te leauwen
+1196. will - Will, wol
+1197. spul - guod, spul, saken
+1198. zagen - seagen, seagje
+1199. da - dêr, dat
+1200. betere - bettere, sûnere
+1201. tommy - Tommy
+1202. bestaan - bestean, libje, wêze
+1203. lift - lift, opheffe, meiride
+1204. nek - nekke, hals
+1205. vriendje - freontsje, feint, maat
+1206. getuigen - tsjûgje, tsjûgen
+1207. held - held, dapper minske
+1208. meenemen - meinimme, meibringe
+1209. tas - tas, bûse, sek
+1210. sheriff - sheriff, plysjeman
+1211. waarvan - wêrfan, dêrfan
+1212. slachtoffers - slachtoffers, troffen minsken
+1213. donker - tsjuster, donker, dûnker
+1214. slaat - slacht, rekket
+1215. feit - feit, wierheid, saak
+1216. teveel - tefolle, te in soad
+1217. dachten - tochten, mienden
+1218. dichtbij - tichtby, nei by, flakby
+1219. gooi - smyt, goai, smite
+1220. excuses - ekskús, ferûntskuldiging, spyt
+1221. been - skonk, bien, bonke
+1222. rekening - rekken, nota, ferantwurding
+1223. spoor - spoar, paad, teken
+1224. overleven - oerlibje, libjen bliuwe
+1225. links - lofts, linkerkant
+1226. drink - drink, slok
+1227. boeken - boeken, boeke, reservearje
+1228. gevecht - gefjocht, striid, slach
+1229. d - d
+1230. professor - professor, heechlearaar
+1231. knap - knap, moai, tûk
+1232. gestopt - stoppe, ophâlden
+1233. waarmee - wêrmei, dêrmei
+1234. boord - board, kraach, râne
+1235. verschil - ferskil, ûnderskie
+1236. speciaal - spesjaal, bysûnder, apart
+1237. thee - tee, bakje tee
+1238. verjaardag - jierdei, bertedei
+1239. sporen - spoaren, tekens, rail
+1240. draagt - draacht, hat oan
+1241. alweer - alwer, op 'e nij, wer
+1242. levend - libbend, yn libben
+1243. raakt - rekket, treft
+1244. jim - Jim
+1245. verlies - ferlies, ferlieze, skea
+1246. hoge - hege, grutte, djoere
+1247. beslissing - beslissing, beslút, kar
+1248. richting - rjochting, kant, koers
+1249. appartement - appartemint, flat, wente
+1250. lot - lot, bestimming, kâns
+1251. vannacht - fannacht, dizze nacht
+1252. gepakt - pakt, fongen, oppakt
+1253. trein - trein, spoarwein
+1254. draai - draai, bocht, kear
+1255. voeten - fuotten, poaten
+1256. collega - kollega, meiwurker
+1257. bob - Bob
+1258. bereid - ree, klear, tarist
+1259. enorme - enoarme, grutte, ûnbidige
+1260. ijs - iis, iisko
+1261. verandert - feroaret, wikselet
+1262. gesloten - sletten, ticht, ôfsletten
+1263. raakte - rekke, trof
+1264. bedoelde - bedoelde, miende
+1265. duren - duorje, oanhâlde
+1266. you - do, jo, jimme
+1267. energie - enerzjy, krêft, pit
+1268. beurt - beurt, kear, oan 'e beurt
+1269. indruk - yndruk, gefoel, effekt
+1270. vlees - fleis, spier
+1271. zingen - sjonge, sjongt
+1272. koop - keap, keapje, hannel
+1273. dader - dieder, skuldige
+1274. reed - ried, rieden
+1275. ophouden - ophâlde, stopje, einigje
+1276. inspecteur - ynspekteur, tafersjochhâlder
+1277. ah - ach, oh, ah
+1278. gevoelens - gefoelens, emoasjes
+1279. la - la, lade, Los Angeles
+1280. gestorven - stoarn, ferstoarn, deagien
+1281. begraven - begrave, begroeven, bedobbe
+1282. homo - homo, homoseksueel
+1283. bobby - Bobby
+1284. strijd - striid, gefjocht, wrakseling
+1285. geregeld - regele, yn oarder, faak
+1286. zware - swiere, drege, hurde
+1287. kennis - kunde, kennis, kunde hawwe
+1288. last - lêst, swierrichheid, lading
+1289. jake - Jake
+1290. bill - Bill, rekken
+1291. glas - glês, gleske, rút
+1292. patiënt - pasjint, sike
+1293. keuken - keuken, itensieden
+1294. plaatsen - pleatse, plakken, sette
+1295. neergeschoten - delsketten, sketten
+1296. gebruikte - brûkte, tapaste
+1297. godsnaam - yn goedensnamme, om 'e wille fan God
+1298. eh - eh, uh
+1299. opa - pake, grutheit
+1300. monster - meunster, gedrocht, stekproef
+1301. zwart - swart, tsjuster, yllegaal
+1302. huilen - gûle, skrieme, triennen litte
+1303. betaal - betelje, rekkenje ôf
+1304. geholpen - holpen, bystien
+1305. stoel - stoel, sitplak
+1306. sloeg - sloech, rekke
+1307. boodschap - boadskip, berjocht, tyding
+1308. bedanken - betankje, tank sizze
+1309. grap - grap, aardichheid, gekheid
+1310. hangen - hingje, ophingje
+1311. gasten - gasten, besikers, keardels
+1312. kilometer - kilometer, km
+1313. test - test, proef, eksamen
+1314. koningin - keninginne, foarstinne
+1315. basis - basis, grûnslach, fûnemint
+1316. adem - siken, azem, lucht
+1317. kalm - kalm, rêstich, stil
+1318. haalt - hellet, berikt
+1319. mark - Mark, merk
+1320. dankzij - tanksij, troch, mei help fan
+1321. cel - sel, finzenissel
+1322. hoek - hoeke, kant, râne
+1323. ouwe - âlde, âld
+1324. kogel - kûgel, patroan
+1325. ochtend - moarn, moarntiid
+1326. soldaten - soldaten, militêren
+1327. vlak - flak, plat, tichtby
+1328. prachtige - prachtige, moaie, skitterjende
+1329. kat - kat, poes
+1330. voet - foet, poat, ûnderkant
+1331. totaal - totaal, hielendal, alhiel
+1332. jurk - jurk, kleed
+1333. billy - Billy
+1334. hiermee - hjirmei, mei dit
+1335. ineens - ynienen, samar, op slach
+1336. enorm - enoarm, ûnbidich, tige grut
+1337. soldaat - soldaat, militêr, strider
+1338. overleden - ferstoarn, stoarn, dea
+1339. waarin - wêryn, dêryn
+1340. gooien - smite, goaie, werpe
+1341. gepraat - praat, sprutsen, kletst
+1342. vernietigen - ferneatigje, stikken meitsje, útroegje
+1343. werkelijk - wier, werklik, echt
+1344. ryan - Ryan
+1345. moorden - moarden, moardzje, deaslach
+1346. richard - Richard, Ryk
+1347. rechts - rjochts, rjochterkant
+1348. onschuldig - ûnskuldich, skjin, suver
+1349. regering - regear, oerheid, bestjoer
+1350. and - en
+1351. bos - bosk, wâld, bûske
+1352. opschieten - opsjitte, haast meitsje, fluch dwaan
+1353. breken - brekke, stikken gean, skoerje
+1354. steve - Steve
+1355. gevangen - fongen, finzen, oppakt
+1356. rol - rol, taak, rôlje
+1357. beeld - byld, ôfbylding, útsjoch
+1358. noemt - neamt, hjit
+1359. wraak - wraak, ferjilding
+1360. ervaring - ûnderfining, belibbing, kunde
+1361. afstand - ôfstân, fierens, romte
+1362. eraf - derôf, dêrôf
+1363. vele - in soad, folle, ferskate
+1364. gratis - fergees, foar neat
+1365. verantwoordelijk - ferantwurdlik, oanspraaklik
+1366. veiligheid - feiligens, wissichheid, beskerming
+1367. londen - Londen
+1368. boom - beam, stamme
+1369. eikel - ikel, ezel, idioat
+1370. dorp - doarp, plak, buorskip
+1371. ontsnappen - ûntsnappe, flechtsje, útnaaie
+1372. dak - dak, tek, boppekant
+1373. toestemming - tastimming, goedkarring, ferlof
+1374. eenmaal - ienris, ien kear, dochs
+1375. lees - lês, lêze
+1376. noemde - neamde, hjitte
+1377. tekenen - tekenje, sketse, ûndertekenje
+1378. dossier - dossier, map, stikken
+1379. bier - bier, pilske
+1380. geslagen - slein, klapt, ferslein
+1381. leeftijd - leeftyd, âldens, jierren
+1382. passen - passe, oppassen, oanpasse
+1383. geluid - lûd, klank, lawaai
+1384. wens - winsk, winskje, ferlangst
+1385. verdorie - ferhip, bliksem, ferdomme
+1386. achteruit - efterút, tebek, minder
+1387. perfecte - perfekte, folmakke, treflike
+1388. blauwe - blauwe, blau
+1389. doorgaan - trochgean, oanhâlde, fierder gean
+1390. gat - gat, iepening, kûle
+1391. uitzoeken - útsykje, ûndersykje, kieze
+1392. lunch - lunch, middeisiten
+1393. eiland - eilân, lân
+1394. besloten - besletten, beslist, privee
+1395. klote - klote, min, ferfelend
+1396. verschrikkelijk - ferskriklik, grouwélich, slim
+1397. controleren - kontrolearje, neisjen, behearskje
+1398. schoon - skjin, suver, moai
+1399. dna - DNA, erflik materiaal
+1400. slaapt - sliept, rêst
+1401. restaurant - restaurant, ytkafee
+1402. gearresteerd - arrestearre, oppakt, oanhâlden
+1403. belangrijke - wichtige, belangrike, grutte
+1404. schoot - skeat, skoat, skoot
+1405. goud - goud, gouden
+1406. bespreken - beprate, oerlizze, besprekke
+1407. vermist - fermist, kwyt, wei
+1408. code - koade, geheimskrift, regel
+1409. stuurde - stjoerde, ferstjoerde
+1410. toevallig - tafallich, samar, by tafal
+1411. heilige - hillige, hillich, wijd
+1412. schrijf - skriuw, notearje
+1413. edelachtbare - edelachtbere, rjochter
+1414. fijne - fine, noflike, moaie
+1415. stelt - stelt, set, freget
+1416. stukje - stikje, bytsje, diel
+1417. vieren - fiere, feestfiere
+1418. misdaad - misdie, krimineliteit, delikt
+1419. johnny - Johnny
+1420. commandant - kommandant, befelhawwer
+1421. gezeten - sitten, sitten hân
+1422. simpel - simpel, ienfâldich, maklik
+1423. behoorlijk - behoarlik, aardich, flink
+1424. armen - earms, earmen
+1425. ware - wiere, echte, as
+1426. ouder - âlder, âldere, heit of mem
+1427. past - past, strykt, past op
+1428. draaien - draaie, keare, spylje
+1429. kate - Kate, Katryn
+1430. sleutels - kaaien
+1431. zorgt - soarget, past op
+1432. zocht - socht, speurde
+1433. leiding - lieding, bestjoer, buis
+1434. schreef - skreau, notearre
+1435. draait - draait, keart, rint
+1436. programma - programma, útstjoering, skema
+1437. vakantie - fakânsje, frije tiid
+1438. okay - okee, goed, akkoart
+1439. geweten - gewisse, witten, ferstân
+1440. leidt - liedt, fiert ta
+1441. hoelang - hoelang, hoe lang
+1442. lab - lab, laboratoarium
+1443. nadenken - neitinke, prakkesearje, oerwage
+1444. radio - radio, tastel
+1445. verbergen - ferbergje, ferside stopje, ferhulle
+1446. chris - Chris, Kristiaan
+1447. geniet - genietsje, nocht hawwe
+1448. verpest - ferpest, bedoarn, stikken makke
+1449. sterft - stjert, ferstjert
+1450. slot - slot, ein, kastiel
+1451. walter - Walter, Wouter
+1452. bouwen - bouwe, oprjochtsje, meitsje
+1453. opdracht - opdracht, taak, befel
+1454. vertrek - fertrek, fuortgean, keamer
+1455. daniel - Daniel, Daniël
+1456. woon - wenje, wennet
+1457. actie - aksje, hanneling, beweging
+1458. tijden - tiden, perioaden
+1459. klas - klasse, skoalklasse, groep
+1460. taak - taak, opdracht, plicht
+1461. vorm - foarm, model, kondysje
+1462. toegang - tagong, yngong, rjocht
+1463. bruiloft - brulloft, troufeest
+1464. gelogen - liigd, ûnwierheid sprutsen
+1465. parijs - Parys
+1466. waardoor - wêrtroch, dêrtroch
+1467. levens - libbens, bestean
+1468. eric - Eric, Eark
+1469. vis - fisk, fiskje
+1470. volwassen - folwoeksen, grut, ryp
+1471. betreft - oangiet, wat oanbelanget
+1472. maan - moanne, himellichem
+1473. vuile - smoarge, fule, gemiene
+1474. krant - krante, deiblêd
+1475. langzaam - stadich, traach, kalm
+1476. cliënt - kliïnt, klant
+1477. medicijnen - medisinen, genêsmiddels, pillen
+1478. leider - lieder, baas, foarman
+1479. mist - mist, dize, miste
+1480. taxi - taksy, auto
+1481. adam - Adam
+1482. antwoorden - antwurdzje, antwurden, beskie jaan
+1483. video - fideo, filmke
+1484. twaalf - tolve
+1485. martin - Martin, Marten
+1486. welterusten - sliep lekker, goede nacht, rêst wol
+1487. proces - proses, rjochtsaak, ferrin
+1488. beweging - beweging, aksje, feroaring
+1489. uren - oeren, tiid
+1490. gemakkelijk - maklik, ienfâldich, licht
+1491. verdwijnen - ferdwine, wei wurde, fuortgean
+1492. advies - advys, rie, tip
+1493. eddie - Eddie
+1494. pad - paad, wei, rûte
+1495. hoer - hoer, prostituee
+1496. procent - prosint, persint
+1497. waarover - wêroer, dêroer
+1498. der - fan 'e, der
+1499. draag - draach, haw oan
+1500. terecht - terjochte, mei rjocht, op syn plak
+1501. doos - doaze, kiste, bak
+1502. goedenavond - goeiejûn, goede jûn
+1503. vrijheid - frijheid, romte, ûnôfhinklikens
+1504. kosten - kosten, kostje, priis
+1505. vergeef - ferjou, nim net kwea-ôf
+1506. hersenen - harsens, brein, ferstân
+1507. gemeen - gemien, kwea, ûnfatsoenlik
+1508. rood - read, reade
+1509. hoewel - hoewol, alhoewol, dochs
+1510. wonder - wûnder, mirakel, nuver
+1511. directeur - direkteur, baas, lieder
+1512. fles - flesse, fleske
+1513. geweer - gewear, buks, wapen
+1514. bezit - besit, eigendom, hawwe
+1515. don - Don
+1516. rachel - Rachel
+1517. kregen - krigen, ûntfongen
+1518. chef - sjef, baas, kok
+1519. brug - brêge, oergong
+1520. wind - wyn, stoarm, lucht
+1521. brian - Brian
+1522. lol - wille, lol, nocht
+1523. mening - miening, oardiel, tinkbyld
+1524. verhalen - ferhalen, teltsjes
+1525. aangenaam - oangenaam, noflik, prettich
+1526. majoor - majoar, ofsier
+1527. drankje - drankje, gleske, slokje
+1528. voorkomen - foarkomme, tefoaren komme, úterlik
+1529. neef - neef, omkesizzer
+1530. jaloers - jaloersk, oergeunstich
+1531. sexy - seksy, oantreklik
+1532. vergeven - ferjaan, ferjûn, kwyt skelle
+1533. klanten - klanten, keapers, kliïnten
+1534. gedrag - gedrach, hâlden en dragen
+1535. leer - lear, leare, learen
+1536. top - top, boppeste, prima
+1537. kevin - Kevin
+1538. vaker - faker, mear, gauris
+1539. voedsel - iten, fiedsel, kost
+1540. gewone - gewoane, normale, deistige
+1541. blijkt - blykt, docht bliken
+1542. hopen - hoopje, ferwachtsje, bulten
+1543. binnenkort - meikoarten, ynkoarten, gau
+1544. onmiddellijk - daliks, fuortendaliks, direkt
+1545. huid - hûd, fel, skyn
+1546. street - strjitte
+1547. dol - gek, mâl, fereale
+1548. papieren - papieren, dokuminten, stikken
+1549. ontbijt - moarnsiten, brea-iten
+1550. minuut - minút, amerij
+1551. gauw - gau, fluch, rap
+1552. trap - trep, skop, skoppe
+1553. verloor - ferlear, rekke kwyt
+1554. genoemd - neamd, hjitten
+1555. zakken - sekken, bûsen, sakje
+1556. ontvangen - ûntfange, krije, wolkom hjitte
+1557. honden - hûnen
+1558. ophalen - ophelje, helje, optille
+1559. volgt - folget, komt nei
+1560. rare - nuvere, frjemde, gekke
+1561. verband - ferbân, relaasje, wynsel
+1562. wint - wint, oerwint
+1563. scott - Scott
+1564. stopt - stoppet, hâldt op
+1565. twijfel - twifel, ûnwissichheid, twifelje
+1566. aanvallen - oanfalle, bestoarmje, oanfallen
+1567. verraden - ferriede, ferried, oanjaan
+1568. oplossen - oplosse, útfine, ferdwine
+1569. bloemen - blommen, bloeisel
+1570. kussen - tútsje, kessen, tút
+1571. stemmen - stimme, stimmen, kieze
+1572. gegeten - iten, opiten
+1573. keren - kearen, keare, draaie
+1574. opnemen - opnimme, ynskriuwe, registrearje
+1575. schade - skea, ferlies, nadeel
+1576. rivier - rivier, stream, wetter
+1577. jas - jas, mantel, jek
+1578. mijnheer - menear, hear
+1579. geweld - geweld, krêft, agressy
+1580. durf - doare, moed, lef
+1581. engels - Ingelsk, Ingelske taal
+1582. lisa - Lisa
+1583. detective - detektive, speurder
+1584. gestoord - steurd, gek, healwiis
+1585. hoopte - hope, ferwachte
+1586. wezen - wêzen, skepsel, wêze
+1587. ster - stjer, himellichem, ferneamdheid
+1588. thomas - Thomas
+1589. officier - ofsier, befelhawwer
+1590. captain - kaptein, skipper
+1591. tonen - toane, sjen litte, toanen
+1592. nachts - nachts, yn 'e nacht
+1593. universiteit - universiteit, hegeskoalle
+1594. bedacht - betocht, útfûn, foarsichtich
+1595. motor - motor, masine, brommer
+1596. zomer - simmer, simmertiid
+1597. dikke - tsjokke, dikke, fette
+1598. bepaalde - bepaalde, beskate, fêststelde
+1599. vertrokken - fuortgien, ôfreizge, fertrokken
+1600. ergste - slimste, minste, erchste
+1601. medische - medyske, genêskundige
+1602. bijzonder - bysûnder, apart, spesjaal
+1603. tanden - tosken, gebit
+1604. arts - arts, dokter, genêshear
+1605. knul - knul, jonge, fint
+1606. persoonlijke - persoanlike, eigen, privee
+1607. bedoeling - bedoeling, opset, plan
+1608. bedenken - betinke, útfine, neitinke
+1609. favoriete - favorite, leafste, bêste
+1610. gegevens - gegevens, ynformaasje, feiten
+1611. tegenhouden - tsjinhâlde, keare, stopje
+1612. opeens - ynienen, samar, op slach
+1613. akkoord - akkoart, iens, goed
+1614. kus - tút, tútsje, pats
+1615. beveiliging - befeiliging, bewaking, beskerming
+1616. openen - iepenje, iependwaan, losmeitsje
+1617. start - start, begjin, oanfang
+1618. anna - Anna, Anneke
+1619. rapport - rapport, ferslach, siferlist
+1620. echtgenoot - echtgenoat, man, gade
+1621. gezocht - socht, opsocht, speurd
+1622. verborgen - ferburgen, ferside, geheim
+1623. sommigen - guon, somlike minsken
+1624. trouw - trou, loyal, fêst
+1625. krachten - krêften, machten, enerzjy
+1626. momentje - momintsje, amerijke, efkes
+1627. claire - Claire
+1628. ruikt - rûkt, stjonkt
+1629. roep - rop, roppe, skrieme
+1630. details - details, bysûnderheden, punten
+1631. charles - Charles, Karel
+1632. betaalt - betellet, rekkenet ôf
+1633. geheimen - geheimen, ferburgen saken
+1634. date - date, ôfspraakje, datum
+1635. amy - Amy
+1636. gekozen - keazen, útkeazen, stimd
+1637. nagedacht - neitocht, prakkisearre
+1638. betekenen - betsjutte, ynhâlde, wearde hawwe
+1639. carrière - karriêre, wurkpaad, rinbaan
+1640. yeah - ja, jawol, jee
+1641. vrije - frije, losse, ûnbûne
+1642. luistert - harket, lústeret
+1643. type - type, soarte, model
+1644. honderd - hûndert
+1645. washington - Washington
+1646. rook - reek, damp, rûke
+1647. emily - Emily
+1648. halve - heale, heal
+1649. beest - bist, dier, meunster
+1650. afgesproken - ôfpraat, fêstlein, akkoart
+1651. rijdt - rydt, fiert
+1652. lee - Lee
+1653. ballen - ballen, kûgels, lef
+1654. afdeling - ôfdieling, seksje, groep
+1655. eigenaar - eigner, besitter, baas
+1656. publiek - publyk, taskôgers, iepenbier
+1657. belangrijkste - wichtichste, belangrykste, grutste
+1658. jason - Jason
+1659. leef - libje, libbet
+1660. andy - Andy
+1661. vorig - foarich, lêst, earder
+1662. leo - Leo
+1663. boel - boel, spul, in soad
+1664. burgemeester - boargemaster
+1665. wellicht - miskien, faaks, mooglik
+1666. robert - Robert
+1667. springen - springe, hippe, sprong meitsje
+1668. pete - Pete, Piter
+1669. twintig - tweintich
+1670. speelde - spile, boarte
+1671. vecht - fjochtet, striidt
+1672. bad - bad, badkûp, bea
+1673. vermoordde - fermoarde, brocht om
+1674. gedoe - gedoch, drokte, spul
+1675. genaamd - neamd, hjitten
+1676. droeg - droech, hie oan
+1677. terugkomen - weromkomme, werkeare
+1678. toilet - húske, toilet, wc
+1679. duizenden - tûzenen, in soad
+1680. kerels - keardels, mannen, finten
+1681. super - super, geweldich, treflik
+1682. lach - laits, laitsje, glimke
+1683. nerveus - senuweftich, ûnrêstich, spand
+1684. hielp - holp, stipe
+1685. oplossing - oplossing, antwurd, útkomst
+1686. geïnteresseerd - ynteressearre, nijsgjirrich, belutsen
+1687. meegemaakt - meimakke, belibbe, ûnderfûn
+1688. sterren - stjerren, himellichems
+1689. km - km, kilometer
+1690. waardeer - wurdearje, heechachtsje
+1691. klant - klant, keaper, kliïnt
+1692. overkomen - oerkomme, barre, foarfalle
+1693. beelden - bylden, plaatsjes, stânbylden
+1694. oren - earen, gehoar
+1695. voeren - fiere, fuorje, jaan
+1696. strand - strân, kust, sân
+1697. gekke - gekke, mâle, healwize
+1698. steun - stipe, help, bystân
+1699. kamp - kamp, legerplak, partij
+1700. rusten - rêste, útrêste, sliepe
+1701. steen - stien, rots, kei
+1702. blik - blik, eachopslach, blikje
+1703. verlaat - ferlit, giet fuort, ferlet
+1704. neuken - neuke, frije
+1705. veroorzaakt - feroarsake, ta stân brocht
+1706. bieden - biede, oanbiede, jaan
+1707. aangevallen - oanfallen, bestoarme
+1708. telefoontje - telefoantsje, belje, tastel
+1709. aangedaan - oandien, rekke, oanlutsen
+1710. luke - Luke, Lukas
+1711. trekt - lûkt, reizget
+1712. dik - tsjok, dik, fet
+1713. duizend - tûzen
+1714. annie - Annie, Antje
+1715. wow - wauw, wow, geweldich
+1716. ziekte - sykte, kwaal, oandwaning
+1717. christus - Kristus, Jezus
+1718. magie - magy, tsjoenderij, betovering
+1719. coach - coach, trainer, begelieder
+1720. kyle - Kyle
+1721. clark - Clark
+1722. geloofde - leaude, betroude
+1723. gevolgd - folge, neirûn
+1724. doelwit - doelwyt, doel, mikpunt
+1725. landen - lannen, lânje, delkomme
+1726. nauwelijks - amper, kwealik, hast net
+1727. geslapen - sliept, rêsten
+1728. veld - fjild, lân, greide
+1729. gebleven - bleaun, oerbleaun
+1730. fouten - flaters, fouten, misstappen
+1731. prinses - prinsesse, foarstinne
+1732. paniek - panyk, skrik, eangst
+1733. kleur - kleur, tint
+1734. vaders - heiten, foarâlden
+1735. duitse - Dútske
+1736. post - post, brieven, plak
+1737. steken - stekke, prikke, stykjen
+1738. arthur - Arthur
+1739. theorie - teory, tinkbyld, oanname
+1740. verwachten - ferwachtsje, rekkenje op, hoopje
+1741. zwak - swak, slap, flau
+1742. vangen - fange, gripe, pakke
+1743. vissen - fiskje, fisken
+1744. ontmoette - moete, trof
+1745. testen - teste, probearje, testen
+1746. ontsnapt - ûntsnapt, flechte
+1747. geschoten - sketten, fjurre
+1748. prins - prins, foarst
+1749. loog - liigde, spriek ûnwierheid
+1750. duivel - duvel, satan, kweade
+1751. pond - pûn, gewicht, munt
+1752. moeders - memmen
+1753. harde - hurde, swiere, lûde
+1754. machine - masine, apparaat, tastel
+1755. grens - grins, skieding, limyt
+1756. signaal - sinjaal, teken, boadskip
+1757. locatie - lokaasje, plak, stee
+1758. eeuwig - ivich, altyd, einleas
+1759. carter - Carter
+1760. drank - drank, alkohol, drinken
+1761. begrafenis - begraffenis, útfeart
+1762. lid - lid, diel, dielnimmer
+1763. verslaan - ferslaan, oerwinne, winne fan
+1764. kies - kies, kieze, tosk
+1765. verkoop - ferkeap, hannel, ferkeapje
+1766. sean - Sean
+1767. ondanks - nettsjinsteande, al, hoewol
+1768. genezen - genêze, better wurde, heelje
+1769. laag - leech, laach, ûnder
+1770. engeland - Ingelân
+1771. afmaken - ôfmeitsje, klearmeitsje, deadzje
+1772. domme - domme, ûnnoazele, stomme
+1773. tevreden - tefreden, bliid, foldien
+1774. herinnert - bringt tebinnen, ûnthâldt
+1775. lijden - lije, pine hawwe, ferdriet
+1776. vergadering - gearkomste, fergadering, oerlis
+1777. flat - flat, appartemint, gebou
+1778. logisch - logysk, fanselssprekkend, ferstannich
+1779. stappen - stappe, stappen, útgean
+1780. gaven - joegen, jeften, talinten
+1781. jury - sjuery, beoardielers
+1782. zwaard - swurd, klinge
+1783. nogmaals - nochris, noch in kear, op 'e nij
+1784. pers - parse, media, parse
+1785. schot - skot, sjitten, skot
+1786. dankbaar - tankber, bliid, erkentlik
+1787. bron - boarne, oarsprong, welle
+1788. maria - Maria, Marije
+1789. wiens - waans, fan wa
+1790. taart - taart, gebak, koeke
+1791. schattig - skattich, leaf, aardich
+1792. grace - Grace, genede
+1793. lukken - slagje, goed gean, lokke
+1794. vijanden - fijannen, tsjinstanners
+1795. uitgenodigd - útnûge, frege
+1796. achtergelaten - efterlitten, ferlitten
+1797. vingers - fingers
+1798. aandoen - oandwaan, oanlûke, oansette
+1799. gelaten - litten, rêstich, kalm
+1800. broers - bruorren
+1801. meerdere - meardere, ferskate, mear as ien
+1802. lui - loai, traach, lju
+1803. project - projekt, plan, ûndernimming
+1804. kunst - keunst, feardigens
+1805. san - San, hillige
+1806. city - stêd, sintrum
+1807. bende - binde, troep, rotsoai
+1808. vrijdag - freed
+1809. jagen - jeie, achternei sitte
+1810. las - lies, lêsde, las
+1811. menselijke - minsklike, humane
+1812. releases - útjeften, frijlittingen
+1813. makkelijker - makliker, ienfâldiger, lichter
+1814. vertrekt - giet fuort, fertrekt, reizget ôf
+1815. gedragen - gedrage, hâlde en drage, droegen
+1816. manieren - manieren, wizen, fatsoen
+1817. films - films
+1818. straf - straf, boete, tucht
+1819. miljoenen - miljoenen
+1820. chuck - Chuck
+1821. melk - molke, suvel
+1822. vriendelijk - freonlik, aardich, leaf
+1823. matt - Matt
+1824. ted - Ted
+1825. william - William, Willem
+1826. korte - koarte, lytse, bondige
+1827. schijnt - skynt, liket
+1828. carl - Carl, Karel
+1829. belang - belang, gewicht, nut
+1830. kelly - Kelly
+1831. rechtbank - rjochtbank, gerjocht
+1832. vluchten - flechtsje, útnaaie, flechten
+1833. sterke - sterke, krêftige, fêste
+1834. compleet - kompleet, folslein, hielendal
+1835. jouwe - dines, jowes, dyn
+1836. jerry - Jerry
+1837. eng - grizelich, eng, smel
+1838. vreselijke - ferskriklike, grouwélige, slimme
+1839. opstaan - oerein komme, opstean, wekker wurde
+1840. gezond - sûn, fit, fris
+1841. war - oarloch, striid, war
+1842. bijvoorbeeld - bygelyks, sa as
+1843. sterker - sterker, krêftiger, hurder
+1844. ideeën - ideeën, tinzen, plannen
+1845. verboden - ferbean, net tastien
+1846. normale - normale, gewoane, wenstige
+1847. roken - smoke, reekje
+1848. tegenover - foaroer, tsjinoer, yn ferliking mei
+1849. ernstig - earnstich, slim, serieus
+1850. snapt - snapt, begrypt, ferstiet
+1851. aannemen - oannimme, akseptearje, leauwe
+1852. tuin - tún, hôf, grientetún
+1853. duur - djoer, kostber, tiidsduor
+1854. to - ta, nei, om
+1855. cia - CIA
+1856. ln - yn
+1857. kip - hin, kip, plomfee
+1858. broeder - broer, bruorren, muonts
+1859. moed - moed, lef, dapperens
+1860. uitstekend - treflik, poerbêst, útstekend
+1861. arresteren - arrestearje, oppakke, oanhâlde
+1862. ruim - rom, breed, mear as
+1863. kelder - kelder, ûndergrûn
+1864. dichterbij - tichterby, neierby
+1865. afscheid - ôfskie, farwol
+1866. trut - trut, teef, gemien wiif
+1867. gedachte - gedachte, tins, idee
+1868. patiënten - pasjinten, siken
+1869. toeval - tafal, lot, gelok
+1870. sukkel - sukkel, stakker, ezel
+1871. lenen - liene, útliene
+1872. tegenwoordig - tsjintwurdich, hjoed-de-dei, no
+1873. kanker - kanker, sykte
+1874. alan - Alan
+1875. genieten - genietsje, nocht hawwe, wille hawwe
+1876. hiervan - hjirfan, fan dit
+1877. chicago - Chicago
+1878. vergissing - fersin, flater, misferstân
+1879. herinneringen - oantinkens, herinneringen
+1880. stuurt - stjoert, ferstjoert, bestjoert
+1881. paarden - hynders
+1882. kocht - kocht, skafte oan
+1883. dave - Dave
+1884. frankrijk - Frankryk
+1885. omgeving - omjouwing, omkriten, buert
+1886. menselijk - minsklik, humaan
+1887. gaaf - gaaf, moai, heel
+1888. volle - folle, hiele, rike
+1889. simon - Simon, Symen
+1890. mooiste - moaiste, prachtichste, kreazeste
+1891. gezelschap - selskip, groep, besite
+1892. kast - kast, spyn
+1893. opzij - oan 'e kant, sydlings, wei
+1894. reizen - reizgje, reizen, tochten
+1895. officieel - offisjeel, formeel, wetlik
+1896. taylor - Taylor
+1897. verliest - ferliest, rekket kwyt
+1898. toon - toan, klank, sjen litte
+1899. spelletje - spultsje, boartsjen
+1900. amerikanen - Amerikanen
+1901. vanochtend - fannemoarn, fan 'e moarn
+1902. verdiend - fertsjinne, wurdich
+1903. truck - frachtwein, truck
+1904. buren - buorlju, buorren
+1905. minister - minister, bewâldsman
+1906. kaarten - kaarten, kaartspylje
+1907. rome - Rome
+1908. zojuist - sakrekt, krekt, justjes
+1909. borst - boarst, boezem
+1910. vernietigd - ferneatige, stikken makke
+1911. hoger - heger, boppe, djoerder
+1912. ed - Ed
+1913. vloer - flier, grûn, boaiem
+1914. heus - wier, echt, grif
+1915. vasthouden - fêsthâlde, gripe, oanhâlde
+1916. flink - flink, stevich, grut
+1917. bepaald - bepaald, beskaat, wis
+1918. maatje - maatsje, freon, kammeraat
+1919. blanke - blanke, wite
+1920. aanbod - oanbod, foarstel, beskikberens
+1921. juffrouw - juffer, juf, mefrou
+1922. doodde - deade, brocht om
+1923. kwestie - kwestje, saak, fraachstik
+1924. vingerafdrukken - fingerôfdrukken
+1925. verstopt - ferside, ferburgen, tichtset
+1926. saai - saai, ferfelend, ientoanich
+1927. zette - sette, pleatste
+1928. ontvoerd - ûntfierd, meinommen
+1929. bevalt - befalt, liket goed, krijt in bern
+1930. harder - hurder, flugger, lûder
+1931. tent - tinte, kamp, saak
+1932. rose - Rose, roas
+1933. schreeuwen - skrieme, raze, gûle
+1934. emma - Emma
+1935. ontslag - ûntslach, frijlitting
+1936. vlug - fluch, gau, rap
+1937. contract - kontrakt, oerienkomst, ôfspraak
+1938. bek - bek, mûle, snaffel
+1939. internet - ynternet, web
+1940. stukken - stikken, dielen, dokuminten
+1941. bekijk - besjoch, sjoch ris oan
+1942. hiervoor - hjirfoar, foar dit
+1943. opgelost - oplost, klear, útfûn
+1944. behandelen - behannelje, fersoargje, omgean mei
+1945. roepen - roppe, skrieme, oproppe
+1946. joey - Joey
+1947. kilo - kilo, kilogram
+1948. gaande - geande, oan 'e gong, dwaande
+1949. leerde - learde, studearre
+1950. zwemmen - swimme, baaie
+1951. reet - kont, efterste, spjalt
+1952. noorden - noarden, it noarden
+1953. opgesloten - opsletten, finzen set
+1954. stopte - stoppe, hold op
+1955. phil - Phil
+1956. daardoor - dêrtroch, dertroch
+1957. kerst - kryst, krysttiid
+1958. mexico - Meksiko
+1959. leugenaar - liger, bedrager
+1960. berg - berch, bult, hichte
+1961. alarm - alaarm, warskôging, sirene
+1962. bedoeld - bedoeld, miend, ornearre
+1963. genoegen - nocht, wille, tefredenheid
+1964. bereikt - berikt, helle, oankommen
+1965. redenen - redenen, oarsaken, motiven
+1966. haalde - helle, berikte
+1967. raden - riede, gisse, advisearje
+1968. punten - punten, stippen, saken
+1969. erom - derom, dêrom
+1970. vervangen - ferfange, wikselje, yn it plak komme
+1971. vormen - foarmje, foarmen, meitsje
+1972. senator - senator, folksfertsjintwurdiger
+1973. eenheid - ienheid, groep, gehiel
+1974. hank - Hank, Hindrik
+1975. interesse - ynteresse, belangstelling, nijsgjirrigens
+1976. doorheen - dertroch, dêrtroch, trochhinne
+1977. pauze - skoft, pauze, rêst
+1978. geheugen - ûnthâld, oantinken, geheugen
+1979. opgeven - opjaan, ophâlde, oerjaan
+1980. beslissen - beslisse, beslute, kieze
+1981. omstandigheden - omstannichheden, sitewaasje, tastân
+1982. lady - frou, dame, lady
+1983. eenvoudig - ienfâldich, simpel, maklik
+1984. talent - talint, jefte, oanlis
+1985. koken - siede, koitsje, itensiede
+1986. des - fan 'e, des
+1987. vandoor - fuort, wei, útnaaid
+1988. diner - diner, jûnsiten, miel
+1989. pillen - pillen, medisinen, tabletten
+1990. gedronken - dronken, slokt
+1991. vogel - fûgel, fûgeltsje
+1992. papier - papier, blêd, dokumint
+1993. louis - Louis, Loadewyk
+1994. west - west, westen
+1995. opgenomen - opnommen, ynskreaun, registrearre
+1996. cadeau - kado, presint, jefte
+1997. verstand - ferstân, brein, yntelliginsje
+1998. bak - bak, doaze, finzenis
+1999. beslist - beslist, wis, perfoarst
+2000. neen - nee, né, net

@@ -125,13 +125,14 @@ export function GrammarVizTab({
     return buildThreeTierGrammarViz(selectedBlockId, currentBundle, targetPacket);
   }, [selectedBlockId, currentBundle, targetPacket, liveTokenGlossMap]);
 
-  // Self-Echo Zero-Leak Guard: liveTokenGlossMap에 적재된 줄바꿈(\n) 배치 번역 결과를 3단 카드 및 B15 미치환 구절에 즉시 바인딩
+  // Self-Echo Zero-Leak Guard + Dual-Pivot (EN_SVO / KO_SOV) SSOT Normalization
   const viz = useMemo(() => {
     if (!rawViz) return null;
     const isEnTarget =
       selectedBlockId === 'B13' || selectedBlockId === 'B14' || selectedBlockId === 'B15';
+    const isKoSovTarget = rawViz.pivotGroup === 'KO_SOV';
     const targetSrcLang = getSourceLangCodeForBlock(selectedBlockId);
-    const targetDstLang = isEnTarget ? 'ko' : 'en';
+    const targetDstLang = isEnTarget || isKoSovTarget ? 'ko' : 'en';
 
     const applySsotToTokens = (
       tokens: GrammarTokenCapsule[],
@@ -143,7 +144,9 @@ export function GrammarVizTab({
     ): NormalizedGrammarTokenCapsule[] =>
       tokens.map((tok) => {
         let resolvedGloss = tok.row2Gloss;
-        if (isSelfEchoRow2(tierId, blockIdForTier, tok.row2Gloss, tok.row3Surface)) {
+        // For KO_SOV target tier, Row 2 is ALWAYS the force-aligned Korean pivot eojeol (never overwrite with English)
+        const allowLiveOverride = !(tierId === 'BOT_TARGET' && isKoSovTarget);
+        if (allowLiveOverride && isSelfEchoRow2(tierId, blockIdForTier, tok.row2Gloss, tok.row3Surface)) {
           const key = buildTokenGlossCacheKey(srcLang, dstLang, tok.row3Surface);
           const liveVal = liveTokenGlossMap[key];
           if (liveVal && !isSelfEchoRow2(tierId, blockIdForTier, liveVal, tok.row3Surface)) {
@@ -158,11 +161,12 @@ export function GrammarVizTab({
             (blockIdForTier === 'B13' || blockIdForTier === 'B14' || blockIdForTier === 'B15'));
         const englishGlossForSsot = isEnglishSurface
           ? cleanSurface
-          : tierId === 'MID_KO'
+          : tierId === 'MID_KO' || (tierId === 'BOT_TARGET' && isKoSovTarget)
             ? undefined
             : resolvedGloss;
 
         const ssotStyle = resolveCanonicalGrammarChipStyle({
+          explicitCanonicalPos: tok.canonicalPos,
           conceptId: tok.conceptKey,
           englishGloss: englishGlossForSsot,
           rawPosLabel: tok.row1Label,
@@ -183,7 +187,7 @@ export function GrammarVizTab({
         };
       });
 
-    // 1) 미국식 영어 피벗(TOP_EN)을 먼저 SSOT 정규화하고 실시간 Concept→POS 맵 구축
+    // 1) 영어 피벗(TOP_EN) SSOT 정규화
     const normalizedTopTokens = applySsotToTokens(
       rawViz.topEnglishTier.tokens,
       'TOP_EN',
@@ -201,7 +205,7 @@ export function GrammarVizTab({
       }
     }
 
-    // 2) 한국어(MID_KO) 및 타깃 블록(BOT_TARGET B01~B25)을 영어 피벗과 100% 동일 품사·색상으로 동기화
+    // 2) 한국어 피벗(MID_KO) 및 대상 블록(BOT_TARGET 전 49블록) 듀얼 피벗 동기화
     const normalizedMidTokens = applySsotToTokens(
       rawViz.middleKoreanTier.tokens,
       'MID_KO',
@@ -236,13 +240,14 @@ export function GrammarVizTab({
     };
   }, [rawViz, selectedBlockId, liveTokenGlossMap]);
 
-  // 다중 소스 Row 2 뜻풀이 엔진(영한사전 + Reverso Context + Google GTX 1회 배치 + MyMemory 폴백)으로 Self-Echo 0% 근절
+  // 다중 소스 Row 2 뜻풀이 엔진 (EN_SVO 영어 피벗 / KO_SOV 한국어 피벗 보호 — KO_SOV에 영어 유입 원천 차단)
   useEffect(() => {
     if (!rawViz) return;
     const isEnTarget =
       selectedBlockId === 'B13' || selectedBlockId === 'B14' || selectedBlockId === 'B15';
+    const isKoSovTarget = rawViz.pivotGroup === 'KO_SOV';
     const targetSrcLang = getSourceLangCodeForBlock(selectedBlockId);
-    const targetDstLang = isEnTarget ? 'ko' : 'en';
+    const targetDstLang = isEnTarget || isKoSovTarget ? 'ko' : 'en';
 
     const collectMissing = (
       tokens: GrammarTokenCapsule[],
@@ -268,18 +273,20 @@ export function GrammarVizTab({
 
     const koMissing = collectMissing(rawViz.middleKoreanTier.tokens, 'MID_KO', 'KO', 'ko', 'zh-CN');
     const enTopMissing = collectMissing(rawViz.topEnglishTier.tokens, 'TOP_EN', 'B13', 'en', 'ko');
-    const targetMissing = collectMissing(
-      rawViz.bottomTargetTier.tokens,
-      'BOT_TARGET',
-      selectedBlockId,
-      targetSrcLang,
-      targetDstLang,
-    );
+    const targetMissing = isKoSovTarget
+      ? []
+      : collectMissing(
+          rawViz.bottomTargetTier.tokens,
+          'BOT_TARGET',
+          selectedBlockId,
+          targetSrcLang,
+          targetDstLang,
+        );
 
     const enAllMissing = isEnTarget
       ? Array.from(new Set([...enTopMissing, ...targetMissing]))
       : enTopMissing;
-    const nonEnTargetMissing = isEnTarget ? [] : targetMissing;
+    const nonEnTargetMissing = isEnTarget || isKoSovTarget ? [] : targetMissing;
 
     if (koMissing.length === 0 && enAllMissing.length === 0 && nonEnTargetMissing.length === 0) {
       return;
@@ -490,6 +497,9 @@ export function GrammarVizTab({
     setFavSavedToast(`★ "${cleanWord}" 즐겨찾기 단어장에 저장됨`);
   };
 
+  const isKoSovActive = viz.pivotGroup === 'KO_SOV';
+  const pivotBadgePrefix = isKoSovActive ? 'KO' : 'EN';
+
   const renderTierCard = (
     tier: GrammarCardTier,
     onPlayFull: () => void,
@@ -497,112 +507,196 @@ export function GrammarVizTab({
     extraHeaderActions?: ReactNode,
     extraFooter?: ReactNode,
     extraTopContent?: ReactNode,
-  ) => (
-    <section
-      className="mds-panel mds-grammar-tier-card"
-      style={{ ['--card-pastel' as string]: tier.cardPastelHex }}
-    >
-      <div className="mds-row-between mds-wrap-gap">
-        <div>
-          <h3 className="mds-section-title">{tier.title}</h3>
-          <p className="mds-helper-text">{tier.subtitle}</p>
-        </div>
-        <div className="mds-card-actions">
-          {extraHeaderActions}
-          <button
-            type="button"
-            className="mds-mini-btn"
-            style={{ backgroundColor: tier.cardPastelHex }}
-            onClick={onPlayFull}
-          >
-            {playLabel}
-          </button>
-        </div>
-      </div>
-
-      {extraTopContent}
-
-      <div
-        className={`mds-capsule-wrap ${tier.isRtl ? 'rtl' : ''}`}
-        dir={tier.isRtl ? 'rtl' : 'ltr'}
+    isPrimaryPivotTier?: boolean,
+  ) => {
+    const totalTokens = tier.tokens.length;
+    return (
+      <section
+        className={`mds-panel mds-grammar-tier-card ${isPrimaryPivotTier ? 'is-primary-pivot' : ''}`}
+        style={{ ['--card-pastel' as string]: tier.cardPastelHex }}
       >
-        {tier.tokens.map((rawToken) => {
-          const token = rawToken as NormalizedGrammarTokenCapsule;
-          const chipStyle =
-            token.ssotStyle ??
-            resolveCanonicalGrammarChipStyle({
-              conceptId: token.conceptKey,
-              englishGloss: token.row2Gloss,
-              rawPosLabel: token.row1Label,
-              surfaceWord: stripBidiForGrammar(token.row3Surface),
-            });
-          const isMatch = hasHighlight && matchedTokenIds.has(token.id);
-          const isDimmed = hasHighlight && !isMatch;
-          const isExact =
-            selectedCapsule?.id === token.id ||
-            Boolean(activeShadowChunk?.tokens.some((t) => t.id === token.id));
-          const isRevealed = revealedTokenIds.has(token.id);
-          const isTargetBlurred =
-            blindMode === 'hide_target' && token.tierId === 'BOT_TARGET' && !isRevealed;
-          const isGlossBlurred = blindMode === 'hide_gloss' && !isRevealed;
-
-          return (
-            <button
-              key={token.id}
-              type="button"
-              className={`mds-grammar-capsule ${isMatch ? 'cross-highlighted' : ''} ${isDimmed ? 'cross-dimmed' : ''} ${isExact ? 'exact-selected' : ''}`}
-              style={{
-                ['--pos-pastel' as string]: chipStyle.bgHex,
-                ['--pos-border' as string]: chipStyle.borderHex,
-                ['--pos-text' as string]: chipStyle.textHex,
-                ['--pos-badge-bg' as string]: chipStyle.badgeBgHex,
-                backgroundColor: chipStyle.bgHex,
-                borderColor: chipStyle.borderHex,
-                color: chipStyle.textHex,
-              }}
-              data-canonical-pos={chipStyle.canonicalPos}
-              onClick={(e) => handleCapsuleClick(e, token)}
-              aria-label={`${token.row3Surface}, ${chipStyle.displayLabelKo}, ${token.row2Gloss}`}
-            >
-              <span
-                className="mds-cap-row1"
-                style={{
-                  backgroundColor: chipStyle.badgeBgHex,
-                  color: chipStyle.textHex,
-                }}
-              >
-                {chipStyle.displayLabelKo}
-              </span>
-              <span
-                className={`mds-cap-row2 ${isGlossBlurred ? 'mds-blind-blur-row2' : ''}`}
-                style={{ color: chipStyle.textHex }}
-              >
-                {token.row2Gloss}
-              </span>
-              <span className="mds-cap-row3-wrap" dir={token.isRtl ? 'rtl' : 'ltr'}>
-                <span
-                  className={`mds-cap-row3 ${token.isRtl ? 'arabic-rtl' : ''} ${isTargetBlurred ? 'mds-blind-blur-row3' : ''}`}
-                  style={{
-                    backgroundColor: chipStyle.bgHex,
-                    color: chipStyle.textHex,
-                  }}
-                >
-                  {token.row3Surface}
+        <div className="mds-row-between mds-wrap-gap">
+          <div>
+            <div className="mds-tier-title-row">
+              <h3 className="mds-section-title">{tier.title}</h3>
+              {isPrimaryPivotTier && (
+                <span className="mds-pivot-routing-badge primary">
+                  {isKoSovActive ? '🇰🇷 주 피벗 (KO-SOV)' : '🇺🇸 주 피벗 (EN-SVO)'}
                 </span>
-                {isTargetBlurred && (
-                  <span className="mds-blind-reveal-badge" aria-hidden="true">
-                    탭하여 인출
-                  </span>
-                )}
-              </span>
+              )}
+              {tier.tierId === 'BOT_TARGET' && (
+                <span
+                  className={`mds-pivot-routing-badge ${isKoSovActive ? 'ko-sov' : 'en-svo'}`}
+                  data-testid="grammar_pivot_routing_badge"
+                >
+                  {isKoSovActive ? '🇰🇷 KO-SOV 강매칭' : '🇺🇸 EN-SVO 강매칭'}
+                </span>
+              )}
+            </div>
+            <p className="mds-helper-text">{tier.subtitle}</p>
+          </div>
+          <div className="mds-card-actions">
+            {extraHeaderActions}
+            <button
+              type="button"
+              className="mds-mini-btn"
+              style={{ backgroundColor: tier.cardPastelHex }}
+              onClick={onPlayFull}
+            >
+              {playLabel}
             </button>
-          );
-        })}
-      </div>
+          </div>
+        </div>
 
-      {extraFooter}
-    </section>
-  );
+        {extraTopContent}
+
+        <div
+          className={`mds-puzzle-track ${tier.isRtl ? 'rtl' : 'ltr'}`}
+          dir={tier.isRtl ? 'rtl' : 'ltr'}
+        >
+          {tier.tokens.map((rawToken, tokenIdx) => {
+            const token = rawToken as NormalizedGrammarTokenCapsule;
+            const chipStyle =
+              token.ssotStyle ??
+              resolveCanonicalGrammarChipStyle({
+                explicitCanonicalPos: token.canonicalPos,
+                conceptId: token.conceptKey,
+                englishGloss: token.row2Gloss,
+                rawPosLabel: token.row1Label,
+                surfaceWord: stripBidiForGrammar(token.row3Surface),
+              });
+            const isMatch = hasHighlight && matchedTokenIds.has(token.id);
+            const isDimmed = hasHighlight && !isMatch;
+            const isExact =
+              selectedCapsule?.id === token.id ||
+              Boolean(activeShadowChunk?.tokens.some((t) => t.id === token.id));
+            const isRevealed = revealedTokenIds.has(token.id);
+            const isTargetBlurred =
+              blindMode === 'hide_target' && token.tierId === 'BOT_TARGET' && !isRevealed;
+            const isGlossBlurred = blindMode === 'hide_gloss' && !isRevealed;
+
+            const isFirst = tokenIdx === 0;
+            const isLast = tokenIdx === totalTokens - 1;
+            const numPrefix =
+              token.tierId === 'TOP_EN'
+                ? '#EN'
+                : token.tierId === 'MID_KO'
+                  ? '#KO'
+                  : `#${pivotBadgePrefix}`;
+            const numLabel = token.pivotIndex ? `${numPrefix}${token.pivotIndex}` : '';
+
+            return (
+              <button
+                key={token.id}
+                type="button"
+                className={[
+                  'mds-puzzle-piece',
+                  isFirst ? 'is-first' : '',
+                  isLast ? 'is-last' : '',
+                  tier.isRtl ? 'is-rtl' : 'is-ltr',
+                  isMatch ? 'cross-highlighted' : '',
+                  isDimmed ? 'cross-dimmed' : '',
+                  isExact ? 'exact-selected' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                style={{
+                  ['--pos-pastel' as string]: chipStyle.bgHex,
+                  ['--pos-border' as string]: chipStyle.borderHex,
+                  ['--pos-text' as string]: chipStyle.textHex,
+                  ['--pos-badge-bg' as string]: chipStyle.badgeBgHex,
+                  zIndex: isMatch || isExact ? 60 : Math.max(1, totalTokens - tokenIdx + 2),
+                }}
+                data-canonical-pos={chipStyle.canonicalPos}
+                data-pivot-index={token.pivotIndex ?? ''}
+                onClick={(e) => handleCapsuleClick(e, token)}
+                aria-label={`${token.row3Surface}, ${chipStyle.displayLabelKo} ${numLabel}, ${token.row2Gloss}`}
+              >
+                {/* Leading concave socket indicator for non-first jigsaw pieces */}
+                {!isFirst && (
+                  <svg
+                    className="mds-puzzle-socket"
+                    width="11"
+                    height="26"
+                    viewBox="0 0 11 26"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M0 0 L1 0 C1 5, 9 5, 9 13 C9 21, 1 21, 1 26 L0 26 Z"
+                      fill="var(--mds-puzzle-cutout, #f8fafc)"
+                    />
+                    <path
+                      d="M1 0 C1 5, 9 5, 9 13 C9 21, 1 21, 1 26"
+                      fill="none"
+                      stroke={chipStyle.borderHex}
+                      strokeWidth="1.8"
+                    />
+                  </svg>
+                )}
+
+                {/* Inner 3-Row Puzzle Piece Content */}
+                <span className="mds-puzzle-body">
+                  <span
+                    className="mds-cap-row1 mds-puzzle-row1"
+                    style={{
+                      backgroundColor: chipStyle.badgeBgHex,
+                      color: chipStyle.textHex,
+                    }}
+                  >
+                    <span>{chipStyle.displayLabelKo}</span>
+                    {numLabel && <span className="mds-puzzle-num">{numLabel}</span>}
+                  </span>
+                  <span
+                    className={`mds-cap-row2 mds-puzzle-row2 ${isGlossBlurred ? 'mds-blind-blur-row2' : ''}`}
+                    style={{ color: chipStyle.textHex }}
+                  >
+                    {token.row2Gloss}
+                  </span>
+                  <span className="mds-cap-row3-wrap" dir={token.isRtl ? 'rtl' : 'ltr'}>
+                    <span
+                      className={`mds-cap-row3 mds-puzzle-row3 ${token.isRtl ? 'arabic-rtl' : ''} ${isTargetBlurred ? 'mds-blind-blur-row3' : ''}`}
+                      style={{ color: chipStyle.textHex }}
+                    >
+                      {token.row3Surface}
+                    </span>
+                    {isTargetBlurred && (
+                      <span className="mds-blind-reveal-badge" aria-hidden="true">
+                        탭하여 인출
+                      </span>
+                    )}
+                  </span>
+                </span>
+
+                {/* Trailing convex interlocking tab/knob for non-last jigsaw pieces */}
+                {!isLast && (
+                  <svg
+                    className="mds-puzzle-knob"
+                    width="12"
+                    height="26"
+                    viewBox="0 0 12 26"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M0 4 L2 4 C6 4, 10.5 6.5, 10.5 13 C10.5 19.5, 6 22, 2 22 L0 22 Z"
+                      fill={chipStyle.bgHex}
+                    />
+                    <path
+                      d="M0.5 4.2 C5.5 4.2, 10.5 6.5, 10.5 13 C10.5 19.5, 5.5 21.8, 0.5 21.8"
+                      fill="none"
+                      stroke={chipStyle.borderHex}
+                      strokeWidth="1.8"
+                    />
+                  </svg>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {extraFooter}
+      </section>
+    );
+  };
 
   const p2gCaption =
     selectedBlockId === 'B05'
@@ -641,13 +735,20 @@ export function GrammarVizTab({
 
   return (
     <div className="mds-tab-stack">
-      {/* Block Selector Bar (All 36 Blocks G01~G36) + Polyglot Training Bar */}
+      {/* Block Selector Bar (All 49 Blocks) + Polyglot Training Bar */}
       <section className="mds-panel" style={{ ['--card-pastel' as string]: '#F9D5E5' }}>
         <div className="mds-row-between mds-wrap-gap">
           <div>
-            <h2 className="mds-section-title">3단 9줄 문법 시각화 · 10배 크로스 하이라이트 (36블록)</h2>
+            <div className="mds-tier-title-row">
+              <h2 className="mds-section-title">🧩 3단 9줄 직소 퍼즐 문법 시각화 (49블록)</h2>
+              <span
+                className={`mds-pivot-routing-badge ${isKoSovActive ? 'ko-sov' : 'en-svo'}`}
+              >
+                {isKoSovActive ? '🇰🇷 KO-SOV 강매칭' : '🇺🇸 EN-SVO 강매칭'}
+              </span>
+            </div>
             <p className="mds-helper-text">
-              미국식 영어 피벗(B13) 10대 표준 품사 색상표 SSOT 전 36블록 통일 · 캡슐 탭 시 단독 원어 발화!
+              전 49블록 듀얼 피벗 강매칭(SVO·아랍어→영어 피벗 / SOV→한국어 피벗) · 직소 퍼즐 탭 시 #번호 1:1 하이라이트 &amp; 단독 원어 발화!
             </p>
           </div>
           {hasHighlight && (
@@ -710,14 +811,16 @@ export function GrammarVizTab({
           onCycleEchoSilence={onCycleEchoSilence}
         />
 
-        {/* 미국식 영어 피벗(B13) 기준 10대 표준 품사 고정 색상 범례 (1줄 바) */}
+        {/* 전 49블록 10대 표준 품사 직소 퍼즐 색상 범례 */}
         <div
           className="mds-pos-legend-bar"
           role="region"
-          aria-label="미국식 영어 피벗(B13) 10대 표준 품사 색상 범례"
+          aria-label="전 49블록 10대 표준 품사 직소 퍼즐 색상 범례"
           data-testid="grammar_pos_color_legend_bar"
         >
-          <span className="mds-pos-legend-title">B13 표준 품사 색상표</span>
+          <span className="mds-pos-legend-title">
+            {isKoSovActive ? '🇰🇷 KO-SOV 퍼즐 색상표' : '🇺🇸 EN-SVO 퍼즐 색상표'}
+          </span>
           {CANONICAL_POS_LEGEND_ITEMS.map((item) => (
             <span
               key={item.id}
@@ -783,57 +886,129 @@ export function GrammarVizTab({
         )}
       </section>
 
-      {/* Tier 1: Top English Pivot */}
-      {renderTierCard(
-        viz.topEnglishTier,
-        () =>
-          onPlayAuxiliaryText(
-            `영어 피벗 (${topPivotBlock.id})`,
-            topPivotText,
-            topPivotVoice,
-            topPivotBlock.fallbackLang,
-            topPivotBlock.defaultRate,
-          ),
-        `▶ 영어 발음 (${topPivotBlock.id})`,
-      )}
-
-      {/* Tier 2: Middle Korean + Attached Simplified Chinese Edge TTS Bar */}
-      {renderTierCard(
-        viz.middleKoreanTier,
-        () =>
-          onPlayAuxiliaryText(
-            '한국어 원문',
-            currentBundle.koreanText,
-            koVoice,
-            'ko-KR',
-            1.0,
-          ),
-        '▶ 한국어 발음',
-        undefined,
-        <div className="mds-zh-bar">
-          <div className="mds-zh-bar-text">
-            <span className="mds-pastel-badge" style={{ backgroundColor: '#FFD6CC' }}>
-              간체중국어 Edge TTS
-            </span>
-            <span>{viz.chineseTtsBarText}</span>
-          </div>
-          <button
-            type="button"
-            className="mds-mini-btn"
-            style={{ backgroundColor: '#FFD6CC' }}
-            onClick={() =>
+      {/* Tier 1 & Tier 2: Dynamically promote active primary pivot to the top! */}
+      {isKoSovActive ? (
+        <>
+          {/* Primary Pivot for KO_SOV: Korean Pivot + Simplified Chinese Edge TTS Bar */}
+          {renderTierCard(
+            viz.middleKoreanTier,
+            () =>
               onPlayAuxiliaryText(
-                '간체중국어 (zh-CN)',
-                viz.chineseTtsBarText,
-                zhVoice,
-                'zh-CN',
+                '한국어 원문',
+                currentBundle.koreanText,
+                koVoice,
+                'ko-KR',
                 1.0,
-              )
-            }
-          >
-            🔊 중국어 발음 ({zhVoice.replace('zh-CN-', '')})
-          </button>
-        </div>,
+              ),
+            '▶ 한국어 발음',
+            undefined,
+            <div className="mds-zh-bar">
+              <div className="mds-zh-bar-text">
+                <span className="mds-pastel-badge" style={{ backgroundColor: '#FFD6CC' }}>
+                  간체중국어 Edge TTS
+                </span>
+                <span>{viz.chineseTtsBarText}</span>
+              </div>
+              <button
+                type="button"
+                className="mds-mini-btn"
+                style={{ backgroundColor: '#FFD6CC' }}
+                onClick={() =>
+                  onPlayAuxiliaryText(
+                    '간체중국어 (zh-CN)',
+                    viz.chineseTtsBarText,
+                    zhVoice,
+                    'zh-CN',
+                    1.0,
+                  )
+                }
+              >
+                🔊 중국어 발음 ({zhVoice.replace('zh-CN-', '')})
+              </button>
+            </div>,
+            undefined,
+            true,
+          )}
+
+          {/* Secondary Contrast Pivot: English Pivot */}
+          {renderTierCard(
+            viz.topEnglishTier,
+            () =>
+              onPlayAuxiliaryText(
+                `영어 피벗 (${topPivotBlock.id})`,
+                topPivotText,
+                topPivotVoice,
+                topPivotBlock.fallbackLang,
+                topPivotBlock.defaultRate,
+              ),
+            `▶ 영어 발음 (${topPivotBlock.id})`,
+            undefined,
+            undefined,
+            undefined,
+            false,
+          )}
+        </>
+      ) : (
+        <>
+          {/* Primary Pivot for EN_SVO: English Pivot */}
+          {renderTierCard(
+            viz.topEnglishTier,
+            () =>
+              onPlayAuxiliaryText(
+                `영어 피벗 (${topPivotBlock.id})`,
+                topPivotText,
+                topPivotVoice,
+                topPivotBlock.fallbackLang,
+                topPivotBlock.defaultRate,
+              ),
+            `▶ 영어 발음 (${topPivotBlock.id})`,
+            undefined,
+            undefined,
+            undefined,
+            true,
+          )}
+
+          {/* Secondary Pivot: Korean + Simplified Chinese Edge TTS Bar */}
+          {renderTierCard(
+            viz.middleKoreanTier,
+            () =>
+              onPlayAuxiliaryText(
+                '한국어 원문',
+                currentBundle.koreanText,
+                koVoice,
+                'ko-KR',
+                1.0,
+              ),
+            '▶ 한국어 발음',
+            undefined,
+            <div className="mds-zh-bar">
+              <div className="mds-zh-bar-text">
+                <span className="mds-pastel-badge" style={{ backgroundColor: '#FFD6CC' }}>
+                  간체중국어 Edge TTS
+                </span>
+                <span>{viz.chineseTtsBarText}</span>
+              </div>
+              <button
+                type="button"
+                className="mds-mini-btn"
+                style={{ backgroundColor: '#FFD6CC' }}
+                onClick={() =>
+                  onPlayAuxiliaryText(
+                    '간체중국어 (zh-CN)',
+                    viz.chineseTtsBarText,
+                    zhVoice,
+                    'zh-CN',
+                    1.0,
+                  )
+                }
+              >
+                🔊 중국어 발음 ({zhVoice.replace('zh-CN-', '')})
+              </button>
+            </div>,
+            undefined,
+            false,
+          )}
+        </>
       )}
 
       {/* Tier 3: Bottom Target Block */}

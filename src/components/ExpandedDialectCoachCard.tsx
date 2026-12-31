@@ -13,6 +13,11 @@ import {
 } from '../engines/regional/expandedDialectPanelsCompiler';
 import type { GenderSlot } from '../engine/mdsSpecs';
 import { stopAllVoicePlayback } from '../engine/edgeAudioService';
+import {
+  convertFryskToNlSpeech,
+  FRYSK_NUANCE_DICT_SIZE,
+  FRYSK_NUANCE_SOURCE_TOTAL,
+} from '../engines/dutch/fryskDialectEngine';
 
 export interface ExpandedDialectCoachCardProps {
   engineId: ExpandedDialectEngineId;
@@ -122,9 +127,22 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
   }, [allCoachesCollapsed]);
 
   const compiled = useMemo(
-    () => compileExpandedDialectInteractive(engineId, standardSourceText, flags),
-    [engineId, flags, standardSourceText],
+    () =>
+      compileExpandedDialectInteractive(
+        engineId,
+        standardSourceText,
+        flags,
+        standardReferenceText,
+      ),
+    [engineId, flags, standardSourceText, standardReferenceText],
   );
+
+  const fryskPresetLabel =
+    compiled.fryskNuancePreset === 'glacier'
+      ? '🔥 빙하·강철 극강'
+      : compiled.fryskNuancePreset === 'wadden'
+        ? '바덴해 1~2순위 ★'
+        : '1순위 정통 기본';
 
   useEffect(() => {
     setSelectedWordIdx(0);
@@ -228,7 +246,10 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
             {isCached && <span className="mds-b07-cache-pill">⚡캐시</span>}
           </div>
           <p className="mds-b07-subtitle">
-            {activeFamilyLabel} · {voiceShort} ({compiled.effectiveRate.toFixed(2)}x) · Display↔Speech 2단 파이프라인
+            {activeFamilyLabel} · {voiceShort} ({compiled.effectiveRate.toFixed(2)}x)
+            {isFrysk
+              ? ` · 📚 ${FRYSK_NUANCE_SOURCE_TOTAL.toLocaleString()}어 뉘앙스 사전(${FRYSK_NUANCE_DICT_SIZE.toLocaleString()}표제어) · ${fryskPresetLabel}`
+              : ' · Display↔Speech 2단 파이프라인'}
           </p>
         </div>
 
@@ -266,8 +287,17 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
             </button>
           )}
           <span className="mds-b07-rule-count-badge">
-            규칙 {compiled.appliedCount}건
-            {compiled.ttsAdjustedCount > 0 ? ` · TTS보정 ${compiled.ttsAdjustedCount}` : ''}
+            {isFrysk ? (
+              <>
+                사전매칭 {compiled.fryskNuanceMatchedCount ?? 0}어
+                {compiled.ttsAdjustedCount > 0 ? ` · TTS치환 ${compiled.ttsAdjustedCount}` : ''}
+              </>
+            ) : (
+              <>
+                규칙 {compiled.appliedCount}건
+                {compiled.ttsAdjustedCount > 0 ? ` · TTS보정 ${compiled.ttsAdjustedCount}` : ''}
+              </>
+            )}
           </span>
           {onToggleGender && (
             <button
@@ -396,7 +426,7 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
             <div className="mds-b07-stage-row stage-divider">
               <span className="mds-b07-stage-pill pill-stressed">
                 {isFrysk
-                  ? `② 서프리슬란트어 정자체 (Frysk · fy Display · 적용 규칙 ${compiled.appliedCount}건)`
+                  ? `② 서프리슬란트어 정자체 (Frysk · ${fryskPresetLabel} · 사전매칭 ${compiled.fryskNuanceMatchedCount ?? 0}어)`
                   : `② 방언 표기문 (Display · 적용 규칙 ${compiled.appliedCount}건)`}
               </span>
               <p
@@ -488,36 +518,62 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
           {showCoachDrawer && (
             <div className="mds-b07-coach-drawer">
               <div className="mds-b07-coach-heading">
-                {spec.flag} {activeDisplayName} 1:1 단어 칩 — 단어를 누르면 해당 단어의 방언 규칙 확인 및 단독 TTS 발화를 실행합니다
+                {isFrysk
+                  ? `${spec.flag} ${activeDisplayName} 1:1 뉘앙스 단어 칩 — 단어를 누르면 네덜란드어 원형·1~3순위 전체 뉘앙스 확인 및 단독 nl-NL TTS 발화를 실행합니다`
+                  : `${spec.flag} ${activeDisplayName} 1:1 단어 칩 — 단어를 누르면 해당 단어의 방언 규칙 확인 및 단독 TTS 발화를 실행합니다`}
               </div>
 
               <div className="mds-b07-word-chips">
                 {compiled.chips.map((chip, idx) => {
                   const isChipSelected = idx === selectedWordIdx;
+                  const showNlToFy =
+                    isFrysk &&
+                    chip.nlOrigin &&
+                    chip.nlOrigin.toLowerCase() !== chip.compiled.toLowerCase();
                   return (
                     <button
-                      key={`${chip.original}_${idx}`}
+                      key={`${chip.original}_${chip.compiled}_${idx}`}
                       type="button"
                       onClick={() => {
                         setSelectedWordIdx(idx);
                         void onSpeakDialectText(chip.ttsText, chip.compiled, compiled.effectiveRate);
                       }}
                       title={
-                        chip.ttsAdjusted
-                          ? `${chip.original} → 표기: ${chip.compiled} / TTS: ${chip.ttsText} (${chip.ruleTag})`
-                          : chip.changed && chip.ruleTag
-                            ? `${chip.original} → ${chip.compiled} (${chip.ruleTag})`
-                            : chip.original
+                        isFrysk && chip.allNuances && chip.allNuances.length > 0
+                          ? `NL '${chip.nlOrigin ?? chip.original}' → ${chip.compiled} [1~3순위: ${chip.allNuances.join(', ')}] · TTS: ${chip.ttsText}`
+                          : chip.ttsAdjusted
+                            ? `${chip.original} → 표기: ${chip.compiled} / TTS: ${chip.ttsText} (${chip.ruleTag})`
+                            : chip.changed && chip.ruleTag
+                              ? `${chip.original} → ${chip.compiled} (${chip.ruleTag})`
+                              : chip.original
                       }
                       className={`mds-b07-word-chip ${
-                        isChipSelected ? 'chip-selected' : chip.changed ? 'chip-rule' : 'chip-plain'
+                        isChipSelected
+                          ? 'chip-selected'
+                          : chip.changed || (isFrysk && chip.nuanceMatched)
+                            ? 'chip-rule'
+                            : 'chip-plain'
                       }`}
                       lang={spec.langAttr}
                       data-testid={`${spec.blockId.toLowerCase()}_word_chip_${idx}`}
                     >
-                      <span>{chip.original}</span>
-                      {chip.changed && (
-                        <span className="mds-b07-word-arrow"> → {chip.compiled}</span>
+                      {showNlToFy ? (
+                        <>
+                          <span>{chip.nlOrigin}</span>
+                          <span className="mds-b07-word-arrow"> → {chip.compiled}</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>{chip.original}</span>
+                          {chip.changed && chip.original !== chip.compiled && (
+                            <span className="mds-b07-word-arrow"> → {chip.compiled}</span>
+                          )}
+                        </>
+                      )}
+                      {isFrysk && chip.allNuances && chip.allNuances.length > 1 && (
+                        <span style={{ opacity: 0.78, fontSize: '0.78em', marginLeft: '4px' }}>
+                          ({chip.allNuances.length}뉘앙스)
+                        </span>
                       )}
                     </button>
                   );
@@ -525,18 +581,83 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
               </div>
 
               {activeChip && (
-                <div className="mds-b07-word-detail">
+                <div
+                  className="mds-b07-word-detail"
+                  data-testid={`${spec.blockId.toLowerCase()}_word_detail_card`}
+                >
                   <div className="mds-b07-word-detail-top">
                     <span className="mds-b07-word-detail-title" lang={spec.langAttr}>
-                      {activeChip.original}{' '}
-                      <span className="mds-b07-word-detail-tts">
-                        → 표기: {activeChip.compiled} · TTS: {activeChip.ttsText}
-                      </span>
+                      {isFrysk && activeChip.nlOrigin ? (
+                        <>
+                          <span style={{ opacity: 0.8 }}>NL: {activeChip.nlOrigin}</span>{' '}
+                          <span className="mds-b07-word-detail-tts">
+                            → Frysk: {activeChip.compiled} · TTS: {activeChip.ttsText}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          {activeChip.original}{' '}
+                          <span className="mds-b07-word-detail-tts">
+                            → 표기: {activeChip.compiled} · TTS: {activeChip.ttsText}
+                          </span>
+                        </>
+                      )}
                     </span>
                     <span className="mds-b07-stress-pos-badge">
                       {activeChip.ruleTag ? `적용 규칙: ${activeChip.ruleTag}` : '표준 철자 유지'}
                     </span>
                   </div>
+
+                  {/* FY 전용: 5,000단어 뉘앙스 사전 1·2·3순위 전체 목록 + 개별 뉘앙스 즉시 TTS 발화 */}
+                  {isFrysk && activeChip.allNuances && activeChip.allNuances.length > 0 && (
+                    <div
+                      className="mds-b07-toggle-row"
+                      style={{ marginTop: '6px', marginBottom: '6px', alignItems: 'center' }}
+                      role="group"
+                      aria-label="서프리슬란트어 1~3순위 뉘앙스 즉시 듣기"
+                      data-testid="fy_nuance_rank_pills"
+                    >
+                      <span
+                        className="mds-b07-stage-pill pill-display"
+                        style={{ fontSize: '0.72rem' }}
+                      >
+                        📚 뉘앙스 {activeChip.allNuances.length}종 (클릭 시 즉시 발화)
+                      </span>
+                      {activeChip.allNuances.map((nuance, nIdx) => {
+                        const isPicked = nIdx === (activeChip.selectedNuanceIndex ?? 0);
+                        const nuanceSpeech = convertFryskToNlSpeech(nuance, {
+                          diacritics6: flags.rule1,
+                          steelClusters: flags.rule2,
+                          triphthongs: flags.rule3,
+                          silentRBeforeAlveolar: flags.rule4,
+                        });
+                        return (
+                          <button
+                            key={`${nuance}_${nIdx}`}
+                            type="button"
+                            onClick={() =>
+                              void onSpeakDialectText(
+                                nuanceSpeech,
+                                nuance,
+                                compiled.effectiveRate,
+                              )
+                            }
+                            className={`mds-b07-toggle-chip ${
+                              isPicked ? 'active-sky' : ''
+                            }`}
+                            style={{ minHeight: '36px' }}
+                            lang="fy"
+                            title={`${nIdx + 1}순위 서프리슬란트어 '${nuance}' → nl-NL TTS '${nuanceSpeech}' 즉시 발화`}
+                            data-testid={`fy_nuance_pill_${nIdx}`}
+                          >
+                            🔊 {nIdx + 1}순위: {nuance}
+                            {nuanceSpeech !== nuance ? ` (${nuanceSpeech})` : ''}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
                   <p className="mds-b07-coach-tip">💬 {activeChip.coachTip}</p>
                 </div>
               )}

@@ -476,7 +476,17 @@ export function buildAllPackets(
         rule3: true,
         rule4: false,
       };
-      const compiledFy = compileExpandedDialectInteractive('FY', raw, activeFyFlags);
+      const nlStandardRef = (
+        result.N37?.displayText ??
+        bundle.rawBlockTexts.N37 ??
+        ''
+      ).trim();
+      const compiledFy = compileExpandedDialectInteractive(
+        'FY',
+        raw,
+        activeFyFlags,
+        nlStandardRef,
+      );
       displayText = compiledFy.displayText || raw.trim();
       edgeTtsInputText = compiledFy.speechText || displayText;
       fyRateOverride = compiledFy.effectiveRate;
@@ -718,9 +728,14 @@ export function buildAllPackets(
           rule3: true,
           rule4: false,
         };
+        const nlStandardRef = (
+          result.N37?.displayText ??
+          bundle.rawBlockTexts.N37 ??
+          ''
+        ).trim();
         edgeTtsInputText =
-          compileExpandedDialectInteractive('FY', displayText, activeFyFlags).speechText ||
-          displayText;
+          compileExpandedDialectInteractive('FY', displayText, activeFyFlags, nlStandardRef)
+            .speechText || displayText;
       } else if (spec.id === 'N01') {
         edgeTtsInputText = compilePolishExtremeDialect(displayText, 'N01_silesian').ttsP2gText;
       } else if (spec.id === 'N03') {

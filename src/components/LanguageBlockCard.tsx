@@ -187,9 +187,9 @@ export const LanguageBlockCard: React.FC<LanguageBlockCardProps> = React.memo(
         {isChagataiSlot && (packet.stressedText || packet.edgeTtsInputText) && (
           <div className="mds-p2g-box" data-testid="n11_chagatai_uzbek_basis">
             <span className="mds-p2g-label">
-              🇺🇿 매핑 근거 우즈벡어 원문 (라틴 전사 · uz-UZ 고전 낭독 0.90x Speech):
+              🏛️ 16세기 고전 차가타이 전사 (나보이·바부르나마 규범 · uz-UZ 0.90x 낭독 Speech):
             </span>
-            <code lang="uz">{packet.stressedText || packet.edgeTtsInputText}</code>
+            <code lang="chg">{packet.stressedText || packet.edgeTtsInputText}</code>
           </div>
         )}
 
