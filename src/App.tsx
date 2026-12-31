@@ -931,8 +931,14 @@ export default function App() {
         ) {
           setStatusNotice(
             next.pomorForcedStressEnabled
-              ? 'N42 포모르 ⚡ 매핑강세강화 (о→о́ 강제 주입) ON — 아까니예 약화 원천 차단'
-              : 'N42 포모르 ⚡ 매핑강세강화 (о→о́) OFF',
+              ? 'N42 포모르 ⚡ 매핑강세강화 (о→о́ 표기) ON'
+              : 'N42 포모르 ⚡ 매핑강세강화 (о→о́ 표기) OFF',
+          );
+        } else if (engineId === 'N43' && prev.N43?.rule2 !== next.rule2) {
+          setStatusNotice(
+            next.rule2
+              ? 'N42 포모르 초카니예 (ч→ц · чтобы→цобы) ON — Display·Speech 동시 동기화'
+              : 'N42 포모르 초카니예 (ч→ц) OFF',
           );
         } else {
           setStatusNotice(`${panelSpec.blockId} ${panelSpec.name} 음운 매핑 실시간 반영 완료`);

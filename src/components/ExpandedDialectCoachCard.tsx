@@ -293,7 +293,12 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
 
   const toggleFlag = (key: 'rule1' | 'rule2' | 'rule3' | 'rule4') => {
     if (isPomor) {
-      onChangeFlags({ ...flags, [key]: !flags[key], pomorTier: undefined });
+      // 초카니예 (ч→ц, rule2) 등 개별 토글 시 현재 포모르 단계(basic/enhanced/ultra)를 그대로 유지
+      onChangeFlags({
+        ...flags,
+        [key]: !flags[key],
+        pomorTier: activePomorTier,
+      });
       return;
     }
     onChangeFlags({ ...flags, [key]: !flags[key] });
@@ -320,13 +325,14 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
               <>
                 {activeFamilyLabel} · 🎛️ Synth ru-RU (Pitch{' '}
                 {activePomorParams.pitch.toFixed(2)} · Rate {activePomorParams.rate.toFixed(2)}) ·{' '}
-                {activePomorParams.label} · {isPomorForcedStressOn ? '⚡ о→о́ ON' : 'о→о́ OFF'}
+                {activePomorParams.label} · 초카니예(ч→ц) {flags.rule2 ? 'ON' : 'OFF'} ·{' '}
+                {isPomorForcedStressOn ? '⚡ о→о́ ON' : 'о→о́ OFF'}
               </>
             ) : isPomor ? (
               <>
                 {activeFamilyLabel} · {voiceShort} ({compiled.effectiveRate.toFixed(2)}x) ·{' '}
-                {activePomorParams.label} ·{' '}
-                {isPomorForcedStressOn ? '⚡ 매핑강세강화(о→о́) ON' : 'о→о́ OFF'}
+                {activePomorParams.label} · 초카니예(ч→ц) {flags.rule2 ? 'ON' : 'OFF'} ·{' '}
+                {isPomorForcedStressOn ? '⚡ о→о́ ON' : 'о→о́ OFF'}
               </>
             ) : (
               <>
@@ -479,7 +485,9 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
             aria-label={`${spec.blockId} ${activeDisplayName} 프리셋 3종`}
           >
             {activePresets.map((preset) => {
-              const isActive = flagsMatchPreset(flags, preset.toggles);
+              const isActive = isPomor
+                ? (preset.id === 'max' ? activePomorTier === 'ultra' : preset.id === activePomorTier)
+                : flagsMatchPreset(flags, preset.toggles);
               return (
                 <button
                   key={preset.id}

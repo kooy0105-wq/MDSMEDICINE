@@ -1073,6 +1073,7 @@ export function compileExpandedDialectInteractive(
     const pomorTier = derivePomorTierFromFlags(flags);
     const pomorSynthActive = Boolean(flags.pomorSynthEnabled);
     const pomorForcedStressActive = flags.pomorForcedStressEnabled ?? true;
+    const pomorChokanyeActive = Boolean(flags.rule2);
     const synthParams = POMOR_TIER_SYNTH_PARAMS[pomorTier];
     const pomorEffectiveRate = pomorSynthActive ? synthParams.rate : spec.baseRate;
 
@@ -1098,25 +1099,27 @@ export function compileExpandedDialectInteractive(
       cleanStandard,
       pomorTier,
       pomorForcedStressActive,
+      pomorChokanyeActive,
     );
 
-    const rawWords = cleanStandard.match(/[\p{L}]+/gu) ?? [];
-    const basicSinglePostNouns = new Set(['молоко', 'слово', 'батон', 'хлеб', 'море']);
+    const rawWords = cleanStandard.match(/[\p{L}\u0301]+/gu) ?? [];
+    const basicSinglePostNouns = new Set(['молоко', 'слово', 'батон', 'хлеб']);
     let basicPostUsed = false;
 
     const pomorChips: ExpandedDialectWordChip[] = rawWords.map((tok) => {
-      const low = tok.toLowerCase();
+      const low = tok.toLowerCase().replace(/\u0301/g, '');
       let wordMapped = transformPomorOkanyeStressedV105(
         tok,
         pomorTier,
         pomorForcedStressActive,
+        pomorChokanyeActive,
       );
       // basic 단계는 문장당 핵심 명사 1개에만 -то́ 부착하므로 2번째 이후 후보 명사는 후치사 제외
       if (pomorTier === 'basic' && basicSinglePostNouns.has(low)) {
         if (basicPostUsed) {
           wordMapped = {
             display: wordMapped.display.replace(/-то\u0301?$/i, ''),
-            speech: wordMapped.speech.replace(/-то\u0301?$/i, ''),
+            speech: wordMapped.speech.replace(/-то$/i, ''),
           };
         } else {
           basicPostUsed = true;
@@ -1128,25 +1131,25 @@ export function compileExpandedDialectInteractive(
       const tags: string[] = [];
       const tips: string[] = [];
 
+      if (pomorChokanyeActive && /[чЧ]/.test(tok) && /[цЦ]/.test(wordMapped.display)) {
+        tags.push('초카니예(ч→ц)');
+        tips.push('포모르 핵심 음운 초카니예(ч→ц)가 Display와 Speech에 동시 동기화되었습니다.');
+      }
       if (pomorForcedStressActive && /о\u0301/i.test(wordMapped.display)) {
-        tags.push('⚡о→о́ 강세강화');
-        tips.push('모든 무강세 о에 결합 강세 부호(\\u0301)를 강제 주입해 모스크바 아까니예([а]) 약화를 차단했습니다.');
+        tags.push('⚡о→о́ 표기');
+        tips.push('Display에는 v1.00 규격 о́ 강세 표기를 유지하고, Speech에서는 U+0301을 제거해 오강세 없는 오까니예로 발화합니다.');
       }
       if (/-(то\u0301?|о\u0301?т|та|ту)$/i.test(wordMapped.display)) {
         tags.push('북부 후치사');
         tips.push('포모르 방언 특유의 명사 후치사(-то́/-о́т/-та/-ту)를 부착해 백해 연안 어감을 살렸습니다.');
       }
-      if (pomorTier === 'ultra' && (wordMapped.display.includes('ьо') || wordMapped.display.includes('йо') || /о\u0301-/.test(wordMapped.display))) {
-        tags.push('극강 ё분해·하이픈');
-        tips.push('③ 포모르 극강 규칙으로 ё→ьо́/йо́ 분해 및 연속 о́ 음절 미세 끊어 읽기를 적용했습니다.');
+      if (wordMapped.speech.includes('-') && !/-(то|от|та|ту)$/i.test(wordMapped.speech)) {
+        tags.push('비강세 о 정밀 하이픈');
+        tips.push(`실제 비강세 о 위치에만 1회 하이픈('${wordMapped.speech}')을 배치해 귀로 선명한 오까니예가 들리게 합니다.`);
       }
       if (changed && tags.length === 0) {
         tags.push('포모르 어휘·음운');
         tips.push(`포모르 ${synthParams.label} 규칙에 따라 '${tok}' → '${wordMapped.display}'로 변환되었습니다.`);
-      }
-      if (ttsAdjusted) {
-        tags.push('TTS우회(ы→и·э→е)');
-        tips.push('②·③ 단계 무약화 음성 우회(ы→и, э→е)가 TTS 발화문에 반영되었습니다.');
       }
 
       return {
@@ -1159,7 +1162,7 @@ export function compileExpandedDialectInteractive(
         coachTip:
           tips.join(' ') ||
           (pomorSynthActive
-            ? `🎛️ 신떼사이즈(Web Speech Synthesis ru-RU · Pitch ${synthParams.pitch.toFixed(2)} · Rate ${synthParams.rate.toFixed(2)}) 저음 발화 대기 단어입니다.`
+            ? `🎛️ 신떼사이즈 고속저음 (Pitch/Rate ${synthParams.pitch.toFixed(2)}x) 즉시 발화 대기 단어입니다.`
             : '표준 철자를 유지하며 포모르 오까니예(Оканье) 억양으로 발화합니다.'),
       };
     });

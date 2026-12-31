@@ -1,0 +1,185 @@
+# 쥐룡기어 V1.05 — 포모르(N42) 10~22초 초지연 박멸 & 6대 버그 수정 명세서
+
+## 1. 해결 대상 6대 버그 요약
+1. **10~22초 초지연 및 4번째 문장 무한 멈춤:** 매 청크마다 `Web Speech` → `Dmitry` → `Svetlana` 실패 워터폴 반복 + 타임아웃 미설정 + 프리페치 부재 ➔ **세션 엔진 캐시 + 4.5초 하드 타임아웃 + 220자 청크 병합 + 백그라운드 Lookahead Prefetch**로 첫 발화 1~2초대, 문장 간 공백 `0.15초` 이내로 단축.
+2. **무거운 WebAudio 디코딩 지연:** `AudioContext.decodeAudioData()` 제거 ➔ **`HTMLAudioElement` + `preservesPitch = false` + `playbackRate(0.88 / 0.84 / 0.80)`** 경량 즉시 저음 합성으로 전환.
+3. **`о́`(`U+0301`) 무시로 인한 아까니예 회귀:** Display에는 `о́` 유지, Speech 전송 직전 `U+0301` 제거 후 **비강세 `о`에만 정밀 1회 하이픈** 적용.
+4. **극강 오강세 붕괴 (`Бе́ло́-го́`, `студьо́-но́`, `у о́кна́`):** 강세 `о` 보호 목록 및 2음절 최소대립쌍(`окна`) 하이픈 전면 금지.
+5. **소실된 `초카니예 (ч→ц)` 토글 복원:** `백해 해안 강화 ★` / `🔥 포모르 극강` 기본 `ON`, Display와 Speech 동시 `ч→ц` 동기화 (`чтобы → цобы/штобы`).
+6. **단어 칩 표준어 탈선 (`Сейчас → Сейча́с`):** `blockId === 'N42'`일 때 표준 러시아어 핵심 어휘 오버라이드 사전 100% 바이패스.
+
+---
+
+## 2. TypeScript 핵심 패치 엔진 코드 (`V1.05`)
+
+```typescript
+export type PomorTier = 'basic' | 'enhanced' | 'ultra';
+
+// 1) 세션 엔진 캐시 (실패 경로 재시도 0ms)
+const pomorEngineCache = {
+  webSpeechDead: false,
+  dmitryDead: false,
+};
+
+// 강세 о 보호 & 최소대립쌍 예외 (하이픈 절대 금지 목록)
+const STRESSED_O_PROTECT = new Set([
+  'белого', 'моря', 'море', 'добрый', 'смотрит', 'долго', 'просто',
+  'очень', 'лодка', 'холодно', 'студёно', 'окна', 'большого', 'чтобы', 'цобы', 'штобы'
+]);
+
+/**
+ * [V1.05] 포모르 Speech 전용 정리 (U+0301 제거 + 비강세 о 정밀 하이픈 + 초카니예)
+ */
+export function buildPomorSafeSpeech(
+  displayText: string,
+  tier: PomorTier,
+  chokanyeOn: boolean
+): string {
+  // 1) TTS 엔진 오파싱/무시 유발하는 U+0301 완전 제거
+  let s = displayText.replace(/\u0301/g, '');
+
+  // 2) 초카니예 (ч -> ц) 동기화 (чтобы -> цобы/штобы)
+  if (chokanyeOn) {
+    s = s
+      .replace(/\bчтобы\b/gi, (m) => (m[0] === 'Ч' ? (tier === 'basic' ? 'Штобы' : 'Цобы') : (tier === 'basic' ? 'штобы' : 'цобы')))
+      .replace(/ч/g, 'ц')
+      .replace(/Ч/g, 'Ц');
+  }
+
+  // 3) 비강세 о에만 정밀 1회 하이픈 (강세 보호 단어는 절대 금지)
+  const okanyeMap: Record<string, string> = {
+    порато: 'по-рато',
+    молоком: 'мо-локом',
+    дорогу: 'до-рогу',
+    горяций: 'го-ряций',
+    горячий: 'го-рячий',
+    спокойно: 'спо-койно',
+    вокруг: 'во-круг',
+    говорить: 'го-ворить',
+    хорошо: 'хо-рошо',
+    когды: 'ко-гды',
+    тогды: 'то-гды',
+    осейцас: 'о-сейцас',
+    осейчас: 'о-сейчас',
+  };
+
+  s = s.replace(/[А-Яа-яЁё-]+/g, (word) => {
+    const clean = word.toLowerCase().replace(/-/g, '');
+    if (STRESSED_O_PROTECT.has(clean)) {
+      return word.replace(/-/g, '');
+    }
+    if (okanyeMap[clean]) {
+      const mapped = okanyeMap[clean];
+      return word[0] === word[0].toUpperCase()
+        ? mapped.charAt(0).toUpperCase() + mapped.slice(1)
+        : mapped;
+    }
+    return word;
+  });
+
+  return s;
+}
+
+/**
+ * [V1.05] 220자 단위 마침표 청크 분할
+ */
+export function splitPomorChunks220(text: string): string[] {
+  const sentences = text.match(/[^.!?]+[.!?]*/g) || [text];
+  const chunks: string[] = [];
+  let buf = '';
+  for (const sent of sentences) {
+    const trimmed = sent.trim();
+    if (!trimmed) continue;
+    if ((buf + ' ' + trimmed).trim().length <= 220) {
+      buf = (buf ? buf + ' ' : '') + trimmed;
+    } else {
+      if (buf) chunks.push(buf);
+      buf = trimmed;
+    }
+  }
+  if (buf) chunks.push(buf);
+  return chunks;
+}
+
+/**
+ * [V1.05] 4.5초 하드 타임아웃 Worker TTS Fetch (Dmitry 실패 시 세션 캐시로 즉시 Svetlana 직행)
+ */
+async function fetchPomorWorkerAudio(
+  workerUrl: string,
+  text: string,
+  signal?: AbortSignal
+): Promise<{ blobUrl: string; voiceUsed: string }> {
+  const voices = pomorEngineCache.dmitryDead
+    ? ['ru-RU-SvetlanaNeural']
+    : ['ru-RU-DmitryNeural', 'ru-RU-SvetlanaNeural'];
+
+  for (const voice of voices) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 4500);
+    const onExternalAbort = () => ctrl.abort();
+    signal?.addEventListener('abort', onExternalAbort, { once: true });
+
+    try {
+      const res = await fetch(workerUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, voice }),
+        signal: ctrl.signal,
+      });
+      clearTimeout(timer);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      return { blobUrl: URL.createObjectURL(blob), voiceUsed: voice };
+    } catch {
+      clearTimeout(timer);
+      if (signal?.aborted) throw new Error('ABORTED');
+      if (voice === 'ru-RU-DmitryNeural') pomorEngineCache.dmitryDead = true;
+    }
+  }
+  throw new Error('ALL_VOICES_FAILED');
+}
+
+/**
+ * [V1.05] 초고속 포모르 저음 신떼사이즈 재생 (Prefetch + HTMLAudio preservesPitch=false)
+ */
+export async function playPomorFastSynthesis(
+  speechText: string,
+  tier: PomorTier,
+  workerUrl: string,
+  signal: AbortSignal
+): Promise<void> {
+  const rate = tier === 'basic' ? 0.88 : tier === 'enhanced' ? 0.84 : 0.80;
+  const chunks = splitPomorChunks220(speechText);
+  if (chunks.length === 0) return;
+
+  let nextPromise = fetchPomorWorkerAudio(workerUrl, chunks[0], signal);
+
+  for (let i = 0; i < chunks.length; i++) {
+    if (signal.aborted) break;
+    const current = await nextPromise;
+
+    // 다음 청크 백그라운드 미리 받기 (Prefetch)
+    if (i + 1 < chunks.length) {
+      nextPromise = fetchPomorWorkerAudio(workerUrl, chunks[i + 1], signal);
+    }
+
+    await new Promise<void>((resolve) => {
+      const audio = new Audio(current.blobUrl);
+      audio.preservesPitch = false;
+      (audio as any).mozPreservesPitch = false;
+      (audio as any).webkitPreservesPitch = false;
+      audio.playbackRate = rate;
+
+      const cleanup = () => {
+        audio.pause();
+        URL.revokeObjectURL(current.blobUrl);
+        resolve();
+      };
+      signal.addEventListener('abort', cleanup, { once: true });
+      audio.onended = cleanup;
+      audio.onerror = cleanup;
+      audio.play().catch(cleanup);
+    });
+  }
+}
+```
