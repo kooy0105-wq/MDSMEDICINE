@@ -407,6 +407,7 @@ export function buildAllPackets(
   b02Flags?: ExpandedDialectFlags,
   b04Flags?: ExpandedDialectFlags,
   fyFlags?: ExpandedDialectFlags,
+  n43Flags?: ExpandedDialectFlags,
 ): Record<string, RenderedBlockPacket> {
   const result: Record<string, RenderedBlockPacket> = {};
   const resolvedSpbOptions: SpbCompilerOptions = {
@@ -688,6 +689,23 @@ export function buildAllPackets(
       const nlNh = compileN39NorthHollandInteractive(standardNl, n39Flags);
       displayText = nlNh.dialectText || standardNl;
       edgeTtsInputText = nlNh.ttsText || displayText;
+    } else if (spec.id === 'N43') {
+      const activeN43Flags: ExpandedDialectFlags = n43Flags ?? {
+        rule1: true,
+        rule2: true,
+        rule3: true,
+        rule4: false,
+        pomorPureOkanyeEnabled: true,
+        pomorSynthEnabled: false,
+        pomorForcedStressEnabled: true,
+        pomorTier: 'enhanced',
+      };
+      const pomorSource =
+        (bundle.rawBlockTexts.B06 && bundle.rawBlockTexts.B06.trim()) || raw;
+      const compiledPomor = compileExpandedDialectInteractive('N43', pomorSource, activeN43Flags);
+      displayText = compiledPomor.displayText || pomorSource;
+      edgeTtsInputText = compiledPomor.speechText || displayText;
+      safeFallbackP2gText = edgeTtsInputText;
     } else if (spec.id === 'KA') {
       const ka = compileGeorgianCoachPacket(raw);
       displayText = ka.rawMkhedruli || raw.trim();
@@ -773,18 +791,23 @@ export function buildAllPackets(
 
     const nAudioProfile = getNBlockAudioProfile(spec.id);
     const isB04Kuyavia = spec.id === 'B04' && Boolean(b04Flags?.kuyaviaMode);
+    const isN43PureOkanye = spec.id === 'N43' && (n43Flags?.pomorPureOkanyeEnabled ?? true);
     const voice =
       spec.id === 'B07'
         ? resolveB07EdgeVoice(slot === 'secondary' ? 'male' : 'female').voiceId
-        : isB04Kuyavia
+        : isN43PureOkanye
           ? assertMonolingualEdgeVoice(
-              slot === 'primary' ? 'pl-PL-ZofiaNeural' : 'pl-PL-MarekNeural',
+              slot === 'primary' ? 'uk-UA-OstapNeural' : 'uk-UA-PolinaNeural',
             )
-          : nAudioProfile?.lockedVoiceId
-            ? assertMonolingualEdgeVoice(nAudioProfile.lockedVoiceId)
-            : assertMonolingualEdgeVoice(
-                slot === 'primary' ? spec.primaryVoice : spec.secondaryVoice,
-              );
+          : isB04Kuyavia
+            ? assertMonolingualEdgeVoice(
+                slot === 'primary' ? 'pl-PL-ZofiaNeural' : 'pl-PL-MarekNeural',
+              )
+            : nAudioProfile?.lockedVoiceId
+              ? assertMonolingualEdgeVoice(nAudioProfile.lockedVoiceId)
+              : assertMonolingualEdgeVoice(
+                  slot === 'primary' ? spec.primaryVoice : spec.secondaryVoice,
+                );
     // B07 초극강모드 0.96x 고정, B02 사보 ON 0.95x / 페르호 OFF 0.92x, B04 쿠야비 ON 0.94x / 비엘코 OFF 1.05x, FY 서프리슬란트 0.95x, N39 자안담(Zaans) 0.95x, KA 조지아어 0.96x
     const slotBaseRate =
       spec.id === 'B07' && b07RateOverride !== undefined

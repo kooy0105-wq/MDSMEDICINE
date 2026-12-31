@@ -21,7 +21,10 @@ import {
 import {
   cancelPomorSynthesis,
   derivePomorTierFromFlags,
+  getPomorPureOkanyeVoiceConfig,
   POMOR_TIER_SYNTH_PARAMS,
+  POMOR_UK_OSTAP_VOICE,
+  POMOR_UK_POLINA_VOICE,
   unlockPomorAudioContext,
   type PomorTier,
 } from '../engines/regional/pomorOkanyeSynthEngine';
@@ -98,10 +101,17 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
   const isPomor = engineId === 'N43';
   const isSavoMode = isB02 && Boolean(flags.savoMode);
   const isKuyaviaMode = isB04 && Boolean(flags.kuyaviaMode);
+  const isPomorPureOkanyeOn = isPomor && (flags.pomorPureOkanyeEnabled ?? true);
   const isPomorSynthOn = isPomor && Boolean(flags.pomorSynthEnabled);
   const isPomorForcedStressOn = isPomor && (flags.pomorForcedStressEnabled ?? true);
+  const pomorUseFemale = genderSlot === 'secondary';
   const activePomorTier: PomorTier = isPomor ? derivePomorTierFromFlags(flags) : 'enhanced';
   const activePomorParams = POMOR_TIER_SYNTH_PARAMS[activePomorTier];
+  const activePomorPureCfg = getPomorPureOkanyeVoiceConfig(
+    activePomorTier,
+    isPomorSynthOn,
+    pomorUseFemale,
+  );
   const activePresets =
     isSavoMode && spec.savoPresets
       ? spec.savoPresets
@@ -123,9 +133,13 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
     ? '(Savolaismurteet 동부 · 🌲 사보사투리 ON 활성)'
     : isKuyaviaMode
       ? '(토룬·비드고슈치 · 🌾 쿠야비사투리 ON 활성 · Zofia 0.94x)'
-      : isPomor && isPomorSynthOn
-        ? `(아르한겔스크·백해 · 🎛️ 신떼사이즈 ON · Pitch/Rate ${activePomorParams.rate.toFixed(2)}x)`
-        : spec.subtitle;
+      : isPomor && isPomorPureOkanyeOn && isPomorSynthOn
+        ? `(아르한겔스크·백해 · ❄️ 완전오까니예 uk-UA · 🎛️ 신떼사이즈 ON · ${pomorUseFemale ? 'Polina' : 'Ostap'} ${activePomorPureCfg.playbackRate.toFixed(2)}x)`
+        : isPomor && isPomorPureOkanyeOn
+          ? `(아르한겔스크·백해 · ❄️ 완전오까니예 uk-UA · ${pomorUseFemale ? 'Polina' : 'Ostap'} 0.95x)`
+          : isPomor && isPomorSynthOn
+            ? `(아르한겔스크·백해 · 🎛️ 신떼사이즈 ON · Pitch/Rate ${activePomorParams.rate.toFixed(2)}x)`
+            : spec.subtitle;
   const activeFamilyLabel = isSavoMode
     ? 'Savolaismurteet (Kuopio / Savo)'
     : isKuyaviaMode
@@ -207,6 +221,18 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
     });
   };
 
+  const handleTogglePomorPureOkanye = () => {
+    if (!isPomor) return;
+    stopAllVoicePlayback();
+    cancelPomorSynthesis();
+    setIsDirectLoading(false);
+    setIsComparing(false);
+    onChangeFlags({
+      ...flags,
+      pomorPureOkanyeEnabled: !isPomorPureOkanyeOn,
+    });
+  };
+
   const handleTogglePomorSynth = () => {
     if (!isPomor) return;
     stopAllVoicePlayback();
@@ -271,25 +297,38 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
 
   const isDirectPlaying = !isComparing && (isDirectLoading || isPlaying);
   const voiceShort = activeVoice.replace('Neural', '');
-  const genderLabel = isPomor && isPomorSynthOn
-    ? `🎛️ Synth Svetlana (Pitch/Rate ${activePomorParams.rate.toFixed(2)}x)`
-    : isPomor
-      ? genderSlot === 'primary'
-        ? '♀ Svetlana (ru-RU)'
-        : '♂ Dmitry (ru-RU)'
-      : isKuyaviaMode
+  const genderLabel =
+    isPomor && isPomorPureOkanyeOn && isPomorSynthOn
+      ? pomorUseFemale
+        ? `♀ Polina uk-UA (${activePomorPureCfg.playbackRate.toFixed(2)}x)`
+        : `♂ Ostap uk-UA (${activePomorPureCfg.playbackRate.toFixed(2)}x)`
+      : isPomor && isPomorPureOkanyeOn
         ? genderSlot === 'primary'
-          ? (spec.kuyaviaPrimaryGenderLabel ?? '♀ Zofia')
-          : (spec.kuyaviaSecondaryGenderLabel ?? '♂ Marek')
-        : genderSlot === 'primary'
-          ? spec.primaryGenderLabel
-          : spec.secondaryGenderLabel;
-  const activePrimaryVoiceName = isKuyaviaMode
-    ? (spec.kuyaviaVoice ?? 'pl-PL-ZofiaNeural')
-    : spec.voice;
-  const activeSecondaryVoiceName = isKuyaviaMode
-    ? (spec.kuyaviaSecondaryVoice ?? 'pl-PL-MarekNeural')
-    : spec.secondaryVoice;
+          ? '♂ Ostap (uk-UA)'
+          : '♀ Polina (uk-UA)'
+        : isPomor && isPomorSynthOn
+          ? `🎛️ Synth Svetlana (Pitch/Rate ${activePomorParams.rate.toFixed(2)}x)`
+          : isPomor
+            ? genderSlot === 'primary'
+              ? '♀ Svetlana (ru-RU)'
+              : '♂ Dmitry (ru-RU)'
+            : isKuyaviaMode
+              ? genderSlot === 'primary'
+                ? (spec.kuyaviaPrimaryGenderLabel ?? '♀ Zofia')
+                : (spec.kuyaviaSecondaryGenderLabel ?? '♂ Marek')
+              : genderSlot === 'primary'
+                ? spec.primaryGenderLabel
+                : spec.secondaryGenderLabel;
+  const activePrimaryVoiceName = isPomor && isPomorPureOkanyeOn
+    ? POMOR_UK_OSTAP_VOICE
+    : isKuyaviaMode
+      ? (spec.kuyaviaVoice ?? 'pl-PL-ZofiaNeural')
+      : spec.voice;
+  const activeSecondaryVoiceName = isPomor && isPomorPureOkanyeOn
+    ? POMOR_UK_POLINA_VOICE
+    : isKuyaviaMode
+      ? (spec.kuyaviaSecondaryVoice ?? 'pl-PL-MarekNeural')
+      : spec.secondaryVoice;
 
   const toggleFlag = (key: 'rule1' | 'rule2' | 'rule3' | 'rule4') => {
     if (isPomor) {
@@ -321,7 +360,16 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
             {isCached && <span className="mds-b07-cache-pill">⚡캐시</span>}
           </div>
           <p className="mds-b07-subtitle">
-            {isPomor && isPomorSynthOn ? (
+            {isPomor && isPomorPureOkanyeOn ? (
+              <>
+                {activeFamilyLabel} · ❄️ 완전오까니예 uk-UA (
+                {pomorUseFemale ? 'Polina' : 'Ostap'}{' '}
+                {activePomorPureCfg.playbackRate.toFixed(2)}x
+                {isPomorSynthOn ? ' · 🎛️ 신떼저음' : ' · Edge'}) ·{' '}
+                {activePomorParams.label} · 초카니예(ч→ц) {flags.rule2 ? 'ON' : 'OFF'} ·{' '}
+                {isPomorForcedStressOn ? '⚡ о→о́ ON' : 'о→о́ OFF'}
+              </>
+            ) : isPomor && isPomorSynthOn ? (
               <>
                 {activeFamilyLabel} · 🎛️ Synth Svetlana (Pitch/Rate{' '}
                 {activePomorParams.rate.toFixed(2)}x) ·{' '}
@@ -382,13 +430,29 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
             <>
               <button
                 type="button"
+                className={`mds-b07-toggle-chip ${isPomorPureOkanyeOn ? 'active-mint' : ''}`}
+                aria-pressed={isPomorPureOkanyeOn}
+                onClick={handleTogglePomorPureOkanye}
+                title={
+                  isPomorPureOkanyeOn
+                    ? `현재 ❄️ 완전 오까니예 ON (uk-UA Ostap/Polina 정밀 매핑 · 100% [오] 발화 · г→ґ 보호) — 클릭 시 기존 ru-RU Svetlana 경로로 전환`
+                    : '클릭 시 ❄️ 완전 오까니예 (uk-UA Ostap/Polina 5단 정밀 매핑) 활성화'
+                }
+                data-testid="n42_pomor_pure_okanye_toggle_btn"
+              >
+                ❄️ 완전 오까니예 {isPomorPureOkanyeOn ? 'ON' : 'OFF'}
+              </button>
+              <button
+                type="button"
                 className={`mds-b07-toggle-chip ${isPomorSynthOn ? 'active-sky' : ''}`}
                 aria-pressed={isPomorSynthOn}
                 onClick={handleTogglePomorSynth}
                 title={
                   isPomorSynthOn
-                    ? `현재 🎛️ 신떼사이즈 ON (Svetlana 고속저음 · Pitch/Rate ${activePomorParams.rate.toFixed(2)}x) — 클릭 시 일반 Edge TTS(Svetlana 0.95x)로 복귀`
-                    : '클릭 시 포모르 탭 전용 🎛️ 신떼사이즈 (Svetlana 즉시 직행 저음 합성 · Pitch/Rate 0.88x/0.84x/0.82x)로 전환'
+                    ? isPomorPureOkanyeOn
+                      ? `현재 🎛️ 신떼사이즈 ON (Ostap 0.94/0.90/0.86x → Polina 0.88/0.84/0.82x · preservesPitch=false) — 클릭 시 Edge 0.95x로 복귀`
+                      : `현재 🎛️ 신떼사이즈 ON (Svetlana 고속저음 · Pitch/Rate ${activePomorParams.rate.toFixed(2)}x) — 클릭 시 일반 Edge TTS(Svetlana 0.95x)로 복귀`
+                    : '클릭 시 포모르 탭 전용 🎛️ 신떼사이즈 저음 합성(preservesPitch=false)으로 전환'
                 }
                 data-testid="n42_pomor_synth_toggle_btn"
               >
@@ -401,8 +465,8 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
                 onClick={handleTogglePomorForcedStress}
                 title={
                   isPomorForcedStressOn
-                    ? '현재 ⚡ 매핑강세강화 (о→о́ 강제 주입) ON — 모든 무강세 о의 아까니예 약화 차단'
-                    : '클릭 시 ⚡ 매핑강세강화 (о→о́ 결합 강세 부호 강제 주입) 활성화'
+                    ? '현재 ⚡ 매핑강세강화 (о→о́ 강제 주입 · 1단어 2중 강세 금지) ON'
+                    : '클릭 시 ⚡ 매핑강세강화 (о→о́ 표기) 활성화'
                 }
                 data-testid="n42_pomor_forced_stress_toggle_btn"
               >
@@ -427,11 +491,17 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
             <button
               type="button"
               className={`mds-b07-gender-btn ${isPomor && isPomorSynthOn ? 'mds-b07-toggle-chip active-sky' : ''}`}
-              onClick={isPomor && isPomorSynthOn ? handleTogglePomorSynth : handleGenderToggleClick}
+              onClick={
+                isPomor && isPomorSynthOn && !isPomorPureOkanyeOn
+                  ? handleTogglePomorSynth
+                  : handleGenderToggleClick
+              }
               title={
-                isPomor && isPomorSynthOn
-                  ? `현재 🎛️ Synth Svetlana (Pitch/Rate ${activePomorParams.rate.toFixed(2)}x) 활성 — 클릭 시 일반 Svetlana (0.95x) Edge TTS로 복귀`
-                  : `${spec.blockId} 화자 성별 전환 (${activePrimaryVoiceName} / ${activeSecondaryVoiceName})`
+                isPomor && isPomorPureOkanyeOn
+                  ? `N42 완전 오까니예 화자 전환 (${POMOR_UK_OSTAP_VOICE} / ${POMOR_UK_POLINA_VOICE})`
+                  : isPomor && isPomorSynthOn
+                    ? `현재 🎛️ Synth Svetlana (Pitch/Rate ${activePomorParams.rate.toFixed(2)}x) 활성 — 클릭 시 일반 Svetlana (0.95x) Edge TTS로 복귀`
+                    : `${spec.blockId} 화자 성별 전환 (${activePrimaryVoiceName} / ${activeSecondaryVoiceName})`
               }
               data-testid={`${spec.blockId.toLowerCase()}_gender_toggle_btn`}
             >
@@ -586,11 +656,13 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
 
             <div className="mds-b07-stage-row stage-divider">
               <span className="mds-b07-stage-pill pill-p2g">
-                {isPomor && isPomorSynthOn
-                  ? `③ TTS 안전 발화문 (Speech · 🎛️ Synth Svetlana · Pitch/Rate ${activePomorParams.rate.toFixed(2)}x)`
-                  : isFrysk
-                    ? `③ TTS 안전 발화문 (Speech · ${voiceShort} · ${compiled.effectiveRate.toFixed(2)}x · nl-NL 6대 치환)`
-                    : `③ TTS 안전 발화문 (Speech · ${voiceShort} · ${compiled.effectiveRate.toFixed(2)}x)`}
+                {isPomor && isPomorPureOkanyeOn
+                  ? `③ TTS 안전 발화문 (Speech · ❄️ 완전오까니예 uk-UA · ${pomorUseFemale ? 'Polina' : 'Ostap'} · ${activePomorPureCfg.playbackRate.toFixed(2)}x${isPomorSynthOn ? ' · 🎛️ 신떼저음' : ''})`
+                  : isPomor && isPomorSynthOn
+                    ? `③ TTS 안전 발화문 (Speech · 🎛️ Synth Svetlana · Pitch/Rate ${activePomorParams.rate.toFixed(2)}x)`
+                    : isFrysk
+                      ? `③ TTS 안전 발화문 (Speech · ${voiceShort} · ${compiled.effectiveRate.toFixed(2)}x · nl-NL 6대 치환)`
+                      : `③ TTS 안전 발화문 (Speech · ${voiceShort} · ${compiled.effectiveRate.toFixed(2)}x)`}
               </span>
               <p
                 className="mds-b07-stage-text text-p2g"

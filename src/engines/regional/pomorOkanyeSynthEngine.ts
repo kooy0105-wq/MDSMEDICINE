@@ -1,17 +1,26 @@
 // MDSMEDICINE · 쥐룡기어 V1.05
-// 포모르 사투리(N42 / engineId: N43) 전용 초고속 저음 신떼사이즈 & 음운 엔진:
-// 1) ru-RU-SvetlanaNeural 0ms 즉시 직행 (DmitryNeural·Web Speech 대기 루프 제거)
-// 2) 문장 단위 140자 안전 청크 + 12초(12000ms) 타임아웃 + 300ms 후 1회 자동 재시도
-// 3) 프리페치 에러 격리(.catch(() => null) + 실패 시 Fresh Fetch 즉시 복구) + 200ms 자연 문장 간격
-// 4) HTMLAudioElement(preservesPitch=false + playbackRate 0.88 / 0.84 / 0.82) 즉시 저음 합성 + Blob URL 전수 정리
-// 5) Display(о́ 강세 표기 · у окна́ 이중강세 차단 · идёт 원형 유지) ↔ Speech(U+0301 제거 단 у окна́ 단독 예외 + 비강세 о 정밀 하이픈 + 강세 о 보호 목록)
+// 포모르 사투리(N42 / engineId: N43) 전용 ❄️ 완전 오까니예(uk-UA 정밀 매핑) + 초고속 저음 신떼사이즈 엔진:
+// 1) ❄️ 완전 오까니예 ON (기본값 ON):
+//    - 신떼사이즈 ON: 1순위 uk-UA-OstapNeural (0.94x / 0.90x / 0.86x, preservesPitch=false),
+//                     실패 시 2순위 uk-UA-PolinaNeural (0.88x / 0.84x / 0.82x, preservesPitch=false) 자동 폴백
+//    - 엣지(신떼사이즈 OFF): uk-UA-OstapNeural (0.95x, 기본) / 화자 토글 uk-UA-PolinaNeural (0.95x)
+//    - 5단 정밀 필터 toPomorPureOkanyeSpeech: 생격(-ого→ово/-его→єво), г→ґ([ɡ] 보호), ё 분해, 경/연모음(ы→и, ж/ш/ц 보호, и→і, е→є, э→е)
+// 2) ❄️ 완전 오까니예 OFF: 기존 ru-RU-SvetlanaNeural (0.88x / 0.84x / 0.82x / 0.95x) 경로 100% 보존
+// 3) 문장 단위 100~140자 안전 청크 + 12초(12000ms) 타임아웃 + 300ms 후 1회 자동 재시도
+// 4) 프리페치 에러 격리(.catch(() => null) + 실패 시 Fresh Fetch 즉시 복구) + 200ms 자연 문장 간격 + Blob URL 전수 정리
 // ※ 타 48개 블록 및 G09(B07) 상트페테르부르크 사투리와 100% 독립 격리
 
 import { resolveWorkerUrl } from '../../engine/edgeAudioService';
 
 export type PomorTier = 'basic' | 'enhanced' | 'ultra';
 
-export type PomorSynthRoute = 'web_speech' | 'htmlaudio_dmitry' | 'htmlaudio_svetlana' | 'none';
+export type PomorSynthRoute =
+  | 'web_speech'
+  | 'htmlaudio_ostap'
+  | 'htmlaudio_polina'
+  | 'htmlaudio_dmitry'
+  | 'htmlaudio_svetlana'
+  | 'none';
 
 export interface PomorTierSynthParams {
   tier: PomorTier;
@@ -19,14 +28,26 @@ export interface PomorTierSynthParams {
   lang: 'ru-RU';
   pitch: number;
   rate: number;
+  ostapRate: number;
+  polinaRate: number;
   formantHz?: number;
+}
+
+export interface PomorPureOkanyeVoiceConfig {
+  voice: string;
+  playbackRate: number;
+  preservesPitch: boolean;
 }
 
 export interface PomorSynthSpeakOptions {
   tier: PomorTier;
   rateMultiplier?: number;
   workerUrl?: string;
-  /** 단어 칩 클릭 시 상단 토스트에 실제 포모르 변환어(예: О́се́йцас / О-сейцас) 표기 */
+  /** ❄️ 완전 오까니예 ON(uk-UA Ostap→Polina) / OFF(ru-RU Svetlana) — 기본값 true */
+  pureOkanye?: boolean;
+  /** 여성 화자 우선 여부 (true 시 PolinaNeural 우선, 기본 false: OstapNeural 우선) */
+  useFemale?: boolean;
+  /** 단어 칩 클릭 시 상단 토스트에 실제 포모르 변환어(예: О́сейцас / Осєйцас) 표기 */
   chipLabel?: string;
   onStatusNotice?: (msg: string) => void;
   onRouteSelected?: (route: PomorSynthRoute) => void;
@@ -38,6 +59,10 @@ export interface PomorSynthSpeakResult {
   aborted: boolean;
 }
 
+export const POMOR_UK_OSTAP_VOICE = 'uk-UA-OstapNeural';
+export const POMOR_UK_POLINA_VOICE = 'uk-UA-PolinaNeural';
+export const POMOR_SVETLANA_VOICE = 'ru-RU-SvetlanaNeural';
+
 export const POMOR_TIER_SYNTH_PARAMS: Record<PomorTier, PomorTierSynthParams> = {
   basic: {
     tier: 'basic',
@@ -45,6 +70,8 @@ export const POMOR_TIER_SYNTH_PARAMS: Record<PomorTier, PomorTierSynthParams> = 
     lang: 'ru-RU',
     pitch: 0.88,
     rate: 0.88,
+    ostapRate: 0.94,
+    polinaRate: 0.88,
   },
   enhanced: {
     tier: 'enhanced',
@@ -52,6 +79,8 @@ export const POMOR_TIER_SYNTH_PARAMS: Record<PomorTier, PomorTierSynthParams> = 
     lang: 'ru-RU',
     pitch: 0.84,
     rate: 0.84,
+    ostapRate: 0.90,
+    polinaRate: 0.84,
     formantHz: 112,
   },
   ultra: {
@@ -60,12 +89,52 @@ export const POMOR_TIER_SYNTH_PARAMS: Record<PomorTier, PomorTierSynthParams> = 
     lang: 'ru-RU',
     pitch: 0.82,
     rate: 0.82,
+    ostapRate: 0.86,
+    polinaRate: 0.82,
     formantHz: 106,
   },
 };
 
 /**
- * 세션 엔진 캐시 (호환성 유지 — 신떼사이즈 경로는 즉시 ru-RU-SvetlanaNeural 직행)
+ * [V1.05] N42 포모르 완전 오까니예 화자 & 신떼사이즈 배속 설정
+ * - !useFemale (1순위): uk-UA-OstapNeural (신떼사이즈 0.94 / 0.90 / 0.86, 엣지 0.95)
+ * - useFemale (2순위): uk-UA-PolinaNeural (신떼사이즈 0.88 / 0.84 / 0.82, 엣지 0.95)
+ */
+export function getPomorPureOkanyeVoiceConfig(
+  tier: PomorTier,
+  synthOn: boolean,
+  useFemale = false,
+): PomorPureOkanyeVoiceConfig {
+  if (!useFemale) {
+    const rate = synthOn
+      ? tier === 'basic'
+        ? 0.94
+        : tier === 'enhanced'
+          ? 0.90
+          : 0.86
+      : 0.95;
+    return {
+      voice: POMOR_UK_OSTAP_VOICE,
+      playbackRate: rate,
+      preservesPitch: !synthOn,
+    };
+  }
+  const rate = synthOn
+    ? tier === 'basic'
+      ? 0.88
+      : tier === 'enhanced'
+        ? 0.84
+        : 0.82
+    : 0.95;
+  return {
+    voice: POMOR_UK_POLINA_VOICE,
+    playbackRate: rate,
+    preservesPitch: !synthOn,
+  };
+}
+
+/**
+ * 세션 엔진 캐시 (호환성 유지)
  */
 export const pomorEngineCache = {
   webSpeechDead: true,
@@ -80,7 +149,7 @@ export function resetPomorEngineCache(): void {
 const POMOR_PREPOSITIONS = new Set(['о', 'по', 'во', 'со', 'до', 'от', 'про']);
 
 /**
- * 강세 о 보호 & 최소대립쌍 예외 목록 (중간 하이픈 절대 금지)
+ * 강세 о 보호 & 최소대립쌍 예외 목록 (완전 오까니예 OFF ru-RU 경로 전용 하이픈 금지)
  */
 export const STRESSED_O_PROTECT = new Set([
   'белого',
@@ -104,7 +173,7 @@ export const STRESSED_O_PROTECT = new Set([
 ]);
 
 /**
- * 비강세 о 정밀 1회 하이픈 오까니예 매핑 (Speech 전용 — 실제 귀로 오까니예 청취 유도)
+ * 비강세 о 정밀 1회 하이픈 오까니예 매핑 (완전 오까니예 OFF · ru-RU Speech 전용)
  */
 const POMOR_UNSTRESSED_O_HYPHEN_MAP: Record<string, string> = {
   порато: 'по-рато',
@@ -127,7 +196,7 @@ const POMOR_UNSTRESSED_O_HYPHEN_MAP: Record<string, string> = {
 };
 
 /**
- * [V1.05] TTS 전송 전 U+0301 강세 기호 정규화:
+ * [V1.05] ru-RU(완전 오까니예 OFF) TTS 전송 전 U+0301 강세 기호 정규화:
  * - 모든 단어의 결합 강세 부호(U+0301)를 100% 제거하되,
  * - SvetlanaNeural이 복수형 [우 오́크나]로 오독하는 'у окна' 패턴에 한해
  *   단수 생격 강세 'у окна́' (U+0301 단독 예외)를 유지합니다.
@@ -177,10 +246,7 @@ export function stripForbiddenAcuteOnYo(text: string): string {
 }
 
 /**
- * [V1.05] 안전한 ё 처리:
- * - 자음 뒤 ё (идёт, студёно, тёплый, ещё 등)는 절대로 йо/ьо로 쪼개지 않고 원형 ё 유지!
- *   (идёт → идйот / идьот 치환 전면 제거 — [이드-욧] 부자연스러운 분절 원천 차단)
- * - 어두/모음 뒤/ь·ъ 직후 ё (пьёт, ёлка 등)만 필요 시 보존/처리
+ * 호환성 유지용 헬퍼 (Display에서 자음 뒤 ё 원형 유지)
  */
 export function decomposeYoForPomor(word: string, _stressed: boolean): string {
   return stripForbiddenAcuteOnYo(word);
@@ -207,45 +273,85 @@ function applyPomorChokanye(text: string, tier: PomorTier, preserveStressMark: b
 }
 
 /**
- * Apply consecutive о́-syllable hyphenation for Tier 3 Display ONLY on non-protected words:
- * - Any word in STRESSED_O_PROTECT (Белого, моря, море, студёно, окна, чтобы/цобы, идёт 등) is NEVER hyphenated!
- * - Single-о́ words are NEVER hyphenated.
+ * [V1.05] N42 포모르 전용 러시아어 -> uk-UA 100% 완전 오까니예 5단 정밀 음운 변환기 (순서 엄수)
+ * - 아까니예([아]) 100% 차단, 우크라이나 г→[ɦ] 누수, -ого→[охо] 오독, ё 깨짐 0% 차단
+ * - JS \b의 키릴 문자 미매칭 결함을 Unicode 문자 경계((^|[^\p{L}]) / (?=$|[^\p{L}]))로 완전 보정
  */
-function hyphenateConsecutiveStressedOForDisplay(word: string): string {
-  const cleanCore = word.toLowerCase().replace(/[\u0301-]/g, '');
-  if (STRESSED_O_PROTECT.has(cleanCore)) {
-    return word.replace(/-/g, '');
-  }
+export function toPomorPureOkanyeSpeech(pomorDisplayText: string): string {
+  if (!pomorDisplayText) return '';
 
-  const stressedOCount = (word.match(/о\u0301/gi) ?? []).length;
-  if (stressedOCount < 2) {
-    return word;
-  }
+  // 1) U+0301 결합 강세 기호 제거 (후치사 하이픈 -от/-то/-та/-ту는 유지)
+  let s = pomorDisplayText.replace(/\u0301/g, '');
 
-  let w = word;
-  let prev = '';
-  while (w !== prev) {
-    prev = w;
-    w = w.replace(
-      /(о\u0301)([бвгджзйклмнпрстфхцчшщ]{1,2})(о\u0301)/gi,
-      '$1-$2$3',
-    );
-    w = w.replace(/(о\u0301)([бвгджзйклмнпрстфхцчшщ])(-о\u0301т)/gi, '$1-$2$3');
-    w = w.replace(
-      /(о\u0301-[бвгджзйклмнпрстфхцчшщ]{1,2}о\u0301)([бвгджзйклмнпрстфхцчшщ][аяеиуюы])(-т[ау])/gi,
-      '$1-$2$3',
-    );
-  }
-  return w.replace(/--+/g, '-');
+  // 2) 러시아어 생격 -ого / -его 선행 치환 ([охо] 오독 방지)
+  s = s
+    .replace(/(^|[^\p{L}])(его)(?=$|[^\p{L}])/giu, (_m, p: string, w: string) => {
+      return `${p}${w[0] === 'Е' ? 'Єво' : 'єво'}`;
+    })
+    .replace(/(^|[^\p{L}])(сегодня)(?=$|[^\p{L}])/giu, (_m, p: string, w: string) => {
+      return `${p}${w[0] === 'С' ? 'Сєводня' : 'сєводня'}`;
+    })
+    .replace(/ого(?=$|[^\p{L}])/giu, (m) => (m[0] === 'О' ? 'ОВО' : 'ово'))
+    .replace(/([жшцЖШЦ])его(?=$|[^\p{L}])/giu, '$1ево')
+    .replace(/его(?=$|[^\p{L}])/giu, 'єво');
+
+  // 3) 러시아어 파열음 г [ɡ] 보호 (어말 무성화 예외 + 나머지 모든 г/Г -> ґ/Ґ)
+  s = s
+    .replace(/(^|[^\p{L}])(вокруг)(?=$|[^\p{L}])/giu, (_m, p: string, w: string) => {
+      return `${p}${w[0] === 'В' ? 'Вокрук' : 'вокрук'}`;
+    })
+    .replace(/(^|[^\p{L}])(снег)(?=$|[^\p{L}])/giu, (_m, p: string, w: string) => {
+      return `${p}${w[0] === 'С' ? 'Снєк' : 'снєк'}`;
+    })
+    .replace(/(^|[^\p{L}])(друг)(?=$|[^\p{L}])/giu, (_m, p: string, w: string) => {
+      return `${p}${w[0] === 'Д' ? 'Друк' : 'друк'}`;
+    })
+    .replace(/(^|[^\p{L}])(берег)(?=$|[^\p{L}])/giu, (_m, p: string, w: string) => {
+      return `${p}${w[0] === 'Б' ? 'Бєрєк' : 'бєрєк'}`;
+    })
+    .replace(/мягк/giu, (m) => (m[0] === 'М' ? 'Мяхк' : 'мяхк'))
+    .replace(/г/g, 'ґ')
+    .replace(/Г/g, 'Ґ');
+
+  // 4) ё 정밀 분해 (ьё/ъё -> 'йо, 어두/모음 뒤 ё -> йо, 일반 자음 뒤 ё -> ьо)
+  s = s
+    .replace(/[ьъ]ё/g, "'йо")
+    .replace(/[ьъЬЪ]Ё/g, "'Йо")
+    .replace(/[ЬЪ]ё/g, "'йо")
+    .replace(/(^|[^\p{L}]|[аеёиоуыэюяАЕЁИОУЫЭЮЯєіЄІ])ё/gu, '$1йо')
+    .replace(/(^|[^\p{L}]|[аеёиоуыэюяАЕЁИОУЫЭЮЯєіЄІ])Ё/gu, '$1Йо')
+    .replace(/ё/g, 'ьо')
+    .replace(/Ё/g, 'Ьо');
+
+  // 5) 러시아어 경/연모음 정밀 매핑 (ы->и, 경자음 ж/ш/ц 뒤 и/е 유지, 그 외 и->і, е->є, э->е)
+  // 주의: 5단계에서 ы->и 변환된 'и'가 이어지는 и->і에서 다시 і로 바뀌지 않도록 임시 토큰으로 보호!
+  s = s
+    .replace(/ы/g, '__Y_LOWER__')
+    .replace(/Ы/g, '__Y_UPPER__');
+
+  // 경자음(ж, ш, ц) 뒤 원래 и 보호 후 나머지 원래 и -> і
+  s = s
+    .replace(/([жшцЖШЦ])и/g, '$1__HARD_I__')
+    .replace(/и/g, 'і')
+    .replace(/И/g, 'І')
+    .replace(/__HARD_I__/g, 'и')
+    .replace(/__Y_LOWER__/g, 'и')
+    .replace(/__Y_UPPER__/g, 'И');
+
+  // 경자음(ж, ш, ц) 뒤 е 보호 후 나머지 е -> є, э -> е
+  s = s
+    .replace(/([жшцЖШЦ])е/g, '$1__HARD_E__')
+    .replace(/е/g, 'є')
+    .replace(/Е/g, 'Є')
+    .replace(/__HARD_E__/g, 'е')
+    .replace(/э/g, 'е')
+    .replace(/Э/g, 'Е');
+
+  return s;
 }
 
 /**
- * [V1.05] 포모르 Speech 전용 정밀 변환기 (Display ↔ Speech 완전 분리):
- * 1) TTS 전송 직전 모든 단어의 U+0301 제거 — 단, 'у окна́' (단수 생격 오강세 방지) 단독 예외 유지
- * 2) 초카니예(ч → ц) 동기화 (чтобы → цобы/штобы)
- * 3) идёт 원형 100% 보존 (идёт → идйот/идьот 치환 없음)
- * 4) 강세 о 보호 목록(Белого, моря, море, добрый, смотрит, долго, просто, очень, лодка, холодно, студёно, окна, большого, чтобы/цобы) 하이픈 절대 금지
- * 5) 비강세 о 위치에만 정밀 1회 하이픈 삽입 (по-рато, мо-локом, до-рогу, го-ряций, спо-койно, во-круг, го-ворить, хо-рошо, ко-гды, то-гды, о-сейцас)
+ * [V1.05] 완전 오까니예 OFF (ru-RU-SvetlanaNeural) 전용 Speech 정밀 변환기
  */
 export function buildPomorSafeSpeech(
   displayText: string,
@@ -254,28 +360,22 @@ export function buildPomorSafeSpeech(
 ): string {
   if (!displayText) return '';
 
-  // 1) U+0301 선행 제거 (최종 단계에서 'у окна́' 단독 예외 복원)
   let s = displayText.replace(/\u0301/g, '');
 
-  // 2) 초카니예 (ч → ц) 동기화 (чтобы → цобы/штобы)
   if (chokanyeOn) {
     s = applyPomorChokanye(s, tier, false);
   } else {
-    // 초카니예 OFF라도 чтобы → штобы (자연스러운 북부 발음 유지, 하이픈 금지)
     s = replaceCyrillicWord(s, 'чтобы', 'штобы');
   }
 
-  // 3) 단어별 강세 о 보호 + 비강세 о 정밀 1회 하이픈 적용 (идёт·студёно 원형 ё 그대로 보존)
   const postpositionRe = /-(то|от|та|ту)$/i;
   s = s.replace(/[А-Яа-яЁё-]+/g, (word) => {
     const cleanFull = word.toLowerCase().replace(/-/g, '');
 
-    // 강세 о 보호 & 최소대립쌍 예외는 중간 하이픈 전면 제거 (전체 단어 기준)
     if (STRESSED_O_PROTECT.has(cleanFull)) {
       return word.replace(/-/g, '');
     }
 
-    // 정밀 비강세 о 1회 하이픈 사전 우선 매칭 (ultra 표기 'по-ра-то'가 후치사 '-то'로 오인되어 'пора-то'가 되지 않도록 전체 단어 우선 검사)
     if (POMOR_UNSTRESSED_O_HYPHEN_MAP[cleanFull]) {
       return preserveCyrillicCase(word, POMOR_UNSTRESSED_O_HYPHEN_MAP[cleanFull]);
     }
@@ -285,197 +385,179 @@ export function buildPomorSafeSpeech(
     const stemRaw = postSuffix ? word.slice(0, -postSuffix.length) : word;
     const cleanStem = stemRaw.toLowerCase().replace(/-/g, '');
 
-    // 강세 о 보호 어간 + 후치사
     if (STRESSED_O_PROTECT.has(cleanStem)) {
       return `${stemRaw.replace(/-/g, '')}${postSuffix}`;
     }
 
-    // 정밀 비강세 о 1회 하이픈 사전 매칭 (후치사 결합형: молоко-то → мо-локо-то)
     if (POMOR_UNSTRESSED_O_HYPHEN_MAP[cleanStem]) {
       const mapped = POMOR_UNSTRESSED_O_HYPHEN_MAP[cleanStem];
       const cased = preserveCyrillicCase(stemRaw, mapped);
       return `${cased}${postSuffix}`;
     }
 
-    // Display 극강에서 들어갔을 수 있는 과도한 다중 하이픈 제거 (후치사 하이픈만 보존)
     return `${stemRaw.replace(/-/g, '')}${postSuffix}`;
   });
 
-  // 4) 최종 안전 보증: 다른 단어 U+0301 0건, 'у окна́' 단독 예외 유지
   return normalizePomorSpeechStress(s);
 }
 
 /**
- * [V1.05] 포모르 전용 3단계 Display(о́ 표기) ↔ Speech(у окна́ 단독 강세 예외 + 정밀 비강세 о 하이픈) 통합 엔진
- * - chokanyeOn: 기본값은 tier !== 'basic' (기본 OFF, 백해 해안 강화/포모르 극강 ON)
+ * [V1.05] 포모르 전용 3단계 Display(러시아 정서법 기반 о́ 강세 표기 · 1단어 2중 강세 금지)
+ * ↔ Speech(완전 오까니예 ON: uk-UA 5단 정밀 필터 / OFF: ru-RU 안전 발화문) 통합 엔진
+ * - ① 아르한겔스크 기본: 표준 어휘 + порато · баско · штобы · -тса (초카니예 OFF)
+ * - ② 백해 해안 강화 ★: Осейцас · Когды · Тогды · баять · Цобы · цай-от (초카니예 ON)
+ * - ③ 🔥 포모르 극강: 강화 + студёно · баско да гоже + 연쇄 후치사(цай-от · молоком-то · дорогу-ту · море-то · лодка-та)
  */
 export function transformPomorOkanyeStressedV105(
   rawText: string,
   tier: PomorTier,
   forcedStressOn: boolean,
   chokanyeOn: boolean = tier !== 'basic',
+  pureOkanyeOn = true,
 ): { display: string; speech: string } {
   if (!rawText) return { display: '', speech: '' };
 
   let text = stripForbiddenAcuteOnYo(rawText);
 
-  // 1) 공통 자음·철자 치환 (что→што́, конечно→ко́не́шно́, чтобы→цо́бы/што́бы)
-  text = replaceCyrillicWord(text, 'что', forcedStressOn ? 'што́' : 'што');
-  if (chokanyeOn) {
-    text = replaceCyrillicWord(
-      text,
-      'чтобы',
-      tier === 'basic'
-        ? forcedStressOn
-          ? 'што́бы'
-          : 'штобы'
-        : forcedStressOn
-          ? 'цо́бы'
-          : 'цобы',
-    );
+  // 1) 공통 자음·철자 치환 (что→што, чтобы→цобы/штобы, -ться/-тся→-тса)
+  text = replaceCyrillicWord(text, 'что', 'што');
+  if (chokanyeOn && tier !== 'basic') {
+    text = replaceCyrillicWord(text, 'чтобы', 'цобы');
+  } else {
+    text = replaceCyrillicWord(text, 'чтобы', 'штобы');
   }
   if (tier === 'ultra') {
-    text = replaceCyrillicWord(
-      text,
-      'конечно',
-      forcedStressOn ? 'ко́-не́-шно́, небо́сь' : 'конечно, небось',
-    );
+    text = replaceCyrillicWord(text, 'конечно', 'конечно, небось');
   } else {
-    text = replaceCyrillicWord(text, 'конечно', forcedStressOn ? 'ко́не́шно́' : 'конешно');
+    text = replaceCyrillicWord(text, 'конечно', 'конешно');
   }
+  // 재귀어미 -ться / -тся → -тса (3단계 공통 포모르 북부 발음)
+  text = text.replace(/ться(?=$|[^\p{L}\u0301])/giu, 'тса');
+  text = text.replace(/тся(?=$|[^\p{L}\u0301])/giu, 'тса');
 
-  // 2) 단계별 포모르 어휘 치환
+  // 2) 3단계 포모르 어휘 치환
   if (tier === 'basic') {
-    text = replaceCyrillicWord(text, 'очень', forcedStressOn ? 'по́ра́то́' : 'порато');
-    text = replaceCyrillicWord(text, 'хорошо', forcedStressOn ? 'ба́ско́' : 'баско');
-    text = replaceCyrillicWord(text, 'сегодня', 'нынче');
+    text = replaceCyrillicWord(text, 'очень', 'порато');
+    text = replaceCyrillicWord(text, 'хорошо', 'баско');
   } else if (tier === 'enhanced') {
-    text = replaceCyrillicWord(text, 'очень', forcedStressOn ? 'по́ра́то́' : 'порато');
-    text = replaceCyrillicWord(
-      text,
-      'хорошо',
-      forcedStressOn ? 'по́ра́то́ ба́ско́' : 'порато баско',
-    );
-    text = replaceCyrillicWord(text, 'сегодня', 'ны́нче');
-    text = replaceCyrillicWord(text, 'сейчас', forcedStressOn ? 'о́се́йчас' : 'осейчас');
-    text = replaceCyrillicWord(text, 'когда', forcedStressOn ? 'ко́гды' : 'когды');
-    text = replaceCyrillicWord(text, 'тогда', forcedStressOn ? 'то́гды' : 'тогды');
-    text = replaceCyrillicWord(text, 'говорить', 'ба́ять');
-    text = replaceCyrillicWord(text, 'говорит', 'ба́ет');
-    text = replaceCyrillicWord(text, 'говорю', 'ба́ю');
-    text = replaceCyrillicWord(
-      text,
-      'спасибо',
-      forcedStressOn ? 'по́ра́то́ благо́да́рствуем' : 'порато благодарствуем',
-    );
-    text = text.replace(/ться(?=$|[^\p{L}\u0301])/giu, 'тса');
-    text = text.replace(/тся(?=$|[^\p{L}\u0301])/giu, 'тса');
+    text = replaceCyrillicWord(text, 'очень', 'порато');
+    text = replaceCyrillicWord(text, 'хорошо', 'порато баско');
+    text = replaceCyrillicWord(text, 'сейчас', 'осейчас');
+    text = replaceCyrillicWord(text, 'когда', 'когды');
+    text = replaceCyrillicWord(text, 'тогда', 'тогды');
+    text = replaceCyrillicWord(text, 'говорить', 'баять');
+    text = replaceCyrillicWord(text, 'говорит', 'бает');
+    text = replaceCyrillicWord(text, 'говорю', 'баю');
+    text = replaceCyrillicWord(text, 'спасибо', 'порато благодарствуем');
   } else if (tier === 'ultra') {
-    text = replaceCyrillicWord(text, 'очень', forcedStressOn ? 'по́-ра́-то́' : 'порато');
-    text = replaceCyrillicWord(
-      text,
-      'хорошо',
-      forcedStressOn ? 'по́-ра́-то́ ба́ско́ да го́же' : 'порато баско да гоже',
-    );
-    text = replaceCyrillicWord(text, 'сегодня', 'ны́нче');
-    text = replaceCyrillicWord(text, 'сейчас', forcedStressOn ? 'о́се́йчас' : 'осейчас');
-    text = replaceCyrillicWord(text, 'когда', forcedStressOn ? 'ко́гды' : 'когды');
-    text = replaceCyrillicWord(text, 'тогда', forcedStressOn ? 'то́гды' : 'тогды');
-    text = replaceCyrillicWord(text, 'вчера', forcedStressOn ? 'вечо́р' : 'вечор');
-    text = replaceCyrillicWord(text, 'недавно', 'наме́дни');
-    text = replaceCyrillicWord(text, 'ладно', forcedStressOn ? 'го́же' : 'гоже');
-    text = replaceCyrillicWord(text, 'метель', 'па́дера');
-    text = replaceCyrillicWord(text, 'сияние', forcedStressOn ? 'спо́ло́хи' : 'сполохи');
-    text = replaceCyrillicWord(text, 'говорить', 'ба́ять');
-    text = replaceCyrillicWord(text, 'говорит', 'ба́ет');
-    text = replaceCyrillicWord(text, 'говорю', 'ба́ю');
-    text = replaceCyrillicWord(
-      text,
-      'спасибо',
-      forcedStressOn ? 'по́-ра́-то́ благо́-да́рствуем' : 'порато благодарствуем',
-    );
-    text = replaceCyrillicWord(text, 'знает', 'зна́т');
-    text = replaceCyrillicWord(text, 'бывает', 'быва́т');
-    text = replaceCyrillicWord(text, 'белая', 'бе́ла');
-    text = replaceCyrillicWord(text, 'красивая', 'ба́ска');
-    text = replaceCyrillicWord(text, 'холодное', forcedStressOn ? 'студёно́е' : 'студёное');
-    text = replaceCyrillicWord(text, 'холодно', forcedStressOn ? 'студёно́' : 'студёно');
-    text = text.replace(/ться(?=$|[^\p{L}\u0301])/giu, 'тса');
-    text = text.replace(/тся(?=$|[^\p{L}\u0301])/giu, 'тса');
+    text = replaceCyrillicWord(text, 'очень', 'порато');
+    text = replaceCyrillicWord(text, 'хорошо', 'порато баско да гоже');
+    text = replaceCyrillicWord(text, 'сейчас', 'осейчас');
+    text = replaceCyrillicWord(text, 'когда', 'когды');
+    text = replaceCyrillicWord(text, 'тогда', 'тогды');
+    text = replaceCyrillicWord(text, 'вчера', 'вечор');
+    text = replaceCyrillicWord(text, 'недавно', 'намедни');
+    text = replaceCyrillicWord(text, 'ладно', 'гоже');
+    text = replaceCyrillicWord(text, 'метель', 'падера');
+    text = replaceCyrillicWord(text, 'сияние', 'сполохи');
+    text = replaceCyrillicWord(text, 'говорить', 'баять');
+    text = replaceCyrillicWord(text, 'говорит', 'бает');
+    text = replaceCyrillicWord(text, 'говорю', 'баю');
+    text = replaceCyrillicWord(text, 'спасибо', 'порато благодарствуем');
+    text = replaceCyrillicWord(text, 'знает', 'знат');
+    text = replaceCyrillicWord(text, 'бывает', 'быват');
+    text = replaceCyrillicWord(text, 'белая', 'бела');
+    text = replaceCyrillicWord(text, 'красивая', 'баска');
+    text = replaceCyrillicWord(text, 'холодное', 'студёное');
+    text = replaceCyrillicWord(text, 'холодно', 'студёно');
   }
 
-  // 3) 초카니예 (ч → ц) Display 동기화 (chokanyeOn 시 Display·Speech 양쪽 반영)
+  // 3) 초카니예 (ч → ц) 동기화 (chokanyeOn 시 Display·Speech 양쪽 반영)
   if (chokanyeOn) {
-    text = applyPomorChokanye(text, tier, forcedStressOn);
+    text = applyPomorChokanye(text, tier, false);
   }
 
-  // 4) 핵심 명사 후치사(-то́, -о́т, -та, -ту) 부착 (보호 목록 море는 하이픈 없이 유지)
-  if (tier === 'basic') {
-    let basicPostApplied = false;
+  // 4) 단계별 북부 후치사 부착 (-от / -то / -та / -ту)
+  // - basic: 표준 어휘 유지 (후치사 미부착)
+  // - enhanced ★: цай-от (чай-от)
+  // - ultra 🔥: 연쇄 후치사 (цай-от · молоком-то · молоко-то · дорогу-ту · море-то · лодка-та 등)
+  if (tier === 'enhanced') {
     text = text.replace(
-      /(^|[^\p{L}\u0301])(молоко|слово|батон|хлеб)(?=$|[^\p{L}\u0301])/giu,
-      (full, prefix: string, noun: string) => {
-        if (basicPostApplied) return full;
-        basicPostApplied = true;
-        return `${prefix}${noun}${forcedStressOn ? '-то́' : '-то'}`;
-      },
+      /(^|[^\p{L}\u0301])(цай|чай)(?=$|[^\p{L}\u0301-])/giu,
+      (_m, p: string, n: string) => `${p}${n}-от`,
     );
-  } else {
+  } else if (tier === 'ultra') {
     text = text
       .replace(
-        /(^|[^\p{L}\u0301])(голос)(?=$|[^\p{L}\u0301])/giu,
-        (_m, p: string, n: string) => `${p}${n}${forcedStressOn ? '-о́т' : '-от'}`,
+        /(^|[^\p{L}\u0301])(цай|чай|голос)(?=$|[^\p{L}\u0301-])/giu,
+        (_m, p: string, n: string) => `${p}${n}-от`,
       )
       .replace(
-        /(^|[^\p{L}\u0301])(погода|вода)(?=$|[^\p{L}\u0301])/giu,
-        (_m, p: string, n: string) => `${p}${n}-та`,
+        /(^|[^\p{L}\u0301])(молоком|молоко|море|слово)(?=$|[^\p{L}\u0301-])/giu,
+        (_m, p: string, n: string) => `${p}${n}-то`,
       )
       .replace(
-        /(^|[^\p{L}\u0301])(погоду|воду)(?=$|[^\p{L}\u0301])/giu,
+        /(^|[^\p{L}\u0301])(дорогу|погоду|воду)(?=$|[^\p{L}\u0301-])/giu,
         (_m, p: string, n: string) => `${p}${n}-ту`,
       )
       .replace(
-        /(^|[^\p{L}\u0301])(молоко|слово)(?=$|[^\p{L}\u0301])/giu,
-        (_m, p: string, n: string) => `${p}${n}${forcedStressOn ? '-то́' : '-то'}`,
+        /(^|[^\p{L}\u0301])(лодка|погода|вода)(?=$|[^\p{L}\u0301-])/giu,
+        (_m, p: string, n: string) => `${p}${n}-та`,
       );
   }
 
-  // 5) [⚡ 매핑강세강화] Display에 v1.00 규격 о́ 강세 표기 주입
-  //    - у окна́ 이중 강세(о́кна́) 오타 차단!
-  //    - идёт 원형 유지 (ё 분해 금지)!
-  //    - 강세 о 보호 목록(Белого, студёно, окна 등) 하이픈 금지!
+  // 5) [⚡ 매핑강세강화] Display에 러시아 정서법 기반 о́ 강세 표기 주입 (1단어 2중 강세 금지!)
   let display = text;
   if (forcedStressOn) {
     display = display.replace(/[А-Яа-яЁё\u0301-]+/g, (word) => {
       const cleanLower = word.toLowerCase().replace(/\u0301/g, '');
       const cleanCore = cleanLower.replace(/-/g, '');
 
-      // 최소대립쌍 'окна' 이중 강세(о́кна́) 원천 차단 → 원형(окна́ / окна) 보존
+      // 최소대립쌍 'окна'는 о́ 이중강세 원천 차단 (단수 생격 окна́ 또는 원형 окна 유지)
       if (cleanCore === 'окна') {
-        return word.replace(/([оО])\u0301/g, '$1').replace(/-/g, '');
+        return word.replace(/([оО])\u0301/g, '$1');
       }
 
-      // ① 아르한겔스크 기본: 단독 전치사는 제외
-      if (tier === 'basic' && POMOR_PREPOSITIONS.has(cleanLower)) {
+      // 단독 전치사 (о, по, во, со, до, от, про)는 원형 유지
+      if (POMOR_PREPOSITIONS.has(cleanLower)) {
         return stripForbiddenAcuteOnYo(word);
       }
 
-      // 이미 \u0301가 붙어있지 않은 모든 о/О에 \u0301 주입 (ё/Ё는 제외)
-      let w = stripForbiddenAcuteOnYo(word).replace(/([оО])(?!\u0301)/g, '$1\u0301');
-
-      // ③ 🔥 포모르 극강: 비보호 단어만 연속 о́ 하이픈 (идёт·студёно 원형 ё 유지)
-      if (tier === 'ultra') {
-        w = hyphenateConsecutiveStressedOForDisplay(w);
+      // ё 포함 단어(идёт, пьёт, студёно)는 ё 자체가 제1강세이므로 추가 \u0301 주입 금지 (2중 강세 차단)
+      if (/[ёЁ]/.test(word)) {
+        return stripForbiddenAcuteOnYo(word);
       }
 
-      return stripForbiddenAcuteOnYo(w);
+      // 이미 \u0301 강세가 찍혀 있는 단어는 2중 강세 금지
+      if (word.includes('\u0301')) {
+        return stripForbiddenAcuteOnYo(word);
+      }
+
+      // 후치사가 붙은 경우 어간과 후치사를 분리해 어간에 최대 1개만 о́ 표기
+      const postMatch = word.match(/-(от|то|та|ту)$/i);
+      const postSuffix = postMatch ? postMatch[0] : '';
+      const stem = postSuffix ? word.slice(0, -postSuffix.length) : word;
+
+      // 어간 첫 번째 о/О에 단 1회만 강세 표기 (1단어 2중 강세 절대 금지)
+      if (/[оО]/.test(stem)) {
+        const stressedStem = stem.replace(/([оО])/, '$1\u0301');
+        return `${stressedStem}${postSuffix}`;
+      }
+      if (postSuffix && /[оО]/.test(postSuffix)) {
+        return `${stem}${postSuffix.replace(/([оО])/, '$1\u0301')}`;
+      }
+      return word;
     });
   }
 
   display = stripForbiddenAcuteOnYo(display);
 
-  // 6) ③ Speech 완전 분리 생성: U+0301 제거(у окна́ 단독 예외) + 비강세 о 정밀 하이픈 + 강세 보호 + 초카니예
-  const speech = buildPomorSafeSpeech(display, tier, chokanyeOn);
+  // 6) ③ Speech 완전 분리 생성
+  // - ❄️ 완전 오까니예 ON (기본값): toPomorPureOkanyeSpeech 5단 정밀 필터 (uk-UA Ostap/Polina 직송)
+  // - ❄️ 완전 오까니예 OFF: 기존 ru-RU-SvetlanaNeural 안전 발화문
+  const speech = pureOkanyeOn
+    ? toPomorPureOkanyeSpeech(display)
+    : buildPomorSafeSpeech(display, tier, chokanyeOn);
 
   return { display, speech };
 }
@@ -498,10 +580,11 @@ export function derivePomorTierFromFlags(flags?: {
 
 // ============================================================================
 // 초고속 포모르 신떼사이즈 오디오 엔진
-// - ru-RU-SvetlanaNeural 0ms 즉시 직행 (DmitryNeural / Web Speech 대기 제거)
+// - ❄️ 완전 오까니예 ON: 1순위 uk-UA-OstapNeural (0.94/0.90/0.86) → 실패 시 2순위 uk-UA-PolinaNeural (0.88/0.84/0.82)
+// - ❄️ 완전 오까니예 OFF: ru-RU-SvetlanaNeural (0.88/0.84/0.82) 0ms 직행
 // - 문장 단위 최대 140자 안전 청크 + 12000ms(12초) 타임아웃 + 300ms 후 1회 자동 재시도
 // - 프리페치 에러 격리(.catch(() => null) → 실패 시 Fresh Fetch 즉시 복구) + 200ms 자연 간격
-// - HTMLAudioElement(preservesPitch=false + playbackRate 0.88 / 0.84 / 0.82) + Blob URL 전수 정리
+// - HTMLAudioElement(preservesPitch=false) + Blob URL 전수 정리
 // ============================================================================
 
 let pomorSynthGenId = 0;
@@ -513,7 +596,6 @@ let activeSynthCancelResolver: (() => void) | null = null;
 export const WORKER_FETCH_HARD_TIMEOUT_MS = 12000;
 export const WORKER_FETCH_RETRY_DELAY_MS = 300;
 export const POMOR_INTER_CHUNK_PAUSE_MS = 200;
-export const POMOR_SVETLANA_VOICE = 'ru-RU-SvetlanaNeural';
 
 function registerTrackedBlobUrl(blob: Blob): string {
   const url = URL.createObjectURL(blob);
@@ -618,7 +700,6 @@ export function cancelPomorSynthesis(): void {
 
 /**
  * [V1.05] 문장 경계(. ! ?) 기준 안전 청크 분할 (기본 최대 140자 — 엣지 모드와 동일한 안정 크기)
- * - 3~5번 문장이 240자 한 덩어리로 묶이지 않도록 100~140자 단위로 분할
  */
 export function splitPomorChunks140(rawText: string, maxChars = 140): string[] {
   const clean = (rawText || '').replace(/\s+/g, ' ').trim();
@@ -630,7 +711,6 @@ export function splitPomorChunks140(rawText: string, maxChars = 140): string[] {
   let buf = '';
 
   const pushOversizedSentence = (sent: string) => {
-    // 쉼표·세미콜론·대시 절 경계 우선 분할 후 공백 분할
     const clauses = sent.match(/[^,;:—]+[,;:—]*/g) || [sent];
     let cBuf = '';
     for (const clause of clauses) {
@@ -683,26 +763,17 @@ export function splitPomorChunks140(rawText: string, maxChars = 140): string[] {
   return chunks;
 }
 
-// 호환성 별칭 유지 (기본 140자 안전 분할)
 export const splitPomorChunks220 = splitPomorChunks140;
 export const splitPomorSynthesisChunks = splitPomorChunks140;
 
-/**
- * [V1.05] ru-RU-SvetlanaNeural 0ms 즉시 직행 Worker Fetch
- * - DmitryNeural·Web Speech 대기 루프 완전 제거
- * - 12000ms(12초) AbortController 타임아웃 + 실패 시 300ms 후 최대 1회 자동 재시도
- * - 전송 직전 normalizePomorSpeechStress 적용 (다른 단어 U+0301 제거, 'у окна́' 단독 예외 유지)
- */
-export async function fetchPomorWorkerAudio(
+async function fetchSinglePomorVoice(
   workerUrl: string,
-  rawText: string,
+  cleanText: string,
+  voice: string,
   signal?: AbortSignal,
 ): Promise<{ blobUrl: string; voiceUsed: string }> {
-  const cleanText = normalizePomorSpeechStress(rawText).replace(/\s+/g, ' ').trim();
-  if (!cleanText) throw new Error('EMPTY_POMOR_CHUNK');
-
   const maxAttempts = 2; // 최초 1회 + 300ms 대기 후 최대 1회 자동 재시도
-  let lastError: unknown = new Error('SVETLANA_FETCH_FAILED');
+  let lastError: unknown = new Error(`FETCH_FAILED_${voice}`);
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     if (signal?.aborted) throw new Error('ABORTED');
@@ -719,7 +790,7 @@ export async function fetchPomorWorkerAudio(
         credentials: 'omit',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: cleanText, voice: POMOR_SVETLANA_VOICE }),
+        body: JSON.stringify({ text: cleanText, voice }),
         signal: ctrl.signal,
       });
       clearTimeout(timer);
@@ -738,7 +809,7 @@ export async function fetchPomorWorkerAudio(
       }
       return {
         blobUrl: registerTrackedBlobUrl(blob),
-        voiceUsed: POMOR_SVETLANA_VOICE,
+        voiceUsed: voice,
       };
     } catch (err) {
       clearTimeout(timer);
@@ -751,15 +822,78 @@ export async function fetchPomorWorkerAudio(
     }
   }
 
-  throw lastError instanceof Error ? lastError : new Error('SVETLANA_FETCH_FAILED');
+  throw lastError instanceof Error ? lastError : new Error(`FETCH_FAILED_${voice}`);
+}
+
+/**
+ * [V1.05] 포모르 Worker Direct Fetch
+ * - pureOkanye === true (기본값):
+ *   1순위 uk-UA-OstapNeural (useFemale=true면 PolinaNeural 우선), 실패 시 2순위 uk-UA-PolinaNeural 자동 폴백
+ * - pureOkanye === false:
+ *   기존 ru-RU-SvetlanaNeural 0ms 즉시 직행 (у окна́ 단독 강세 예외 유지)
+ * - 12000ms(12초) AbortController 타임아웃 + 실패 시 300ms 후 최대 1회 자동 재시도
+ */
+export async function fetchPomorWorkerAudio(
+  workerUrl: string,
+  rawText: string,
+  signal?: AbortSignal,
+  opts?: { pureOkanye?: boolean; useFemale?: boolean },
+): Promise<{ blobUrl: string; voiceUsed: string }> {
+  const pureOkanye = opts?.pureOkanye ?? true;
+  const useFemale = opts?.useFemale ?? false;
+  const cleanText = pureOkanye
+    ? (rawText || '').replace(/\u0301/g, '').replace(/\s+/g, ' ').trim()
+    : normalizePomorSpeechStress(rawText).replace(/\s+/g, ' ').trim();
+  if (!cleanText) throw new Error('EMPTY_POMOR_CHUNK');
+
+  const voiceQueue = pureOkanye
+    ? useFemale
+      ? [POMOR_UK_POLINA_VOICE, POMOR_UK_OSTAP_VOICE]
+      : [POMOR_UK_OSTAP_VOICE, POMOR_UK_POLINA_VOICE]
+    : [POMOR_SVETLANA_VOICE];
+
+  let lastErr: unknown = new Error('POMOR_WORKER_FETCH_FAILED');
+  for (const voice of voiceQueue) {
+    if (signal?.aborted) throw new Error('ABORTED');
+    try {
+      return await fetchSinglePomorVoice(workerUrl, cleanText, voice, signal);
+    } catch (err) {
+      if (signal?.aborted) throw new Error('ABORTED');
+      lastErr = err;
+    }
+  }
+
+  throw lastErr instanceof Error ? lastErr : new Error('POMOR_WORKER_FETCH_FAILED');
+}
+
+function resolveRateForVoice(tier: PomorTier, voiceUsed: string): number {
+  if (voiceUsed === POMOR_UK_OSTAP_VOICE) {
+    return getPomorPureOkanyeVoiceConfig(tier, true, false).playbackRate;
+  }
+  if (voiceUsed === POMOR_UK_POLINA_VOICE) {
+    return getPomorPureOkanyeVoiceConfig(tier, true, true).playbackRate;
+  }
+  return tier === 'basic' ? 0.88 : tier === 'enhanced' ? 0.84 : 0.82;
+}
+
+function resolveRouteForVoice(voiceUsed: string): PomorSynthRoute {
+  if (voiceUsed === POMOR_UK_OSTAP_VOICE) return 'htmlaudio_ostap';
+  if (voiceUsed === POMOR_UK_POLINA_VOICE) return 'htmlaudio_polina';
+  return 'htmlaudio_svetlana';
+}
+
+function resolveShortVoiceLabel(voiceUsed: string): string {
+  if (voiceUsed === POMOR_UK_OSTAP_VOICE) return 'Ostap uk-UA';
+  if (voiceUsed === POMOR_UK_POLINA_VOICE) return 'Polina uk-UA';
+  return 'Svetlana ru-RU';
 }
 
 /**
  * [V1.05] 초고속 포모르 저음 신떼사이즈 재생
- * - 140자 문장 단위 분할 + ru-RU-SvetlanaNeural 0ms 직행
- * - 프리페치 에러 격리(.catch(() => null)): 프리페치 실패 시 에러 중단 없이 즉시 Fresh Fetch(12초 + 1회 재시도) 실행
+ * - 140자 문장 단위 분할 + 12초 타임아웃 + 300ms 1회 자동 재시도
+ * - 프리페치 에러 격리(.catch(() => null)): 프리페치 실패 시 에러 중단 없이 즉시 Fresh Fetch 실행
  * - 연속 문장 간격 200ms (1.800s 강제 지연 없음)
- * - HTMLAudioElement + preservesPitch=false + playbackRate(basic 0.88 / enhanced 0.84 / ultra 0.82)
+ * - HTMLAudioElement + preservesPitch=false + 화자별 정밀 배속 적용
  */
 export async function playPomorFastSynthesis(
   speechText: string,
@@ -768,25 +902,29 @@ export async function playPomorFastSynthesis(
   signal: AbortSignal,
   rateMultiplier = 1.0,
   meta?: {
+    pureOkanye?: boolean;
+    useFemale?: boolean;
     chipLabel?: string;
     onStatusNotice?: (msg: string) => void;
     onRouteSelected?: (route: PomorSynthRoute) => void;
   },
 ): Promise<{ ok: boolean; route: PomorSynthRoute; aborted: boolean }> {
-  const basePitchRate = tier === 'basic' ? 0.88 : tier === 'enhanced' ? 0.84 : 0.82;
-  const effectiveRate = Math.max(
-    0.72,
-    Math.min(1.0, Number((basePitchRate * rateMultiplier).toFixed(2))),
-  );
+  const pureOkanye = meta?.pureOkanye ?? true;
+  const useFemale = meta?.useFemale ?? false;
   const chunks = splitPomorChunks140(speechText, 140);
   if (chunks.length === 0) {
     return { ok: false, route: 'none', aborted: false };
   }
 
+  const fetchOpts = { pureOkanye, useFemale };
   let nextPromise: Promise<{ blobUrl: string; voiceUsed: string } | null> =
-    fetchPomorWorkerAudio(workerUrl, chunks[0], signal).catch(() => null);
+    fetchPomorWorkerAudio(workerUrl, chunks[0], signal, fetchOpts).catch(() => null);
 
-  const chosenRoute: PomorSynthRoute = 'htmlaudio_svetlana';
+  let chosenRoute: PomorSynthRoute = pureOkanye
+    ? useFemale
+      ? 'htmlaudio_polina'
+      : 'htmlaudio_ostap'
+    : 'htmlaudio_svetlana';
   let announced = false;
 
   for (let i = 0; i < chunks.length; i++) {
@@ -805,7 +943,7 @@ export async function playPomorFastSynthesis(
     // 프리페치가 null(실패)이면 중단하지 않고 그 자리에서 즉시 Fresh Fetch(12초 타임아웃 + 1회 재시도) 실행
     if (!current) {
       try {
-        current = await fetchPomorWorkerAudio(workerUrl, chunks[i], signal);
+        current = await fetchPomorWorkerAudio(workerUrl, chunks[i], signal, fetchOpts);
       } catch {
         if (signal.aborted) {
           return { ok: false, route: chosenRoute, aborted: true };
@@ -822,15 +960,26 @@ export async function playPomorFastSynthesis(
 
     // 청크 i 재생 직전 청크 i+1 백그라운드 프리페치 개시 (에러 격리: .catch(() => null))
     if (i + 1 < chunks.length) {
-      nextPromise = fetchPomorWorkerAudio(workerUrl, chunks[i + 1], signal).catch(() => null);
+      nextPromise = fetchPomorWorkerAudio(workerUrl, chunks[i + 1], signal, fetchOpts).catch(
+        () => null,
+      );
     }
+
+    const basePitchRate = resolveRateForVoice(tier, current.voiceUsed);
+    const effectiveRate = Math.max(
+      0.72,
+      Math.min(1.0, Number((basePitchRate * rateMultiplier).toFixed(2))),
+    );
+    chosenRoute = resolveRouteForVoice(current.voiceUsed);
+    const voiceShort = resolveShortVoiceLabel(current.voiceUsed);
 
     if (!announced) {
       announced = true;
       meta?.onRouteSelected?.(chosenRoute);
+      const modePrefix = pureOkanye ? '❄️ 완전오까니예·신떼' : '🎛️ 신떼사이즈 고속저음';
       const notice = meta?.chipLabel
-        ? `🎛️ ${meta.chipLabel} → Synth TTS (Svetlana · Pitch/Rate ${effectiveRate.toFixed(2)}x)`
-        : `🎛️ 신떼사이즈 고속저음 (Svetlana · Pitch/Rate ${effectiveRate.toFixed(2)}x)`;
+        ? `${modePrefix} · ${meta.chipLabel} → ${voiceShort} (Pitch/Rate ${effectiveRate.toFixed(2)}x)`
+        : `${modePrefix} (${voiceShort} · Pitch/Rate ${effectiveRate.toFixed(2)}x)`;
       meta?.onStatusNotice?.(notice);
     }
 
@@ -903,7 +1052,8 @@ export async function playPomorFastSynthesis(
 
 /**
  * [V1.05] 포모르(N42) 통합 고속 신떼사이즈 진입점:
- * - DmitryNeural / Web Speech 대기 루프 완전 제거 → ru-RU-SvetlanaNeural 0ms 즉시 직행
+ * - pureOkanye ON (기본값): uk-UA-OstapNeural (0.94/0.90/0.86) → 실패 시 uk-UA-PolinaNeural (0.88/0.84/0.82)
+ * - pureOkanye OFF: ru-RU-SvetlanaNeural (0.88/0.84/0.82)
  * - 문장 단위 140자 안전 청크 + 12초 타임아웃 + 1회 재시도 + 프리페치 에러 격리(Fresh Fetch 복구) + 200ms 간격
  */
 export async function speakPomorSynthesisV105(
@@ -913,8 +1063,10 @@ export async function speakPomorSynthesisV105(
   cancelPomorSynthesis();
   const myGen = pomorSynthGenId;
 
-  // 전송 직전 U+0301 정규화 (모든 단어 제거, 단 'у окна́' 단독 예외 유지)
-  const clean = normalizePomorSpeechStress(speechText).replace(/\s+/g, ' ').trim();
+  const pureOkanye = options.pureOkanye ?? true;
+  const clean = pureOkanye
+    ? (speechText || '').replace(/\u0301/g, '').replace(/\s+/g, ' ').trim()
+    : normalizePomorSpeechStress(speechText).replace(/\s+/g, ' ').trim();
   if (!clean) {
     return { ok: false, route: 'none', aborted: false };
   }
@@ -936,6 +1088,8 @@ export async function speakPomorSynthesisV105(
       abortCtrl.signal,
       rateMultiplier,
       {
+        pureOkanye,
+        useFemale: options.useFemale ?? false,
         chipLabel: options.chipLabel,
         onStatusNotice: options.onStatusNotice,
         onRouteSelected: options.onRouteSelected,
@@ -953,7 +1107,7 @@ export function speakPomorSynthesis(
   tier: PomorTier,
   rateMultiplier = 1.0,
 ): void {
-  void speakPomorSynthesisV105(speechText, { tier, rateMultiplier });
+  void speakPomorSynthesisV105(speechText, { tier, rateMultiplier, pureOkanye: true });
 }
 
 export async function speakPomorSynthesisAsync(

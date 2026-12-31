@@ -21,7 +21,10 @@ import {
 } from '../dutch/fryskDialectEngine';
 import {
   derivePomorTierFromFlags,
+  getPomorPureOkanyeVoiceConfig,
   POMOR_TIER_SYNTH_PARAMS,
+  POMOR_UK_OSTAP_VOICE,
+  POMOR_UK_POLINA_VOICE,
   transformPomorOkanyeStressedV105,
   type PomorTier,
 } from './pomorOkanyeSynthEngine';
@@ -39,7 +42,9 @@ export interface ExpandedDialectFlags {
   savoMode?: boolean;
   /** G04(B04) 비엘코폴스카 전용 — 🌾 쿠야비사투리 ON/OFF (기본값 OFF) */
   kuyaviaMode?: boolean;
-  /** N42(N43) 포모르 전용 — 🎛️ 신떼사이즈 (Web Speech Synthesis ru-RU) ON/OFF (기본값 OFF) */
+  /** N42(N43) 포모르 전용 — ❄️ 완전 오까니예 (uk-UA Ostap/Polina 정밀 매핑) ON/OFF (기본값 ON) */
+  pomorPureOkanyeEnabled?: boolean;
+  /** N42(N43) 포모르 전용 — 🎛️ 신떼사이즈 ON/OFF (기본값 OFF) */
   pomorSynthEnabled?: boolean;
   /** N42(N43) 포모르 전용 — ⚡ 매핑강세강화 (о→о́) ON/OFF (기본값 ON) */
   pomorForcedStressEnabled?: boolean;
@@ -127,6 +132,7 @@ export interface ExpandedDialectCompileOutput {
   };
   /** N42(N43) 포모르 전용 메타데이터 */
   pomorTier?: PomorTier;
+  pomorPureOkanyeActive?: boolean;
   pomorSynthActive?: boolean;
   pomorForcedStressActive?: boolean;
   pomorPitch?: number;
@@ -171,6 +177,7 @@ export function createDefaultExpandedDialectFlagsMap(): ExpandedDialectFlagsMap 
       rule2: true,
       rule3: true,
       rule4: false,
+      pomorPureOkanyeEnabled: true,
       pomorSynthEnabled: false,
       pomorForcedStressEnabled: true,
       pomorTier: 'enhanced',
@@ -1067,15 +1074,30 @@ export function compileExpandedDialectInteractive(
     };
   }
 
-  // N42(engineId: N43) 포모르 사투리 전용: ⚡ 매핑강세강화 (о→о́) 3단계 매핑 + 🎛️ 신떼사이즈 북극해 저음 파라미터
+  // N42(engineId: N43) 포모르 사투리 전용: ❄️ 완전 오까니예(uk-UA) + ⚡ 매핑강세강화(о→о́) + 🎛️ 신떼사이즈
   // (타 48개 블록 및 G09 상트페테르부르크와 100% 독립)
   if (engineId === 'N43') {
     const pomorTier = derivePomorTierFromFlags(flags);
+    const pomorPureOkanyeActive = flags.pomorPureOkanyeEnabled ?? true;
     const pomorSynthActive = Boolean(flags.pomorSynthEnabled);
     const pomorForcedStressActive = flags.pomorForcedStressEnabled ?? true;
     const pomorChokanyeActive = Boolean(flags.rule2);
     const synthParams = POMOR_TIER_SYNTH_PARAMS[pomorTier];
-    const pomorEffectiveRate = pomorSynthActive ? synthParams.rate : spec.baseRate;
+    const pureVoiceCfg = getPomorPureOkanyeVoiceConfig(pomorTier, pomorSynthActive, false);
+    const pomorEffectiveRate = pomorPureOkanyeActive
+      ? pureVoiceCfg.playbackRate
+      : pomorSynthActive
+        ? synthParams.rate
+        : spec.baseRate;
+    const effectiveVoiceOverride = pomorPureOkanyeActive
+      ? {
+          primary: POMOR_UK_OSTAP_VOICE,
+          secondary: POMOR_UK_POLINA_VOICE,
+        }
+      : {
+          primary: spec.voice,
+          secondary: spec.secondaryVoice,
+        };
 
     if (!cleanStandard) {
       return {
@@ -1087,11 +1109,13 @@ export function compileExpandedDialectInteractive(
         appliedCount: 0,
         ttsAdjustedCount: 0,
         chips: [],
+        effectiveVoiceOverride,
         pomorTier,
+        pomorPureOkanyeActive,
         pomorSynthActive,
         pomorForcedStressActive,
-        pomorPitch: synthParams.pitch,
-        pomorSynthRate: synthParams.rate,
+        pomorPitch: pomorPureOkanyeActive ? pureVoiceCfg.playbackRate : synthParams.pitch,
+        pomorSynthRate: pomorEffectiveRate,
       };
     }
 
@@ -1100,11 +1124,10 @@ export function compileExpandedDialectInteractive(
       pomorTier,
       pomorForcedStressActive,
       pomorChokanyeActive,
+      pomorPureOkanyeActive,
     );
 
     const rawWords = cleanStandard.match(/[\p{L}\u0301]+/gu) ?? [];
-    const basicSinglePostNouns = new Set(['молоко', 'слово', 'батон', 'хлеб']);
-    let basicPostUsed = false;
 
     const pomorChips: ExpandedDialectWordChip[] = rawWords.map((tok, idx) => {
       const low = tok.toLowerCase().replace(/\u0301/g, '');
@@ -1114,24 +1137,14 @@ export function compileExpandedDialectInteractive(
         pomorTier,
         pomorForcedStressActive,
         pomorChokanyeActive,
+        pomorPureOkanyeActive,
       );
-      // 'у окна' 뒤의 'окна' 단독 칩 클릭 시에도 단수 생격 강세 'окна́' 유지
-      if (low === 'окна' && prevLow === 'у') {
+      // 완전 오까니예 OFF(ru-RU) 모드에서 'у окна' 뒤의 'окна' 단독 칩 클릭 시 단수 생격 강세 'окна́' 유지
+      if (!pomorPureOkanyeActive && low === 'окна' && prevLow === 'у') {
         wordMapped = {
           display: wordMapped.display,
           speech: `${tok.replace(/\u0301/g, '')}\u0301`,
         };
-      }
-      // basic 단계는 문장당 핵심 명사 1개에만 -то́ 부착하므로 2번째 이후 후보 명사는 후치사 제외
-      if (pomorTier === 'basic' && basicSinglePostNouns.has(low)) {
-        if (basicPostUsed) {
-          wordMapped = {
-            display: wordMapped.display.replace(/-то\u0301?$/i, ''),
-            speech: wordMapped.speech.replace(/-то$/i, ''),
-          };
-        } else {
-          basicPostUsed = true;
-        }
       }
 
       const changed = wordMapped.display !== tok;
@@ -1143,21 +1156,30 @@ export function compileExpandedDialectInteractive(
         tags.push('초카니예(ч→ц)');
         tips.push('포모르 핵심 음운 초카니예(ч→ц)가 Display와 Speech에 동시 동기화되었습니다.');
       }
-      if (pomorForcedStressActive && /о\u0301/i.test(wordMapped.display)) {
+      if (pomorPureOkanyeActive && /[оО]/.test(wordMapped.speech)) {
+        tags.push('❄️완전오까니예(uk-UA)');
+        tips.push(
+          `uk-UA 정밀 매핑('${wordMapped.speech}')으로 비강세 о를 아까니예 약화 없이 100% [오]로 발화합니다.`,
+        );
+      } else if (pomorForcedStressActive && /о\u0301/i.test(wordMapped.display)) {
         tags.push('⚡о→о́ 표기');
-        tips.push('Display에는 v1.00 규격 о́ 강세 표기를 유지하고, Speech에서는 U+0301을 제거해 오강세 없는 오까니예로 발화합니다.');
+        tips.push('Display에는 о́ 강세 표기를 유지하고, Speech에서 오까니예 발화로 변환합니다.');
       }
-      if (low === 'окна' && prevLow === 'у') {
+      if (pomorPureOkanyeActive && /[ґҐ]/.test(wordMapped.speech)) {
+        tags.push('파열음 ґ[ɡ]');
+        tips.push('우크라이나 [ɦ] 누수를 막기 위해 г→ґ 치환으로 러시아어 파열음 [ɡ]를 보호했습니다.');
+      }
+      if (pomorPureOkanyeActive && /ого$/i.test(low)) {
+        tags.push('생격 -ово');
+        tips.push(`생격 어미(-ого→-ово) 선행 치환('${wordMapped.speech}')으로 [охо] 오독을 차단했습니다.`);
+      }
+      if (!pomorPureOkanyeActive && low === 'окна' && prevLow === 'у') {
         tags.push('단수생격 강세보호');
         tips.push('SvetlanaNeural의 복수형 [о́кна] 오독을 막기 위해 у окна́ 단수 생격 강세 기호를 단독 예외 유지합니다.');
       }
       if (/-(то\u0301?|о\u0301?т|та|ту)$/i.test(wordMapped.display)) {
         tags.push('북부 후치사');
-        tips.push('포모르 방언 특유의 명사 후치사(-то́/-о́т/-та/-ту)를 부착해 백해 연안 어감을 살렸습니다.');
-      }
-      if (wordMapped.speech.includes('-') && !/-(то|от|та|ту)$/i.test(wordMapped.speech)) {
-        tags.push('비강세 о 정밀 하이픈');
-        tips.push(`실제 비강세 о 위치에만 1회 하이픈('${wordMapped.speech}')을 배치해 귀로 선명한 오까니예가 들리게 합니다.`);
+        tips.push('포모르 방언 특유의 명사 후치사(-от/-то/-та/-ту)를 부착해 백해 연안 어감을 살렸습니다.');
       }
       if (changed && tags.length === 0) {
         tags.push('포모르 어휘·음운');
@@ -1173,9 +1195,11 @@ export function compileExpandedDialectInteractive(
         ruleTag: tags.join('·'),
         coachTip:
           tips.join(' ') ||
-          (pomorSynthActive
-            ? `🎛️ 신떼사이즈 고속저음 (Svetlana · Pitch/Rate ${synthParams.rate.toFixed(2)}x) 즉시 발화 대기 단어입니다.`
-            : '표준 철자를 유지하며 포모르 오까니예(Оканье) 억양으로 발화합니다.'),
+          (pomorPureOkanyeActive
+            ? `❄️ 완전 오까니예 (uk-UA Ostap/Polina · ${pomorEffectiveRate.toFixed(2)}x) 정밀 발화 대기 단어입니다.`
+            : pomorSynthActive
+              ? `🎛️ 신떼사이즈 고속저음 (Svetlana · Pitch/Rate ${synthParams.rate.toFixed(2)}x) 즉시 발화 대기 단어입니다.`
+              : '표준 철자를 유지하며 포모르 오까니예(Оканье) 억양으로 발화합니다.'),
       };
     });
 
@@ -1191,11 +1215,13 @@ export function compileExpandedDialectInteractive(
       appliedCount: pomorAppliedCount,
       ttsAdjustedCount: pomorTtsAdjustedCount,
       chips: pomorChips,
+      effectiveVoiceOverride,
       pomorTier,
+      pomorPureOkanyeActive,
       pomorSynthActive,
       pomorForcedStressActive,
-      pomorPitch: synthParams.pitch,
-      pomorSynthRate: synthParams.rate,
+      pomorPitch: pomorPureOkanyeActive ? pureVoiceCfg.playbackRate : synthParams.pitch,
+      pomorSynthRate: pomorEffectiveRate,
     };
   }
 
