@@ -1,10 +1,10 @@
 // MDSMEDICINE · 쥐룡기어 V1.05
 // 포모르 사투리(N42 / engineId: N43) 전용 초고속 저음 신떼사이즈 & 음운 엔진:
-// 1) 세션 엔진 캐시 (webSpeechDead / dmitryDead) — 실패 경로 재시도 0ms
-// 2) 4.5초 하드 타임아웃 + 220자 청크 병합 + 백그라운드 Lookahead Prefetch (문장 간 공백 < 150ms)
-// 3) 무거운 AudioContext.decodeAudioData() 제거 → HTMLAudioElement(preservesPitch=false + playbackRate 0.88/0.84/0.80) 즉시 저음 합성
-// 4) Display(о́ 강세 표기 · у окна́ 이중강세 차단) ↔ Speech(U+0301 100% 제거 + 비강세 о 정밀 1회 하이픈 + 강세 о 보호 목록) 완전 분리
-// 5) 포모르 핵심 무기 초카니예(ч→ц · чтобы→цобы/штобы) Display↔Speech 동시 동기화
+// 1) ru-RU-SvetlanaNeural 0ms 즉시 직행 (DmitryNeural·Web Speech 대기 루프 제거)
+// 2) 문장 단위 140자 안전 청크 + 12초(12000ms) 타임아웃 + 300ms 후 1회 자동 재시도
+// 3) 프리페치 에러 격리(.catch(() => null) + 실패 시 Fresh Fetch 즉시 복구) + 200ms 자연 문장 간격
+// 4) HTMLAudioElement(preservesPitch=false + playbackRate 0.88 / 0.84 / 0.82) 즉시 저음 합성 + Blob URL 전수 정리
+// 5) Display(о́ 강세 표기 · у окна́ 이중강세 차단 · идёт 원형 유지) ↔ Speech(U+0301 제거 단 у окна́ 단독 예외 + 비강세 о 정밀 하이픈 + 강세 о 보호 목록)
 // ※ 타 48개 블록 및 G09(B07) 상트페테르부르크 사투리와 100% 독립 격리
 
 import { resolveWorkerUrl } from '../../engine/edgeAudioService';
@@ -44,39 +44,37 @@ export const POMOR_TIER_SYNTH_PARAMS: Record<PomorTier, PomorTierSynthParams> = 
     label: '① 아르한겔스크 기본',
     lang: 'ru-RU',
     pitch: 0.88,
-    rate: 0.90,
+    rate: 0.88,
   },
   enhanced: {
     tier: 'enhanced',
     label: '② 백해 해안 강화 ★',
     lang: 'ru-RU',
     pitch: 0.84,
-    rate: 0.86,
+    rate: 0.84,
     formantHz: 112,
   },
   ultra: {
     tier: 'ultra',
     label: '③ 🔥 포모르 극강',
     lang: 'ru-RU',
-    pitch: 0.80,
+    pitch: 0.82,
     rate: 0.82,
     formantHz: 106,
   },
 };
 
 /**
- * 1) 세션 엔진 캐시 (실패 경로 재시도 0ms)
- * - webSpeechDead: ru 보이스 부재 또는 1회 600ms 타임아웃/에러 시 세션 동안 즉시 Worker 직행
- * - dmitryDead: ru-RU-DmitryNeural 1회 실패 시 세션 동안 즉시 ru-RU-SvetlanaNeural 직행
+ * 세션 엔진 캐시 (호환성 유지 — 신떼사이즈 경로는 즉시 ru-RU-SvetlanaNeural 직행)
  */
 export const pomorEngineCache = {
-  webSpeechDead: false,
-  dmitryDead: false,
+  webSpeechDead: true,
+  dmitryDead: true,
 };
 
 export function resetPomorEngineCache(): void {
-  pomorEngineCache.webSpeechDead = false;
-  pomorEngineCache.dmitryDead = false;
+  pomorEngineCache.webSpeechDead = true;
+  pomorEngineCache.dmitryDead = true;
 }
 
 const POMOR_PREPOSITIONS = new Set(['о', 'по', 'во', 'со', 'до', 'от', 'про']);
@@ -96,12 +94,13 @@ export const STRESSED_O_PROTECT = new Set([
   'лодка',
   'холодно',
   'студёно',
-  'студьоно',
+  'студёное',
   'окна',
   'большого',
   'чтобы',
   'цобы',
   'штобы',
+  'идёт',
 ]);
 
 /**
@@ -126,6 +125,24 @@ const POMOR_UNSTRESSED_O_HYPHEN_MAP: Record<string, string> = {
   осейцас: 'о-сейцас',
   осейчас: 'о-сейчас',
 };
+
+/**
+ * [V1.05] TTS 전송 전 U+0301 강세 기호 정규화:
+ * - 모든 단어의 결합 강세 부호(U+0301)를 100% 제거하되,
+ * - SvetlanaNeural이 복수형 [우 오́크나]로 오독하는 'у окна' 패턴에 한해
+ *   단수 생격 강세 'у окна́' (U+0301 단독 예외)를 유지합니다.
+ */
+export function normalizePomorSpeechStress(text: string): string {
+  const trimmed = (text || '').trim();
+  if (/^[оО]кна\u0301$/u.test(trimmed)) {
+    return trimmed;
+  }
+  const stripped = (text || '').replace(/\u0301/g, '');
+  return stripped.replace(
+    /(^|[^\p{L}])([уУ])(\s+)([оО]кна)(?=$|[^\p{L}])/gu,
+    '$1$2$3$4\u0301',
+  );
+}
 
 /** Preserve initial capitalization when replacing a Cyrillic word. */
 function preserveCyrillicCase(original: string, replacement: string): string {
@@ -160,50 +177,13 @@ export function stripForbiddenAcuteOnYo(text: string): string {
 }
 
 /**
- * Strict ё decomposition for Pomor (prevents пьёт → пььо́т and пьё́т):
- * 1) Word-initial, after vowel (with optional \u0301), or right after ь / ъ → йо́ / йо
- * 2) After any other Cyrillic consonant → ьо́ / ьо
+ * [V1.05] 안전한 ё 처리:
+ * - 자음 뒤 ё (идёт, студёно, тёплый, ещё 등)는 절대로 йо/ьо로 쪼개지 않고 원형 ё 유지!
+ *   (идёт → идйот / идьот 치환 전면 제거 — [이드-욧] 부자연스러운 분절 원천 차단)
+ * - 어두/모음 뒤/ь·ъ 직후 ё (пьёт, ёлка 등)만 필요 시 보존/처리
  */
-export function decomposeYoForPomor(word: string, stressed: boolean): string {
-  let w = stripForbiddenAcuteOnYo(word);
-  if (!/[ёЁ]/.test(w)) return w;
-
-  const yoAfterSoftOrVowelLower = stressed ? 'йо\u0301' : 'йо';
-  const yoAfterSoftOrVowelUpper = stressed ? 'Йо\u0301' : 'Йо';
-  const yoAfterConsonantLower = stressed ? 'ьо\u0301' : 'ьо';
-  const yoAfterConsonantUpper = stressed ? 'ЬО\u0301' : 'ЬО';
-
-  w = w
-    .replace(/^ё/, yoAfterSoftOrVowelLower)
-    .replace(/^Ё/, yoAfterSoftOrVowelUpper);
-
-  w = w
-    .replace(
-      /([аеёиоуыэюяАЕЁИОУЫЭЮЯ]\u0301?|[ьъЬЪ-])ё/g,
-      `$1${yoAfterSoftOrVowelLower}`,
-    )
-    .replace(
-      /([аеёиоуыэюяАЕЁИОУЫЭЮЯ]\u0301?|[ьъЬЪ-])Ё/g,
-      `$1${yoAfterSoftOrVowelUpper}`,
-    );
-
-  w = w
-    .replace(
-      /([бвгджзйклмнпрстфхцчшщБВГДЖЗЙКЛМНПРСТФХЦЧШЩ])ё/g,
-      `$1${yoAfterConsonantLower}`,
-    )
-    .replace(
-      /([бвгджзйклмнпрстфхцчшщБВГДЖЗЙКЛМНПРСТФХЦЧШЩ])Ё/g,
-      `$1${yoAfterConsonantUpper}`,
-    );
-
-  w = w
-    .replace(/ё/g, yoAfterSoftOrVowelLower)
-    .replace(/Ё/g, yoAfterSoftOrVowelUpper);
-
-  w = w.replace(/ььо(\u0301?)/gi, 'ьйо$1');
-
-  return stripForbiddenAcuteOnYo(w);
+export function decomposeYoForPomor(word: string, _stressed: boolean): string {
+  return stripForbiddenAcuteOnYo(word);
 }
 
 /**
@@ -228,8 +208,8 @@ function applyPomorChokanye(text: string, tier: PomorTier, preserveStressMark: b
 
 /**
  * Apply consecutive о́-syllable hyphenation for Tier 3 Display ONLY on non-protected words:
- * - Any word in STRESSED_O_PROTECT (Белого, моря, море, студёно/студьоно, окна, чтобы/цобы 등) is NEVER hyphenated!
- * - Single-о́ words (пьйо́т, идьо́т, йо́лка) are NEVER hyphenated.
+ * - Any word in STRESSED_O_PROTECT (Белого, моря, море, студёно, окна, чтобы/цобы, идёт 등) is NEVER hyphenated!
+ * - Single-о́ words are NEVER hyphenated.
  */
 function hyphenateConsecutiveStressedOForDisplay(word: string): string {
   const cleanCore = word.toLowerCase().replace(/[\u0301-]/g, '');
@@ -261,10 +241,11 @@ function hyphenateConsecutiveStressedOForDisplay(word: string): string {
 
 /**
  * [V1.05] 포모르 Speech 전용 정밀 변환기 (Display ↔ Speech 완전 분리):
- * 1) TTS 전송 직전 모든 U+0301 결합 강세 부호 100% 제거
+ * 1) TTS 전송 직전 모든 단어의 U+0301 제거 — 단, 'у окна́' (단수 생격 오강세 방지) 단독 예외 유지
  * 2) 초카니예(ч → ц) 동기화 (чтобы → цобы/штобы)
- * 3) 강세 о 보호 목록(Белого, моря, море, добрый, смотрит, долго, просто, очень, лодка, холодно, студёно, окна, большого, чтобы/цобы) 하이픈 절대 금지
- * 4) 비강세 о 위치에만 정밀 1회 하이픈 삽입 (по-рато, мо-локом, до-рогу, го-ряций, спо-койно, во-круг, го-ворить, хо-рошо, ко-гды, то-гды, о-сейцас)
+ * 3) идёт 원형 100% 보존 (идёт → идйот/идьот 치환 없음)
+ * 4) 강세 о 보호 목록(Белого, моря, море, добрый, смотрит, долго, просто, очень, лодка, холодно, студёно, окна, большого, чтобы/цобы) 하이픈 절대 금지
+ * 5) 비강세 о 위치에만 정밀 1회 하이픈 삽입 (по-рато, мо-локом, до-рогу, го-ряций, спо-койно, во-круг, го-ворить, хо-рошо, ко-гды, то-гды, о-сейцас)
  */
 export function buildPomorSafeSpeech(
   displayText: string,
@@ -273,7 +254,7 @@ export function buildPomorSafeSpeech(
 ): string {
   if (!displayText) return '';
 
-  // 1) TTS 오파싱/무시 유발 U+0301 100% 제거
+  // 1) U+0301 선행 제거 (최종 단계에서 'у окна́' 단독 예외 복원)
   let s = displayText.replace(/\u0301/g, '');
 
   // 2) 초카니예 (ч → ц) 동기화 (чтобы → цобы/штобы)
@@ -284,32 +265,32 @@ export function buildPomorSafeSpeech(
     s = replaceCyrillicWord(s, 'чтобы', 'штобы');
   }
 
-  // 3) 백해 해안 강화 / 극강: ё 분해 (U+0301 없이 깔끔한 йо/ьо로 분해해 пьёт→пьйот, идёт→идьот 보장)
-  if (tier === 'enhanced' || tier === 'ultra') {
-    s = s.replace(/[А-Яа-яЁё-]+/g, (word) => {
-      const clean = word.toLowerCase().replace(/-/g, '');
-      if (STRESSED_O_PROTECT.has(clean)) {
-        return word.replace(/-/g, '');
-      }
-      return decomposeYoForPomor(word, false);
-    });
-  }
-
-  // 4) 단어별 강세 о 보호 + 비강세 о 정밀 1회 하이픈 적용
+  // 3) 단어별 강세 о 보호 + 비강세 о 정밀 1회 하이픈 적용 (идёт·студёно 원형 ё 그대로 보존)
   const postpositionRe = /-(то|от|та|ту)$/i;
   s = s.replace(/[А-Яа-яЁё-]+/g, (word) => {
+    const cleanFull = word.toLowerCase().replace(/-/g, '');
+
+    // 강세 о 보호 & 최소대립쌍 예외는 중간 하이픈 전면 제거 (전체 단어 기준)
+    if (STRESSED_O_PROTECT.has(cleanFull)) {
+      return word.replace(/-/g, '');
+    }
+
+    // 정밀 비강세 о 1회 하이픈 사전 우선 매칭 (ultra 표기 'по-ра-то'가 후치사 '-то'로 오인되어 'пора-то'가 되지 않도록 전체 단어 우선 검사)
+    if (POMOR_UNSTRESSED_O_HYPHEN_MAP[cleanFull]) {
+      return preserveCyrillicCase(word, POMOR_UNSTRESSED_O_HYPHEN_MAP[cleanFull]);
+    }
+
     const postMatch = word.match(postpositionRe);
     const postSuffix = postMatch ? postMatch[0] : '';
     const stemRaw = postSuffix ? word.slice(0, -postSuffix.length) : word;
-    const cleanFull = word.toLowerCase().replace(/-/g, '');
     const cleanStem = stemRaw.toLowerCase().replace(/-/g, '');
 
-    // 강세 о 보호 & 최소대립쌍 예외는 중간 하이픈 전면 제거
-    if (STRESSED_O_PROTECT.has(cleanFull) || STRESSED_O_PROTECT.has(cleanStem)) {
+    // 강세 о 보호 어간 + 후치사
+    if (STRESSED_O_PROTECT.has(cleanStem)) {
       return `${stemRaw.replace(/-/g, '')}${postSuffix}`;
     }
 
-    // 정밀 비강세 о 1회 하이픈 사전 매칭
+    // 정밀 비강세 о 1회 하이픈 사전 매칭 (후치사 결합형: молоко-то → мо-локо-то)
     if (POMOR_UNSTRESSED_O_HYPHEN_MAP[cleanStem]) {
       const mapped = POMOR_UNSTRESSED_O_HYPHEN_MAP[cleanStem];
       const cased = preserveCyrillicCase(stemRaw, mapped);
@@ -320,12 +301,12 @@ export function buildPomorSafeSpeech(
     return `${stemRaw.replace(/-/g, '')}${postSuffix}`;
   });
 
-  // 최종 안전 보증: U+0301 0건
-  return s.replace(/\u0301/g, '');
+  // 4) 최종 안전 보증: 다른 단어 U+0301 0건, 'у окна́' 단독 예외 유지
+  return normalizePomorSpeechStress(s);
 }
 
 /**
- * [V1.05] 포모르 전용 3단계 Display(о́ 표기) ↔ Speech(무강세부호 + 정밀 비강세 о 하이픈) 통합 엔진
+ * [V1.05] 포모르 전용 3단계 Display(о́ 표기) ↔ Speech(у окна́ 단독 강세 예외 + 정밀 비강세 о 하이픈) 통합 엔진
  * - chokanyeOn: 기본값은 tier !== 'basic' (기본 OFF, 백해 해안 강화/포모르 극강 ON)
  */
 export function transformPomorOkanyeStressedV105(
@@ -417,8 +398,8 @@ export function transformPomorOkanyeStressedV105(
     text = replaceCyrillicWord(text, 'бывает', 'быва́т');
     text = replaceCyrillicWord(text, 'белая', 'бе́ла');
     text = replaceCyrillicWord(text, 'красивая', 'ба́ска');
-    text = replaceCyrillicWord(text, 'холодное', forcedStressOn ? 'студьо́но́е' : 'студьоное');
-    text = replaceCyrillicWord(text, 'холодно', forcedStressOn ? 'студьо́но́' : 'студьоно');
+    text = replaceCyrillicWord(text, 'холодное', forcedStressOn ? 'студёно́е' : 'студёное');
+    text = replaceCyrillicWord(text, 'холодно', forcedStressOn ? 'студёно́' : 'студёно');
     text = text.replace(/ться(?=$|[^\p{L}\u0301])/giu, 'тса');
     text = text.replace(/тся(?=$|[^\p{L}\u0301])/giu, 'тса');
   }
@@ -461,6 +442,7 @@ export function transformPomorOkanyeStressedV105(
 
   // 5) [⚡ 매핑강세강화] Display에 v1.00 규격 о́ 강세 표기 주입
   //    - у окна́ 이중 강세(о́кна́) 오타 차단!
+  //    - идёт 원형 유지 (ё 분해 금지)!
   //    - 강세 о 보호 목록(Белого, студёно, окна 등) 하이픈 금지!
   let display = text;
   if (forcedStressOn) {
@@ -481,27 +463,18 @@ export function transformPomorOkanyeStressedV105(
       // 이미 \u0301가 붙어있지 않은 모든 о/О에 \u0301 주입 (ё/Ё는 제외)
       let w = stripForbiddenAcuteOnYo(word).replace(/([оО])(?!\u0301)/g, '$1\u0301');
 
-      // ③ 🔥 포모르 극강: ё 분해 + 비보호 단어만 연속 о́ 하이픈
+      // ③ 🔥 포모르 극강: 비보호 단어만 연속 о́ 하이픈 (идёт·студёно 원형 ё 유지)
       if (tier === 'ultra') {
-        w = decomposeYoForPomor(w, true);
         w = hyphenateConsecutiveStressedOForDisplay(w);
       }
 
       return stripForbiddenAcuteOnYo(w);
     });
-  } else if (tier === 'ultra') {
-    display = display.replace(/[А-Яа-яЁё-]+/g, (word) => {
-      const cleanCore = word.toLowerCase().replace(/-/g, '');
-      if (STRESSED_O_PROTECT.has(cleanCore)) {
-        return word.replace(/-/g, '');
-      }
-      return decomposeYoForPomor(word, false);
-    });
   }
 
   display = stripForbiddenAcuteOnYo(display);
 
-  // 6) ③ Speech 완전 분리 생성: U+0301 100% 제거 + 비강세 о 정밀 1회 하이픈 + 강세 보호 + 초카니예
+  // 6) ③ Speech 완전 분리 생성: U+0301 제거(у окна́ 단독 예외) + 비강세 о 정밀 하이픈 + 강세 보호 + 초카니예
   const speech = buildPomorSafeSpeech(display, tier, chokanyeOn);
 
   return { display, speech };
@@ -524,25 +497,68 @@ export function derivePomorTierFromFlags(flags?: {
 }
 
 // ============================================================================
-// 초고속 포모르 신떼사이즈 오디오 엔진 (세션 캐시 + 4.5초 타임아웃 + 220자 청크 + Lookahead Prefetch + HTMLAudio preservesPitch=false)
+// 초고속 포모르 신떼사이즈 오디오 엔진
+// - ru-RU-SvetlanaNeural 0ms 즉시 직행 (DmitryNeural / Web Speech 대기 제거)
+// - 문장 단위 최대 140자 안전 청크 + 12000ms(12초) 타임아웃 + 300ms 후 1회 자동 재시도
+// - 프리페치 에러 격리(.catch(() => null) → 실패 시 Fresh Fetch 즉시 복구) + 200ms 자연 간격
+// - HTMLAudioElement(preservesPitch=false + playbackRate 0.88 / 0.84 / 0.82) + Blob URL 전수 정리
 // ============================================================================
 
 let pomorSynthGenId = 0;
 let activeFastAudioEl: HTMLAudioElement | null = null;
-let activeFastBlobUrl: string | null = null;
+const activeTrackedBlobUrls = new Set<string>();
 let activeSynthAbortCtrl: AbortController | null = null;
 let activeSynthCancelResolver: (() => void) | null = null;
 
-const WORKER_FETCH_HARD_TIMEOUT_MS = 4500;
-const WEB_SPEECH_MAX_PROBE_MS = 600;
+export const WORKER_FETCH_HARD_TIMEOUT_MS = 12000;
+export const WORKER_FETCH_RETRY_DELAY_MS = 300;
+export const POMOR_INTER_CHUNK_PAUSE_MS = 200;
+export const POMOR_SVETLANA_VOICE = 'ru-RU-SvetlanaNeural';
 
-function delayMs(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    if (typeof window !== 'undefined') {
-      window.setTimeout(resolve, ms);
-    } else {
-      setTimeout(resolve, ms);
+function registerTrackedBlobUrl(blob: Blob): string {
+  const url = URL.createObjectURL(blob);
+  activeTrackedBlobUrls.add(url);
+  return url;
+}
+
+function revokeTrackedBlobUrl(url: string | null | undefined): void {
+  if (!url) return;
+  activeTrackedBlobUrls.delete(url);
+  try {
+    if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(url);
     }
+  } catch {
+    // ignore
+  }
+}
+
+function revokeAllTrackedBlobUrls(): void {
+  const urls = Array.from(activeTrackedBlobUrls);
+  activeTrackedBlobUrls.clear();
+  for (const url of urls) {
+    try {
+      if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(url);
+      }
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function delayAbortable(ms: number, signal?: AbortSignal): Promise<void> {
+  if (ms <= 0 || signal?.aborted) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
   });
 }
 
@@ -554,7 +570,7 @@ export function unlockPomorAudioContext(): void {
 }
 
 /**
- * 재생 중지 시 speechSynthesis.cancel() + HTMLAudioElement.pause() + AbortController 동시 정리
+ * 재생 중지 시 현재 HTMLAudioElement 정지 + AbortController.abort() + 생성된 Blob URL 전수 revokeObjectURL 정리
  */
 export function cancelPomorSynthesis(): void {
   pomorSynthGenId += 1;
@@ -589,17 +605,7 @@ export function cancelPomorSynthesis(): void {
     }
   }
 
-  if (activeFastBlobUrl) {
-    const url = activeFastBlobUrl;
-    activeFastBlobUrl = null;
-    try {
-      if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
-        URL.revokeObjectURL(url);
-      }
-    } catch {
-      // ignore
-    }
-  }
+  revokeAllTrackedBlobUrls();
 
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try {
@@ -611,9 +617,10 @@ export function cancelPomorSynthesis(): void {
 }
 
 /**
- * [V1.05] 220자 단위 마침표(. ! ?) 경계 청크 병합 (1~2청크 고속 발화)
+ * [V1.05] 문장 경계(. ! ?) 기준 안전 청크 분할 (기본 최대 140자 — 엣지 모드와 동일한 안정 크기)
+ * - 3~5번 문장이 240자 한 덩어리로 묶이지 않도록 100~140자 단위로 분할
  */
-export function splitPomorChunks220(rawText: string, maxChars = 220): string[] {
+export function splitPomorChunks140(rawText: string, maxChars = 140): string[] {
   const clean = (rawText || '').replace(/\s+/g, ' ').trim();
   if (!clean) return [];
   if (clean.length <= maxChars) return [clean];
@@ -621,6 +628,39 @@ export function splitPomorChunks220(rawText: string, maxChars = 220): string[] {
   const sentences = clean.match(/[^.!?]+[.!?]*/g) || [clean];
   const chunks: string[] = [];
   let buf = '';
+
+  const pushOversizedSentence = (sent: string) => {
+    // 쉼표·세미콜론·대시 절 경계 우선 분할 후 공백 분할
+    const clauses = sent.match(/[^,;:—]+[,;:—]*/g) || [sent];
+    let cBuf = '';
+    for (const clause of clauses) {
+      const ct = clause.trim();
+      if (!ct) continue;
+      if (ct.length > maxChars) {
+        if (cBuf) {
+          chunks.push(cBuf);
+          cBuf = '';
+        }
+        const words = ct.split(/\s+/).filter(Boolean);
+        let wBuf = '';
+        for (const w of words) {
+          if (wBuf && wBuf.length + 1 + w.length > maxChars) {
+            chunks.push(wBuf);
+            wBuf = w;
+          } else {
+            wBuf = wBuf ? `${wBuf} ${w}` : w;
+          }
+        }
+        if (wBuf) chunks.push(wBuf);
+      } else if ((cBuf ? `${cBuf} ${ct}` : ct).length <= maxChars) {
+        cBuf = cBuf ? `${cBuf} ${ct}` : ct;
+      } else {
+        if (cBuf) chunks.push(cBuf);
+        cBuf = ct;
+      }
+    }
+    if (cBuf) chunks.push(cBuf);
+  };
 
   for (const sent of sentences) {
     const trimmed = sent.trim();
@@ -631,17 +671,7 @@ export function splitPomorChunks220(rawText: string, maxChars = 220): string[] {
         chunks.push(buf);
         buf = '';
       }
-      const words = trimmed.split(/\s+/).filter(Boolean);
-      let wBuf = '';
-      for (const w of words) {
-        if (wBuf && wBuf.length + 1 + w.length > maxChars) {
-          chunks.push(wBuf);
-          wBuf = w;
-        } else {
-          wBuf = wBuf ? `${wBuf} ${w}` : w;
-        }
-      }
-      if (wBuf) chunks.push(wBuf);
+      pushOversizedSentence(trimmed);
     } else if ((buf ? `${buf} ${trimmed}` : trimmed).length <= maxChars) {
       buf = buf ? `${buf} ${trimmed}` : trimmed;
     } else {
@@ -653,191 +683,28 @@ export function splitPomorChunks220(rawText: string, maxChars = 220): string[] {
   return chunks;
 }
 
-// Keep alias for any existing imports
-export const splitPomorSynthesisChunks = splitPomorChunks220;
-
-function findRussianSpeechVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
-  return (
-    voices.find((v) => v.lang.replace('_', '-').toLowerCase().startsWith('ru')) ?? null
-  );
-}
+// 호환성 별칭 유지 (기본 140자 안전 분할)
+export const splitPomorChunks220 = splitPomorChunks140;
+export const splitPomorSynthesisChunks = splitPomorChunks140;
 
 /**
- * 최대 600ms 내 ru 보이스 탐색 (부재 시 즉시 null 반환 → webSpeechDead=true 캐싱)
- */
-async function probeRussianVoiceFast(timeoutMs = WEB_SPEECH_MAX_PROBE_MS): Promise<SpeechSynthesisVoice | null> {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
-  const synth = window.speechSynthesis;
-  const immediate = synth.getVoices();
-  if (immediate.length > 0) {
-    return findRussianSpeechVoice(immediate);
-  }
-
-  return new Promise<SpeechSynthesisVoice | null>((resolve) => {
-    let settled = false;
-    const finish = (voice: SpeechSynthesisVoice | null) => {
-      if (settled) return;
-      settled = true;
-      window.clearTimeout(timer);
-      try {
-        synth.removeEventListener?.('voiceschanged', onVoicesChanged);
-      } catch {
-        // ignore
-      }
-      resolve(voice);
-    };
-
-    const onVoicesChanged = () => {
-      const list = synth.getVoices();
-      if (list.length > 0) {
-        finish(findRussianSpeechVoice(list));
-      }
-    };
-
-    const timer = window.setTimeout(() => {
-      finish(findRussianSpeechVoice(synth.getVoices()));
-    }, timeoutMs);
-
-    try {
-      synth.addEventListener?.('voiceschanged', onVoicesChanged);
-    } catch {
-      const prev = synth.onvoiceschanged;
-      synth.onvoiceschanged = (ev) => {
-        if (typeof prev === 'function') prev.call(synth, ev);
-        onVoicesChanged();
-      };
-    }
-  });
-}
-
-/**
- * Web Speech 1회 시도 (최대 600ms onstart 워치독 — 실패 시 세션 동안 webSpeechDead = true 고정)
- */
-async function speakSingleWebSpeechChunkFast(
-  chunkText: string,
-  ruVoice: SpeechSynthesisVoice,
-  pitch: number,
-  rate: number,
-  myGen: number,
-  onStarted?: () => void,
-): Promise<'ok' | 'aborted' | 'dead'> {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return 'dead';
-  if (pomorSynthGenId !== myGen) return 'aborted';
-
-  const synth = window.speechSynthesis;
-  if (synth.speaking || synth.pending) {
-    try {
-      synth.cancel();
-    } catch {
-      // ignore
-    }
-    await delayMs(40);
-    if (pomorSynthGenId !== myGen) return 'aborted';
-  }
-
-  return new Promise<'ok' | 'aborted' | 'dead'>((resolve) => {
-    let settled = false;
-    let started = false;
-
-    const finish = (status: 'ok' | 'aborted' | 'dead') => {
-      if (settled) return;
-      settled = true;
-      window.clearTimeout(startWatchdog);
-      window.clearTimeout(endGuardTimer);
-      if (activeSynthCancelResolver === cancelHandler) {
-        activeSynthCancelResolver = null;
-      }
-      resolve(status);
-    };
-
-    const cancelHandler = () => finish('aborted');
-    activeSynthCancelResolver = cancelHandler;
-
-    const utter = new SpeechSynthesisUtterance(chunkText);
-    utter.lang = 'ru-RU';
-    utter.voice = ruVoice;
-    utter.pitch = pitch;
-    utter.rate = rate;
-
-    // 최대 600ms 내 onstart 미도달 시 즉시 webSpeechDead = true 고정하고 Worker 직행
-    const startWatchdog = window.setTimeout(() => {
-      if (!started && !settled) {
-        try {
-          synth.cancel();
-        } catch {
-          // ignore
-        }
-        finish('dead');
-      }
-    }, WEB_SPEECH_MAX_PROBE_MS);
-
-    const endGuardTimer = window.setTimeout(() => {
-      finish(started ? 'ok' : 'dead');
-    }, 15000);
-
-    utter.onstart = () => {
-      if (pomorSynthGenId !== myGen) {
-        try {
-          synth.cancel();
-        } catch {
-          // ignore
-        }
-        finish('aborted');
-        return;
-      }
-      started = true;
-      window.clearTimeout(startWatchdog);
-      onStarted?.();
-    };
-
-    utter.onend = () => {
-      finish(pomorSynthGenId === myGen ? 'ok' : 'aborted');
-    };
-
-    utter.onerror = () => {
-      if (pomorSynthGenId !== myGen) {
-        finish('aborted');
-        return;
-      }
-      try {
-        synth.cancel();
-      } catch {
-        // ignore
-      }
-      finish('dead');
-    };
-
-    try {
-      synth.speak(utter);
-    } catch {
-      try {
-        synth.cancel();
-      } catch {
-        // ignore
-      }
-      finish('dead');
-    }
-  });
-}
-
-/**
- * [V1.05] 4.5초 하드 타임아웃 Edge TTS Worker Fetch
- * - dmitryDead === true면 Dmitry 재시도 없이 즉시 ru-RU-SvetlanaNeural 직행
- * - 전송 직전 U+0301 100% 제거 보장
+ * [V1.05] ru-RU-SvetlanaNeural 0ms 즉시 직행 Worker Fetch
+ * - DmitryNeural·Web Speech 대기 루프 완전 제거
+ * - 12000ms(12초) AbortController 타임아웃 + 실패 시 300ms 후 최대 1회 자동 재시도
+ * - 전송 직전 normalizePomorSpeechStress 적용 (다른 단어 U+0301 제거, 'у окна́' 단독 예외 유지)
  */
 export async function fetchPomorWorkerAudio(
   workerUrl: string,
   rawText: string,
   signal?: AbortSignal,
 ): Promise<{ blobUrl: string; voiceUsed: string }> {
-  const cleanText = rawText.replace(/\u0301/g, '').replace(/\s+/g, ' ').trim();
+  const cleanText = normalizePomorSpeechStress(rawText).replace(/\s+/g, ' ').trim();
   if (!cleanText) throw new Error('EMPTY_POMOR_CHUNK');
 
-  const voices = pomorEngineCache.dmitryDead
-    ? ['ru-RU-SvetlanaNeural']
-    : ['ru-RU-DmitryNeural', 'ru-RU-SvetlanaNeural'];
+  const maxAttempts = 2; // 최초 1회 + 300ms 대기 후 최대 1회 자동 재시도
+  let lastError: unknown = new Error('SVETLANA_FETCH_FAILED');
 
-  for (const voice of voices) {
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     if (signal?.aborted) throw new Error('ABORTED');
 
     const ctrl = new AbortController();
@@ -852,7 +719,7 @@ export async function fetchPomorWorkerAudio(
         credentials: 'omit',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: cleanText, voice }),
+        body: JSON.stringify({ text: cleanText, voice: POMOR_SVETLANA_VOICE }),
         signal: ctrl.signal,
       });
       clearTimeout(timer);
@@ -863,26 +730,36 @@ export async function fetchPomorWorkerAudio(
         throw new Error(`HTTP ${res.status}`);
       }
       const blob = await res.blob();
+      if (signal?.aborted) {
+        throw new Error('ABORTED');
+      }
       if (blob.size < 100) {
         throw new Error(`EMPTY_AUDIO (${blob.size}B)`);
       }
-      return { blobUrl: URL.createObjectURL(blob), voiceUsed: voice };
-    } catch {
+      return {
+        blobUrl: registerTrackedBlobUrl(blob),
+        voiceUsed: POMOR_SVETLANA_VOICE,
+      };
+    } catch (err) {
       clearTimeout(timer);
       signal?.removeEventListener('abort', onExternalAbort);
       if (signal?.aborted) throw new Error('ABORTED');
-      if (voice === 'ru-RU-DmitryNeural') {
-        pomorEngineCache.dmitryDead = true;
+      lastError = err;
+      if (attempt + 1 < maxAttempts) {
+        await delayAbortable(WORKER_FETCH_RETRY_DELAY_MS, signal);
       }
     }
   }
-  throw new Error('ALL_VOICES_FAILED');
+
+  throw lastError instanceof Error ? lastError : new Error('SVETLANA_FETCH_FAILED');
 }
 
 /**
  * [V1.05] 초고속 포모르 저음 신떼사이즈 재생
- * - 220자 청크 병합 + 백그라운드 Lookahead Prefetch (문장 간 공백 < 150ms)
- * - HTMLAudioElement + preservesPitch=false + playbackRate(0.88 / 0.84 / 0.80) — 디코딩 지연 0ms
+ * - 140자 문장 단위 분할 + ru-RU-SvetlanaNeural 0ms 직행
+ * - 프리페치 에러 격리(.catch(() => null)): 프리페치 실패 시 에러 중단 없이 즉시 Fresh Fetch(12초 + 1회 재시도) 실행
+ * - 연속 문장 간격 200ms (1.800s 강제 지연 없음)
+ * - HTMLAudioElement + preservesPitch=false + playbackRate(basic 0.88 / enhanced 0.84 / ultra 0.82)
  */
 export async function playPomorFastSynthesis(
   speechText: string,
@@ -896,25 +773,20 @@ export async function playPomorFastSynthesis(
     onRouteSelected?: (route: PomorSynthRoute) => void;
   },
 ): Promise<{ ok: boolean; route: PomorSynthRoute; aborted: boolean }> {
-  const basePitchRate = tier === 'basic' ? 0.88 : tier === 'enhanced' ? 0.84 : 0.80;
+  const basePitchRate = tier === 'basic' ? 0.88 : tier === 'enhanced' ? 0.84 : 0.82;
   const effectiveRate = Math.max(
     0.72,
     Math.min(1.0, Number((basePitchRate * rateMultiplier).toFixed(2))),
   );
-  const chunks = splitPomorChunks220(speechText, 220);
+  const chunks = splitPomorChunks140(speechText, 140);
   if (chunks.length === 0) {
     return { ok: false, route: 'none', aborted: false };
   }
 
-  let nextPromise: Promise<{ blobUrl: string; voiceUsed: string }> = fetchPomorWorkerAudio(
-    workerUrl,
-    chunks[0],
-    signal,
-  );
-  // Prevent unhandled rejections if user aborts while prefetch is in-flight
-  nextPromise.catch(() => undefined);
+  let nextPromise: Promise<{ blobUrl: string; voiceUsed: string } | null> =
+    fetchPomorWorkerAudio(workerUrl, chunks[0], signal).catch(() => null);
 
-  let chosenRoute: PomorSynthRoute = 'htmlaudio_dmitry';
+  const chosenRoute: PomorSynthRoute = 'htmlaudio_svetlana';
   let announced = false;
 
   for (let i = 0; i < chunks.length; i++) {
@@ -922,57 +794,56 @@ export async function playPomorFastSynthesis(
       return { ok: false, route: chosenRoute, aborted: true };
     }
 
-    let current: { blobUrl: string; voiceUsed: string };
-    try {
-      current = await nextPromise;
-    } catch {
-      if (signal.aborted) {
-        return { ok: false, route: chosenRoute, aborted: true };
-      }
-      meta?.onStatusNotice?.('⚠️ N42 포모르 TTS 일시 지연 (4.5초 타임아웃 보호)');
-      return { ok: false, route: 'none', aborted: false };
-    }
+    // 프리페치 결과 수신 (에러는 null로 격리되어 Stale Rejection 절대 발생 안 함)
+    let current = await nextPromise;
 
     if (signal.aborted) {
-      try {
-        URL.revokeObjectURL(current.blobUrl);
-      } catch {
-        // ignore
-      }
+      revokeTrackedBlobUrl(current?.blobUrl);
       return { ok: false, route: chosenRoute, aborted: true };
     }
 
-    // 청크 i 재생 직전 청크 i+1 백그라운드 선행 프리페치 개시 (문장 간 공백 < 150ms)
-    if (i + 1 < chunks.length) {
-      nextPromise = fetchPomorWorkerAudio(workerUrl, chunks[i + 1], signal);
-      nextPromise.catch(() => undefined);
+    // 프리페치가 null(실패)이면 중단하지 않고 그 자리에서 즉시 Fresh Fetch(12초 타임아웃 + 1회 재시도) 실행
+    if (!current) {
+      try {
+        current = await fetchPomorWorkerAudio(workerUrl, chunks[i], signal);
+      } catch {
+        if (signal.aborted) {
+          return { ok: false, route: chosenRoute, aborted: true };
+        }
+        meta?.onStatusNotice?.('⚠️ N42 포모르 TTS 일시 네트워크 지연 (재시도 완료 후 중단)');
+        return { ok: false, route: 'none', aborted: false };
+      }
     }
 
-    const isDmitry = current.voiceUsed.toLowerCase().includes('dmitry');
-    chosenRoute = isDmitry ? 'htmlaudio_dmitry' : 'htmlaudio_svetlana';
-    const voiceShort = isDmitry ? 'Dmitry' : 'Svetlana';
+    if (signal.aborted) {
+      revokeTrackedBlobUrl(current.blobUrl);
+      return { ok: false, route: chosenRoute, aborted: true };
+    }
+
+    // 청크 i 재생 직전 청크 i+1 백그라운드 프리페치 개시 (에러 격리: .catch(() => null))
+    if (i + 1 < chunks.length) {
+      nextPromise = fetchPomorWorkerAudio(workerUrl, chunks[i + 1], signal).catch(() => null);
+    }
 
     if (!announced) {
       announced = true;
       meta?.onRouteSelected?.(chosenRoute);
       const notice = meta?.chipLabel
-        ? `🎛️ ${meta.chipLabel} → Synth TTS (${voiceShort} · Pitch/Rate ${effectiveRate.toFixed(2)}x)`
-        : `🎛️ 신떼사이즈 고속저음 (${voiceShort} · Pitch/Rate ${effectiveRate.toFixed(2)}x)`;
+        ? `🎛️ ${meta.chipLabel} → Synth TTS (Svetlana · Pitch/Rate ${effectiveRate.toFixed(2)}x)`
+        : `🎛️ 신떼사이즈 고속저음 (Svetlana · Pitch/Rate ${effectiveRate.toFixed(2)}x)`;
       meta?.onStatusNotice?.(notice);
     }
 
+    const currentBlobUrl = current.blobUrl;
+
     await new Promise<void>((resolve) => {
       if (signal.aborted) {
-        try {
-          URL.revokeObjectURL(current.blobUrl);
-        } catch {
-          // ignore
-        }
+        revokeTrackedBlobUrl(currentBlobUrl);
         resolve();
         return;
       }
 
-      const audio = new Audio(current.blobUrl);
+      const audio = new Audio(currentBlobUrl);
       const pitchAudio = audio as HTMLAudioElement & {
         preservesPitch?: boolean;
         mozPreservesPitch?: boolean;
@@ -988,7 +859,6 @@ export async function playPomorFastSynthesis(
       audio.onplaying = applyBassProfile;
 
       activeFastAudioEl = audio;
-      activeFastBlobUrl = current.blobUrl;
 
       let done = false;
       const cleanup = () => {
@@ -1004,12 +874,7 @@ export async function playPomorFastSynthesis(
           // ignore
         }
         if (activeFastAudioEl === audio) activeFastAudioEl = null;
-        if (activeFastBlobUrl === current.blobUrl) activeFastBlobUrl = null;
-        try {
-          URL.revokeObjectURL(current.blobUrl);
-        } catch {
-          // ignore
-        }
+        revokeTrackedBlobUrl(currentBlobUrl);
         if (activeSynthCancelResolver === cleanup) {
           activeSynthCancelResolver = null;
         }
@@ -1022,6 +887,11 @@ export async function playPomorFastSynthesis(
       audio.onerror = cleanup;
       audio.play().catch(cleanup);
     });
+
+    // 연속 문장 사이 자연스러운 200ms 간격 (1.800s 강제 지연 금지)
+    if (i + 1 < chunks.length && !signal.aborted) {
+      await delayAbortable(POMOR_INTER_CHUNK_PAUSE_MS, signal);
+    }
   }
 
   return {
@@ -1033,9 +903,8 @@ export async function playPomorFastSynthesis(
 
 /**
  * [V1.05] 포모르(N42) 통합 고속 신떼사이즈 진입점:
- * 1) webSpeechDead === false일 때만 ru 보이스 존재 확인(최대 600ms) 후 1회 시도
- *    - ru 보이스 부재 / 600ms 무응답 / 에러 시 webSpeechDead = true 세션 캐시 고정
- * 2) 즉시 playPomorFastSynthesis (4.5초 타임아웃 + 220자 청크 + Lookahead Prefetch + HTMLAudio preservesPitch=false)
+ * - DmitryNeural / Web Speech 대기 루프 완전 제거 → ru-RU-SvetlanaNeural 0ms 즉시 직행
+ * - 문장 단위 140자 안전 청크 + 12초 타임아웃 + 1회 재시도 + 프리페치 에러 격리(Fresh Fetch 복구) + 200ms 간격
  */
 export async function speakPomorSynthesisV105(
   speechText: string,
@@ -1044,76 +913,19 @@ export async function speakPomorSynthesisV105(
   cancelPomorSynthesis();
   const myGen = pomorSynthGenId;
 
-  // 전송 직전 U+0301 안전 제거
-  const clean = (speechText || '').replace(/\u0301/g, '').replace(/\s+/g, ' ').trim();
+  // 전송 직전 U+0301 정규화 (모든 단어 제거, 단 'у окна́' 단독 예외 유지)
+  const clean = normalizePomorSpeechStress(speechText).replace(/\s+/g, ' ').trim();
   if (!clean) {
     return { ok: false, route: 'none', aborted: false };
   }
 
-  const params = POMOR_TIER_SYNTH_PARAMS[options.tier] ?? POMOR_TIER_SYNTH_PARAMS.enhanced;
   const rateMultiplier = options.rateMultiplier ?? 1.0;
-  const effectiveWebSpeechRate = Math.max(
-    0.65,
-    Math.min(1.15, Number((params.rate * rateMultiplier).toFixed(2))),
-  );
   const activeWorkerUrl = options.workerUrl?.trim() || resolveWorkerUrl();
-
-  // [1순위] 세션 캐시가 살아있을 때만 Web Speech 1회(최대 600ms) 탐색 및 시도
-  if (!pomorEngineCache.webSpeechDead) {
-    const ruVoice = await probeRussianVoiceFast(WEB_SPEECH_MAX_PROBE_MS);
-    if (pomorSynthGenId !== myGen) {
-      return { ok: false, route: 'none', aborted: true };
-    }
-
-    if (!ruVoice) {
-      pomorEngineCache.webSpeechDead = true;
-    } else {
-      const wsChunks = splitPomorChunks220(clean, 220);
-      let wsFailed = false;
-      let wsAnnounced = false;
-
-      for (const chunk of wsChunks) {
-        if (pomorSynthGenId !== myGen) {
-          return { ok: false, route: 'web_speech', aborted: true };
-        }
-        const status = await speakSingleWebSpeechChunkFast(
-          chunk,
-          ruVoice,
-          params.pitch,
-          effectiveWebSpeechRate,
-          myGen,
-          () => {
-            if (!wsAnnounced) {
-              wsAnnounced = true;
-              options.onRouteSelected?.('web_speech');
-              const notice = options.chipLabel
-                ? `🎛️ ${options.chipLabel} → Synth TTS (Web Speech ru-RU · Pitch ${params.pitch.toFixed(2)} · Rate ${effectiveWebSpeechRate.toFixed(2)})`
-                : `🎛️ 신떼사이즈 (Web Speech ru-RU · Pitch ${params.pitch.toFixed(2)} · Rate ${effectiveWebSpeechRate.toFixed(2)})`;
-              options.onStatusNotice?.(notice);
-            }
-          },
-        );
-        if (status === 'aborted') {
-          return { ok: false, route: 'web_speech', aborted: true };
-        }
-        if (status === 'dead') {
-          pomorEngineCache.webSpeechDead = true;
-          wsFailed = true;
-          break;
-        }
-      }
-
-      if (!wsFailed) {
-        return { ok: true, route: 'web_speech', aborted: false };
-      }
-    }
-  }
 
   if (pomorSynthGenId !== myGen) {
     return { ok: false, route: 'none', aborted: true };
   }
 
-  // [2순위] 초고속 HTMLAudio 저음 합성 (디코딩 0ms + 4.5초 타임아웃 + 220자 프리페치)
   const abortCtrl = new AbortController();
   activeSynthAbortCtrl = abortCtrl;
   try {

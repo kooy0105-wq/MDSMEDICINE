@@ -1106,14 +1106,22 @@ export function compileExpandedDialectInteractive(
     const basicSinglePostNouns = new Set(['молоко', 'слово', 'батон', 'хлеб']);
     let basicPostUsed = false;
 
-    const pomorChips: ExpandedDialectWordChip[] = rawWords.map((tok) => {
+    const pomorChips: ExpandedDialectWordChip[] = rawWords.map((tok, idx) => {
       const low = tok.toLowerCase().replace(/\u0301/g, '');
+      const prevLow = idx > 0 ? rawWords[idx - 1].toLowerCase().replace(/\u0301/g, '') : '';
       let wordMapped = transformPomorOkanyeStressedV105(
         tok,
         pomorTier,
         pomorForcedStressActive,
         pomorChokanyeActive,
       );
+      // 'у окна' 뒤의 'окна' 단독 칩 클릭 시에도 단수 생격 강세 'окна́' 유지
+      if (low === 'окна' && prevLow === 'у') {
+        wordMapped = {
+          display: wordMapped.display,
+          speech: `${tok.replace(/\u0301/g, '')}\u0301`,
+        };
+      }
       // basic 단계는 문장당 핵심 명사 1개에만 -то́ 부착하므로 2번째 이후 후보 명사는 후치사 제외
       if (pomorTier === 'basic' && basicSinglePostNouns.has(low)) {
         if (basicPostUsed) {
@@ -1139,6 +1147,10 @@ export function compileExpandedDialectInteractive(
         tags.push('⚡о→о́ 표기');
         tips.push('Display에는 v1.00 규격 о́ 강세 표기를 유지하고, Speech에서는 U+0301을 제거해 오강세 없는 오까니예로 발화합니다.');
       }
+      if (low === 'окна' && prevLow === 'у') {
+        tags.push('단수생격 강세보호');
+        tips.push('SvetlanaNeural의 복수형 [о́кна] 오독을 막기 위해 у окна́ 단수 생격 강세 기호를 단독 예외 유지합니다.');
+      }
       if (/-(то\u0301?|о\u0301?т|та|ту)$/i.test(wordMapped.display)) {
         tags.push('북부 후치사');
         tips.push('포모르 방언 특유의 명사 후치사(-то́/-о́т/-та/-ту)를 부착해 백해 연안 어감을 살렸습니다.');
@@ -1162,7 +1174,7 @@ export function compileExpandedDialectInteractive(
         coachTip:
           tips.join(' ') ||
           (pomorSynthActive
-            ? `🎛️ 신떼사이즈 고속저음 (Pitch/Rate ${synthParams.pitch.toFixed(2)}x) 즉시 발화 대기 단어입니다.`
+            ? `🎛️ 신떼사이즈 고속저음 (Svetlana · Pitch/Rate ${synthParams.rate.toFixed(2)}x) 즉시 발화 대기 단어입니다.`
             : '표준 철자를 유지하며 포모르 오까니예(Оканье) 억양으로 발화합니다.'),
       };
     });

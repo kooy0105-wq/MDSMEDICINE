@@ -124,7 +124,7 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
     : isKuyaviaMode
       ? '(토룬·비드고슈치 · 🌾 쿠야비사투리 ON 활성 · Zofia 0.94x)'
       : isPomor && isPomorSynthOn
-        ? `(아르한겔스크·백해 · 🎛️ 신떼사이즈 ON · Pitch ${activePomorParams.pitch.toFixed(2)} · Rate ${activePomorParams.rate.toFixed(2)})`
+        ? `(아르한겔스크·백해 · 🎛️ 신떼사이즈 ON · Pitch/Rate ${activePomorParams.rate.toFixed(2)}x)`
         : spec.subtitle;
   const activeFamilyLabel = isSavoMode
     ? 'Savolaismurteet (Kuopio / Savo)'
@@ -272,7 +272,7 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
   const isDirectPlaying = !isComparing && (isDirectLoading || isPlaying);
   const voiceShort = activeVoice.replace('Neural', '');
   const genderLabel = isPomor && isPomorSynthOn
-    ? `🎛️ Synth ru-RU (Pitch ${activePomorParams.pitch.toFixed(2)} · Rate ${activePomorParams.rate.toFixed(2)})`
+    ? `🎛️ Synth Svetlana (Pitch/Rate ${activePomorParams.rate.toFixed(2)}x)`
     : isPomor
       ? genderSlot === 'primary'
         ? '♀ Svetlana (ru-RU)'
@@ -323,8 +323,8 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
           <p className="mds-b07-subtitle">
             {isPomor && isPomorSynthOn ? (
               <>
-                {activeFamilyLabel} · 🎛️ Synth ru-RU (Pitch{' '}
-                {activePomorParams.pitch.toFixed(2)} · Rate {activePomorParams.rate.toFixed(2)}) ·{' '}
+                {activeFamilyLabel} · 🎛️ Synth Svetlana (Pitch/Rate{' '}
+                {activePomorParams.rate.toFixed(2)}x) ·{' '}
                 {activePomorParams.label} · 초카니예(ч→ц) {flags.rule2 ? 'ON' : 'OFF'} ·{' '}
                 {isPomorForcedStressOn ? '⚡ о→о́ ON' : 'о→о́ OFF'}
               </>
@@ -387,8 +387,8 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
                 onClick={handleTogglePomorSynth}
                 title={
                   isPomorSynthOn
-                    ? `현재 🎛️ 신떼사이즈 ON (Web Speech Synthesis ru-RU · Pitch ${activePomorParams.pitch.toFixed(2)} · Rate ${activePomorParams.rate.toFixed(2)}) — 클릭 시 Edge TTS(Svetlana)로 복귀`
-                    : '클릭 시 포모르 탭 전용 🎛️ Web Speech Synthesis(ru-RU 북극해 저음 파라미터)로 전환'
+                    ? `현재 🎛️ 신떼사이즈 ON (Svetlana 고속저음 · Pitch/Rate ${activePomorParams.rate.toFixed(2)}x) — 클릭 시 일반 Edge TTS(Svetlana 0.95x)로 복귀`
+                    : '클릭 시 포모르 탭 전용 🎛️ 신떼사이즈 (Svetlana 즉시 직행 저음 합성 · Pitch/Rate 0.88x/0.84x/0.82x)로 전환'
                 }
                 data-testid="n42_pomor_synth_toggle_btn"
               >
@@ -430,7 +430,7 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
               onClick={isPomor && isPomorSynthOn ? handleTogglePomorSynth : handleGenderToggleClick}
               title={
                 isPomor && isPomorSynthOn
-                  ? `현재 🎛️ Synth ru-RU (Pitch ${activePomorParams.pitch.toFixed(2)} · Rate ${activePomorParams.rate.toFixed(2)}) 활성 — 클릭 시 Svetlana (ru-RU) Edge TTS로 복귀`
+                  ? `현재 🎛️ Synth Svetlana (Pitch/Rate ${activePomorParams.rate.toFixed(2)}x) 활성 — 클릭 시 일반 Svetlana (0.95x) Edge TTS로 복귀`
                   : `${spec.blockId} 화자 성별 전환 (${activePrimaryVoiceName} / ${activeSecondaryVoiceName})`
               }
               data-testid={`${spec.blockId.toLowerCase()}_gender_toggle_btn`}
@@ -587,7 +587,7 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
             <div className="mds-b07-stage-row stage-divider">
               <span className="mds-b07-stage-pill pill-p2g">
                 {isPomor && isPomorSynthOn
-                  ? `③ TTS 안전 발화문 (Speech · 🎛️ Synth ru-RU · Pitch ${activePomorParams.pitch.toFixed(2)} · Rate ${activePomorParams.rate.toFixed(2)})`
+                  ? `③ TTS 안전 발화문 (Speech · 🎛️ Synth Svetlana · Pitch/Rate ${activePomorParams.rate.toFixed(2)}x)`
                   : isFrysk
                     ? `③ TTS 안전 발화문 (Speech · ${voiceShort} · ${compiled.effectiveRate.toFixed(2)}x · nl-NL 6대 치환)`
                     : `③ TTS 안전 발화문 (Speech · ${voiceShort} · ${compiled.effectiveRate.toFixed(2)}x)`}

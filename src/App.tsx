@@ -922,7 +922,7 @@ export default function App() {
           const synthParams = POMOR_TIER_SYNTH_PARAMS[pomorTier];
           setStatusNotice(
             next.pomorSynthEnabled
-              ? `N42 포모르 🎛️ 신떼사이즈 ON (Web Speech Synthesis ru-RU · Pitch ${synthParams.pitch.toFixed(2)} · Rate ${synthParams.rate.toFixed(2)})`
+              ? `N42 포모르 🎛️ 신떼사이즈 ON (Svetlana 즉시 직행 · Pitch/Rate ${synthParams.rate.toFixed(2)}x)`
               : 'N42 포모르 🎛️ 신떼사이즈 OFF — 기존 Edge TTS(ru-RU-SvetlanaNeural · 0.95x) 복귀',
           );
         } else if (
