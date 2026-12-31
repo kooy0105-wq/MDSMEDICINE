@@ -94,6 +94,7 @@ interface LanguageEngineTabProps {
     ttsText: string,
     displayText: string,
     rateOverride?: number,
+    meta?: { isWordChip?: boolean; chipLabel?: string },
   ) => Promise<void>;
   onCompareStandardVsExpandedDialect: (
     engineId: ExpandedDialectEngineId,
@@ -540,8 +541,9 @@ export function LanguageEngineTab({
                   isPlaying={isPlaying}
                   isCached={cachedBlockIds.has(spec.id)}
                   onToggleGender={() => onToggleGender(spec.id)}
-                  onSpeakDialectText={(ttsText, displayText, rateOverride) =>
-                    onSpeakExpandedDialectText(spec.id, ttsText, displayText, rateOverride)
+                  onStopPlayback={onStopPlayback}
+                  onSpeakDialectText={(ttsText, displayText, rateOverride, meta) =>
+                    onSpeakExpandedDialectText(spec.id, ttsText, displayText, rateOverride, meta)
                   }
                   onCompareStandardVsDialect={(ttsText, displayText, rateOverride) =>
                     onCompareStandardVsExpandedDialect(spec.id, ttsText, displayText, rateOverride)

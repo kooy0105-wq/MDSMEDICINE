@@ -303,6 +303,10 @@ export function convertTextForBlockP2g(
       safeFallback: compiled.safeFallbackP2gText,
     };
   }
+  if (resolvedId === 'N43') {
+    const trimmed = text.trim();
+    return { primary: trimmed, safeFallback: trimmed };
+  }
   if (resolvedId === 'B08') {
     return { primary: normalizeGermanHochdeutsch(text) };
   }

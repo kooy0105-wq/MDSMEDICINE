@@ -22,8 +22,14 @@ import {
   cancelPomorSynthesis,
   derivePomorTierFromFlags,
   POMOR_TIER_SYNTH_PARAMS,
+  unlockPomorAudioContext,
   type PomorTier,
 } from '../engines/regional/pomorOkanyeSynthEngine';
+
+export interface ExpandedDialectSpeakMeta {
+  isWordChip?: boolean;
+  chipLabel?: string;
+}
 
 export interface ExpandedDialectCoachCardProps {
   engineId: ExpandedDialectEngineId;
@@ -38,10 +44,12 @@ export interface ExpandedDialectCoachCardProps {
   isPlaying?: boolean;
   isCached?: boolean;
   onToggleGender?: () => void;
+  onStopPlayback?: () => void;
   onSpeakDialectText: (
     ttsText: string,
     displayText: string,
     rateOverride?: number,
+    meta?: ExpandedDialectSpeakMeta,
   ) => Promise<void> | void;
   onCompareStandardVsDialect?: (
     ttsText: string,
@@ -77,6 +85,7 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
   isPlaying = false,
   isCached = false,
   onToggleGender,
+  onStopPlayback,
   onSpeakDialectText,
   onCompareStandardVsDialect,
   onOpenGrammarTab,
@@ -224,6 +233,17 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
 
   const handleDirectSpeakClick = async () => {
     if (isComparing) return;
+    // [C] 재생 중 클릭 시 즉시 speechSynthesis.cancel() + AudioBufferSourceNode.stop() + Edge TTS 중지
+    if (isDirectLoading || isPlaying) {
+      stopAllVoicePlayback();
+      cancelPomorSynthesis();
+      setIsDirectLoading(false);
+      onStopPlayback?.();
+      return;
+    }
+    if (isPomor && isPomorSynthOn) {
+      unlockPomorAudioContext();
+    }
     setIsDirectLoading(true);
     try {
       await onSpeakDialectText(compiled.speechText, compiled.displayText, compiled.effectiveRate);
@@ -234,6 +254,9 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
 
   const handleCompareClick = async () => {
     if (isComparing || !onCompareStandardVsDialect) return;
+    if (isPomor && isPomorSynthOn) {
+      unlockPomorAudioContext();
+    }
     setIsComparing(true);
     try {
       await onCompareStandardVsDialect(
@@ -248,13 +271,19 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
 
   const isDirectPlaying = !isComparing && (isDirectLoading || isPlaying);
   const voiceShort = activeVoice.replace('Neural', '');
-  const genderLabel = isKuyaviaMode
-    ? genderSlot === 'primary'
-      ? (spec.kuyaviaPrimaryGenderLabel ?? '♀ Zofia')
-      : (spec.kuyaviaSecondaryGenderLabel ?? '♂ Marek')
-    : genderSlot === 'primary'
-      ? spec.primaryGenderLabel
-      : spec.secondaryGenderLabel;
+  const genderLabel = isPomor && isPomorSynthOn
+    ? `🎛️ Synth ru-RU (Pitch ${activePomorParams.pitch.toFixed(2)} · Rate ${activePomorParams.rate.toFixed(2)})`
+    : isPomor
+      ? genderSlot === 'primary'
+        ? '♀ Svetlana (ru-RU)'
+        : '♂ Dmitry (ru-RU)'
+      : isKuyaviaMode
+        ? genderSlot === 'primary'
+          ? (spec.kuyaviaPrimaryGenderLabel ?? '♀ Zofia')
+          : (spec.kuyaviaSecondaryGenderLabel ?? '♂ Marek')
+        : genderSlot === 'primary'
+          ? spec.primaryGenderLabel
+          : spec.secondaryGenderLabel;
   const activePrimaryVoiceName = isKuyaviaMode
     ? (spec.kuyaviaVoice ?? 'pl-PL-ZofiaNeural')
     : spec.voice;
@@ -289,7 +318,7 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
           <p className="mds-b07-subtitle">
             {isPomor && isPomorSynthOn ? (
               <>
-                {activeFamilyLabel} · 🎛️ Web Speech Synthesis (ru-RU · Pitch{' '}
+                {activeFamilyLabel} · 🎛️ Synth ru-RU (Pitch{' '}
                 {activePomorParams.pitch.toFixed(2)} · Rate {activePomorParams.rate.toFixed(2)}) ·{' '}
                 {activePomorParams.label} · {isPomorForcedStressOn ? '⚡ о→о́ ON' : 'о→о́ OFF'}
               </>
@@ -391,9 +420,13 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
           {onToggleGender && (
             <button
               type="button"
-              className="mds-b07-gender-btn"
-              onClick={handleGenderToggleClick}
-              title={`${spec.blockId} 화자 성별 전환 (${activePrimaryVoiceName} / ${activeSecondaryVoiceName})`}
+              className={`mds-b07-gender-btn ${isPomor && isPomorSynthOn ? 'mds-b07-toggle-chip active-sky' : ''}`}
+              onClick={isPomor && isPomorSynthOn ? handleTogglePomorSynth : handleGenderToggleClick}
+              title={
+                isPomor && isPomorSynthOn
+                  ? `현재 🎛️ Synth ru-RU (Pitch ${activePomorParams.pitch.toFixed(2)} · Rate ${activePomorParams.rate.toFixed(2)}) 활성 — 클릭 시 Svetlana (ru-RU) Edge TTS로 복귀`
+                  : `${spec.blockId} 화자 성별 전환 (${activePrimaryVoiceName} / ${activeSecondaryVoiceName})`
+              }
               data-testid={`${spec.blockId.toLowerCase()}_gender_toggle_btn`}
             >
               {genderLabel}
@@ -428,7 +461,13 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
             className="mds-b07-action-btn btn-play"
             data-testid={`${spec.blockId.toLowerCase()}_collapsed_play_btn`}
           >
-            {isDirectPlaying ? '🔊 재생 중...' : '▶ 현지인 듣기'}
+            {isPomor && isPomorSynthOn
+              ? isDirectPlaying
+                ? '⏹ 재생 중지'
+                : '🎛️ 신떼사이즈 듣기'
+              : isDirectPlaying
+                ? '⏹ 재생 중지'
+                : '▶ 현지인 듣기'}
           </button>
         </div>
       ) : (
@@ -540,7 +579,7 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
             <div className="mds-b07-stage-row stage-divider">
               <span className="mds-b07-stage-pill pill-p2g">
                 {isPomor && isPomorSynthOn
-                  ? `③ TTS 안전 발화문 (Speech · 🎛️ Web Speech Synthesis ru-RU · Pitch ${activePomorParams.pitch.toFixed(2)} · Rate ${activePomorParams.rate.toFixed(2)})`
+                  ? `③ TTS 안전 발화문 (Speech · 🎛️ Synth ru-RU · Pitch ${activePomorParams.pitch.toFixed(2)} · Rate ${activePomorParams.rate.toFixed(2)})`
                   : isFrysk
                     ? `③ TTS 안전 발화문 (Speech · ${voiceShort} · ${compiled.effectiveRate.toFixed(2)}x · nl-NL 6대 치환)`
                     : `③ TTS 안전 발화문 (Speech · ${voiceShort} · ${compiled.effectiveRate.toFixed(2)}x)`}
@@ -565,10 +604,10 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
             >
               {isPomor && isPomorSynthOn
                 ? isDirectPlaying
-                  ? '🎛️ 신떼사이즈 재생 중...'
+                  ? '⏹ 재생 중지'
                   : '🎛️ 신떼사이즈 듣기'
                 : isDirectPlaying
-                  ? '🔊 현지인 재생 중...'
+                  ? '⏹ 재생 중지'
                   : '▶ 현지인 듣기'}
             </button>
 
@@ -643,7 +682,17 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
                       type="button"
                       onClick={() => {
                         setSelectedWordIdx(idx);
-                        void onSpeakDialectText(chip.ttsText, chip.compiled, compiled.effectiveRate);
+                        if (isPomor && isPomorSynthOn) {
+                          unlockPomorAudioContext();
+                        }
+                        const transformedSpeech = chip.ttsText || chip.compiled;
+                        const transformedDisplay = chip.compiled || chip.ttsText;
+                        void onSpeakDialectText(
+                          transformedSpeech,
+                          transformedDisplay,
+                          compiled.effectiveRate,
+                          { isWordChip: true, chipLabel: transformedDisplay },
+                        );
                       }}
                       title={
                         isFrysk && chip.allNuances && chip.allNuances.length > 0

@@ -50,6 +50,8 @@ import {
   derivePomorTierFromFlags,
   POMOR_TIER_SYNTH_PARAMS,
   speakPomorSynthesisAsync,
+  speakPomorSynthesisV105,
+  unlockPomorAudioContext,
 } from './engines/regional/pomorOkanyeSynthEngine';
 import {
   SCRIPT_MISMATCH_ERROR_MESSAGE,
@@ -534,8 +536,9 @@ export default function App() {
       stopPlayback();
       const seqId = playbackSeqRef.current;
 
-      // N42(N43) 포모르 전용: 🎛️ 신떼사이즈 ON 시 덱 카드 클릭도 Web Speech Synthesis(ru-RU 저음)로 직결
+      // N42(N43) 포모르 전용: 🎛️ 신떼사이즈 ON 시 덱 카드 클릭도 2단 자동 폴백 신떼사이즈 엔진으로 직결
       if (blockId === 'N43' && expandedDialectFlags.N43?.pomorSynthEnabled) {
+        unlockPomorAudioContext();
         const pomorFlags = expandedDialectFlags.N43;
         const pomorSource =
           currentBundle.rawBlockTexts.B06 ??
@@ -546,15 +549,16 @@ export default function App() {
         const synthParams = POMOR_TIER_SYNTH_PARAMS[pomorTier];
         setPlayingBlockId('N43');
         setActivePlayingLabel(`🎛️ N42 포모르 신떼사이즈 (${synthParams.label})`);
-        setStatusNotice(
-          `🎛️ N42 포모르 신떼사이즈 재생 중 (ru-RU · Pitch ${synthParams.pitch.toFixed(2)} · Rate ${synthParams.rate.toFixed(2)})`,
-        );
         pushReviewHistory(currentBundle, 'N43', pomorCompiled.displayText || pkt.displayText);
-        void speakPomorSynthesisAsync(
-          pomorCompiled.speechText || pkt.edgeTtsInputText,
-          pomorTier,
-          1 + rateOffsetPercent / 100,
-        ).finally(() => {
+        void speakPomorSynthesisV105(pomorCompiled.speechText || pkt.edgeTtsInputText, {
+          tier: pomorTier,
+          rateMultiplier: 1 + rateOffsetPercent / 100,
+          workerUrl,
+          onStatusNotice: (msg) => {
+            setStatusNotice(msg);
+            showBottomToast(msg);
+          },
+        }).finally(() => {
           if (playbackSeqRef.current === seqId) {
             setPlayingBlockId(null);
             setActivePlayingLabel(null);
@@ -576,8 +580,10 @@ export default function App() {
       packets,
       pushReviewHistory,
       rateOffsetPercent,
+      showBottomToast,
       speakPacketInternal,
       stopPlayback,
+      workerUrl,
     ],
   );
 
@@ -700,29 +706,45 @@ export default function App() {
       ttsText: string,
       displayText: string,
       rateOverride?: number,
+      meta?: { isWordChip?: boolean; chipLabel?: string },
     ) => {
       const dialectPkt = packets[engineId];
       if (!dialectPkt) return;
-      const cleanTts = ttsText.trim();
+      // N42 포모르 단어 칩은 변환된 포모르 결과 단어(ttsText/displayText)를 최우선 발화 (표준어 사전 덮어쓰기 원천 차단)
+      const cleanTts = ttsText.trim() || displayText.trim();
       const rawDisplay = displayText.trim() || cleanTts;
       const cleanDisplay =
         engineId === 'B05' ? assertPurePolishGoralUi(rawDisplay) : rawDisplay;
       if (!cleanTts) return;
       setSelectedBlockId(engineId);
+      if (engineId === 'N43' && expandedDialectFlags.N43?.pomorSynthEnabled) {
+        unlockPomorAudioContext();
+      }
       stopPlayback();
       const seqId = playbackSeqRef.current;
 
-      // N42(N43) 포모르 탭 단독: 🎛️ 신떼사이즈 ON 시 Edge TTS 대신 Web Speech Synthesis(ru-RU) 저음 발화
+      // N42(N43) 포모르 탭 단독: 🎛️ 신떼사이즈 ON 시 2단 자동 폴백 신떼사이즈 엔진(Web Speech → Web Audio Dmitry 저음합성) 실행
       if (engineId === 'N43' && expandedDialectFlags.N43?.pomorSynthEnabled) {
         const pomorTier = derivePomorTierFromFlags(expandedDialectFlags.N43);
         const synthParams = POMOR_TIER_SYNTH_PARAMS[pomorTier];
+        const chipTag = meta?.isWordChip ? (meta.chipLabel || cleanDisplay) : undefined;
         setPlayingBlockId('N43');
-        setActivePlayingLabel(`🎛️ N42 포모르 신떼사이즈 (${synthParams.label})`);
-        setStatusNotice(
-          `🎛️ N42 포모르 신떼사이즈(ru-RU · Pitch ${synthParams.pitch.toFixed(2)} · Rate ${synthParams.rate.toFixed(2)}) 발화 중...`,
+        setActivePlayingLabel(
+          chipTag
+            ? `🎛️ ${chipTag} → Synth TTS`
+            : `🎛️ N42 포모르 신떼사이즈 (${synthParams.label})`,
         );
         try {
-          await speakPomorSynthesisAsync(cleanTts, pomorTier, 1 + rateOffsetPercent / 100);
+          await speakPomorSynthesisV105(cleanTts, {
+            tier: pomorTier,
+            rateMultiplier: 1 + rateOffsetPercent / 100,
+            workerUrl,
+            chipLabel: chipTag,
+            onStatusNotice: (msg) => {
+              setStatusNotice(msg);
+              showBottomToast(msg);
+            },
+          });
         } finally {
           if (playbackSeqRef.current === seqId) {
             setPlayingBlockId(null);
@@ -730,6 +752,11 @@ export default function App() {
           }
         }
         return;
+      }
+
+      if (engineId === 'N43' && meta?.isWordChip) {
+        const chipNotice = `🇷🇺 N42 포모르 단어: ${meta.chipLabel || cleanDisplay} → Edge TTS`;
+        setStatusNotice(chipNotice);
       }
 
       const adjustedRate =
@@ -756,7 +783,15 @@ export default function App() {
         },
       );
     },
-    [expandedDialectFlags.N43, packets, rateOffsetPercent, speakPacketInternal, stopPlayback],
+    [
+      expandedDialectFlags.N43,
+      packets,
+      rateOffsetPercent,
+      showBottomToast,
+      speakPacketInternal,
+      stopPlayback,
+      workerUrl,
+    ],
   );
 
   const handleCompareStandardVsExpandedDialect = useCallback(
@@ -790,6 +825,9 @@ export default function App() {
           engineId === 'B05' ? buildGoralAsciiSafeRetryText(cleanTts) : cleanTts,
       };
       setSelectedBlockId(engineId);
+      if (engineId === 'N43' && expandedDialectFlags.N43?.pomorSynthEnabled) {
+        unlockPomorAudioContext();
+      }
       stopPlayback();
       const seqId = playbackSeqRef.current;
       try {
@@ -812,10 +850,15 @@ export default function App() {
           const synthParams = POMOR_TIER_SYNTH_PARAMS[pomorTier];
           setPlayingBlockId('N43');
           setActivePlayingLabel(`🎛️ N42 포모르 신떼사이즈 (${synthParams.label})`);
-          setStatusNotice(
-            `⚖️ 귀비교 2/2: N42 ${activeDialectLabel} 🎛️ 신떼사이즈 재생 중 (ru-RU · Pitch ${synthParams.pitch.toFixed(2)} · Rate ${synthParams.rate.toFixed(2)})...`,
-          );
-          await speakPomorSynthesisAsync(cleanTts, pomorTier, 1 + rateOffsetPercent / 100);
+          await speakPomorSynthesisV105(cleanTts, {
+            tier: pomorTier,
+            rateMultiplier: 1 + rateOffsetPercent / 100,
+            workerUrl,
+            onStatusNotice: (msg) => {
+              setStatusNotice(`⚖️ 귀비교 2/2: ${msg}`);
+              showBottomToast(msg);
+            },
+          });
           return;
         }
 
@@ -836,8 +879,10 @@ export default function App() {
       expandedDialectFlags.N43,
       packets,
       rateOffsetPercent,
+      showBottomToast,
       speakPacketInternal,
       stopPlayback,
+      workerUrl,
     ],
   );
 
@@ -1745,6 +1790,9 @@ export default function App() {
           : pomorFallbackCompiled?.displayText || pkt.displayText;
       const pomorCycleTier = derivePomorTierFromFlags(expandedDialectFlags.N43);
 
+      if (isPomorSynthCycle) {
+        unlockPomorAudioContext();
+      }
       setSelectedBlockId(blockId);
       setActiveShadowChunk(null);
       setPlayingBlockId(blockId);
@@ -1773,6 +1821,13 @@ export default function App() {
                 text,
                 pomorCycleTier,
                 rateMultiplier * (1 + rateOffsetPercent / 100),
+                {
+                  workerUrl,
+                  onStatusNotice: (msg) => {
+                    setStatusNotice(msg);
+                    showBottomToast(msg);
+                  },
+                },
               )
           : undefined,
         getOrFetchEdgeEntry: (text, voice, trackAbort) =>
@@ -1805,6 +1860,7 @@ export default function App() {
       packets,
       rateOffsetPercent,
       showBottomToast,
+      workerUrl,
     ],
   );
 
