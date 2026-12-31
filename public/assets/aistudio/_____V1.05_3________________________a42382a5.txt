@@ -1,0 +1,226 @@
+# 쥐룡기어 V1.05 — 15종 공통 품사(SemanticRoleId) & 영어 허브 3단 전이 브릿지(CrossTabPivotMatcherV108) 이식 명세서
+
+## 1. 쥐룡기어 V1.05 문법 퍼즐 탭 3단 브릿지 구조
+- **버전 고정:** `V1.05` 유지 (49블록 7×7 · 직소 퍼즐 UI · 간체중국어 Row 2 유지)
+- **3개 탭 Row 맞물림 구조:**
+  - `[블록 탭 (49블록)]` Row 1: 품사명 / **Row 2: 영어 뜻** / Row 3: 타겟 언어 원문
+  - `[영어 탭 (B13 피벗)]` Row 1: 품사명 / **Row 2: 한국어 뜻** / **Row 3: 영어 원문**
+  - `[한국어 탭]` Row 1: 품사명 / Row 2: 간체중국어 뜻 (화면·TTS용) / **Row 3: 한국어 원문**
+- **핵심 브릿지:** 영어 탭을 중앙 허브(Pivot)로 삼아 `블록 Row 2 ↔ 영어 Row 3` 및 `영어 Row 2 ↔ 한국어 Row 3`을 3순위 체인으로 전이 연결.
+
+---
+
+## 2. 15종 공통 품사 ID (`SemanticRoleId`) 및 색상 계층 JSON
+
+```json
+{
+  "version": "1.05",
+  "semantic_roles_15": [
+    { "id": "SUBJ", "label": "주어·주체", "baseColor": "#60A5FA" },
+    { "id": "VERB", "label": "동사·서술어", "baseColor": "#34D399" },
+    { "id": "OBJ", "label": "목적어·대상", "baseColor": "#818CF8" },
+    { "id": "NOUN2", "label": "명사·보어", "baseColor": "#38BDF8" },
+    { "id": "ADJ", "label": "형용사·관형", "baseColor": "#A78BFA" },
+    { "id": "ADV", "label": "부사·수식", "baseColor": "#FBBF24" },
+    { "id": "PREP", "label": "전치사·후치사", "baseColor": "#FB7185" },
+    { "id": "DET", "label": "관사·지시사", "baseColor": "#94A3B8" },
+    { "id": "CONJ", "label": "접속사", "baseColor": "#FB923C" },
+    { "id": "FILLER", "label": "추임새·도입어", "baseColor": "#CBD5E1" },
+    { "id": "PART_SUBJ", "label": "주격조사", "baseColor": "#93C5FD" },
+    { "id": "PART_OBJ", "label": "목적격조사", "baseColor": "#A5B4FC" },
+    { "id": "PART_LOC", "label": "처소·부사격조사", "baseColor": "#FDA4AF" },
+    { "id": "END_TENSE", "label": "시제·종결어미", "baseColor": "#6EE7B7" },
+    { "id": "END_CONN", "label": "연결·전성어미", "baseColor": "#FDE68A" }
+  ],
+  "color_hierarchy": {
+    "row1_pos_mix_white_percent": 18,
+    "row2_meaning_mix_white_percent": 35,
+    "row3_raw_base_percent": 100
+  },
+  "forbidden_generic_sync_slots": [
+    "noun", "verb", "adj", "adv", "prep", "det", "conj", "subj", "obj", "noun2", "SLOT_GENERIC"
+  ],
+  "dialect_filler_blacklist": [
+    "tej", "hej", "słuchej", "łoj", "vea", "che", "дәл", "no", "well"
+  ],
+  "full_word_no_split_langs": ["pl", "ru"]
+}
+```
+
+---
+
+## 3. TypeScript 핵심 엔진 코드 (`ConceptKeyBinderV107` + `CrossTabPivotMatcherV108` + `MorphSnapCluster`)
+
+```typescript
+export type SemanticRoleId =
+  | 'SUBJ' | 'VERB' | 'OBJ' | 'NOUN2' | 'ADJ' | 'ADV' | 'PREP' | 'DET' | 'CONJ' | 'FILLER'
+  | 'PART_SUBJ' | 'PART_OBJ' | 'PART_LOC' | 'END_TENSE' | 'END_CONN';
+
+export type CrossRowSyncMode = 'NONE' | 'ROLE' | 'CONCEPT';
+
+export interface PuzzleTokenV105 {
+  id: string;
+  tab: 'KO' | 'EN' | 'BLOCK';
+  index: number;
+  role: SemanticRoleId;
+  row1Pos: string;
+  row2Meaning: string;     // BLOCK: 영어 뜻, EN: 한국어 뜻, KO: 중국어 뜻
+  row3Raw: string;         // 해당 탭 원문
+  slotKey?: string;        // SLOT_* (ConceptKeyBinderV107)
+  phraseGroupId?: string;  // can+catch, wake+up 등 구문 묶음
+  morphClusterId?: string; // MorphSnapCluster (어근+조사/어미 스냅)
+  isPureAffix?: boolean;   // 독립 의미 없는 순수 어미(-ㄴ다, -sta 등)
+}
+
+const FORBIDDEN_GENERIC_SYNC_SLOTS = new Set([
+  'noun', 'verb', 'adj', 'adv', 'prep', 'det', 'conj', 'subj', 'obj', 'noun2', 'slot_generic'
+]);
+
+const FUNCTION_STOPWORDS = new Set([
+  'of', 'the', 'a', 'an', 'in', 'on', 'at', 'to', 'for', 'by', 'with', 'from', 'and', 'or'
+]);
+
+/**
+ * [3순위] 6단계 정규화 + 숫자/시각 통합(__NUM_N__) + 영/한 유의어 클러스터(__SYN_*__)
+ */
+export function normalizeMeaningKeys(text: string): string[] {
+  if (!text) return [];
+  // 1) 괄호 주석 (GEN), (1SG), (Platt) 및 문장부호 100% 제거
+  const cleaned = text
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[.,!?;:"'()\[\]~·]/g, ' ')
+    .toLowerCase()
+    .trim();
+
+  if (!cleaned) return [];
+
+  // 2) 다단어 구 분해 ("I wake up", "by/across")
+  const rawParts = cleaned.split(/[\s/]+/).filter(Boolean);
+  const contentWords = rawParts.filter((w) => !FUNCTION_STOPWORDS.has(w));
+  const targetParts = contentWords.length > 0 ? contentWords : rawParts;
+
+  const keys = new Set<string>();
+  for (const w of targetParts) {
+    // 3) 숫자·시각 통합 ("5", "5:00", "five", "5th", "5시", "다섯" -> __NUM_5__)
+    const numKey = toUnifiedNumberKey(w);
+    if (numKey) {
+      keys.add(numKey);
+      continue;
+    }
+    // 4) 영/한 유의어 클러스터 통합
+    const synKey = toSynonymClusterKey(w);
+    if (synKey) keys.add(synKey);
+    keys.add(w);
+  }
+  return Array.from(keys);
+}
+
+function toUnifiedNumberKey(w: string): string | null {
+  const numMap: Record<string, string> = {
+    '1': '1', one: '1', '1st': '1', 하나: '1', 한: '1',
+    '5': '5', '5:00': '5', five: '5', '5th': '5', '5시': '5', 다섯: '5',
+    '16': '16', '16th': '16', xvi: '16', '16세기': '16',
+  };
+  if (numMap[w]) return `__NUM_${numMap[w]}__`;
+  const m = w.match(/^(\d+)(?:st|nd|rd|th|시|세기|:00)?$/);
+  return m ? `__NUM_${m[1]}__` : null;
+}
+
+function toSynonymClusterKey(w: string): string | null {
+  if (/^(wake|waking|woke|awake|일어난다|기상|깨)/.test(w)) return '__SYN_WAKE__';
+  if (/^(bakery|빵집|제과점)/.test(w)) return '__SYN_BAKERY__';
+  if (/^(warm|따뜻)/.test(w)) return '__SYN_WARM__';
+  if (/^(bread|빵)/.test(w)) return '__SYN_BREAD__';
+  if (/^(fresh|신선|갓)/.test(w)) return '__SYN_FRESH__';
+  if (/^(donut|donuts|도넛)/.test(w)) return '__SYN_DONUT__';
+  if (/^(good|tasty|delicious|맛있)/.test(w)) return '__SYN_GOOD__';
+  if (/^(same|똑같|같)/.test(w)) return '__SYN_SAME__';
+  if (/^(modern|현대)/.test(w)) return '__SYN_MODERN__';
+  if (/^(leave|냅두|남기)/.test(w)) return '__SYN_LEAVE__';
+  if (/^(fix|정비|고치)/.test(w)) return '__SYN_FIX__';
+  return null;
+}
+
+/**
+ * [CrossTabPivotMatcherV108] 단어 퍼즐 클릭 시 3개 탭 동시 하이라이트 ID 세트 반환
+ */
+export function resolveCrossTabHighlights(
+  clicked: PuzzleTokenV105,
+  allTokens: { KO: PuzzleTokenV105[]; EN: PuzzleTokenV105[]; BLOCK: PuzzleTokenV105[] }
+): Set<string> {
+  const matched = new Set<string>([clicked.id]);
+
+  // 추임새(FILLER / SLOT_DIALECT_FILLER) 및 순수 어미는 교차 매칭 제외
+  if (clicked.role === 'FILLER' || clicked.slotKey === 'SLOT_DIALECT_FILLER' || clicked.isPureAffix) {
+    return matched;
+  }
+
+  const flatAll = [...allTokens.KO, ...allTokens.EN, ...allTokens.BLOCK];
+
+  // 1순위: phraseGroupId & 유효한 개념 슬롯(SLOT_*) 직결
+  if (clicked.phraseGroupId) {
+    flatAll.forEach((t) => {
+      if (t.phraseGroupId === clicked.phraseGroupId) matched.add(t.id);
+    });
+  }
+  const slotLower = (clicked.slotKey || '').toLowerCase();
+  if (clicked.slotKey && !FORBIDDEN_GENERIC_SYNC_SLOTS.has(slotLower)) {
+    flatAll.forEach((t) => {
+      if (t.slotKey === clicked.slotKey) matched.add(t.id);
+    });
+  }
+
+  // 2순위: 영어 허브 3단 전이 브릿지 (BLOCK Row2 <-> EN Row3 / EN Row2 <-> KO Row3)
+  const hasOverlap = (a: string[], b: string[]) => a.some((k) => b.includes(k));
+
+  if (clicked.tab === 'BLOCK') {
+    const blockEnKeys = normalizeMeaningKeys(clicked.row2Meaning);
+    const matchedEn = allTokens.EN.filter((e) => hasOverlap(blockEnKeys, normalizeMeaningKeys(e.row3Raw)));
+    matchedEn.forEach((e) => {
+      matched.add(e.id);
+      const enKoKeys = normalizeMeaningKeys(e.row2Meaning);
+      allTokens.KO.forEach((k) => {
+        if (!k.isPureAffix && hasOverlap(enKoKeys, normalizeMeaningKeys(k.row3Raw))) {
+          matched.add(k.id);
+        }
+      });
+    });
+  } else if (clicked.tab === 'KO') {
+    const koKeys = normalizeMeaningKeys(clicked.row3Raw);
+    const matchedEn = allTokens.EN.filter((e) => hasOverlap(koKeys, normalizeMeaningKeys(e.row2Meaning)));
+    matchedEn.forEach((e) => {
+      matched.add(e.id);
+      const enRawKeys = normalizeMeaningKeys(e.row3Raw);
+      allTokens.BLOCK.forEach((b) => {
+        if (b.role !== 'FILLER' && hasOverlap(enRawKeys, normalizeMeaningKeys(b.row2Meaning))) {
+          matched.add(b.id);
+        }
+      });
+    });
+  } else if (clicked.tab === 'EN') {
+    const enRawKeys = normalizeMeaningKeys(clicked.row3Raw);
+    const enKoKeys = normalizeMeaningKeys(clicked.row2Meaning);
+    allTokens.BLOCK.forEach((b) => {
+      if (b.role !== 'FILLER' && hasOverlap(enRawKeys, normalizeMeaningKeys(b.row2Meaning))) {
+        matched.add(b.id);
+      }
+    });
+    allTokens.KO.forEach((k) => {
+      if (!k.isPureAffix && hasOverlap(enKoKeys, normalizeMeaningKeys(k.row3Raw))) {
+        matched.add(k.id);
+      }
+    });
+  }
+
+  // 3순위: MorphSnapCluster — 어근이 켜지면 붙어 있는 조사/어미 꼬리도 함께 스냅 점등
+  const matchedClusters = new Set<string>();
+  flatAll.forEach((t) => {
+    if (matched.has(t.id) && t.morphClusterId) matchedClusters.add(t.morphClusterId);
+  });
+  flatAll.forEach((t) => {
+    if (t.morphClusterId && matchedClusters.has(t.morphClusterId)) matched.add(t.id);
+  });
+
+  return matched;
+}
+```

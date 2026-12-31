@@ -3,6 +3,10 @@
 // + Non-Spaced Script Segmenters (Thai / Tibetan / Khmer) + Clause-Anchor Alignment
 
 import type { CanonicalPosId } from './grammarPosColorNormalizer';
+import {
+  isDialectIntroducerToken,
+  resolveUnifiedConcept,
+} from './unifiedConceptDictionary';
 
 export type PivotGroup = 'EN_SVO' | 'KO_SOV';
 
@@ -601,6 +605,9 @@ export interface AnalyzedPivotToken {
   pivotIndex: number; // 1-based (#1, #2, ...)
   gloss: string;
   confidence: 'high' | 'context' | 'fallback';
+  conceptId: string | null;
+  koMeaning: string;
+  enMeaning: string;
 }
 
 function classifySingleEnglishWord(clean: string): { pos: CanonicalPosId; confidence: 'high' | 'fallback' } {
@@ -660,17 +667,21 @@ export function analyzeEnglishPOS(rawTokens: string[]): AnalyzedPivotToken[] {
     const clean = stripSurfacePunctuation(surface);
     const lower = clean.toLowerCase();
     const base = classifySingleEnglishWord(clean);
-    let gloss = EN_DYNAMIC_KO_GLOSS[lower] ?? '';
+    const unified = resolveUnifiedConcept(surface, 'B13', idx);
+    let gloss = unified?.ko ?? EN_DYNAMIC_KO_GLOSS[lower] ?? '';
     if (!gloss && /^\d+(st|nd|rd|th)$/i.test(clean)) {
       gloss = `${clean.replace(/(st|nd|rd|th)$/i, '')}번째`;
     }
     return {
       surface,
       clean,
-      pos: base.pos,
+      pos: unified?.pos ?? base.pos,
       pivotIndex: idx + 1,
       gloss,
-      confidence: base.confidence,
+      confidence: unified ? 'high' : base.confidence,
+      conceptId: unified?.id ?? null,
+      koMeaning: unified?.ko ?? gloss,
+      enMeaning: unified?.en ?? clean,
     };
   });
 
@@ -861,45 +872,41 @@ export function analyzeKoreanPOS(rawTokens: string[]): AnalyzedPivotToken[] {
   return rawTokens.map((surface, idx) => {
     const clean = stripSurfacePunctuation(surface);
     const baseGloss = KO_DYNAMIC_ZH_GLOSS[clean] ?? '';
+    const unified = resolveUnifiedConcept(surface, 'KO', idx);
+    const mk = (
+      pos: CanonicalPosId,
+      confidence: 'high' | 'context' | 'fallback',
+    ): AnalyzedPivotToken => ({
+      surface,
+      clean,
+      pos: unified?.pos ?? pos,
+      pivotIndex: idx + 1,
+      gloss: baseGloss,
+      confidence: unified ? 'high' : confidence,
+      conceptId: unified?.id ?? null,
+      koMeaning: unified?.ko ?? clean,
+      enMeaning: unified?.en ?? '',
+    });
 
-    if (!clean) {
-      return { surface, clean, pos: 'NOUN', pivotIndex: idx + 1, gloss: baseGloss, confidence: 'fallback' };
-    }
-    if (KO_CONJUNCTIONS.has(clean)) {
-      return { surface, clean, pos: 'CONJ', pivotIndex: idx + 1, gloss: baseGloss, confidence: 'high' };
-    }
-    if (KO_ADVERBS.has(clean)) {
-      return { surface, clean, pos: 'ADV', pivotIndex: idx + 1, gloss: baseGloss, confidence: 'high' };
-    }
-    if (KO_DETERMINERS.has(clean)) {
-      return { surface, clean, pos: 'DET_DEM', pivotIndex: idx + 1, gloss: baseGloss, confidence: 'high' };
-    }
-    if (KO_PRONOUNS.has(clean)) {
-      return { surface, clean, pos: 'PRON', pivotIndex: idx + 1, gloss: baseGloss, confidence: 'high' };
-    }
-    if (KO_INTERJECTIONS.has(clean)) {
-      return { surface, clean, pos: 'INTJ', pivotIndex: idx + 1, gloss: baseGloss, confidence: 'high' };
-    }
-    if (KO_ADNOMINAL_ADJ.has(clean)) {
-      return { surface, clean, pos: 'ADJ', pivotIndex: idx + 1, gloss: baseGloss, confidence: 'high' };
-    }
-    if (KO_NOUN_EXCEPTIONS.has(clean)) {
-      return { surface, clean, pos: 'NOUN', pivotIndex: idx + 1, gloss: baseGloss, confidence: 'high' };
-    }
+    if (!clean) return mk('NOUN', 'fallback');
+    if (KO_CONJUNCTIONS.has(clean)) return mk('CONJ', 'high');
+    if (KO_ADVERBS.has(clean)) return mk('ADV', 'high');
+    if (KO_DETERMINERS.has(clean)) return mk('DET_DEM', 'high');
+    if (KO_PRONOUNS.has(clean)) return mk('PRON', 'high');
+    if (KO_INTERJECTIONS.has(clean)) return mk('INTJ', 'high');
+    if (KO_ADNOMINAL_ADJ.has(clean)) return mk('ADJ', 'high');
+    if (KO_NOUN_EXCEPTIONS.has(clean)) return mk('NOUN', 'high');
 
     // Check clear noun + particle FIRST for unambiguous noun-particle suffixes
     // (CRITICAL: catches "차가타이어와" -> NOUN, "우즈벡어는" -> NOUN, "현대식으로" -> NOUN!)
     for (const p of KO_NOUN_PARTICLES) {
       if (clean.length > p.length && clean.endsWith(p)) {
         const stem = clean.slice(0, -p.length);
-        // Guard against predicate words ending in -고/-지/-다 (not in KO_NOUN_PARTICLES anyway)
-        // Guard against "-이" on adjectives/adverbs like "똑같이" (already in KO_ADVERBS)
-        // Guard against "-도" on verbs like "해도/돼도"
         if (p === '도' && /^(해|돼|가|오|보|먹|자|있|없)$/.test(stem)) continue;
         if (p === '에' && stem.length < 2) continue;
         if (p === '가' && /^(내|네|누|어디|뭐)$/.test(stem)) continue;
         if (p === '로' && stem.length < 2) continue;
-        return { surface, clean, pos: 'NOUN', pivotIndex: idx + 1, gloss: baseGloss, confidence: 'high' };
+        return mk('NOUN', 'high');
       }
     }
 
@@ -916,14 +923,7 @@ export function analyzeKoreanPOS(rawTokens: string[]): AnalyzedPivotToken[] {
           ending === '같다' ||
           ending === '같고' ||
           isKoAdjStem(stem);
-        return {
-          surface,
-          clean,
-          pos: isAdj ? 'ADJ' : 'VERB',
-          pivotIndex: idx + 1,
-          gloss: baseGloss,
-          confidence: 'high',
-        };
+        return mk(isAdj ? 'ADJ' : 'VERB', 'high');
       }
     }
 
@@ -934,25 +934,18 @@ export function analyzeKoreanPOS(rawTokens: string[]): AnalyzedPivotToken[] {
         const jong = (prevCharCode - 0xac00) % 28;
         if (jong === 4 /* ㄴ */) {
           const isAdj = isKoAdjStem(clean.slice(0, -1)) || /한데$|큰데$|긴데$|좋은데$/.test(clean);
-          return {
-            surface,
-            clean,
-            pos: isAdj ? 'ADJ' : 'VERB',
-            pivotIndex: idx + 1,
-            gloss: baseGloss,
-            confidence: 'high',
-          };
+          return mk(isAdj ? 'ADJ' : 'VERB', 'high');
         }
       }
     }
 
     // Number + counter/century (e.g., "16세기") -> NOUN
     if (/^\d+[가-힣]+$/.test(clean)) {
-      return { surface, clean, pos: 'NOUN', pivotIndex: idx + 1, gloss: baseGloss, confidence: 'high' };
+      return mk('NOUN', 'high');
     }
 
     // Default Korean content word -> NOUN
-    return { surface, clean, pos: 'NOUN', pivotIndex: idx + 1, gloss: baseGloss, confidence: 'fallback' };
+    return mk('NOUN', 'fallback');
   });
 }
 
@@ -1340,10 +1333,14 @@ export interface ForceAlignedTargetToken {
   surface: string;
   clean: string;
   pos: CanonicalPosId;
-  pivotIndex: number; // 1-based (#1, #2, ...) pointing to active pivot token
+  pivotIndex: number; // 1-based (#1, #2, ...) pointing to active pivot token (0 when isolated introducer or concept-only)
   pivotWord: string;  // Matched English pivot word (EN_SVO) or Korean pivot eojeol (KO_SOV)
   pivotGroup: PivotGroup;
-  matchedBy: 'anchor' | 'vso_swap' | 'sov_final' | 'pos_near' | 'proportional';
+  conceptId: string | null;
+  koMeaning: string;
+  enMeaning: string;
+  isIntroducer?: boolean;
+  matchedBy: 'introducer' | 'unified_concept' | 'anchor' | 'vso_swap' | 'sov_final' | 'pos_near' | 'proportional';
 }
 
 export function forceMatchTargetToPivot(params: {
@@ -1362,34 +1359,71 @@ export function forceMatchTargetToPivot(params: {
       pivotIndex: idx + 1,
       pivotWord: stripSurfacePunctuation(s),
       pivotGroup,
+      conceptId: null,
+      koMeaning: stripSurfacePunctuation(s),
+      enMeaning: stripSurfacePunctuation(s),
       matchedBy: 'proportional',
     }));
   }
 
-  const indexedTargets: IndexedToken[] = targetSurfaces.map((surface, idx) => ({
-    idx,
-    surface,
-    clean: stripSurfacePunctuation(surface),
-  }));
+  const alignedByGlobalIdx = new Map<number, ForceAlignedTargetToken>();
 
-  // Choose best clause granularity: comma+sentence if clause counts match, else sentence-only, else single global clause
-  let targetClauses = splitIntoClauses(indexedTargets, true);
+  // Step 1: Isolate dialect introducers (Tej,, Hej,, Słuchej,, Łoj,, Vea,, Che,, Дәл, Айнан, etc.)
+  // so subsequent words NEVER suffer +1/+2 index shift!
+  const nonIntroTargets: IndexedToken[] = [];
+  for (let idx = 0; idx < targetSurfaces.length; idx++) {
+    const surface = targetSurfaces[idx];
+    const clean = stripSurfacePunctuation(surface);
+    if (isDialectIntroducerToken(surface, idx, blockId)) {
+      alignedByGlobalIdx.set(idx, {
+        surface,
+        clean,
+        pos: 'INTJ',
+        pivotIndex: 0,
+        pivotWord: `방언도입 · ${clean}`,
+        pivotGroup,
+        conceptId: 'INTRODUCER_DIALECT',
+        koMeaning: '방언도입',
+        enMeaning: clean,
+        isIntroducer: true,
+        matchedBy: 'introducer',
+      });
+    } else {
+      nonIntroTargets.push({ idx, surface, clean });
+    }
+  }
+
+  if (nonIntroTargets.length === 0) {
+    return targetSurfaces.map((_, idx) => alignedByGlobalIdx.get(idx)!);
+  }
+
+  // Global lookup of primary pivot tokens by unified conceptId (occurrence list for multi-occurrence words like Chagatai/Uzbek)
+  const globalPivotByConcept = new Map<string, AnalyzedPivotToken[]>();
+  for (const pt of pivotTokens) {
+    if (pt.conceptId) {
+      const list = globalPivotByConcept.get(pt.conceptId) ?? [];
+      list.push(pt);
+      globalPivotByConcept.set(pt.conceptId, list);
+    }
+  }
+
+  // Choose best clause granularity on non-introducer tokens
+  let targetClauses = splitIntoClauses(nonIntroTargets, true);
   let pivotClauses = splitIntoClauses(pivotTokens, true);
 
   if (targetClauses.length !== pivotClauses.length) {
-    const tSent = splitIntoClauses(indexedTargets, false);
+    const tSent = splitIntoClauses(nonIntroTargets, false);
     const pSent = splitIntoClauses(pivotTokens, false);
     if (tSent.length === pSent.length) {
       targetClauses = tSent;
       pivotClauses = pSent;
     } else {
-      targetClauses = [indexedTargets];
+      targetClauses = [nonIntroTargets];
       pivotClauses = [pivotTokens];
     }
   }
 
   const isSemiticVso = SEMITIC_VSO_BLOCKS.has(blockId);
-  const alignedByGlobalIdx = new Map<number, ForceAlignedTargetToken>();
 
   for (let cIdx = 0; cIdx < targetClauses.length; cIdx++) {
     const tClause = targetClauses[cIdx];
@@ -1397,12 +1431,12 @@ export function forceMatchTargetToPivot(params: {
     const tLen = tClause.length;
     const pLen = pClause.length;
 
-    // Pre-detect native POS for every target token in this clause
+    // Pre-detect UNIFIED_CONCEPT_DICT + native POS for every target token in this clause
+    const unifiedHits = tClause.map((t) => resolveUnifiedConcept(t.surface, blockId, t.idx));
     const nativeHits: Array<NativePosHit | null> = tClause.map((t, i) =>
       detectNativeTargetPos(blockId, t.surface, i, tLen),
     );
 
-    // Alignment state inside clause: target local idx -> pivot local idx
     const lockedPivotForTarget = new Map<number, { pLocal: number; matchedBy: ForceAlignedTargetToken['matchedBy'] }>();
     const usedPivotLocals = new Set<number>();
 
@@ -1416,8 +1450,36 @@ export function forceMatchTargetToPivot(params: {
       usedPivotLocals.add(pLocal);
     };
 
+    // Anchor Pass 0 (HIGHEST PRIORITY): Unified Concept ID SSOT Lock!
+    // Never overwrite a known concept with a shifted proportional index!
+    for (let ti = 0; ti < tLen; ti++) {
+      const u = unifiedHits[ti];
+      if (!u) continue;
+      // Match first unused pivot token in this clause with the EXACT same conceptId
+      let matchedPi = -1;
+      for (let pi = 0; pi < pLen; pi++) {
+        if (!usedPivotLocals.has(pi) && pClause[pi].conceptId === u.id) {
+          matchedPi = pi;
+          break;
+        }
+      }
+      // If all occurrences in clause already matched (e.g. "Right now" -> 2 tokens both CONCEPT_NOW), reuse matching conceptId
+      if (matchedPi < 0) {
+        for (let pi = 0; pi < pLen; pi++) {
+          if (pClause[pi].conceptId === u.id) {
+            matchedPi = pi;
+            break;
+          }
+        }
+      }
+      if (matchedPi >= 0) {
+        lockPair(ti, matchedPi, 'unified_concept');
+      }
+    }
+
     // Anchor Pass A: Proper Nouns (Chagatai / Uzbek) in occurrence order
     for (let ti = 0; ti < tLen; ti++) {
+      if (lockedPivotForTarget.has(ti) || unifiedHits[ti]) continue;
       const tProp = detectProperNounAnchor(tClause[ti].clean);
       if (!tProp) continue;
       for (let pi = 0; pi < pLen; pi++) {
@@ -1431,7 +1493,7 @@ export function forceMatchTargetToPivot(params: {
 
     // Anchor Pass B: Numbers (16 / XVI / 16세기 / 16th)
     for (let ti = 0; ti < tLen; ti++) {
-      if (lockedPivotForTarget.has(ti)) continue;
+      if (lockedPivotForTarget.has(ti) || unifiedHits[ti]) continue;
       const tNum = detectNumberAnchor(tClause[ti].clean);
       if (!tNum) continue;
       for (let pi = 0; pi < pLen; pi++) {
@@ -1443,9 +1505,9 @@ export function forceMatchTargetToPivot(params: {
       }
     }
 
-    // Anchor Pass C: Coordinating Conjunctions (and / και / و / en / und / och / და / এবং / va)
+    // Anchor Pass C: Coordinating Conjunctions
     for (let ti = 0; ti < tLen; ti++) {
-      if (lockedPivotForTarget.has(ti)) continue;
+      if (lockedPivotForTarget.has(ti) || unifiedHits[ti]) continue;
       if (nativeHits[ti]?.pos !== 'CONJ') continue;
       for (let pi = 0; pi < pLen; pi++) {
         if (usedPivotLocals.has(pi)) continue;
@@ -1456,8 +1518,8 @@ export function forceMatchTargetToPivot(params: {
       }
     }
 
-    // Anchor Pass D: Semitic VSO cross-swap (Sentence-initial verb/interrogative -> pivot VERB/ADV)
-    if (isSemiticVso && tLen > 0 && !lockedPivotForTarget.has(0)) {
+    // Anchor Pass D: Semitic VSO cross-swap
+    if (isSemiticVso && tLen > 0 && !lockedPivotForTarget.has(0) && !unifiedHits[0]) {
       const firstNative = nativeHits[0];
       if (firstNative && (firstNative.pos === 'VERB' || firstNative.pos === 'ADV')) {
         const matchPi = pClause.findIndex(
@@ -1469,12 +1531,13 @@ export function forceMatchTargetToPivot(params: {
       }
     }
 
-    // Anchor Pass E: KO_SOV Clause-Final Predicate Lock (SOV verb/adj at end of clause <-> Korean predicate at end of clause)
+    // Anchor Pass E: KO_SOV Clause-Final Predicate Lock
     if (pivotGroup === 'KO_SOV' && tLen > 0 && pLen > 0) {
       const lastTi = tLen - 1;
       const lastPi = pLen - 1;
       if (
         !lockedPivotForTarget.has(lastTi) &&
+        !unifiedHits[lastTi] &&
         !usedPivotLocals.has(lastPi) &&
         (pClause[lastPi].pos === 'VERB' || pClause[lastPi].pos === 'ADJ')
       ) {
@@ -1484,9 +1547,8 @@ export function forceMatchTargetToPivot(params: {
 
     // Anchor Pass F: High-confidence Native VERB -> unmatched pivot VERB in same clause
     for (let ti = 0; ti < tLen; ti++) {
-      if (lockedPivotForTarget.has(ti)) continue;
+      if (lockedPivotForTarget.has(ti) || unifiedHits[ti]) continue;
       if (nativeHits[ti]?.pos !== 'VERB') continue;
-      // Pick closest unmatched VERB in pivot clause
       const targetRatio = tLen > 1 ? ti / (tLen - 1) : 0;
       let bestPi = -1;
       let bestDist = Infinity;
@@ -1506,17 +1568,68 @@ export function forceMatchTargetToPivot(params: {
       }
     }
 
-    // Pass G: Proportional & POS-aware fill for all remaining unanchored target tokens
+    // Pass G: Finalize every token in clause
     for (let ti = 0; ti < tLen; ti++) {
+      const u = unifiedHits[ti];
+
+      // 1) UNIFIED CONCEPT SSOT HIT:
+      // NEVER let proportional index shift override a confirmed conceptId's ko/en meaning or POS!
+      if (u) {
+        const locked = lockedPivotForTarget.get(ti);
+        const exactClausePivot = locked ? pClause[locked.pLocal] : null;
+        const globalPivotList = globalPivotByConcept.get(u.id);
+        const matchedPivot = exactClausePivot ?? (globalPivotList ? globalPivotList[0] : null);
+
+        alignedByGlobalIdx.set(tClause[ti].idx, {
+          surface: tClause[ti].surface,
+          clean: tClause[ti].clean,
+          pos: u.pos,
+          pivotIndex: matchedPivot ? matchedPivot.pivotIndex : 0,
+          pivotWord: pivotGroup === 'KO_SOV' ? u.ko : u.en,
+          pivotGroup,
+          conceptId: u.id,
+          koMeaning: u.ko,
+          enMeaning: u.en,
+          matchedBy: 'unified_concept',
+        });
+        continue;
+      }
+
+      // 2) Unregistered external word: align using introducer-excluded index + anchor bounds
       let assignment = lockedPivotForTarget.get(ti);
       if (!assignment) {
-        const ratio = tLen > 1 ? ti / (tLen - 1) : 0;
-        const approxPi = Math.min(pLen - 1, Math.max(0, Math.round(ratio * (pLen - 1))));
-        const nativePos = nativeHits[ti]?.pos;
+        // Compute anchor-bounded proportional estimate between nearest locked left/right anchors
+        let leftT = -1;
+        let leftP = 0;
+        for (let k = ti - 1; k >= 0; k--) {
+          const l = lockedPivotForTarget.get(k);
+          if (l) {
+            leftT = k;
+            leftP = l.pLocal;
+            break;
+          }
+        }
+        let rightT = tLen;
+        let rightP = pLen - 1;
+        for (let k = ti + 1; k < tLen; k++) {
+          const r = lockedPivotForTarget.get(k);
+          if (r) {
+            rightT = k;
+            rightP = r.pLocal;
+            break;
+          }
+        }
+        const spanT = Math.max(1, rightT - leftT);
+        const rel = (ti - leftT) / spanT;
+        const approxPi =
+          leftP <= rightP
+            ? Math.min(pLen - 1, Math.max(0, Math.round(leftP + rel * (rightP - leftP))))
+            : Math.min(pLen - 1, Math.max(0, Math.round((ti / Math.max(1, tLen - 1)) * (pLen - 1))));
 
-        // First search within +/- 2 window for same POS (unmatched preferred)
+        const nativePos = nativeHits[ti]?.pos;
         let chosenPi = -1;
         let matchedBy: ForceAlignedTargetToken['matchedBy'] = 'proportional';
+
         if (nativePos) {
           for (const delta of [0, -1, 1, -2, 2]) {
             const cand = approxPi + delta;
@@ -1527,7 +1640,6 @@ export function forceMatchTargetToPivot(params: {
             }
           }
         }
-        // Next prefer closest unused pivot slot within +/- 1
         if (chosenPi < 0) {
           for (const delta of [0, -1, 1, -2, 2]) {
             const cand = approxPi + delta;
@@ -1537,7 +1649,6 @@ export function forceMatchTargetToPivot(params: {
             }
           }
         }
-        // Fallback: proportional slot (even if shared, e.g., when target has more tokens than pivot)
         if (chosenPi < 0) {
           chosenPi = approxPi;
         }
@@ -1548,7 +1659,6 @@ export function forceMatchTargetToPivot(params: {
       const matchedPivot = pClause[assignment.pLocal];
       const nativeHit = nativeHits[ti];
 
-      // POS Inheritance: keep confirmed native POS, else inherit from matched pivot token!
       let finalPos: CanonicalPosId;
       if (nativeHit?.confidence === 'high') {
         finalPos = nativeHit.pos;
@@ -1560,20 +1670,53 @@ export function forceMatchTargetToPivot(params: {
         finalPos = matchedPivot.pos;
       }
 
-      // Clean Row 2 pivot word: ALWAYS matched English word (EN_SVO) or Korean eojeol (KO_SOV)
-      const cleanPivotWord = matchedPivot.clean || stripSurfacePunctuation(matchedPivot.surface) || matchedPivot.surface;
+      const cleanPivotWord =
+        matchedPivot.clean || stripSurfacePunctuation(matchedPivot.surface) || matchedPivot.surface;
+      const isFunctionFallback =
+        (assignment.matchedBy === 'proportional' || assignment.matchedBy === 'pos_near') &&
+        nativeHit?.confidence === 'high' &&
+        (finalPos === 'ART' || finalPos === 'PREP' || finalPos === 'CONJ' || finalPos === 'PRON' || finalPos === 'AUX');
+      const pivotConceptClaimed =
+        Boolean(matchedPivot.conceptId) &&
+        unifiedHits.some((hit) => hit && hit.id === matchedPivot.conceptId);
+      const allowInheritedConcept =
+        !isFunctionFallback &&
+        !pivotConceptClaimed &&
+        (assignment.matchedBy === 'lexical' || assignment.matchedBy === 'exact_num');
+
+      const funcFallbackKo: Partial<Record<CanonicalPosId, string>> = {
+        ART: '관사',
+        PREP: '전치사',
+        CONJ: '접속사',
+        PRON: '대명사',
+        AUX: '조동사',
+      };
+
+      const inheritedKo = isFunctionFallback
+        ? funcFallbackKo[finalPos] || ''
+        : pivotGroup === 'KO_SOV'
+          ? matchedPivot.koMeaning || cleanPivotWord
+          : matchedPivot.koMeaning || '';
+      const inheritedEn = isFunctionFallback
+        ? ''
+        : pivotGroup === 'EN_SVO'
+          ? matchedPivot.enMeaning || cleanPivotWord
+          : matchedPivot.enMeaning || '';
 
       alignedByGlobalIdx.set(tClause[ti].idx, {
         surface: tClause[ti].surface,
         clean: tClause[ti].clean,
         pos: finalPos,
-        pivotIndex: matchedPivot.pivotIndex,
-        pivotWord: cleanPivotWord,
+        pivotIndex: isFunctionFallback ? 0 : matchedPivot.pivotIndex,
+        pivotWord: isFunctionFallback ? (funcFallbackKo[finalPos] || '') : cleanPivotWord,
         pivotGroup,
+        conceptId: allowInheritedConcept ? (matchedPivot.conceptId ?? null) : null,
+        koMeaning: inheritedKo,
+        enMeaning: inheritedEn,
         matchedBy: assignment.matchedBy,
       });
     }
   }
 
-  return indexedTargets.map((t) => alignedByGlobalIdx.get(t.idx)!);
+  return targetSurfaces.map((_, idx) => alignedByGlobalIdx.get(idx)!);
 }

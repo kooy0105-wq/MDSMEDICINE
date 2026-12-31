@@ -40,6 +40,18 @@ import {
   stripSurfacePunctuation,
   type PivotGroup,
 } from '../engines/grammar/dualPivotPuzzleAligner';
+import { formatUnifiedRow2Pair } from '../engines/grammar/unifiedConceptDictionary';
+import {
+  bindConceptSlotKeyV107,
+  detectPhraseGroupIds,
+  getSemanticRoleSpec,
+  mapCanonicalPosToSemanticRole,
+  resolveCrossTabHighlightsV108,
+  splitAgglutinativeMorphPieces,
+  type CrossRowSyncMode,
+  type PuzzleTokenV105,
+  type SemanticRoleId,
+} from '../engines/grammar/crossTabPivotMatcherV108';
 
 export interface PosSpec {
   code: string;
@@ -83,6 +95,24 @@ export interface GrammarTokenCapsule {
   pivotGroup?: PivotGroup;
   /** Confirmed canonical POS from dual-pivot dynamic analyzer */
   canonicalPos?: CanonicalPosId;
+  /** True when token is an isolated dialect introducer (Tej, Hej, Vea, Che, Дәл, etc.) */
+  isIntroducer?: boolean;
+  /** Unified Korean meaning from UNIFIED_CONCEPT_DICT SSOT */
+  koMeaning?: string;
+  /** Unified English meaning from UNIFIED_CONCEPT_DICT SSOT */
+  enMeaning?: string;
+  /** Unified 15-role SemanticRoleId shared across KO / EN / 49 Blocks */
+  semanticRole?: SemanticRoleId;
+  /** ConceptKeyBinderV107 canonical slot key (SLOT_* / SLOT_DIALECT_FILLER) */
+  slotKey?: string;
+  /** Multi-word phrase binding ID (e.g. PHRASE_RIGHT_NOW, PHRASE_WAKE_UP, PHRASE_CAN_CATCH) */
+  phraseGroupId?: string;
+  /** MorphSnapCluster ID tying agglutinative stem + particle/ending pieces together */
+  morphClusterId?: string;
+  /** True when token is a pure inflectional affix/ending excluded from independent cross-matching */
+  isPureAffix?: boolean;
+  /** True when token is a snapped suffix piece visually attached to its preceding stem */
+  isMorphTail?: boolean;
 }
 
 export interface GrammarCardTier {
@@ -1074,35 +1104,116 @@ function tokenizeTier(
   });
 }
 
+function toPuzzleTokenV105(tok: GrammarTokenCapsule, index: number): PuzzleTokenV105 {
+  const tab: PuzzleTokenV105['tab'] =
+    tok.tierId === 'MID_KO' ? 'KO' : tok.tierId === 'TOP_EN' ? 'EN' : 'BLOCK';
+  const role: SemanticRoleId =
+    tok.semanticRole ??
+    mapCanonicalPosToSemanticRole({
+      canonicalPos: tok.canonicalPos ?? tok.pos.code,
+      isIntroducer: tok.isIntroducer,
+      isPureAffix: tok.isPureAffix,
+      conceptKey: tok.conceptKey,
+      surface: tok.row3Surface,
+    });
+  const slotKey =
+    tok.slotKey ??
+    bindConceptSlotKeyV107({
+      conceptKey: tok.conceptKey,
+      isIntroducer: tok.isIntroducer,
+      isPureAffix: tok.isPureAffix,
+      role,
+    });
+  // For BLOCK tokens, prefer pure English meaning in row2Meaning for English-hub bridging
+  const effectiveRow2 =
+    tab === 'BLOCK' && tok.enMeaning && !tok.isIntroducer && !tok.isPureAffix
+      ? tok.enMeaning
+      : tok.row2Gloss;
+
+  return {
+    id: tok.id,
+    tab,
+    index,
+    role,
+    row1Pos: tok.row1Label,
+    row2Meaning: effectiveRow2,
+    row3Raw: tok.row3Surface,
+    slotKey,
+    phraseGroupId: tok.phraseGroupId,
+    morphClusterId: tok.morphClusterId,
+    isPureAffix: tok.isPureAffix,
+  };
+}
+
 /**
- * 10x Cross-Tab Highlight Matcher:
- * Delegates to crossTab10xSimilarityMatcher (stopword stripping, stemming, synonym clusters,
- * Levenshtein >= 0.72, and 3-tier English-to-Korean bridging).
+ * [CrossTabPivotMatcherV108] 3-Tier English-Hub Cross-Tab Highlight Matcher:
+ * - Supports Legend batch role filter (syncMode = 'ROLE') across all 15 SemanticRoleId values.
+ * - Supports Individual piece click (syncMode = 'CONCEPT') with 3-priority chain:
+ *     1) phraseGroupId & ConceptKeyBinderV107 SLOT_* (blocking FORBIDDEN_GENERIC_SYNC_SLOTS)
+ *     2) English-Hub 3-Tier Transitive Bridge (BLOCK Row2 <-> EN Row3 <-> EN Row2 <-> KO Row3)
+ *     3) 6-Stage Normalization + N:M + Unified Numbers + Synonym Clusters + Adjacent Phrase Aux + MorphSnapCluster
  */
 export function findCrossTabMatches(
   selected: GrammarTokenCapsule | null,
   allTabTokens: GrammarTokenCapsule[],
+  options?: {
+    syncMode?: CrossRowSyncMode;
+    activeRoleFilter?: SemanticRoleId | null;
+  },
 ): Set<string> {
-  const matched = findCrossTab10xMatchedIds(selected, allTabTokens);
-  if (!selected || !selected.pivotIndex) return matched;
+  const syncMode: CrossRowSyncMode =
+    options?.syncMode ?? (options?.activeRoleFilter ? 'ROLE' : selected ? 'CONCEPT' : 'NONE');
+  if (syncMode === 'NONE') return new Set();
 
-  // Dual-Pivot #N Force-Link Highlighting:
-  // Highlight all puzzle pieces sharing the same #pivotIndex across active pivot & target tier
-  const targetSample = allTabTokens.find((t) => t.tierId === 'BOT_TARGET');
-  const activePivotGroup: PivotGroup = targetSample?.pivotGroup ?? 'EN_SVO';
-  const activePivotTierId: GrammarTokenCapsule['tierId'] =
-    activePivotGroup === 'KO_SOV' ? 'MID_KO' : 'TOP_EN';
+  const koList: PuzzleTokenV105[] = [];
+  const enList: PuzzleTokenV105[] = [];
+  const blockList: PuzzleTokenV105[] = [];
+  let clickedV105: PuzzleTokenV105 | null = null;
 
-  if (selected.tierId === 'BOT_TARGET' || selected.tierId === activePivotTierId) {
-    for (const tok of allTabTokens) {
-      if (
-        (tok.tierId === 'BOT_TARGET' || tok.tierId === activePivotTierId) &&
-        tok.pivotIndex === selected.pivotIndex
-      ) {
-        matched.add(tok.id);
-      }
+  for (const tok of allTabTokens) {
+    if (tok.tierId === 'MID_KO') {
+      const p = toPuzzleTokenV105(tok, koList.length);
+      koList.push(p);
+      if (selected && tok.id === selected.id) clickedV105 = p;
+    } else if (tok.tierId === 'TOP_EN') {
+      const p = toPuzzleTokenV105(tok, enList.length);
+      enList.push(p);
+      if (selected && tok.id === selected.id) clickedV105 = p;
+    } else {
+      const p = toPuzzleTokenV105(tok, blockList.length);
+      blockList.push(p);
+      if (selected && tok.id === selected.id) clickedV105 = p;
     }
   }
+
+  const matched = resolveCrossTabHighlightsV108({
+    syncMode,
+    activeRoleFilter: options?.activeRoleFilter ?? null,
+    clicked: clickedV105,
+    allTokens: { KO: koList, EN: enList, BLOCK: blockList },
+  });
+
+  // Preserve lightweight non-conflicting fallback ONLY when V108 matched self-only on an unregistered external word
+  if (
+    syncMode === 'CONCEPT' &&
+    selected &&
+    clickedV105 &&
+    matched.size <= 1 &&
+    clickedV105.role !== 'FILLER' &&
+    clickedV105.slotKey !== 'SLOT_DIALECT_FILLER' &&
+    !clickedV105.isPureAffix &&
+    !clickedV105.slotKey
+  ) {
+    const fallback10x = findCrossTab10xMatchedIds(selected, allTabTokens);
+    for (const id of fallback10x) {
+      const tok = allTabTokens.find((t) => t.id === id);
+      if (!tok) continue;
+      if (tok.isIntroducer || tok.isPureAffix || tok.semanticRole === 'FILLER') continue;
+      if (tok.slotKey && tok.slotKey !== clickedV105.slotKey) continue;
+      matched.add(id);
+    }
+  }
+
   return matched;
 }
 
@@ -1144,8 +1255,8 @@ export function buildThreeTierGrammarViz(
   let topTitle = '🇺🇸 영어 기준 피벗 (English Pivot)';
   let topSubtitle =
     pivotGroup === 'EN_SVO'
-      ? '주 피벗 (EN-SVO 강매칭 기준) · Row 1 품사 #번호 · Row 2 한국어 뜻 · Row 3 영어 원문'
-      : '보조 피벗 (영어 대조) · Row 1 품사 #번호 · Row 2 한국어 뜻 · Row 3 영어 원문';
+      ? '주 피벗 (EN-SVO · conceptId 통일) · Row 1 품사 #번호 · Row 2 한국어 뜻 · Row 3 영어 원문'
+      : '보조 피벗 (영어 대조 · conceptId 통일) · Row 1 품사 #번호 · Row 2 한국어 뜻 · Row 3 영어 원문';
   let topText = bundle.englishUsText;
   let topBlockId = 'B13';
 
@@ -1161,51 +1272,183 @@ export function buildThreeTierGrammarViz(
     topBlockId = 'B13';
   }
 
-  // 1) Tokenize & dynamically tag English Pivot (TOP_EN)
+  // 1) Tokenize & dynamically tag English Pivot (TOP_EN) — Central Hub (Row 2: 한국어 뜻, Row 3: 영어 원문)
   const rawEnTokens = tokenizeTier(topText, 'TOP_EN', topBlockId, false);
   const enAnalyzed = analyzeEnglishPOS(rawEnTokens.map((t) => t.row3Surface));
-  const enTokens: GrammarTokenCapsule[] = rawEnTokens.map((tok, i) => {
+  let enSeenVerb = false;
+  const enTokensBase: GrammarTokenCapsule[] = rawEnTokens.map((tok, i) => {
     const a = enAnalyzed[i];
     if (!a) return tok;
-    const posSpec = makePosSpecFromCanonical(a.pos);
-    const shouldUseDynamicGloss =
+    const semanticRole = mapCanonicalPosToSemanticRole({
+      canonicalPos: a.pos,
+      conceptKey: a.conceptId ?? tok.conceptKey,
+      surface: tok.row3Surface,
+      tokenIdx: i,
+      totalTokens: rawEnTokens.length,
+      hasSeenVerb: enSeenVerb,
+    });
+    if (semanticRole === 'VERB') enSeenVerb = true;
+    const roleSpec = getSemanticRoleSpec(semanticRole);
+    const shouldUseUnifiedKo =
+      Boolean(a.conceptId) ||
       isRawSelfEcho(tok.row2Gloss, tok.row3Surface) ||
       (!isBuiltinBundle && a.gloss.length > 0 && !/[가-힣]/.test(tok.row2Gloss));
-    const finalRow2 = shouldUseDynamicGloss && a.gloss ? a.gloss : tok.row2Gloss;
+    const finalRow2 = shouldUseUnifiedKo && a.gloss ? a.gloss : tok.row2Gloss;
+    const conceptKey = a.conceptId ?? tok.conceptKey;
+    const slotKey = bindConceptSlotKeyV107({
+      conceptKey,
+      role: semanticRole,
+    });
     return {
       ...tok,
-      pos: posSpec,
+      pos: {
+        code: semanticRole,
+        labelKo: roleSpec.label,
+        pastelHex: roleSpec.baseColor,
+      },
       canonicalPos: a.pos,
-      row1Label: posSpec.labelKo,
+      semanticRole,
+      slotKey,
+      row1Label: roleSpec.label,
       row2Gloss: finalRow2,
+      conceptKey,
       pivotIndex: a.pivotIndex,
       pivotGroup: 'EN_SVO',
+      koMeaning: a.koMeaning || finalRow2,
+      enMeaning: a.enMeaning || a.clean,
     };
   });
+  const enPhraseIds = detectPhraseGroupIds(
+    enTokensBase.map((t) => ({ row3Raw: t.row3Surface, row2Meaning: t.row2Gloss, tab: 'EN' })),
+  );
+  const enTokens: GrammarTokenCapsule[] = enTokensBase.map((t, i) =>
+    enPhraseIds[i] ? { ...t, phraseGroupId: enPhraseIds[i] } : t,
+  );
 
-  // 2) Tokenize & dynamically tag Korean Pivot (MID_KO)
+  // 2) Tokenize & dynamically tag Korean Pivot (MID_KO) — Row 2: 간체중국어 뜻(TTS용 유지), Row 3: 한국어 원문 + MorphSnapCluster!
   const rawKoTokens = tokenizeTier(bundle.koreanText, 'MID_KO', 'KO', false);
   const koAnalyzed = analyzeKoreanPOS(rawKoTokens.map((t) => t.row3Surface));
-  const koTokens: GrammarTokenCapsule[] = rawKoTokens.map((tok, i) => {
+  const koTokensExpanded: GrammarTokenCapsule[] = [];
+  rawKoTokens.forEach((tok, i) => {
     const a = koAnalyzed[i];
-    if (!a) return tok;
-    const posSpec = makePosSpecFromCanonical(a.pos);
+    const canonicalPos = a?.pos ?? 'NOUN';
+    const conceptKey = a?.conceptId ?? tok.conceptKey;
+    const semanticRole = mapCanonicalPosToSemanticRole({
+      canonicalPos,
+      conceptKey,
+      surface: tok.row3Surface,
+      tokenIdx: i,
+      totalTokens: rawKoTokens.length,
+    });
+    const roleSpec = getSemanticRoleSpec(semanticRole);
     const shouldUseDynamicGloss =
-      isRawSelfEcho(tok.row2Gloss, tok.row3Surface) ||
-      (!isBuiltinBundle && a.gloss.length > 0 && /[가-힣]/.test(tok.row2Gloss));
-    const finalRow2 = shouldUseDynamicGloss && a.gloss ? a.gloss : tok.row2Gloss;
-    return {
-      ...tok,
-      pos: posSpec,
-      canonicalPos: a.pos,
-      row1Label: posSpec.labelKo,
-      row2Gloss: finalRow2,
-      pivotIndex: a.pivotIndex,
-      pivotGroup: 'KO_SOV',
-    };
-  });
+      a &&
+      (isRawSelfEcho(tok.row2Gloss, tok.row3Surface) ||
+        (!isBuiltinBundle && a.gloss.length > 0 && /[가-힣]/.test(tok.row2Gloss)));
+    const finalRow2 = shouldUseDynamicGloss && a?.gloss ? a.gloss : tok.row2Gloss;
+    const slotKey = bindConceptSlotKeyV107({
+      conceptKey,
+      role: semanticRole,
+    });
 
-  // 3) Tokenize Target Tier (with Thai/Tibetan/Khmer segmenters) & Force-Align to active pivot!
+    const morphPieces = splitAgglutinativeMorphPieces({
+      rawSurface: tok.row3Surface,
+      tierId: 'MID_KO',
+      blockId: 'KO',
+    });
+
+    if (morphPieces && morphPieces.length === 2) {
+      const clusterId = `MC_KO_${i}`;
+      const [stemPiece, tailPiece] = morphPieces;
+      const tailRole = tailPiece.roleOverride ?? 'PART_LOC';
+      const tailRoleSpec = getSemanticRoleSpec(tailRole);
+      const tailConcept = tailRole === 'CONJ' ? 'CONCEPT_AND' : '';
+      const tailSlot = tailRole === 'CONJ' ? 'SLOT_CONCEPT_AND' : undefined;
+
+      koTokensExpanded.push({
+        ...tok,
+        id: `${tok.id}_stem`,
+        pos: {
+          code: semanticRole,
+          labelKo: roleSpec.label,
+          pastelHex: roleSpec.baseColor,
+        },
+        canonicalPos,
+        semanticRole,
+        slotKey,
+        row1Label: roleSpec.label,
+        row2Gloss: finalRow2,
+        row3Surface: stemPiece.surface,
+        conceptKey,
+        pivotIndex: a?.pivotIndex,
+        pivotGroup: 'KO_SOV',
+        koMeaning: a?.koMeaning || stemPiece.surface,
+        enMeaning: a?.enMeaning,
+        morphClusterId: clusterId,
+        isPureAffix: false,
+        isMorphTail: false,
+      });
+
+      koTokensExpanded.push({
+        ...tok,
+        id: `${tok.id}_tail`,
+        pos: {
+          code: tailRole,
+          labelKo: tailRoleSpec.label,
+          pastelHex: tailRoleSpec.baseColor,
+        },
+        canonicalPos: tailRole === 'CONJ' ? 'CONJ' : 'PREP',
+        semanticRole: tailRole,
+        slotKey: tailSlot,
+        row1Label: tailRoleSpec.label,
+        row2Gloss: tailPiece.row2GlossOverride ?? '助',
+        row3Surface: tailPiece.surface,
+        conceptKey: tailConcept,
+        pivotIndex: undefined,
+        pivotGroup: 'KO_SOV',
+        koMeaning: tailPiece.surface,
+        enMeaning: tailRole === 'CONJ' ? 'and' : '',
+        morphClusterId: clusterId,
+        isPureAffix: tailPiece.isPureAffix,
+        isMorphTail: true,
+      });
+    } else {
+      koTokensExpanded.push({
+        ...tok,
+        pos: {
+          code: semanticRole,
+          labelKo: roleSpec.label,
+          pastelHex: roleSpec.baseColor,
+        },
+        canonicalPos,
+        semanticRole,
+        slotKey,
+        row1Label: roleSpec.label,
+        row2Gloss: finalRow2,
+        conceptKey,
+        pivotIndex: a?.pivotIndex,
+        pivotGroup: 'KO_SOV',
+        koMeaning: a?.koMeaning || tok.row3Surface,
+        enMeaning: a?.enMeaning,
+      });
+    }
+  });
+  const koPhraseIds = detectPhraseGroupIds(
+    koTokensExpanded.map((t) => ({ row3Raw: t.row3Surface, row2Meaning: t.enMeaning || t.row2Gloss, tab: 'KO' })),
+  );
+  const koTokens: GrammarTokenCapsule[] = koTokensExpanded.map((t, i) =>
+    koPhraseIds[i] ? { ...t, phraseGroupId: koPhraseIds[i] } : t,
+  );
+
+  // Build quick lookup from English hub by conceptId so SOV blocks also get exact English Row 2!
+  const enHubByConcept = new Map<string, GrammarTokenCapsule>();
+  for (const eTok of enTokens) {
+    if (eTok.conceptKey && eTok.conceptKey.startsWith('CONCEPT_') && !enHubByConcept.has(eTok.conceptKey)) {
+      enHubByConcept.set(eTok.conceptKey, eTok);
+    }
+  }
+
+  // 3) Tokenize Target Tier (49 Blocks) — Row 2: 영어 뜻 (English Hub interlock), Row 3: 원문 + Finnish MorphSnapCluster (Polish/Russian NEVER split!)
   const rawBotTokens = tokenizeTier(
     targetPacket.displayText,
     'BOT_TARGET',
@@ -1220,65 +1463,193 @@ export function buildThreeTierGrammarViz(
     pivotGroup,
   });
 
-  const botTokens: GrammarTokenCapsule[] = rawBotTokens.map((tok, i) => {
-    const al = alignedTargets[i];
-    if (!al) return { ...tok, pivotGroup };
-    const posSpec = makePosSpecFromCanonical(al.pos);
+  let botSeenVerb = false;
+  const botTokensExpanded: GrammarTokenCapsule[] = [];
 
-    let finalRow2 = tok.row2Gloss;
-    if (pivotGroup === 'KO_SOV') {
-      // SOV blocks: ALWAYS display matched Korean pivot eojeol in Row 2 (ZERO English / ZERO self-echo!)
-      finalRow2 = al.pivotWord;
-    } else if (isEnglishTarget) {
-      // English target (B13/B14/B15): keep Korean gloss (or dynamic English->Korean gloss)
-      const enSelf = analyzeEnglishPOS([tok.row3Surface])[0];
-      if (isRawSelfEcho(finalRow2, tok.row3Surface) && enSelf?.gloss) {
-        finalRow2 = enSelf.gloss;
-      }
-    } else {
-      // Non-English EN_SVO blocks:
-      // Keep curated English gloss on built-in presets ONLY if it is clean ASCII non-self-echo;
-      // On ALL external sentences (or any self-echo / non-Latin gloss), force matched English pivot word!
-      const cleanExisting = stripSurfacePunctuation(finalRow2);
-      const isCleanCuratedEnglish =
-        isBuiltinBundle &&
-        cleanExisting.length > 0 &&
-        !isRawSelfEcho(finalRow2, tok.row3Surface) &&
-        /^[A-Za-z0-9\s/'\-.,?!()]+$/.test(cleanExisting);
-      if (!isCleanCuratedEnglish) {
-        finalRow2 = al.pivotWord;
-      }
+  rawBotTokens.forEach((tok, i) => {
+    const al = alignedTargets[i];
+    if (!al) {
+      botTokensExpanded.push({ ...tok, pivotGroup });
+      return;
     }
 
-    return {
-      ...tok,
-      pos: posSpec,
+    // A) Isolated Dialect Filler / Introducer (Tej, Hej, Słuchej, Łoj, Vea, Che, Дәл, Moin, Servus, etc.)
+    if (al.isIntroducer) {
+      const fillerSpec = getSemanticRoleSpec('FILLER');
+      botTokensExpanded.push({
+        ...tok,
+        pos: {
+          code: 'FILLER',
+          labelKo: fillerSpec.label,
+          pastelHex: fillerSpec.baseColor,
+        },
+        canonicalPos: 'INTJ',
+        semanticRole: 'FILLER',
+        slotKey: 'SLOT_DIALECT_FILLER',
+        row1Label: fillerSpec.label,
+        row2Gloss: `추임새 · ${al.clean}`,
+        conceptKey: 'SLOT_DIALECT_FILLER',
+        pivotIndex: undefined,
+        pivotGroup,
+        isIntroducer: true,
+        koMeaning: '추임새·도입어',
+        enMeaning: '',
+      });
+      return;
+    }
+
+    const conceptKey = al.conceptId ?? tok.conceptKey;
+    const semanticRole = mapCanonicalPosToSemanticRole({
       canonicalPos: al.pos,
-      row1Label: posSpec.labelKo,
-      row2Gloss: finalRow2,
-      pivotIndex: al.pivotIndex,
-      pivotGroup,
-    };
+      conceptKey,
+      surface: tok.row3Surface,
+      tokenIdx: i,
+      totalTokens: rawBotTokens.length,
+      hasSeenVerb: botSeenVerb,
+    });
+    if (semanticRole === 'VERB') botSeenVerb = true;
+    const roleSpec = getSemanticRoleSpec(semanticRole);
+    const slotKey = bindConceptSlotKeyV107({
+      conceptKey,
+      role: semanticRole,
+    });
+
+    // Resolve strict English Row 2 for English-hub 3-tier bridge (BLOCK Row 2 <-> EN Row 3)
+    const hubEnTok = conceptKey ? enHubByConcept.get(conceptKey) : undefined;
+    const cleanTokRow2 = stripSurfacePunctuation(tok.row2Gloss);
+    const existingRow2IsEnglish =
+      Boolean(cleanTokRow2) &&
+      /[a-zA-Z]/.test(cleanTokRow2) &&
+      !/[가-힣]/.test(cleanTokRow2) &&
+      !isRawSelfEcho(tok.row2Gloss, tok.row3Surface);
+
+    const resolvedEnglishMeaning =
+      al.enMeaning ||
+      (hubEnTok ? stripSurfacePunctuation(hubEnTok.row3Surface).toLowerCase() : '') ||
+      (existingRow2IsEnglish ? cleanTokRow2 : '') ||
+      (pivotGroup === 'EN_SVO' && /[a-zA-Z]/.test(al.pivotWord) ? al.pivotWord : '');
+
+    let finalRow2: string;
+    if (isEnglishTarget) {
+      // English target blocks (B13/B14/B15): contrast with Korean gloss in Row 2
+      const enSelf = analyzeEnglishPOS([tok.row3Surface])[0];
+      finalRow2 =
+        al.koMeaning ||
+        (isRawSelfEcho(tok.row2Gloss, tok.row3Surface) && enSelf?.gloss ? enSelf.gloss : tok.row2Gloss);
+    } else if (resolvedEnglishMeaning) {
+      // All non-English 46 blocks: Row 2 strictly displays English meaning for English-hub interlock!
+      finalRow2 = resolvedEnglishMeaning;
+    } else {
+      finalRow2 = al.koMeaning || al.pivotWord || tok.row2Gloss;
+    }
+
+    // MorphSnapCluster for Finnish B01/B02 (Polish & Russian NEVER split!)
+    const morphPieces = splitAgglutinativeMorphPieces({
+      rawSurface: tok.row3Surface,
+      tierId: 'BOT_TARGET',
+      blockId: spec.id,
+    });
+
+    if (morphPieces && morphPieces.length === 2) {
+      const clusterId = `MC_${spec.id}_${i}`;
+      const [stemPiece, tailPiece] = morphPieces;
+      const tailRole = tailPiece.roleOverride ?? 'PART_LOC';
+      const tailRoleSpec = getSemanticRoleSpec(tailRole);
+
+      botTokensExpanded.push({
+        ...tok,
+        id: `${tok.id}_stem`,
+        pos: {
+          code: semanticRole,
+          labelKo: roleSpec.label,
+          pastelHex: roleSpec.baseColor,
+        },
+        canonicalPos: al.pos,
+        semanticRole,
+        slotKey,
+        row1Label: roleSpec.label,
+        row2Gloss: finalRow2,
+        row3Surface: stemPiece.surface,
+        conceptKey,
+        pivotIndex: al.pivotIndex > 0 ? al.pivotIndex : undefined,
+        pivotGroup,
+        koMeaning: al.koMeaning,
+        enMeaning: resolvedEnglishMeaning || al.enMeaning,
+        morphClusterId: clusterId,
+        isPureAffix: false,
+        isMorphTail: false,
+      });
+
+      botTokensExpanded.push({
+        ...tok,
+        id: `${tok.id}_tail`,
+        pos: {
+          code: tailRole,
+          labelKo: tailRoleSpec.label,
+          pastelHex: tailRoleSpec.baseColor,
+        },
+        canonicalPos: 'PREP',
+        semanticRole: tailRole,
+        slotKey: undefined,
+        row1Label: tailRoleSpec.label,
+        row2Gloss: tailPiece.row2GlossOverride ?? '(loc)',
+        row3Surface: tailPiece.surface,
+        conceptKey: '',
+        pivotIndex: undefined,
+        pivotGroup,
+        koMeaning: '격어미',
+        enMeaning: '',
+        morphClusterId: clusterId,
+        isPureAffix: true,
+        isMorphTail: true,
+      });
+    } else {
+      botTokensExpanded.push({
+        ...tok,
+        pos: {
+          code: semanticRole,
+          labelKo: roleSpec.label,
+          pastelHex: roleSpec.baseColor,
+        },
+        canonicalPos: al.pos,
+        semanticRole,
+        slotKey,
+        row1Label: roleSpec.label,
+        row2Gloss: finalRow2,
+        conceptKey,
+        pivotIndex: al.pivotIndex > 0 ? al.pivotIndex : undefined,
+        pivotGroup,
+        koMeaning: al.koMeaning,
+        enMeaning: resolvedEnglishMeaning || al.enMeaning,
+      });
+    }
   });
+
+  const botPhraseIds = detectPhraseGroupIds(
+    botTokensExpanded.map((t) => ({ row3Raw: t.row3Surface, row2Meaning: t.row2Gloss, tab: 'BLOCK' })),
+  );
+  const botTokens: GrammarTokenCapsule[] = botTokensExpanded.map((t, i) =>
+    botPhraseIds[i] ? { ...t, phraseGroupId: botPhraseIds[i] } : t,
+  );
+
+  // Keep formatUnifiedRow2Pair referenced cleanly for backward-compatible exports
+  void formatUnifiedRow2Pair;
 
   const inflectionNote = spec.fullWordInflection
     ? ' · 굴절어 완전 단어(Full Word) 보존'
-    : '';
-  const routingSubtitle =
-    pivotGroup === 'KO_SOV'
-      ? `🇰🇷 KO-SOV 강매칭 · Row 1 품사 #KO번호 · Row 2 한국어 피벗 어절 · Row 3 원문${inflectionNote}`
-      : isEnglishTarget
-        ? `🇺🇸 EN-SVO 대조 · Row 1 품사 #EN번호 · Row 2 한국어 뜻 · Row 3 원문`
-        : `🇺🇸 EN-SVO 강매칭 · Row 1 품사 #EN번호 · Row 2 영어 피벗 단어 · Row 3 원문${inflectionNote}`;
+    : spec.id === 'B01' || spec.id === 'B02'
+      ? ' · 어근+격어미 MorphSnapCluster 스냅'
+      : '';
+  const routingSubtitle = isEnglishTarget
+    ? `🇺🇸 영어 대조 · Row 1 15종 품사 · Row 2 한국어 뜻 · Row 3 영어 원문`
+    : `🔗 영어 허브 브릿지 · Row 1 15종 품사 · Row 2 영어 뜻 ◀──▶ 영어 탭 Row 3 · Row 3 원문${inflectionNote}`;
 
-  const koTitle =
-    pivotGroup === 'KO_SOV'
-      ? '🇰🇷 한국어 주 피벗 (KO-SOV 강매칭 기준) · 간체중국어 매핑'
-      : '🇰🇷 한국어 문법 카드 · 간체중국어 매핑';
+  const koTitle = '🇰🇷 한국어 탭 · MorphSnapCluster(어근+조사/어미) · 간체중국어 매핑';
   const koSubtitle =
-    pivotGroup === 'KO_SOV'
-      ? '주 피벗 (SOV 어순 1:1 강매칭 기준) · Row 1 품사 #번호 · Row 2 간체중국어 뜻 · Row 3 한국어 원문'
-      : 'Row 1 품사 #번호 · Row 2 간체중국어 뜻 · Row 3 한국어 원문';
+    'Row 1 15종 품사 · Row 2 간체중국어 뜻(TTS 유지) · Row 3 한국어 원문 ◀──▶ 영어 탭 Row 2';
+
+  topSubtitle =
+    '🌐 중앙 피벗 허브 (CrossTabPivotMatcherV108) · Row 1 15종 품사 · Row 2 한국어 뜻 ◀──▶ 한국어 Row 3 · Row 3 영어 원문 ◀──▶ 블록 Row 2';
 
   return {
     selectedBlockId: spec.id,

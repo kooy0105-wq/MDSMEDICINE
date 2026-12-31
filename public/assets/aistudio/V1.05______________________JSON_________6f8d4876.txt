@@ -1,0 +1,257 @@
+# 쥐룡기어 V1.05 — 영어·한국어 뜻 완전 통일 (`conceptId` 단일 진실 공급원) 매칭 엔진 명세서
+
+## 1. 영상에서 확인된 매칭 불량 2대 근본 원인
+1. **단순 순서(Index) 비례 매핑으로 인한 연쇄 밀림(+1/+2 Shift):**
+   - 폴란드 사투리의 문두 감탄사(`Tej,`, `Hej,`, `Słuchej,`), 스페인어(`Vea,`, `Che,`), 카자흐어(`Дәл қазір` 2어절 = 한국어 `지금` 1어절)처럼 단어 수가 1개만 늘어나도 뒤따르는 모든 단어의 Row 2 뜻이 1~2칸씩 통째로 밀려버림.
+   - 예(카자흐어 `B25`): `наубайханадағы`(빵집) → `따뜻한`, `жылы`(따뜻한) → `빵과`, `нан`(빵) → `갓`, `мен`(그리고) → `구운`, `жаңа`(신선한) → `도넛이`로 전부 1칸씩 밀림.
+2. **영어 피벗(`EN`)과 한국어 피벗(`KO`)의 이원화 충돌:**
+   - 클릭 시 영어 피벗은 `CONCEPT_BAKERY`(`bakery`)를 잡는데, 타겟 퍼즐 Row 2와 한국어 피벗은 밀린 인덱스 `#KO04`(`따뜻한`)를 잡아 **영어 뜻과 한국어 뜻이 완전히 따로 노는 치명 버그** 발생.
+
+---
+
+## 2. 해결책: 단일 개념 ID(`conceptId`) 기반 영어·한국어 뜻 100% 통일 JSON
+
+```json
+{
+  "version": "1.05",
+  "matching_architecture": "UNIFIED_CONCEPT_SINGLE_SOURCE_OF_TRUTH",
+  "rules": {
+    "never_use_naive_index_for_known_concepts": true,
+    "isolate_dialect_introducers_from_index_shift": [
+      "tej", "hej", "słuchej", "łoj", "vea", "che", "дәл", "no", "well"
+    ],
+    "unified_row2_format": "ko + en (100% 동일 conceptId 동기화)",
+    "highlight_sync_key": "conceptId (EN 피벗 · KO 피벗 · 타겟 블록 동시 하이라이트)"
+  },
+  "unified_concept_dictionary": [
+    {
+      "id": "CONCEPT_NOW",
+      "pos": "부사",
+      "ko": "지금",
+      "en": "now",
+      "stems": ["right", "now", "지금", "қазір", "hozir", "сейчас", "teraz", "teroz", "jetzt", "nu", "nyt", "nüüd", "dabar", "tagad", "الآن", "ახლა"]
+    },
+    {
+      "id": "CONCEPT_THIS",
+      "pos": "지시사",
+      "ko": "이",
+      "en": "this",
+      "stems": ["this", "이", "осы", "bu", "это", "tej", "dieser", "deze", "dit", "tämä", "see", "šioje", "šajā", "هذا", "ეს"]
+    },
+    {
+      "id": "CONCEPT_BAKERY",
+      "pos": "명사",
+      "ko": "빵집",
+      "en": "bakery",
+      "stems": ["bakery", "빵집", "наубайхана", "novvoyxona", "булочн", "piekarni", "bäckerei", "bakkerij", "leipomo", "pagari", "kepykloj", "maiznīc", "مخبز", "საცხობ"]
+    },
+    {
+      "id": "CONCEPT_WARM",
+      "pos": "형용사",
+      "ko": "따뜻한",
+      "en": "warm",
+      "stems": ["warm", "따뜻한", "жылы", "iliq", "тёпл", "ciepł", "warm", "lämmin", "soe", "šilt", "silt", "دافئ", "თბილ"]
+    },
+    {
+      "id": "CONCEPT_BREAD",
+      "pos": "명사",
+      "ko": "빵",
+      "en": "bread",
+      "stems": ["bread", "빵", "нан", "non", "хлеб", "булк", "chleb", "chlyb", "brot", "brood", "brea", "leipä", "leib", "duona", "maize", "خبز", "პურ"]
+    },
+    {
+      "id": "CONCEPT_AND",
+      "pos": "접속사",
+      "ko": "그리고/와",
+      "en": "and",
+      "stems": ["and", "그리고", "мен", "бен", "пен", "va", "ва", "и", "i", "und", "un", "en", "och", "og", "ja", "ir", "و", "და", "এবং", "ve", "και", "et", "y", "e"]
+    },
+    {
+      "id": "CONCEPT_FRESH",
+      "pos": "형용사",
+      "ko": "갓/신선한",
+      "en": "fresh",
+      "stems": ["fresh", "갓", "신선한", "жаңа", "yangi", "свеж", "śwież", "frisch", "vers", "farsk", "tuore", "värske", "šviež", "svaig", "طازج", "ახალ"]
+    },
+    {
+      "id": "CONCEPT_BAKED",
+      "pos": "동사",
+      "ko": "구운",
+      "en": "baked",
+      "stems": ["baked", "구운", "піскен", "pishgan", "выпеч", "pieczon", "gebacken", "gebakken", "paistettu", "küpsetatud", "kepti", "cepti"]
+    },
+    {
+      "id": "CONCEPT_DONUTS",
+      "pos": "명사",
+      "ko": "도넛",
+      "en": "donuts",
+      "stems": ["donut", "도넛", "бауырсақ", "ponchik", "пончик", "pączk", "poncki", "krapfen", "spurgos", "virtuļ"]
+    },
+    {
+      "id": "CONCEPT_REALLY",
+      "pos": "부사",
+      "ko": "정말",
+      "en": "really",
+      "stems": ["really", "very", "정말", "өте", "juda", "очень", "bardzo", "fest", "sehr", "echt", "tige", "todella", "väga", "labai", "ļoti", "جداً", "ძალიან"]
+    },
+    {
+      "id": "CONCEPT_GOOD",
+      "pos": "형용사",
+      "ko": "맛있는/좋은",
+      "en": "good",
+      "stems": ["good", "taste", "맛있", "дәмді", "mazali", "вкусн", "smaczn", "lecker", "lekker", "goed", "herkull", "maitsev", "gardž", "garšīg", "لذيذ", "გემრიელ"]
+    },
+    {
+      "id": "CONCEPT_CHAGATAI",
+      "pos": "명사",
+      "ko": "차가타이어",
+      "en": "Chagatai",
+      "stems": ["chaga", "차가타이", "чага", "چاغه", "ჩაგა", "تشاجا", "צ'אגה", "चागा", "চাগা"]
+    },
+    {
+      "id": "CONCEPT_UZBEK",
+      "pos": "명사",
+      "ko": "우즈벡어",
+      "en": "Uzbek",
+      "stems": ["uzbek", "oezbek", "usbek", "우즈벡", "өзбек", "ўзбек", "узбек", "اوزبیک", "უზბეკ", "أوزبك", "אוזבק", "उज्बेक", "উজবেক"]
+    },
+    {
+      "id": "CONCEPT_SAME",
+      "pos": "형용사",
+      "ko": "똑같은",
+      "en": "same",
+      "stems": ["same", "똑같", "бірдей", "bir xil", "одно", "samo", "dasselbe", "hetzelfde", "itselde", "samma", "samme", "sama", "samad", "pats", "متماثل", "იგივე", "aynı"]
+    },
+    {
+      "id": "CONCEPT_MODERN",
+      "pos": "형용사",
+      "ko": "현대의",
+      "en": "modern",
+      "stems": ["modern", "현대", "қазіргі", "zamonaviy", "современ", "współczes", "hjoeddeisk", "nyky", "tänapäev", "šiuolaikin", "mūsdien", "حديث", "თანამედროვე"]
+    },
+    {
+      "id": "CONCEPT_LEAVE",
+      "pos": "동사",
+      "ko": "냅두고/남기다",
+      "en": "leave",
+      "stems": ["leave", "냅두", "қалдыр", "qoldir", "оставь", "pozostaw", "belass", "laat", "lit", "lämna", "la", "jätä", "jätke", "palik", "atstāj", "ترك", "დატოვ", "bırak"]
+    },
+    {
+      "id": "CONCEPT_FIX",
+      "pos": "동사",
+      "ko": "정비하다/고치다",
+      "en": "fix",
+      "stems": ["fix", "정비", "түзет", "tuzat", "исправ", "popraw", "korrigier", "herstel", "reparear", "fixa", "fiks", "korjaa", "parand", "patais", "izlaboj", "أصلح", "დაარედაქტირ", "düzelt"]
+    },
+    {
+      "id": "CONCEPT_16TH",
+      "pos": "형용사",
+      "ko": "16세기",
+      "en": "16th",
+      "stems": ["16", "xvi", "хви", "١٦", "1500", "سادس"]
+    }
+  ]
+}
+```
+
+---
+
+## 3. TypeScript / JavaScript 통일 매칭 엔진 코드 (`V1.05`)
+
+```typescript
+export interface UnifiedToken {
+  raw: string;
+  conceptId: string | null;
+  pos: string;
+  koMeaning: string;
+  enMeaning: string;
+  isIntroducer?: boolean;
+}
+
+const DIALECT_INTRODUCERS = new Set([
+  'tej', 'hej', 'słuchej', 'łoj', 'vea', 'che', 'дәл'
+]);
+
+/**
+ * [V1.05] 1단계: 단어에서 통일 개념 ID(conceptId) 추출 (접미사/교착어 어간 매칭 포함)
+ */
+export function resolveConceptId(
+  rawWord: string,
+  conceptDict: Array<{ id: string; pos: string; ko: string; en: string; stems: string[] }>
+): { id: string; pos: string; ko: string; en: string } | null {
+  const clean = rawWord.toLowerCase().replace(/[.,!?;:"'()\[\]]/g, '').trim();
+  if (!clean) return null;
+
+  for (const entry of conceptDict) {
+    for (const stem of entry.stems) {
+      if (clean === stem || (stem.length >= 3 && clean.includes(stem))) {
+        return { id: entry.id, pos: entry.pos, ko: entry.ko, en: entry.en };
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * [V1.05] 2단계: 타겟 블록 토큰을 영어·한국어 통일 뜻으로 매칭 (인덱스 밀림 원천 차단)
+ * - 1순위: conceptId 사전 일치 -> 무조건 통일된 koMeaning + enMeaning 부여 (인덱스 무시!)
+ * - 2순위: 방언 도입어(Tej/Hej/Słuchej/Дәл 등) -> 감탄사/강조어로 격리하여 뒤 단어 인덱스 밀림 차단
+ * - 3순위: 미등록 외부 단어 -> 이미 매칭된 좌우 앵커(conceptId) 사이의 미매칭 피벗 토큰과만 정렬
+ */
+export function alignTargetUnified(
+  targetWords: string[],
+  enPivot: UnifiedToken[],
+  koPivot: UnifiedToken[],
+  conceptDict: Array<{ id: string; pos: string; ko: string; en: string; stems: string[] }>,
+  pivotGroup: 'EN_SVO' | 'KO_SOV'
+): UnifiedToken[] {
+  const primaryPivot = pivotGroup === 'KO_SOV' ? koPivot : enPivot;
+
+  return targetWords.map((raw, idx) => {
+    const clean = raw.toLowerCase().replace(/[.,!?;:"'()\[\]]/g, '');
+
+    // 1) 방언 도입어 격리 (인덱스 밀림 방지)
+    if (DIALECT_INTRODUCERS.has(clean)) {
+      return {
+        raw,
+        conceptId: 'INTRODUCER_DIALECT',
+        pos: '감탄사',
+        koMeaning: '방언도입',
+        enMeaning: clean,
+        isIntroducer: true,
+      };
+    }
+
+    // 2) 단일 개념 ID 최우선 매칭 (영어·한국어 뜻 100% 통일)
+    const concept = resolveConceptId(raw, conceptDict);
+    if (concept) {
+      return {
+        raw,
+        conceptId: concept.id,
+        pos: concept.pos,
+        koMeaning: concept.ko,
+        enMeaning: concept.en,
+      };
+    }
+
+    // 3) 미등록 외부 단어 Fallback: 도입어 개수를 뺀 보정 인덱스로 주 피벗의 통일 뜻 상속
+    const introOffset = targetWords
+      .slice(0, idx)
+      .filter((w) => DIALECT_INTRODUCERS.has(w.toLowerCase().replace(/[.,!?;:"'()\[\]]/g, ''))).length;
+    const adjIdx = Math.max(0, idx - introOffset);
+    const pIdx = Math.min(
+      primaryPivot.length - 1,
+      Math.floor((adjIdx * primaryPivot.length) / Math.max(1, targetWords.length - introOffset))
+    );
+    const matchedPivot = primaryPivot[pIdx];
+
+    return {
+      raw,
+      conceptId: matchedPivot?.conceptId || `FALLBACK_${pIdx}`,
+      pos: matchedPivot?.pos || '명사',
+      koMeaning: matchedPivot?.koMeaning || raw,
+      enMeaning: matchedPivot?.enMeaning || raw,
+    };
+  });
+}
+```

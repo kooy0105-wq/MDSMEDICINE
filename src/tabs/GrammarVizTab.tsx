@@ -35,14 +35,16 @@ import type {
 } from '../services/polyglotTrainingRunner';
 import { PolyglotTrainingBar } from '../components/PolyglotTrainingBar';
 import {
-  CANONICAL_POS_LEGEND_ITEMS,
-  resolveCanonicalGrammarChipStyle,
-  type CanonicalPosId,
-  type NormalizedGrammarChipStyle,
-} from '../engines/grammar/grammarPosColorNormalizer';
+  SEMANTIC_ROLES_15,
+  getSemanticRoleSpec,
+  mapCanonicalPosToSemanticRole,
+  type CrossRowSyncMode,
+  type SemanticRoleId,
+  type SemanticRoleSpec,
+} from '../engines/grammar/crossTabPivotMatcherV108';
 
 type NormalizedGrammarTokenCapsule = GrammarTokenCapsule & {
-  ssotStyle: NormalizedGrammarChipStyle;
+  roleSpec: SemanticRoleSpec;
 };
 
 function stripBidiForGrammar(raw: string): string {
@@ -111,6 +113,8 @@ export function GrammarVizTab({
   onAddFavoriteWord,
 }: GrammarVizTabProps) {
   const [selectedCapsule, setSelectedCapsule] = useState<GrammarTokenCapsule | null>(null);
+  const [syncMode, setSyncMode] = useState<CrossRowSyncMode>('NONE');
+  const [activeRoleFilter, setActiveRoleFilter] = useState<SemanticRoleId | null>(null);
   const [favSavedToast, setFavSavedToast] = useState<string | null>(null);
   const [blindMode, setBlindMode] = useState<BlindRecallMode>('off');
   const [revealedTokenIds, setRevealedTokenIds] = useState<Set<string>>(() => new Set());
@@ -125,28 +129,28 @@ export function GrammarVizTab({
     return buildThreeTierGrammarViz(selectedBlockId, currentBundle, targetPacket);
   }, [selectedBlockId, currentBundle, targetPacket, liveTokenGlossMap]);
 
-  // Self-Echo Zero-Leak Guard + Dual-Pivot (EN_SVO / KO_SOV) SSOT Normalization
+  // 15-Role SemanticRoleId Color Hierarchy (Row1 18% white / Row2 35% white / Row3 100% base) + Self-Echo Guard
   const viz = useMemo(() => {
     if (!rawViz) return null;
     const isEnTarget =
       selectedBlockId === 'B13' || selectedBlockId === 'B14' || selectedBlockId === 'B15';
-    const isKoSovTarget = rawViz.pivotGroup === 'KO_SOV';
     const targetSrcLang = getSourceLangCodeForBlock(selectedBlockId);
-    const targetDstLang = isEnTarget || isKoSovTarget ? 'ko' : 'en';
+    const targetDstLang = isEnTarget ? 'ko' : 'en';
 
-    const applySsotToTokens = (
+    const applySemanticRoleStyle = (
       tokens: GrammarTokenCapsule[],
       tierId: 'TOP_EN' | 'MID_KO' | 'BOT_TARGET',
       blockIdForTier: string,
       srcLang: string,
       dstLang: string,
-      livePivotPosByConcept?: Record<string, CanonicalPosId>,
     ): NormalizedGrammarTokenCapsule[] =>
-      tokens.map((tok) => {
+      tokens.map((tok, idx) => {
         let resolvedGloss = tok.row2Gloss;
-        // For KO_SOV target tier, Row 2 is ALWAYS the force-aligned Korean pivot eojeol (never overwrite with English)
-        const allowLiveOverride = !(tierId === 'BOT_TARGET' && isKoSovTarget);
-        if (allowLiveOverride && isSelfEchoRow2(tierId, blockIdForTier, tok.row2Gloss, tok.row3Surface)) {
+        const isLockedMeaning =
+          Boolean(tok.isIntroducer) ||
+          Boolean(tok.isPureAffix) ||
+          Boolean(tok.slotKey && tok.slotKey.startsWith('SLOT_'));
+        if (!isLockedMeaning && isSelfEchoRow2(tierId, blockIdForTier, tok.row2Gloss, tok.row3Surface)) {
           const key = buildTokenGlossCacheKey(srcLang, dstLang, tok.row3Surface);
           const liveVal = liveTokenGlossMap[key];
           if (liveVal && !isSelfEchoRow2(tierId, blockIdForTier, liveVal, tok.row3Surface)) {
@@ -154,100 +158,63 @@ export function GrammarVizTab({
           }
         }
 
-        const cleanSurface = stripBidiForGrammar(tok.row3Surface);
-        const isEnglishSurface =
-          tierId === 'TOP_EN' ||
-          (tierId === 'BOT_TARGET' &&
-            (blockIdForTier === 'B13' || blockIdForTier === 'B14' || blockIdForTier === 'B15'));
-        const englishGlossForSsot = isEnglishSurface
-          ? cleanSurface
-          : tierId === 'MID_KO' || (tierId === 'BOT_TARGET' && isKoSovTarget)
-            ? undefined
-            : resolvedGloss;
-
-        const ssotStyle = resolveCanonicalGrammarChipStyle({
-          explicitCanonicalPos: tok.canonicalPos,
-          conceptId: tok.conceptKey,
-          englishGloss: englishGlossForSsot,
-          rawPosLabel: tok.row1Label,
-          surfaceWord: cleanSurface,
-          livePivotPosByConcept,
-        });
+        const role: SemanticRoleId =
+          tok.semanticRole ??
+          mapCanonicalPosToSemanticRole({
+            canonicalPos: tok.canonicalPos ?? tok.pos.code,
+            isIntroducer: tok.isIntroducer,
+            isPureAffix: tok.isPureAffix,
+            conceptKey: tok.conceptKey,
+            surface: stripBidiForGrammar(tok.row3Surface),
+            tokenIdx: idx,
+            totalTokens: tokens.length,
+          });
+        const roleSpec = getSemanticRoleSpec(role);
 
         return {
           ...tok,
-          row1Label: ssotStyle.displayLabelKo,
+          semanticRole: role,
+          row1Label: roleSpec.label,
           row2Gloss: resolvedGloss,
           pos: {
-            code: ssotStyle.canonicalPos,
-            labelKo: ssotStyle.displayLabelKo,
-            pastelHex: ssotStyle.bgHex,
+            code: role,
+            labelKo: roleSpec.label,
+            pastelHex: roleSpec.baseColor,
           },
-          ssotStyle,
+          roleSpec,
         };
       });
-
-    // 1) 영어 피벗(TOP_EN) SSOT 정규화
-    const normalizedTopTokens = applySsotToTokens(
-      rawViz.topEnglishTier.tokens,
-      'TOP_EN',
-      'B13',
-      'en',
-      'ko',
-    );
-    const livePivotPosByConcept: Record<string, CanonicalPosId> = {};
-    for (const t of normalizedTopTokens) {
-      if (t.conceptKey) {
-        const cleanConcept = t.conceptKey.replace(/[\[\]\s]/g, '').toUpperCase();
-        if (cleanConcept && !livePivotPosByConcept[cleanConcept]) {
-          livePivotPosByConcept[cleanConcept] = t.ssotStyle.canonicalPos;
-        }
-      }
-    }
-
-    // 2) 한국어 피벗(MID_KO) 및 대상 블록(BOT_TARGET 전 49블록) 듀얼 피벗 동기화
-    const normalizedMidTokens = applySsotToTokens(
-      rawViz.middleKoreanTier.tokens,
-      'MID_KO',
-      'KO',
-      'ko',
-      'zh-CN',
-      livePivotPosByConcept,
-    );
-    const normalizedBotTokens = applySsotToTokens(
-      rawViz.bottomTargetTier.tokens,
-      'BOT_TARGET',
-      selectedBlockId,
-      targetSrcLang,
-      targetDstLang,
-      livePivotPosByConcept,
-    );
 
     return {
       ...rawViz,
       topEnglishTier: {
         ...rawViz.topEnglishTier,
-        tokens: normalizedTopTokens,
+        tokens: applySemanticRoleStyle(rawViz.topEnglishTier.tokens, 'TOP_EN', 'B13', 'en', 'ko'),
       },
       middleKoreanTier: {
         ...rawViz.middleKoreanTier,
-        tokens: normalizedMidTokens,
+        tokens: applySemanticRoleStyle(rawViz.middleKoreanTier.tokens, 'MID_KO', 'KO', 'ko', 'zh-CN'),
       },
       bottomTargetTier: {
         ...rawViz.bottomTargetTier,
-        tokens: normalizedBotTokens,
+        tokens: applySemanticRoleStyle(
+          rawViz.bottomTargetTier.tokens,
+          'BOT_TARGET',
+          selectedBlockId,
+          targetSrcLang,
+          targetDstLang,
+        ),
       },
     };
   }, [rawViz, selectedBlockId, liveTokenGlossMap]);
 
-  // 다중 소스 Row 2 뜻풀이 엔진 (EN_SVO 영어 피벗 / KO_SOV 한국어 피벗 보호 — KO_SOV에 영어 유입 원천 차단)
+  // 다중 소스 Row 2 뜻풀이 엔진 (영어 허브 브릿지: 비영어 46블록 → 영어 뜻, 영어 피벗 → 한국어 뜻, 한국어 탭 → 간체중국어 뜻)
   useEffect(() => {
     if (!rawViz) return;
     const isEnTarget =
       selectedBlockId === 'B13' || selectedBlockId === 'B14' || selectedBlockId === 'B15';
-    const isKoSovTarget = rawViz.pivotGroup === 'KO_SOV';
     const targetSrcLang = getSourceLangCodeForBlock(selectedBlockId);
-    const targetDstLang = isEnTarget || isKoSovTarget ? 'ko' : 'en';
+    const targetDstLang = isEnTarget ? 'ko' : 'en';
 
     const collectMissing = (
       tokens: GrammarTokenCapsule[],
@@ -273,20 +240,18 @@ export function GrammarVizTab({
 
     const koMissing = collectMissing(rawViz.middleKoreanTier.tokens, 'MID_KO', 'KO', 'ko', 'zh-CN');
     const enTopMissing = collectMissing(rawViz.topEnglishTier.tokens, 'TOP_EN', 'B13', 'en', 'ko');
-    const targetMissing = isKoSovTarget
-      ? []
-      : collectMissing(
-          rawViz.bottomTargetTier.tokens,
-          'BOT_TARGET',
-          selectedBlockId,
-          targetSrcLang,
-          targetDstLang,
-        );
+    const targetMissing = collectMissing(
+      rawViz.bottomTargetTier.tokens.filter((t) => !t.isIntroducer && !t.isPureAffix),
+      'BOT_TARGET',
+      selectedBlockId,
+      targetSrcLang,
+      targetDstLang,
+    );
 
     const enAllMissing = isEnTarget
       ? Array.from(new Set([...enTopMissing, ...targetMissing]))
       : enTopMissing;
-    const nonEnTargetMissing = isEnTarget || isKoSovTarget ? [] : targetMissing;
+    const nonEnTargetMissing = isEnTarget ? [] : targetMissing;
 
     if (koMissing.length === 0 && enAllMissing.length === 0 && nonEnTargetMissing.length === 0) {
       return;
@@ -374,6 +339,8 @@ export function GrammarVizTab({
       prevTargetKeyRef.current = nextKey;
       setRevealedTokenIds(new Set());
       setSelectedCapsule(null);
+      setActiveRoleFilter(null);
+      setSyncMode('NONE');
       onStopPolyglotTraining();
     }
   }, [selectedBlockId, currentBundle.id, onStopPolyglotTraining]);
@@ -400,11 +367,17 @@ export function GrammarVizTab({
   ];
   const matchedTokenIds = activeShadowChunk
     ? findChunkCrossTabMatches(activeShadowChunk, allTabTokens)
-    : findCrossTabMatches(selectedCapsule, allTabTokens);
-  const hasHighlight = activeShadowChunk !== null || selectedCapsule !== null;
+    : findCrossTabMatches(selectedCapsule, allTabTokens, {
+        syncMode,
+        activeRoleFilter,
+      });
+  const hasHighlight =
+    activeShadowChunk !== null ||
+    (syncMode === 'ROLE' && activeRoleFilter !== null) ||
+    (syncMode === 'CONCEPT' && selectedCapsule !== null);
 
   const resolveSoloAudioForCapsule = (token: GrammarTokenCapsule) => {
-    const cleanSurface = token.row3Surface.replace(/[\u2066-\u2069]/g, '').trim();
+    const cleanSurface = token.row3Surface.replace(/[\u2066-\u2069]/g, '').replace(/^-/, '').trim();
     if (token.tierId === 'TOP_EN') {
       return {
         blockId: topPivotBlock.id,
@@ -467,17 +440,32 @@ export function GrammarVizTab({
         return next;
       });
     }
+    setActiveRoleFilter(null);
+    setSyncMode('CONCEPT');
     setSelectedCapsule(token);
     setFavSavedToast(null);
     const solo = resolveSoloAudioForCapsule(token);
     onPlayAuxiliaryText(
-      `단어: ${token.row3Surface.replace(/[\u2066-\u2069]/g, '')}`,
+      `단어: ${token.row3Surface.replace(/[\u2066-\u2069]/g, '').replace(/^-/, '')}`,
       solo.edgeTtsText,
       solo.voice,
       solo.fallbackLang,
       solo.rate,
       solo.useSharpCrispEq,
     );
+  };
+
+  const handleLegendRoleClick = (roleId: SemanticRoleId) => {
+    onStopPolyglotTraining();
+    setSelectedCapsule(null);
+    setFavSavedToast(null);
+    if (syncMode === 'ROLE' && activeRoleFilter === roleId) {
+      setActiveRoleFilter(null);
+      setSyncMode('NONE');
+    } else {
+      setActiveRoleFilter(roleId);
+      setSyncMode('ROLE');
+    }
   };
 
   const handleSaveSelectedFavorite = () => {
@@ -556,19 +544,20 @@ export function GrammarVizTab({
         >
           {tier.tokens.map((rawToken, tokenIdx) => {
             const token = rawToken as NormalizedGrammarTokenCapsule;
-            const chipStyle =
-              token.ssotStyle ??
-              resolveCanonicalGrammarChipStyle({
-                explicitCanonicalPos: token.canonicalPos,
-                conceptId: token.conceptKey,
-                englishGloss: token.row2Gloss,
-                rawPosLabel: token.row1Label,
-                surfaceWord: stripBidiForGrammar(token.row3Surface),
+            const roleId: SemanticRoleId =
+              token.semanticRole ??
+              mapCanonicalPosToSemanticRole({
+                canonicalPos: token.canonicalPos ?? token.pos.code,
+                isIntroducer: token.isIntroducer,
+                isPureAffix: token.isPureAffix,
+                conceptKey: token.conceptKey,
+                surface: stripBidiForGrammar(token.row3Surface),
               });
+            const roleSpec = token.roleSpec ?? getSemanticRoleSpec(roleId);
             const isMatch = hasHighlight && matchedTokenIds.has(token.id);
             const isDimmed = hasHighlight && !isMatch;
             const isExact =
-              selectedCapsule?.id === token.id ||
+              (syncMode === 'CONCEPT' && selectedCapsule?.id === token.id) ||
               Boolean(activeShadowChunk?.tokens.some((t) => t.id === token.id));
             const isRevealed = revealedTokenIds.has(token.id);
             const isTargetBlurred =
@@ -583,7 +572,10 @@ export function GrammarVizTab({
                 : token.tierId === 'MID_KO'
                   ? '#KO'
                   : `#${pivotBadgePrefix}`;
-            const numLabel = token.pivotIndex ? `${numPrefix}${token.pivotIndex}` : '';
+            const numLabel =
+              !token.isIntroducer && !token.isPureAffix && token.pivotIndex
+                ? `${numPrefix}${token.pivotIndex}`
+                : '';
 
             return (
               <button
@@ -593,6 +585,9 @@ export function GrammarVizTab({
                   'mds-puzzle-piece',
                   isFirst ? 'is-first' : '',
                   isLast ? 'is-last' : '',
+                  token.isIntroducer ? 'is-introducer' : '',
+                  token.isMorphTail ? 'is-morph-tail' : '',
+                  token.morphClusterId && !token.isMorphTail ? 'is-morph-stem' : '',
                   tier.isRtl ? 'is-rtl' : 'is-ltr',
                   isMatch ? 'cross-highlighted' : '',
                   isDimmed ? 'cross-dimmed' : '',
@@ -601,19 +596,26 @@ export function GrammarVizTab({
                   .filter(Boolean)
                   .join(' ')}
                 style={{
-                  ['--pos-pastel' as string]: chipStyle.bgHex,
-                  ['--pos-border' as string]: chipStyle.borderHex,
-                  ['--pos-text' as string]: chipStyle.textHex,
-                  ['--pos-badge-bg' as string]: chipStyle.badgeBgHex,
+                  ['--pos-pastel' as string]: roleSpec.row3Bg,
+                  ['--pos-row1-bg' as string]: roleSpec.row1Bg,
+                  ['--pos-row2-bg' as string]: roleSpec.row2Bg,
+                  ['--pos-row3-bg' as string]: roleSpec.row3Bg,
+                  ['--pos-border' as string]: roleSpec.borderColor,
+                  ['--pos-text' as string]: roleSpec.textColor,
+                  ['--pos-badge-bg' as string]: roleSpec.row1Bg,
                   zIndex: isMatch || isExact ? 60 : Math.max(1, totalTokens - tokenIdx + 2),
                 }}
-                data-canonical-pos={chipStyle.canonicalPos}
+                data-semantic-role={roleSpec.id}
+                data-slot-key={token.slotKey || ''}
+                data-phrase-group={token.phraseGroupId || ''}
+                data-morph-cluster={token.morphClusterId || ''}
+                data-concept-id={token.conceptKey || ''}
                 data-pivot-index={token.pivotIndex ?? ''}
                 onClick={(e) => handleCapsuleClick(e, token)}
-                aria-label={`${token.row3Surface}, ${chipStyle.displayLabelKo} ${numLabel}, ${token.row2Gloss}`}
+                aria-label={`${token.row3Surface}, ${roleSpec.label} ${numLabel}, ${token.row2Gloss}`}
               >
-                {/* Leading concave socket indicator for non-first jigsaw pieces */}
-                {!isFirst && (
+                {/* Leading concave socket indicator for non-first, non-morph-tail jigsaw pieces */}
+                {!isFirst && !token.isMorphTail && (
                   <svg
                     className="mds-puzzle-socket"
                     width="11"
@@ -628,34 +630,41 @@ export function GrammarVizTab({
                     <path
                       d="M1 0 C1 5, 9 5, 9 13 C9 21, 1 21, 1 26"
                       fill="none"
-                      stroke={chipStyle.borderHex}
+                      stroke={roleSpec.borderColor}
                       strokeWidth="1.8"
                     />
                   </svg>
                 )}
 
-                {/* Inner 3-Row Puzzle Piece Content */}
+                {/* Inner 3-Row Puzzle Piece Content (Row 1: +18% white / Row 2: +35% white / Row 3: 100% base) */}
                 <span className="mds-puzzle-body">
                   <span
                     className="mds-cap-row1 mds-puzzle-row1"
                     style={{
-                      backgroundColor: chipStyle.badgeBgHex,
-                      color: chipStyle.textHex,
+                      backgroundColor: roleSpec.row1Bg,
+                      color: roleSpec.textColor,
                     }}
                   >
-                    <span>{chipStyle.displayLabelKo}</span>
+                    <span>{roleSpec.label}</span>
                     {numLabel && <span className="mds-puzzle-num">{numLabel}</span>}
                   </span>
                   <span
                     className={`mds-cap-row2 mds-puzzle-row2 ${isGlossBlurred ? 'mds-blind-blur-row2' : ''}`}
-                    style={{ color: chipStyle.textHex }}
+                    style={{
+                      backgroundColor: roleSpec.row2Bg,
+                      color: roleSpec.textColor,
+                    }}
                   >
                     {token.row2Gloss}
                   </span>
-                  <span className="mds-cap-row3-wrap" dir={token.isRtl ? 'rtl' : 'ltr'}>
+                  <span
+                    className="mds-cap-row3-wrap"
+                    dir={token.isRtl ? 'rtl' : 'ltr'}
+                    style={{ backgroundColor: roleSpec.row3Bg }}
+                  >
                     <span
                       className={`mds-cap-row3 mds-puzzle-row3 ${token.isRtl ? 'arabic-rtl' : ''} ${isTargetBlurred ? 'mds-blind-blur-row3' : ''}`}
-                      style={{ color: chipStyle.textHex }}
+                      style={{ color: roleSpec.textColor }}
                     >
                       {token.row3Surface}
                     </span>
@@ -667,8 +676,8 @@ export function GrammarVizTab({
                   </span>
                 </span>
 
-                {/* Trailing convex interlocking tab/knob for non-last jigsaw pieces */}
-                {!isLast && (
+                {/* Trailing convex interlocking tab/knob for non-last jigsaw pieces (omitted before morph-tail snap) */}
+                {!isLast && !(tier.tokens[tokenIdx + 1]?.isMorphTail) && (
                   <svg
                     className="mds-puzzle-knob"
                     width="12"
@@ -678,12 +687,12 @@ export function GrammarVizTab({
                   >
                     <path
                       d="M0 4 L2 4 C6 4, 10.5 6.5, 10.5 13 C10.5 19.5, 6 22, 2 22 L0 22 Z"
-                      fill={chipStyle.bgHex}
+                      fill={roleSpec.row3Bg}
                     />
                     <path
                       d="M0.5 4.2 C5.5 4.2, 10.5 6.5, 10.5 13 C10.5 19.5, 5.5 21.8, 0.5 21.8"
                       fill="none"
-                      stroke={chipStyle.borderHex}
+                      stroke={roleSpec.borderColor}
                       strokeWidth="1.8"
                     />
                   </svg>
@@ -748,7 +757,7 @@ export function GrammarVizTab({
               </span>
             </div>
             <p className="mds-helper-text">
-              전 49블록 듀얼 피벗 강매칭(SVO·아랍어→영어 피벗 / SOV→한국어 피벗) · 직소 퍼즐 탭 시 #번호 1:1 하이라이트 &amp; 단독 원어 발화!
+              영어 허브 3단 전이 브릿지(CrossTabPivotMatcherV108) · 15종 공통 품사 색상(18%/35%/100%) & 범례 일괄 점등 · 어근+조사 MorphSnapCluster 스냅!
             </p>
           </div>
           {hasHighlight && (
@@ -759,6 +768,8 @@ export function GrammarVizTab({
               onClick={() => {
                 onStopPolyglotTraining();
                 setSelectedCapsule(null);
+                setActiveRoleFilter(null);
+                setSyncMode('NONE');
                 setFavSavedToast(null);
               }}
             >
@@ -780,6 +791,8 @@ export function GrammarVizTab({
                   onStopPolyglotTraining();
                   onSelectBlock(spec.id);
                   setSelectedCapsule(null);
+                  setActiveRoleFilter(null);
+                  setSyncMode('NONE');
                 }}
               >
                 {spec.gridSlot} {spec.deckTitle}
@@ -804,6 +817,8 @@ export function GrammarVizTab({
           onRevealAllBlind={() => setRevealedTokenIds(new Set(allTabTokens.map((t) => t.id)))}
           onStartChunkShadowing={() => {
             setSelectedCapsule(null);
+            setActiveRoleFilter(null);
+            setSyncMode('NONE');
             onStartChunkShadowing(selectedBlockId, targetChunks);
           }}
           onStart3StepCycle={() => onStart3StepCycle(selectedBlockId)}
@@ -811,63 +826,102 @@ export function GrammarVizTab({
           onCycleEchoSilence={onCycleEchoSilence}
         />
 
-        {/* 전 49블록 10대 표준 품사 직소 퍼즐 색상 범례 */}
+        {/* 전 49블록 15종 공통 품사(SemanticRoleId) 인터랙티브 범례 일괄 필터 (CrossRowSyncMode.ROLE) */}
         <div
           className="mds-pos-legend-bar"
           role="region"
-          aria-label="전 49블록 10대 표준 품사 직소 퍼즐 색상 범례"
+          aria-label="15종 공통 품사 일괄 점등 범례 (CrossRowSyncMode.ROLE)"
           data-testid="grammar_pos_color_legend_bar"
         >
           <span className="mds-pos-legend-title">
-            {isKoSovActive ? '🇰🇷 KO-SOV 퍼즐 색상표' : '🇺🇸 EN-SVO 퍼즐 색상표'}
+            🎨 15종 공통 품사 필터
           </span>
-          {CANONICAL_POS_LEGEND_ITEMS.map((item) => (
-            <span
-              key={item.id}
-              className="mds-pos-legend-pill"
-              style={{
-                backgroundColor: item.bgHex,
-                borderColor: item.borderHex,
-                color: item.textHex,
-              }}
-              title={`${item.labelKo} (${item.englishExamples.join(', ')})`}
-            >
-              <span
-                className="mds-pos-legend-dot"
-                style={{ backgroundColor: item.borderHex }}
-                aria-hidden="true"
-              />
-              {item.labelKo}
-            </span>
-          ))}
+          {SEMANTIC_ROLES_15.map((item) => {
+            const isRoleActive = syncMode === 'ROLE' && activeRoleFilter === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={`mds-pos-legend-pill mds-pos-legend-btn ${isRoleActive ? 'is-active' : ''}`}
+                style={{
+                  backgroundColor: isRoleActive ? item.row3Bg : item.row2Bg,
+                  borderColor: isRoleActive ? '#0F172A' : item.borderColor,
+                  color: item.textColor,
+                }}
+                onClick={() => handleLegendRoleClick(item.id)}
+                data-role-filter={item.id}
+                aria-pressed={isRoleActive}
+                title={`${item.label} (${item.id}) — 탭 시 3개 탭 동일 품사 전체 일괄 점등`}
+              >
+                <span
+                  className="mds-pos-legend-dot"
+                  style={{ backgroundColor: item.row3Bg, border: `1px solid ${item.borderColor}` }}
+                  aria-hidden="true"
+                />
+                {item.label}
+              </button>
+            );
+          })}
         </div>
 
+        {/* Active Role Batch Filter Indicator */}
+        {syncMode === 'ROLE' && activeRoleFilter && (
+          <div className="mds-selected-capsule-bar">
+            <div className="mds-card-title-group">
+              <span
+                className="mds-pastel-badge"
+                style={{
+                  backgroundColor: getSemanticRoleSpec(activeRoleFilter).row3Bg,
+                  border: `1.5px solid ${getSemanticRoleSpec(activeRoleFilter).borderColor}`,
+                  color: '#0F172A',
+                }}
+              >
+                {getSemanticRoleSpec(activeRoleFilter).label} ({activeRoleFilter})
+              </span>
+              <span className="mds-muted-tag">
+                범례 일괄 점등(CrossRowSyncMode.ROLE) · 3개 탭 일치 조각 {matchedTokenIds.size}개
+              </span>
+            </div>
+          </div>
+        )}
+
         {/* Selected Capsule Favorite Action Bar */}
-        {selectedCapsule && (
+        {syncMode === 'CONCEPT' && selectedCapsule && (
           <div className="mds-selected-capsule-bar">
             <div className="mds-card-title-group">
               <span
                 className="mds-pastel-badge"
                 style={{
                   backgroundColor:
-                    (selectedCapsule as NormalizedGrammarTokenCapsule).ssotStyle?.bgHex ??
+                    (selectedCapsule as NormalizedGrammarTokenCapsule).roleSpec?.row3Bg ??
                     selectedCapsule.pos.pastelHex,
                   border: `1.5px solid ${
-                    (selectedCapsule as NormalizedGrammarTokenCapsule).ssotStyle?.borderHex ??
+                    (selectedCapsule as NormalizedGrammarTokenCapsule).roleSpec?.borderColor ??
                     '#60A5FA'
                   }`,
-                  color:
-                    (selectedCapsule as NormalizedGrammarTokenCapsule).ssotStyle?.textHex ??
-                    '#0F172A',
+                  color: '#0F172A',
                 }}
               >
-                {(selectedCapsule as NormalizedGrammarTokenCapsule).ssotStyle?.displayLabelKo ??
+                {(selectedCapsule as NormalizedGrammarTokenCapsule).roleSpec?.label ??
                   selectedCapsule.row1Label}
               </span>
               <strong>{selectedCapsule.row3Surface.replace(/[\u2066-\u2069]/g, '')}</strong>
-              <span className="mds-muted-tag">→ {selectedCapsule.row2Gloss}</span>
-              {selectedCapsule.conceptKey && (
-                <span className="mds-muted-tag">[{selectedCapsule.conceptKey}]</span>
+              <span className="mds-muted-tag">
+                → {selectedCapsule.row2Gloss}
+                {selectedCapsule.koMeaning &&
+                selectedCapsule.koMeaning !== selectedCapsule.row2Gloss &&
+                selectedCapsule.tierId === 'BOT_TARGET'
+                  ? ` (${selectedCapsule.koMeaning})`
+                  : ''}
+              </span>
+              {selectedCapsule.slotKey && (
+                <span className="mds-muted-tag">[{selectedCapsule.slotKey}]</span>
+              )}
+              {selectedCapsule.phraseGroupId && (
+                <span className="mds-muted-tag">🔗 {selectedCapsule.phraseGroupId}</span>
+              )}
+              {selectedCapsule.morphClusterId && (
+                <span className="mds-muted-tag">🧩 스냅 클러스터</span>
               )}
             </div>
 
