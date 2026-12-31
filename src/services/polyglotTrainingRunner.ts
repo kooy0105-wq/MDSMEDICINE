@@ -19,6 +19,7 @@ import {
 import { resolveB07EdgeVoice } from '../engines/spb/spbVoiceGenderResolver';
 import { stripB07InternalHyphensAndSafeP2g } from '../engines/a35StreamingTtsGuard';
 import { playZeroFallbackEdgeTts } from './universalZeroFallbackEdgeTts';
+import { cancelPomorSynthesis } from '../engines/regional/pomorOkanyeSynthEngine';
 
 export type BlindRecallMode = 'off' | 'hide_target' | 'hide_gloss';
 export type EchoSilenceMs = 1000 | 1500 | 2000;
@@ -52,6 +53,7 @@ export function getCurrentTrainingSessionId(): number {
 export function stopPolyglotTraining(): number {
   trainingSessionId += 1;
   stopAllVoicePlayback();
+  cancelPomorSynthesis();
   return trainingSessionId;
 }
 
@@ -246,6 +248,7 @@ export async function runPolyglot3StepCycle(params: {
   safeFallbackP2gText?: string;
   echoSilenceMs: EchoSilenceMs;
   edgeEnabled: boolean;
+  customSpeakTarget?: (text: string, rateMultiplier: number) => Promise<boolean>;
   getOrFetchEdgeEntry: (text: string, voice: string, trackAbort?: boolean) => Promise<CachedAudioEntry>;
   onProgress: (p: ShadowingProgress) => void;
   onNotice?: (msg: string) => void;
@@ -305,20 +308,22 @@ export async function runPolyglot3StepCycle(params: {
   });
   params.onNotice?.(`🧠 [${block.id} 3단 체화 2/3] 타깃 느림 해부 (0.85x · 원음 유지)...`);
 
-  const slowOk = await speakUtteranceInSession(mySession, {
-    blockId: block.id,
-    voice: voiceId,
-    ttsText: p2gText,
-    safeFallbackP2gText,
-    displayText,
-    fallbackLang: block.fallbackLang,
-    playbackRate: 0.85,
-    useSharpCrispEq: Boolean(block.useSharpCrispEq),
-    edgeEnabled,
-    getOrFetchEdgeEntry: params.getOrFetchEdgeEntry,
-    onNotice: params.onNotice,
-    onErrorToast: params.onErrorToast,
-  });
+  const slowOk = params.customSpeakTarget
+    ? (await params.customSpeakTarget(p2gText, 0.85)) && mySession === trainingSessionId
+    : await speakUtteranceInSession(mySession, {
+        blockId: block.id,
+        voice: voiceId,
+        ttsText: p2gText,
+        safeFallbackP2gText,
+        displayText,
+        fallbackLang: block.fallbackLang,
+        playbackRate: 0.85,
+        useSharpCrispEq: Boolean(block.useSharpCrispEq),
+        edgeEnabled,
+        getOrFetchEdgeEntry: params.getOrFetchEdgeEntry,
+        onNotice: params.onNotice,
+        onErrorToast: params.onErrorToast,
+      });
   if (!slowOk || mySession !== trainingSessionId) return;
 
   // Step 3: Echo silence for active oral repetition
@@ -350,20 +355,22 @@ export async function runPolyglot3StepCycle(params: {
     `🧠 [${block.id} 3단 체화 3/3] 타깃 원속도 리듬 고정 (${finalRate.toFixed(2)}x)...`,
   );
 
-  const normalOk = await speakUtteranceInSession(mySession, {
-    blockId: block.id,
-    voice: voiceId,
-    ttsText: p2gText,
-    safeFallbackP2gText,
-    displayText,
-    fallbackLang: block.fallbackLang,
-    playbackRate: finalRate,
-    useSharpCrispEq: Boolean(block.useSharpCrispEq),
-    edgeEnabled,
-    getOrFetchEdgeEntry: params.getOrFetchEdgeEntry,
-    onNotice: params.onNotice,
-    onErrorToast: params.onErrorToast,
-  });
+  const normalOk = params.customSpeakTarget
+    ? (await params.customSpeakTarget(p2gText, 1.0)) && mySession === trainingSessionId
+    : await speakUtteranceInSession(mySession, {
+        blockId: block.id,
+        voice: voiceId,
+        ttsText: p2gText,
+        safeFallbackP2gText,
+        displayText,
+        fallbackLang: block.fallbackLang,
+        playbackRate: finalRate,
+        useSharpCrispEq: Boolean(block.useSharpCrispEq),
+        edgeEnabled,
+        getOrFetchEdgeEntry: params.getOrFetchEdgeEntry,
+        onNotice: params.onNotice,
+        onErrorToast: params.onErrorToast,
+      });
   if (!normalOk || mySession !== trainingSessionId) return;
 
   if (mySession === trainingSessionId) {

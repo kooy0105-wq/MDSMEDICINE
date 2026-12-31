@@ -19,6 +19,12 @@ import {
   FRYSK_SECONDARY_VOICE,
   type FryskNuancePreset,
 } from '../dutch/fryskDialectEngine';
+import {
+  derivePomorTierFromFlags,
+  POMOR_TIER_SYNTH_PARAMS,
+  transformPomorOkanyeStressedV105,
+  type PomorTier,
+} from './pomorOkanyeSynthEngine';
 
 export type ExpandedDialectEngineId = 'B02' | 'B04' | 'B05' | 'N01' | 'FY' | 'N43';
 
@@ -33,6 +39,12 @@ export interface ExpandedDialectFlags {
   savoMode?: boolean;
   /** G04(B04) 비엘코폴스카 전용 — 🌾 쿠야비사투리 ON/OFF (기본값 OFF) */
   kuyaviaMode?: boolean;
+  /** N42(N43) 포모르 전용 — 🎛️ 신떼사이즈 (Web Speech Synthesis ru-RU) ON/OFF (기본값 OFF) */
+  pomorSynthEnabled?: boolean;
+  /** N42(N43) 포모르 전용 — ⚡ 매핑강세강화 (о→о́) ON/OFF (기본값 ON) */
+  pomorForcedStressEnabled?: boolean;
+  /** N42(N43) 포모르 전용 — 3단계 강도 ('basic' | 'enhanced' | 'ultra') */
+  pomorTier?: PomorTier;
 }
 
 export type ExpandedDialectFlagsMap = Record<ExpandedDialectEngineId, ExpandedDialectFlags>;
@@ -113,6 +125,12 @@ export interface ExpandedDialectCompileOutput {
     primary: string;
     secondary: string;
   };
+  /** N42(N43) 포모르 전용 메타데이터 */
+  pomorTier?: PomorTier;
+  pomorSynthActive?: boolean;
+  pomorForcedStressActive?: boolean;
+  pomorPitch?: number;
+  pomorSynthRate?: number;
 }
 
 export const EXPANDED_DIALECT_PANELS_SPEC = specRaw;
@@ -148,7 +166,15 @@ export function createDefaultExpandedDialectFlagsMap(): ExpandedDialectFlagsMap 
     B05: { rule1: true, rule2: true, rule3: true, rule4: true },
     N01: { rule1: true, rule2: true, rule3: true, rule4: true },
     FY: { rule1: true, rule2: true, rule3: true, rule4: false },
-    N43: { rule1: true, rule2: true, rule3: true, rule4: true },
+    N43: {
+      rule1: true,
+      rule2: true,
+      rule3: true,
+      rule4: false,
+      pomorSynthEnabled: false,
+      pomorForcedStressEnabled: true,
+      pomorTier: 'enhanced',
+    },
   };
 }
 
@@ -1041,6 +1067,123 @@ export function compileExpandedDialectInteractive(
     };
   }
 
+  // N42(engineId: N43) 포모르 사투리 전용: ⚡ 매핑강세강화 (о→о́) 3단계 매핑 + 🎛️ 신떼사이즈 북극해 저음 파라미터
+  // (타 48개 블록 및 G09 상트페테르부르크와 100% 독립)
+  if (engineId === 'N43') {
+    const pomorTier = derivePomorTierFromFlags(flags);
+    const pomorSynthActive = Boolean(flags.pomorSynthEnabled);
+    const pomorForcedStressActive = flags.pomorForcedStressEnabled ?? true;
+    const synthParams = POMOR_TIER_SYNTH_PARAMS[pomorTier];
+    const pomorEffectiveRate = pomorSynthActive ? synthParams.rate : spec.baseRate;
+
+    if (!cleanStandard) {
+      return {
+        engineId: 'N43',
+        standardText: '',
+        displayText: '',
+        speechText: '',
+        effectiveRate: pomorEffectiveRate,
+        appliedCount: 0,
+        ttsAdjustedCount: 0,
+        chips: [],
+        pomorTier,
+        pomorSynthActive,
+        pomorForcedStressActive,
+        pomorPitch: synthParams.pitch,
+        pomorSynthRate: synthParams.rate,
+      };
+    }
+
+    const sentenceMapped = transformPomorOkanyeStressedV105(
+      cleanStandard,
+      pomorTier,
+      pomorForcedStressActive,
+    );
+
+    const rawWords = cleanStandard.match(/[\p{L}]+/gu) ?? [];
+    const basicSinglePostNouns = new Set(['молоко', 'слово', 'батон', 'хлеб', 'море']);
+    let basicPostUsed = false;
+
+    const pomorChips: ExpandedDialectWordChip[] = rawWords.map((tok) => {
+      const low = tok.toLowerCase();
+      let wordMapped = transformPomorOkanyeStressedV105(
+        tok,
+        pomorTier,
+        pomorForcedStressActive,
+      );
+      // basic 단계는 문장당 핵심 명사 1개에만 -то́ 부착하므로 2번째 이후 후보 명사는 후치사 제외
+      if (pomorTier === 'basic' && basicSinglePostNouns.has(low)) {
+        if (basicPostUsed) {
+          wordMapped = {
+            display: wordMapped.display.replace(/-то\u0301?$/i, ''),
+            speech: wordMapped.speech.replace(/-то\u0301?$/i, ''),
+          };
+        } else {
+          basicPostUsed = true;
+        }
+      }
+
+      const changed = wordMapped.display !== tok;
+      const ttsAdjusted = wordMapped.speech !== wordMapped.display;
+      const tags: string[] = [];
+      const tips: string[] = [];
+
+      if (pomorForcedStressActive && /о\u0301/i.test(wordMapped.display)) {
+        tags.push('⚡о→о́ 강세강화');
+        tips.push('모든 무강세 о에 결합 강세 부호(\\u0301)를 강제 주입해 모스크바 아까니예([а]) 약화를 차단했습니다.');
+      }
+      if (/-(то\u0301?|о\u0301?т|та|ту)$/i.test(wordMapped.display)) {
+        tags.push('북부 후치사');
+        tips.push('포모르 방언 특유의 명사 후치사(-то́/-о́т/-та/-ту)를 부착해 백해 연안 어감을 살렸습니다.');
+      }
+      if (pomorTier === 'ultra' && (wordMapped.display.includes('ьо') || wordMapped.display.includes('йо') || /о\u0301-/.test(wordMapped.display))) {
+        tags.push('극강 ё분해·하이픈');
+        tips.push('③ 포모르 극강 규칙으로 ё→ьо́/йо́ 분해 및 연속 о́ 음절 미세 끊어 읽기를 적용했습니다.');
+      }
+      if (changed && tags.length === 0) {
+        tags.push('포모르 어휘·음운');
+        tips.push(`포모르 ${synthParams.label} 규칙에 따라 '${tok}' → '${wordMapped.display}'로 변환되었습니다.`);
+      }
+      if (ttsAdjusted) {
+        tags.push('TTS우회(ы→и·э→е)');
+        tips.push('②·③ 단계 무약화 음성 우회(ы→и, э→е)가 TTS 발화문에 반영되었습니다.');
+      }
+
+      return {
+        original: tok,
+        compiled: wordMapped.display,
+        ttsText: wordMapped.speech,
+        changed,
+        ttsAdjusted,
+        ruleTag: tags.join('·'),
+        coachTip:
+          tips.join(' ') ||
+          (pomorSynthActive
+            ? `🎛️ 신떼사이즈(Web Speech Synthesis ru-RU · Pitch ${synthParams.pitch.toFixed(2)} · Rate ${synthParams.rate.toFixed(2)}) 저음 발화 대기 단어입니다.`
+            : '표준 철자를 유지하며 포모르 오까니예(Оканье) 억양으로 발화합니다.'),
+      };
+    });
+
+    const pomorAppliedCount = pomorChips.filter((c) => c.changed).length;
+    const pomorTtsAdjustedCount = pomorChips.filter((c) => c.ttsAdjusted).length;
+
+    return {
+      engineId: 'N43',
+      standardText: cleanStandard,
+      displayText: sentenceMapped.display,
+      speechText: sentenceMapped.speech,
+      effectiveRate: pomorEffectiveRate,
+      appliedCount: pomorAppliedCount,
+      ttsAdjustedCount: pomorTtsAdjustedCount,
+      chips: pomorChips,
+      pomorTier,
+      pomorSynthActive,
+      pomorForcedStressActive,
+      pomorPitch: synthParams.pitch,
+      pomorSynthRate: synthParams.rate,
+    };
+  }
+
   if (!cleanStandard) {
     return {
       engineId,
@@ -1138,9 +1281,6 @@ export function compileExpandedDialectInteractive(
       case 'FY':
         chip = compileFryskWord(tok, flags);
         break;
-      case 'N43':
-        chip = compileN43Word(tok, flags);
-        break;
     }
 
     if (chip.changed) appliedCount++;
@@ -1172,11 +1312,8 @@ export function compileExpandedDialectInteractive(
     if (p.added) appliedCount++;
   }
 
-  // 실레시아(N01) 중후 저속(0.88x) ON 시 쉼표 휴지 강화, 포모르(N43/N42) 완전 오까니예 ON 시 호흡 정리
+  // 실레시아(N01) 중후 저속(0.88x) ON 시 쉼표 휴지 강화
   if (engineId === 'N01' && flags.rule4) {
-    speechText = speechText.replace(/,\s*/g, '. ');
-  }
-  if (engineId === 'N43' && flags.rule1) {
     speechText = speechText.replace(/,\s*/g, '. ');
   }
 

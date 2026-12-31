@@ -185,7 +185,7 @@
       "ttsLangAttr": "ru-RU",
       "name": "러시아 북부 포모르 사투리 (Поморская говоря)",
       "shortTitle": "러시아 북부 포모르 사투리 ★",
-      "subtitle": "(아르한겔스크·백해 완전 오까니예·초까니예 코치)",
+      "subtitle": "(아르한겔스크·백해 완전 오까니예·о́ 강세강화·신떼사이즈 코치)",
       "familyLabel": "Поморская говоря",
       "voice": "ru-RU-SvetlanaNeural",
       "secondaryVoice": "ru-RU-DmitryNeural",
@@ -193,15 +193,15 @@
       "secondaryGenderLabel": "♂ Dmitry (ru-RU)",
       "baseRate": 0.95,
       "presets": [
-        { "id": "basic", "label": "아르한겔스크 기본", "toggles": [true, false, true, false] },
-        { "id": "enhanced", "label": "백해 해안 강화 ★", "toggles": [true, true, true, false] },
-        { "id": "max", "label": "🔥 포모르 극강", "toggles": [true, true, true, true] }
+        { "id": "basic", "label": "① 아르한겔스크 기본", "toggles": [true, false, true, false] },
+        { "id": "enhanced", "label": "② 백해 해안 강화", "toggles": [true, true, true, false] },
+        { "id": "max", "label": "③ 🔥 포모르 극강", "toggles": [true, true, true, true] }
       ],
       "toggles": [
-        { "key": "rule1", "label": "완전 오까니예 (о→о)", "color": "active-mint" },
-        { "key": "rule2", "label": "초까니예 (ч→ц)", "color": "active-sky" },
+        { "key": "rule1", "label": "완전 오까니예 (о→о́)", "color": "active-mint" },
+        { "key": "rule2", "label": "백해강화·경음화(-тса)", "color": "active-sky" },
         { "key": "rule3", "label": "어미 -ого→-ово", "color": "active-butter" },
-        { "key": "rule4", "label": "북부 고유어 (што/баско)", "color": "active-pink" }
+        { "key": "rule4", "label": "극강 수축·고어·하이픈", "color": "active-pink" }
       ]
     }
   ]

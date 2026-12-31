@@ -37,6 +37,7 @@ import {
   type NorthHollandFlags,
 } from './engines/dutch/dutchDialectCompiler';
 import {
+  compileExpandedDialectInteractive,
   createDefaultExpandedDialectFlagsMap,
   getExpandedDialectPanelSpec,
   isExpandedDialectEngineId,
@@ -44,6 +45,12 @@ import {
   type ExpandedDialectFlags,
   type ExpandedDialectFlagsMap,
 } from './engines/regional/expandedDialectPanelsCompiler';
+import {
+  cancelPomorSynthesis,
+  derivePomorTierFromFlags,
+  POMOR_TIER_SYNTH_PARAMS,
+  speakPomorSynthesisAsync,
+} from './engines/regional/pomorOkanyeSynthEngine';
 import {
   SCRIPT_MISMATCH_ERROR_MESSAGE,
   beginTrackedFetchAbortController,
@@ -356,6 +363,7 @@ export default function App() {
 
   const stopPlayback = useCallback(() => {
     stopPolyglotTraining();
+    cancelPomorSynthesis();
     playbackSeqRef.current = getCurrentPlaybackGeneration();
     setPlayingBlockId(null);
     setActivePlayingLabel(null);
@@ -525,6 +533,36 @@ export default function App() {
       if (!pkt) return;
       stopPlayback();
       const seqId = playbackSeqRef.current;
+
+      // N42(N43) 포모르 전용: 🎛️ 신떼사이즈 ON 시 덱 카드 클릭도 Web Speech Synthesis(ru-RU 저음)로 직결
+      if (blockId === 'N43' && expandedDialectFlags.N43?.pomorSynthEnabled) {
+        const pomorFlags = expandedDialectFlags.N43;
+        const pomorSource =
+          currentBundle.rawBlockTexts.B06 ??
+          currentBundle.rawBlockTexts.N43 ??
+          pkt.displayText;
+        const pomorCompiled = compileExpandedDialectInteractive('N43', pomorSource, pomorFlags);
+        const pomorTier = derivePomorTierFromFlags(pomorFlags);
+        const synthParams = POMOR_TIER_SYNTH_PARAMS[pomorTier];
+        setPlayingBlockId('N43');
+        setActivePlayingLabel(`🎛️ N42 포모르 신떼사이즈 (${synthParams.label})`);
+        setStatusNotice(
+          `🎛️ N42 포모르 신떼사이즈 재생 중 (ru-RU · Pitch ${synthParams.pitch.toFixed(2)} · Rate ${synthParams.rate.toFixed(2)})`,
+        );
+        pushReviewHistory(currentBundle, 'N43', pomorCompiled.displayText || pkt.displayText);
+        void speakPomorSynthesisAsync(
+          pomorCompiled.speechText || pkt.edgeTtsInputText,
+          pomorTier,
+          1 + rateOffsetPercent / 100,
+        ).finally(() => {
+          if (playbackSeqRef.current === seqId) {
+            setPlayingBlockId(null);
+            setActivePlayingLabel(null);
+          }
+        });
+        return;
+      }
+
       void speakPacketInternal(pkt, seqId, true).finally(() => {
         if (playbackSeqRef.current === seqId) {
           setPlayingBlockId(null);
@@ -532,7 +570,15 @@ export default function App() {
         }
       });
     },
-    [packets, speakPacketInternal, stopPlayback],
+    [
+      currentBundle,
+      expandedDialectFlags.N43,
+      packets,
+      pushReviewHistory,
+      rateOffsetPercent,
+      speakPacketInternal,
+      stopPlayback,
+    ],
   );
 
   const handleSelectAndPlay = useCallback(
@@ -665,6 +711,27 @@ export default function App() {
       setSelectedBlockId(engineId);
       stopPlayback();
       const seqId = playbackSeqRef.current;
+
+      // N42(N43) 포모르 탭 단독: 🎛️ 신떼사이즈 ON 시 Edge TTS 대신 Web Speech Synthesis(ru-RU) 저음 발화
+      if (engineId === 'N43' && expandedDialectFlags.N43?.pomorSynthEnabled) {
+        const pomorTier = derivePomorTierFromFlags(expandedDialectFlags.N43);
+        const synthParams = POMOR_TIER_SYNTH_PARAMS[pomorTier];
+        setPlayingBlockId('N43');
+        setActivePlayingLabel(`🎛️ N42 포모르 신떼사이즈 (${synthParams.label})`);
+        setStatusNotice(
+          `🎛️ N42 포모르 신떼사이즈(ru-RU · Pitch ${synthParams.pitch.toFixed(2)} · Rate ${synthParams.rate.toFixed(2)}) 발화 중...`,
+        );
+        try {
+          await speakPomorSynthesisAsync(cleanTts, pomorTier, 1 + rateOffsetPercent / 100);
+        } finally {
+          if (playbackSeqRef.current === seqId) {
+            setPlayingBlockId(null);
+            setActivePlayingLabel(null);
+          }
+        }
+        return;
+      }
+
       const adjustedRate =
         typeof rateOverride === 'number'
           ? Math.min(
@@ -689,7 +756,7 @@ export default function App() {
         },
       );
     },
-    [packets, rateOffsetPercent, speakPacketInternal, stopPlayback],
+    [expandedDialectFlags.N43, packets, rateOffsetPercent, speakPacketInternal, stopPlayback],
   );
 
   const handleCompareStandardVsExpandedDialect = useCallback(
@@ -739,6 +806,19 @@ export default function App() {
             : engineId === 'B02' && expandedDialectFlags.B02?.savoMode
               ? '핀란드 사보 사투리 (Savolaismurteet)'
               : panelSpec.name;
+
+        if (engineId === 'N43' && expandedDialectFlags.N43?.pomorSynthEnabled) {
+          const pomorTier = derivePomorTierFromFlags(expandedDialectFlags.N43);
+          const synthParams = POMOR_TIER_SYNTH_PARAMS[pomorTier];
+          setPlayingBlockId('N43');
+          setActivePlayingLabel(`🎛️ N42 포모르 신떼사이즈 (${synthParams.label})`);
+          setStatusNotice(
+            `⚖️ 귀비교 2/2: N42 ${activeDialectLabel} 🎛️ 신떼사이즈 재생 중 (ru-RU · Pitch ${synthParams.pitch.toFixed(2)} · Rate ${synthParams.rate.toFixed(2)})...`,
+          );
+          await speakPomorSynthesisAsync(cleanTts, pomorTier, 1 + rateOffsetPercent / 100);
+          return;
+        }
+
         setStatusNotice(
           `⚖️ 귀비교 2/2: ${panelSpec.blockId} ${activeDialectLabel} 재생 중 (${dialectPkt.voice} · ${adjustedRate.toFixed(2)}x)...`,
         );
@@ -753,6 +833,7 @@ export default function App() {
     [
       expandedDialectFlags.B02?.savoMode,
       expandedDialectFlags.B04?.kuyaviaMode,
+      expandedDialectFlags.N43,
       packets,
       rateOffsetPercent,
       speakPacketInternal,
@@ -787,6 +868,26 @@ export default function App() {
             next.kuyaviaMode
               ? 'G04 폴란드 🌾 쿠야비 사투리(Gwara kujawska · Zofia 0.94x · Łoj!) ON 전환 완료'
               : 'G04 폴란드 비엘코폴스카(Poznań · Marek 1.05x · Tej!) 기본 모드 복귀 완료',
+          );
+        } else if (
+          engineId === 'N43' &&
+          prev.N43?.pomorSynthEnabled !== next.pomorSynthEnabled
+        ) {
+          const pomorTier = derivePomorTierFromFlags(next);
+          const synthParams = POMOR_TIER_SYNTH_PARAMS[pomorTier];
+          setStatusNotice(
+            next.pomorSynthEnabled
+              ? `N42 포모르 🎛️ 신떼사이즈 ON (Web Speech Synthesis ru-RU · Pitch ${synthParams.pitch.toFixed(2)} · Rate ${synthParams.rate.toFixed(2)})`
+              : 'N42 포모르 🎛️ 신떼사이즈 OFF — 기존 Edge TTS(ru-RU-SvetlanaNeural · 0.95x) 복귀',
+          );
+        } else if (
+          engineId === 'N43' &&
+          prev.N43?.pomorForcedStressEnabled !== next.pomorForcedStressEnabled
+        ) {
+          setStatusNotice(
+            next.pomorForcedStressEnabled
+              ? 'N42 포모르 ⚡ 매핑강세강화 (о→о́ 강제 주입) ON — 아까니예 약화 원천 차단'
+              : 'N42 포모르 ⚡ 매핑강세강화 (о→о́) OFF',
           );
         } else {
           setStatusNotice(`${panelSpec.blockId} ${panelSpec.name} 음운 매핑 실시간 반영 완료`);
@@ -1622,19 +1723,36 @@ export default function App() {
         blockId === 'N38' ||
         blockId === 'N39' ||
         isExpandedDialectEngineId(blockId);
+      const isPomorSynthCycle =
+        blockId === 'N43' && Boolean(expandedDialectFlags.N43?.pomorSynthEnabled);
+      const pomorFallbackCompiled =
+        blockId === 'N43' && !b07Override?.p2gText?.trim()
+          ? compileExpandedDialectInteractive(
+              'N43',
+              currentBundle.rawBlockTexts.B06 ??
+                currentBundle.rawBlockTexts.N43 ??
+                pkt.displayText,
+              expandedDialectFlags.N43,
+            )
+          : null;
       const resolvedP2gText =
         allowTextOverride && b07Override?.p2gText?.trim()
           ? b07Override.p2gText.trim()
-          : pkt.edgeTtsInputText;
+          : pomorFallbackCompiled?.speechText || pkt.edgeTtsInputText;
       const resolvedDisplayText =
         allowTextOverride && b07Override?.displayText?.trim()
           ? b07Override.displayText.trim()
-          : pkt.displayText;
+          : pomorFallbackCompiled?.displayText || pkt.displayText;
+      const pomorCycleTier = derivePomorTierFromFlags(expandedDialectFlags.N43);
 
       setSelectedBlockId(blockId);
       setActiveShadowChunk(null);
       setPlayingBlockId(blockId);
-      setActivePlayingLabel(`🧠 ${pkt.spec.gridSlot} 3단 체화`);
+      setActivePlayingLabel(
+        isPomorSynthCycle
+          ? `🧠 N42 포모르 3단 체화 (🎛️ 신떼사이즈)`
+          : `🧠 ${pkt.spec.gridSlot} 3단 체화`,
+      );
 
       void runPolyglot3StepCycle({
         koreanText: currentBundle.koreanText,
@@ -1649,6 +1767,14 @@ export default function App() {
             : pkt.safeFallbackP2gText,
         echoSilenceMs,
         edgeEnabled,
+        customSpeakTarget: isPomorSynthCycle
+          ? (text, rateMultiplier) =>
+              speakPomorSynthesisAsync(
+                text,
+                pomorCycleTier,
+                rateMultiplier * (1 + rateOffsetPercent / 100),
+              )
+          : undefined,
         getOrFetchEdgeEntry: (text, voice, trackAbort) =>
           getOrFetchEdgeEntry(
             text,
@@ -1669,11 +1795,15 @@ export default function App() {
     },
     [
       currentBundle.koreanText,
+      currentBundle.rawBlockTexts.B06,
+      currentBundle.rawBlockTexts.N43,
       echoSilenceMs,
       edgeEnabled,
+      expandedDialectFlags.N43,
       genders.B07,
       getOrFetchEdgeEntry,
       packets,
+      rateOffsetPercent,
       showBottomToast,
     ],
   );

@@ -1,0 +1,222 @@
+# 쥐룡기어 V1.05 — 포모르 사투리 전용 [🎛️ 신떼사이즈 ON] & [⚡ 매핑강세강화 (о→о́)] 명세서
+
+## 1. 적용 범위 및 UI 신설 (포모르 사투리 탭 단독 적용)
+- **적용 대상:** 오직 **러시아 북부 포모르 사투리(`N42` / `N43`)** 블록에만 적용 (타 48개 블록은 기존 Edge TTS 및 규칙 100% 유지)
+- **신설 버튼 2종 (포모르 패널 상단 토글 영역):**
+  1. **`🎛️ 신떼사이즈 ON / OFF`** (`pomorSynthEnabled`):
+     - `OFF`: 기존 Edge TTS(`ru-RU-SvetlanaNeural`) 사용
+     - `ON`: 브라우저 내장 **Web Speech Synthesis (`window.speechSynthesis`, `lang: 'ru-RU'`)**로 즉시 전환하여 단계별 북극해 저음 피치/속도 파라미터(`Pitch 0.88~0.80`, `Rate 0.90~0.82`)로 낭독
+  2. **`⚡ 매핑강세강화 (о→о́) ON / OFF`** (`pomorForcedStressEnabled`, 기본값 `ON`):
+     - 문장 내 모든 `о / О` 뒤에 유니코드 결합 강세 부호(`\u0301`)를 강제 주입(`о́ / О́`)해 아까니예(`[아]`) 약화를 원천 봉쇄
+
+---
+
+## 2. 3단계 강도별 `о́` 강세 강제 매핑 & 신떼사이즈 파라미터 JSON
+
+```json
+{
+  "block": "POMOR_ONLY",
+  "version": "1.05",
+  "presets": {
+    "basic": {
+      "label": "① 아르한겔스크 기본",
+      "synth": { "lang": "ru-RU", "pitch": 0.88, "rate": 0.90 },
+      "okanyeScope": "word_internal_o",
+      "vocab": {
+        "очень": "по́ра́то́",
+        "хорошо": "ба́ско́",
+        "сегодня": "нынче",
+        "что": "што́",
+        "конечно": "ко́не́шно́"
+      },
+      "postposition": "light_to_1",
+      "bypassSpelling": false,
+      "hyphenateConsecutiveO": false
+    },
+    "enhanced": {
+      "label": "② 백해 해안 강화 (v1.00 원형)",
+      "synth": { "lang": "ru-RU", "pitch": 0.84, "rate": 0.86, "formantHz": 112 },
+      "okanyeScope": "word_preposition_postposition_all_o",
+      "vocab": {
+        "очень": "по́ра́то́",
+        "хорошо": "по́ра́то́ ба́ско́",
+        "сегодня": "ны́нче",
+        "сейчас": "о́се́йчас",
+        "говорить": "ба́ять",
+        "говорит": "ба́ет",
+        "говорю": "ба́ю",
+        "спасибо": "по́ра́то́ благо́да́рствуем",
+        "что": "што́",
+        "конечно": "ко́не́шно́"
+      },
+      "reflexiveHardening": true,
+      "postposition": "gender_case_full",
+      "bypassSpelling": true,
+      "hyphenateConsecutiveO": false
+    },
+    "ultra": {
+      "label": "③ 🔥 포모르 극강",
+      "synth": { "lang": "ru-RU", "pitch": 0.80, "rate": 0.82, "formantHz": 106 },
+      "okanyeScope": "all_o_plus_yo_decompose_and_hyphen",
+      "vocab": {
+        "очень": "по́-ра́-то́",
+        "хорошо": "по́-ра́-то́ ба́ско́ да го́же",
+        "сегодня": "ны́нче",
+        "вчера": "вечо́р",
+        "недавно": "наме́дни",
+        "ладно": "го́же",
+        "метель": "па́дера",
+        "сияние": "спо́ло́хи",
+        "холодно": "студьо́но́",
+        "холодное": "студьо́но́е",
+        "знает": "зна́т",
+        "бывает": "быва́т",
+        "белая": "бе́ла",
+        "красивая": "ба́ска",
+        "что": "што́",
+        "конечно": "ко́-не́-шно́, небо́сь"
+      },
+      "reflexiveHardening": true,
+      "postposition": "multi_chain_with_o_stress",
+      "bypassSpelling": true,
+      "hyphenateConsecutiveO": true
+    }
+  }
+}
+```
+
+---
+
+## 3. TypeScript 핵심 엔진 코드 (`transformPomorOkanyeStressedV105` + `speakPomorSynthesis`)
+
+```typescript
+export type PomorTier = 'basic' | 'enhanced' | 'ultra';
+
+const POMOR_PREPOSITIONS = new Set(['о', 'по', 'во', 'со', 'до', 'от', 'про']);
+
+/**
+ * [V1.05] 포모르 전용 3단계 о́ 강세 강제 주입 및 매핑강화 엔진
+ */
+export function transformPomorOkanyeStressedV105(
+  rawText: string,
+  tier: PomorTier,
+  forcedStressOn: boolean
+): { display: string; speech: string } {
+  if (!rawText) return { display: '', speech: '' };
+
+  let text = rawText;
+
+  // 1) 공통 자음·철자 치환
+  text = text
+    .replace(/\bчто\b/gi, (m) => (m[0] === 'Ч' ? 'Што́' : 'што́'))
+    .replace(/\bконечно\b/gi, (m) => (m[0] === 'К' ? 'Ко́не́шно́' : 'ко́не́шно́'));
+
+  // 2) 단계별 포모르 어휘 치환
+  if (tier === 'basic') {
+    text = text
+      .replace(/\bочень\b/gi, 'по́ра́то́')
+      .replace(/\bхорошо\b/gi, 'ба́ско́')
+      .replace(/\bсегодня\b/gi, 'нынче');
+  } else if (tier === 'enhanced') {
+    text = text
+      .replace(/\bочень\b/gi, 'по́ра́то́')
+      .replace(/\bхорошо\b/gi, 'по́ра́то́ ба́ско́')
+      .replace(/\bсегодня\b/gi, 'ны́нче')
+      .replace(/\bсейчас\b/gi, 'о́се́йчас')
+      .replace(/\bговорить\b/gi, 'ба́ять')
+      .replace(/\bговорит\b/gi, 'ба́ет')
+      .replace(/\bспасибо\b/gi, 'по́ра́то́ благо́да́рствуем')
+      .replace(/ться\b/gi, 'тса')
+      .replace(/тся\b/gi, 'тса');
+  } else if (tier === 'ultra') {
+    text = text
+      .replace(/\bочень\b/gi, 'по́-ра́-то́')
+      .replace(/\bхорошо\b/gi, 'по́-ра́-то́ ба́ско́ да го́же')
+      .replace(/\bсегодня\b/gi, 'ны́нче')
+      .replace(/\bсейчас\b/gi, 'о́се́йчас')
+      .replace(/\bговорить\b/gi, 'ба́ять')
+      .replace(/\bговорит\b/gi, 'ба́ет')
+      .replace(/\bспасибо\b/gi, 'по́-ра́-то́ благо́-да́рствуем')
+      .replace(/\bзнает\b/gi, 'зна́т')
+      .replace(/\bбывает\b/gi, 'быва́т')
+      .replace(/\bбелая\b/gi, 'бе́ла')
+      .replace(/\bхолодное\b/gi, 'студьо́но́е')
+      .replace(/\bхолодно\b/gi, 'студьо́но́')
+      .replace(/ться\b/gi, 'тса')
+      .replace(/тся\b/gi, 'тса');
+  }
+
+  // 3) 핵심 명사 후치사(-то́, -о́т, -та) 부착
+  if (tier === 'basic') {
+    text = text.replace(/\b(молоко|слово)\b/gi, '$1-то́');
+  } else if (tier === 'enhanced' || tier === 'ultra') {
+    text = text
+      .replace(/\b(голос)\b/gi, '$1-о́т')
+      .replace(/\b(погода|вода)\b/gi, '$1-та')
+      .replace(/\b(молоко|слово|море)\b/gi, '$1-то́');
+  }
+
+  // 4) [매핑강세강화] 모든 о/О 뒤에 강세 부호(U+0301) 강제 주입
+  let display = text;
+  if (forcedStressOn) {
+    display = display.replace(/[А-Яа-яЁё\u0301-]+/g, (word) => {
+      const cleanLower = word.toLowerCase().replace(/\u0301/g, '');
+      // 1단계 기본에서는 단독 전치사 제외, 2~3단계는 전치사 포함 전수 о́ 강제
+      if (tier === 'basic' && POMOR_PREPOSITIONS.has(cleanLower)) {
+        return word;
+      }
+      // 이미 \u0301가 붙어있지 않은 모든 о/О에 \u0301 주입
+      let w = word.replace(/([оО])(?!\u0301)/g, '$1\u0301');
+
+      // 3단계 극강: ё -> ьо́/йо́ 분해 및 연속 о́ 음절 미세 끊어 읽기
+      if (tier === 'ultra') {
+        w = w.replace(/([бвгджзклмнпрстфхцчшщ])ё/gi, '$1ьо́').replace(/ё/gi, 'йо́');
+        // 연속 о́ 음절 사이 하이픈 분리 (예: мо́ло́ко́-то́ -> мо́-ло́-ко́-то́)
+        w = w.replace(/(о\u0301)([бвгджзйклмнпрстфхцчшщ]{1,2}о\u0301)/gi, '$1-$2');
+      }
+      return w;
+    });
+  }
+
+  // 5) TTS Speech 오디오 쿼리 우회 (2~3단계 무약화 철자 치환)
+  let speech = display;
+  if (tier === 'enhanced' || tier === 'ultra') {
+    speech = speech
+      .replace(/ы/g, 'и')
+      .replace(/Ы/g, 'И')
+      .replace(/э/g, 'е')
+      .replace(/Э/g, 'Е');
+  }
+
+  return { display, speech };
+}
+
+/**
+ * [V1.05] 포모르 전용 Web Speech Synthesis (신떼사이즈) 저음 낭독기
+ */
+export function speakPomorSynthesis(speechText: string, tier: PomorTier): void {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+
+  const utter = new SpeechSynthesisUtterance(speechText);
+  utter.lang = 'ru-RU';
+
+  // v1.00 단계별 북극해 동토 저음 파라미터
+  if (tier === 'basic') {
+    utter.pitch = 0.88;
+    utter.rate = 0.90;
+  } else if (tier === 'enhanced') {
+    utter.pitch = 0.84;
+    utter.rate = 0.86;
+  } else {
+    utter.pitch = 0.80;
+    utter.rate = 0.82;
+  }
+
+  const voices = window.speechSynthesis.getVoices();
+  const ruVoice = voices.find((v) => v.lang.toLowerCase().startsWith('ru'));
+  if (ruVoice) utter.voice = ruVoice;
+
+  window.speechSynthesis.speak(utter);
+}
+```

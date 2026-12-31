@@ -18,6 +18,12 @@ import {
   FRYSK_NUANCE_DICT_SIZE,
   FRYSK_NUANCE_SOURCE_TOTAL,
 } from '../engines/dutch/fryskDialectEngine';
+import {
+  cancelPomorSynthesis,
+  derivePomorTierFromFlags,
+  POMOR_TIER_SYNTH_PARAMS,
+  type PomorTier,
+} from '../engines/regional/pomorOkanyeSynthEngine';
 
 export interface ExpandedDialectCoachCardProps {
   engineId: ExpandedDialectEngineId;
@@ -80,8 +86,13 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
   const isB02 = engineId === 'B02';
   const isB04 = engineId === 'B04';
   const isFrysk = engineId === 'FY';
+  const isPomor = engineId === 'N43';
   const isSavoMode = isB02 && Boolean(flags.savoMode);
   const isKuyaviaMode = isB04 && Boolean(flags.kuyaviaMode);
+  const isPomorSynthOn = isPomor && Boolean(flags.pomorSynthEnabled);
+  const isPomorForcedStressOn = isPomor && (flags.pomorForcedStressEnabled ?? true);
+  const activePomorTier: PomorTier = isPomor ? derivePomorTierFromFlags(flags) : 'enhanced';
+  const activePomorParams = POMOR_TIER_SYNTH_PARAMS[activePomorTier];
   const activePresets =
     isSavoMode && spec.savoPresets
       ? spec.savoPresets
@@ -103,7 +114,9 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
     ? '(Savolaismurteet 동부 · 🌲 사보사투리 ON 활성)'
     : isKuyaviaMode
       ? '(토룬·비드고슈치 · 🌾 쿠야비사투리 ON 활성 · Zofia 0.94x)'
-      : spec.subtitle;
+      : isPomor && isPomorSynthOn
+        ? `(아르한겔스크·백해 · 🎛️ 신떼사이즈 ON · Pitch ${activePomorParams.pitch.toFixed(2)} · Rate ${activePomorParams.rate.toFixed(2)})`
+        : spec.subtitle;
   const activeFamilyLabel = isSavoMode
     ? 'Savolaismurteet (Kuopio / Savo)'
     : isKuyaviaMode
@@ -185,6 +198,30 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
     });
   };
 
+  const handleTogglePomorSynth = () => {
+    if (!isPomor) return;
+    stopAllVoicePlayback();
+    cancelPomorSynthesis();
+    setIsDirectLoading(false);
+    setIsComparing(false);
+    onChangeFlags({
+      ...flags,
+      pomorSynthEnabled: !isPomorSynthOn,
+    });
+  };
+
+  const handleTogglePomorForcedStress = () => {
+    if (!isPomor) return;
+    stopAllVoicePlayback();
+    cancelPomorSynthesis();
+    setIsDirectLoading(false);
+    setIsComparing(false);
+    onChangeFlags({
+      ...flags,
+      pomorForcedStressEnabled: !isPomorForcedStressOn,
+    });
+  };
+
   const handleDirectSpeakClick = async () => {
     if (isComparing) return;
     setIsDirectLoading(true);
@@ -226,6 +263,10 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
     : spec.secondaryVoice;
 
   const toggleFlag = (key: 'rule1' | 'rule2' | 'rule3' | 'rule4') => {
+    if (isPomor) {
+      onChangeFlags({ ...flags, [key]: !flags[key], pomorTier: undefined });
+      return;
+    }
     onChangeFlags({ ...flags, [key]: !flags[key] });
   };
 
@@ -246,10 +287,26 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
             {isCached && <span className="mds-b07-cache-pill">⚡캐시</span>}
           </div>
           <p className="mds-b07-subtitle">
-            {activeFamilyLabel} · {voiceShort} ({compiled.effectiveRate.toFixed(2)}x)
-            {isFrysk
-              ? ` · 📚 ${FRYSK_NUANCE_SOURCE_TOTAL.toLocaleString()}어 뉘앙스 사전(${FRYSK_NUANCE_DICT_SIZE.toLocaleString()}표제어) · ${fryskPresetLabel}`
-              : ' · Display↔Speech 2단 파이프라인'}
+            {isPomor && isPomorSynthOn ? (
+              <>
+                {activeFamilyLabel} · 🎛️ Web Speech Synthesis (ru-RU · Pitch{' '}
+                {activePomorParams.pitch.toFixed(2)} · Rate {activePomorParams.rate.toFixed(2)}) ·{' '}
+                {activePomorParams.label} · {isPomorForcedStressOn ? '⚡ о→о́ ON' : 'о→о́ OFF'}
+              </>
+            ) : isPomor ? (
+              <>
+                {activeFamilyLabel} · {voiceShort} ({compiled.effectiveRate.toFixed(2)}x) ·{' '}
+                {activePomorParams.label} ·{' '}
+                {isPomorForcedStressOn ? '⚡ 매핑강세강화(о→о́) ON' : 'о→о́ OFF'}
+              </>
+            ) : (
+              <>
+                {activeFamilyLabel} · {voiceShort} ({compiled.effectiveRate.toFixed(2)}x)
+                {isFrysk
+                  ? ` · 📚 ${FRYSK_NUANCE_SOURCE_TOTAL.toLocaleString()}어 뉘앙스 사전(${FRYSK_NUANCE_DICT_SIZE.toLocaleString()}표제어) · ${fryskPresetLabel}`
+                  : ' · Display↔Speech 2단 파이프라인'}
+              </>
+            )}
           </p>
         </div>
 
@@ -285,6 +342,38 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
             >
               🌾 쿠야비사투리 {isKuyaviaMode ? 'ON' : 'OFF'}
             </button>
+          )}
+          {isPomor && (
+            <>
+              <button
+                type="button"
+                className={`mds-b07-toggle-chip ${isPomorSynthOn ? 'active-sky' : ''}`}
+                aria-pressed={isPomorSynthOn}
+                onClick={handleTogglePomorSynth}
+                title={
+                  isPomorSynthOn
+                    ? `현재 🎛️ 신떼사이즈 ON (Web Speech Synthesis ru-RU · Pitch ${activePomorParams.pitch.toFixed(2)} · Rate ${activePomorParams.rate.toFixed(2)}) — 클릭 시 Edge TTS(Svetlana)로 복귀`
+                    : '클릭 시 포모르 탭 전용 🎛️ Web Speech Synthesis(ru-RU 북극해 저음 파라미터)로 전환'
+                }
+                data-testid="n42_pomor_synth_toggle_btn"
+              >
+                🎛️ 신떼사이즈 {isPomorSynthOn ? 'ON' : 'OFF'}
+              </button>
+              <button
+                type="button"
+                className={`mds-b07-toggle-chip ${isPomorForcedStressOn ? 'active-amber' : ''}`}
+                aria-pressed={isPomorForcedStressOn}
+                onClick={handleTogglePomorForcedStress}
+                title={
+                  isPomorForcedStressOn
+                    ? '현재 ⚡ 매핑강세강화 (о→о́ 강제 주입) ON — 모든 무강세 о의 아까니예 약화 차단'
+                    : '클릭 시 ⚡ 매핑강세강화 (о→о́ 결합 강세 부호 강제 주입) 활성화'
+                }
+                data-testid="n42_pomor_forced_stress_toggle_btn"
+              >
+                ⚡ 매핑강세강화 (о→о́) {isPomorForcedStressOn ? 'ON' : 'OFF'}
+              </button>
+            </>
           )}
           <span className="mds-b07-rule-count-badge">
             {isFrysk ? (
@@ -364,6 +453,16 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
                       rule2: preset.toggles[1],
                       rule3: preset.toggles[2],
                       rule4: preset.toggles[3],
+                      ...(isPomor
+                        ? {
+                            pomorTier:
+                              preset.id === 'max'
+                                ? 'ultra'
+                                : preset.id === 'basic'
+                                  ? 'basic'
+                                  : 'enhanced',
+                          }
+                        : {}),
                     })
                   }
                   className={`mds-b07-toggle-chip ${
@@ -440,9 +539,11 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
 
             <div className="mds-b07-stage-row stage-divider">
               <span className="mds-b07-stage-pill pill-p2g">
-                {isFrysk
-                  ? `③ TTS 안전 발화문 (Speech · ${voiceShort} · ${compiled.effectiveRate.toFixed(2)}x · nl-NL 6대 치환)`
-                  : `③ TTS 안전 발화문 (Speech · ${voiceShort} · ${compiled.effectiveRate.toFixed(2)}x)`}
+                {isPomor && isPomorSynthOn
+                  ? `③ TTS 안전 발화문 (Speech · 🎛️ Web Speech Synthesis ru-RU · Pitch ${activePomorParams.pitch.toFixed(2)} · Rate ${activePomorParams.rate.toFixed(2)})`
+                  : isFrysk
+                    ? `③ TTS 안전 발화문 (Speech · ${voiceShort} · ${compiled.effectiveRate.toFixed(2)}x · nl-NL 6대 치환)`
+                    : `③ TTS 안전 발화문 (Speech · ${voiceShort} · ${compiled.effectiveRate.toFixed(2)}x)`}
               </span>
               <p
                 className="mds-b07-stage-text text-p2g"
@@ -462,7 +563,13 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
               className="mds-b07-action-btn btn-play"
               data-testid={`${spec.blockId.toLowerCase()}_play_button`}
             >
-              {isDirectPlaying ? '🔊 현지인 재생 중...' : '▶ 현지인 듣기'}
+              {isPomor && isPomorSynthOn
+                ? isDirectPlaying
+                  ? '🎛️ 신떼사이즈 재생 중...'
+                  : '🎛️ 신떼사이즈 듣기'
+                : isDirectPlaying
+                  ? '🔊 현지인 재생 중...'
+                  : '▶ 현지인 듣기'}
             </button>
 
             {onRun3StepCycle && (
