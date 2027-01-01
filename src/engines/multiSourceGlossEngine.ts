@@ -259,6 +259,7 @@ export const REVERSO_CONTEXT_GLOSS_DB: Record<string, Record<string, string>> = 
     wszytko: 'everything',
     syćko: 'everything',
     jest: 'is',
+    je: 'is',
     to: 'is/it is',
     bardzo: 'very',
     fest: 'really/very',
@@ -310,6 +311,9 @@ export const REVERSO_CONTEXT_GLOSS_DB: Record<string, Record<string, string>> = 
     сейчас: 'now',
     нынче: 'nowadays/now',
     в: 'in/at',
+    с: 'with',
+    со: 'with',
+    к: 'to/toward',
     этой: 'this',
     булочной: 'bakery',
     тёплый: 'warm',
@@ -594,8 +598,9 @@ export const REVERSO_CONTEXT_GLOSS_DB: Record<string, Record<string, string>> = 
     уйғотади: 'awakens',
     истеъмол: 'consumption/eat',
     қилишни: 'eating/doing',
-    яхши: 'well/enjoy',
+    яхши: 'good',
     кўрадилар: 'enjoy',
+    сокин: 'quiet',
   },
   // 카자흐어 (키릴)
   kk: {
@@ -691,6 +696,26 @@ export const REVERSO_CONTEXT_GLOSS_DB: Record<string, Record<string, string>> = 
     খেতে: 'to eat',
     ভালোবাসে: 'love/enjoy',
     পছন্দ: 'like/enjoy',
+  },
+  // 라트비아어 (N48) & 네덜란드어 (N37/N38/N39/FY) 오역 차단 핵심어
+  lv: {
+    ar: 'with',
+    pie: 'by/at',
+    un: 'and',
+    bet: 'but',
+    ir: 'is',
+    par: 'about',
+  },
+  nl: {
+    over: 'about',
+    en: 'and',
+    maar: 'but',
+    met: 'with',
+    bij: 'by/at',
+    aan: 'at/by',
+    het: 'the',
+    de: 'the',
+    is: 'is',
   },
 };
 

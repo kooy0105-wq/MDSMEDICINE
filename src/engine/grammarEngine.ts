@@ -52,6 +52,13 @@ import {
   type PuzzleTokenV105,
   type SemanticRoleId,
 } from '../engines/grammar/crossTabPivotMatcherV108';
+import {
+  chunkEnglishUniversalWithHints,
+  chunkTargetUniversalWithHints,
+  ensurePureKoreanGlossForKoSov,
+  sanitizeKnownMistranslation,
+  type UniversalPhraseHint,
+} from '../engines/grammar/universalPhraseChunker';
 
 export interface PosSpec {
   code: string;
@@ -907,24 +914,38 @@ function matchCrossBlockConcept(cleanLower: string): CrossBlockLexEntry | null {
   return null;
 }
 
-function tokenizeTier(
+function tokenizeTierWithHints(
   text: string,
   tierId: 'TOP_EN' | 'MID_KO' | 'BOT_TARGET',
   blockId: string,
   isRtl: boolean,
-): GrammarTokenCapsule[] {
-  const segmented =
-    tierId === 'BOT_TARGET'
-      ? segmentTextForGrammar(text, blockId)
-      : text.trim().split(/\s+/).filter(Boolean);
-  const words = segmented.filter(
-    (w) => w.length > 0 && stripSurfacePunctuation(w).length > 0,
-  );
-
+): { capsules: GrammarTokenCapsule[]; hints: UniversalPhraseHint[] } {
   const isEnglishTargetBlock =
     blockId === 'B13' || blockId === 'B14' || blockId === 'B15';
 
+  let rawHints: UniversalPhraseHint[];
+  if (tierId === 'TOP_EN' || (tierId === 'BOT_TARGET' && isEnglishTargetBlock)) {
+    rawHints = chunkEnglishUniversalWithHints(text);
+  } else if (tierId === 'BOT_TARGET') {
+    const preSegmented = segmentTextForGrammar(text, blockId).filter(
+      (w) => w.length > 0 && stripSurfacePunctuation(w).length > 0,
+    );
+    rawHints = chunkTargetUniversalWithHints(preSegmented, blockId);
+  } else {
+    rawHints = text
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((raw) => ({ raw }));
+  }
+
+  const validHints = rawHints.filter(
+    (h) => h.raw.length > 0 && stripSurfacePunctuation(h.raw).length > 0,
+  );
+  const words = validHints.map((h) => h.raw);
+
   const rawCapsules: GrammarTokenCapsule[] = words.map((rawWord, idx) => {
+    const phraseHint = validHints[idx];
     const cleanLower = normalizeToken(rawWord);
 
     // Priority 0: V1.02 10-block precision lexicon patch (B02, B04, B09, B11, B12, B14, B17, B21, B22, B24)
@@ -1017,6 +1038,7 @@ function tokenizeTier(
       rawRow2 = v102Hit.gloss;
     } else if (tierId === 'TOP_EN') {
       rawRow2 =
+        phraseHint?.koMeaning ??
         tierHit?.gloss ??
         enKoCoreGloss ??
         instantGlossForTier ??
@@ -1026,6 +1048,7 @@ function tokenizeTier(
       rawRow2 = tierHit?.gloss ?? instantGlossForTier ?? crossLex?.zhGloss ?? dynamicAnalyzed.row2Gloss;
     } else if (blockId === 'B25') {
       rawRow2 =
+        phraseHint?.enMeaning ??
         tierHit?.gloss ??
         reversoBlockGloss ??
         instantGlossForTier ??
@@ -1033,18 +1056,21 @@ function tokenizeTier(
         dynamicAnalyzed.row2Gloss;
     } else if (isEnglishTargetBlock) {
       rawRow2 =
+        phraseHint?.koMeaning ??
         tierHit?.gloss ??
         enKoCoreGloss ??
         instantGlossForTier ??
         crossLex?.koGloss ??
         dynamicAnalyzed.row2Gloss;
     } else {
-      rawRow2 = inflected
-        ? inflected[1]
-        : (reversoBlockGloss ??
-          instantGlossForTier ??
-          crossLex?.enPivot ??
-          dynamicAnalyzed.row2Gloss);
+      rawRow2 =
+        phraseHint?.enMeaning ??
+        (inflected
+          ? inflected[1]
+          : (reversoBlockGloss ??
+            instantGlossForTier ??
+            crossLex?.enPivot ??
+            dynamicAnalyzed.row2Gloss));
     }
 
     let safeRow3 = rawWord;
@@ -1055,10 +1081,16 @@ function tokenizeTier(
     }
     if (isRtl) safeRow3 = isolateRtlCapsule(safeRow3);
 
-    // Zero-Leak Guard: if rawRow2 is empty or matches any forbidden placeholder literal, fall back to dynamicAnalyzed.row2Gloss
+    // Zero-Leak Guard + Known Mistranslation Sanitizer
     const trimmedRow2 = (rawRow2 || '').trim();
     const isForbidden = !trimmedRow2 || FORBIDDEN_ROW2_PLACEHOLDERS.test(trimmedRow2);
-    const finalRow2 = isForbidden ? dynamicAnalyzed.row2Gloss : trimmedRow2;
+    const unsanitizedRow2 = isForbidden ? dynamicAnalyzed.row2Gloss : trimmedRow2;
+    const finalRow2 = sanitizeKnownMistranslation(
+      rawWord,
+      unsanitizedRow2,
+      blockId,
+      tierId === 'TOP_EN' || isEnglishTargetBlock,
+    );
 
     return {
       id: `${tierId}_${idx}_${rawWord}`,
@@ -1092,16 +1124,23 @@ function tokenizeTier(
     blockId,
   );
 
-  return rawCapsules.map((c, idx) => {
+  const capsules = rawCapsules.map((c, idx) => {
     const g = guardedList[idx];
     if (!g) return c;
     return {
       ...c,
       pos: POS_CATEGORIES[g.row1RoleId] ?? c.pos,
       row1Label: g.row1Label,
-      row2Gloss: g.row2Gloss,
+      row2Gloss: sanitizeKnownMistranslation(
+        c.row3Surface,
+        g.row2Gloss,
+        blockId,
+        tierId === 'TOP_EN' || isEnglishTargetBlock,
+      ),
     };
   });
+
+  return { capsules, hints: validHints };
 }
 
 function toPuzzleTokenV105(tok: GrammarTokenCapsule, index: number): PuzzleTokenV105 {
@@ -1272,9 +1311,17 @@ export function buildThreeTierGrammarViz(
     topBlockId = 'B13';
   }
 
-  // 1) Tokenize & dynamically tag English Pivot (TOP_EN) — Central Hub (Row 2: 한국어 뜻, Row 3: 영어 원문)
-  const rawEnTokens = tokenizeTier(topText, 'TOP_EN', topBlockId, false);
-  const enAnalyzed = analyzeEnglishPOS(rawEnTokens.map((t) => t.row3Surface));
+  // 1) Tokenize & dynamically tag English Pivot (TOP_EN) — Central Hub (0 standalone articles, idioms = 1 chunk)
+  const { capsules: rawEnTokens, hints: enHints } = tokenizeTierWithHints(
+    topText,
+    'TOP_EN',
+    topBlockId,
+    false,
+  );
+  const enAnalyzed = analyzeEnglishPOS(
+    rawEnTokens.map((t) => t.row3Surface),
+    enHints,
+  );
   let enSeenVerb = false;
   const enTokensBase: GrammarTokenCapsule[] = rawEnTokens.map((tok, i) => {
     const a = enAnalyzed[i];
@@ -1291,14 +1338,23 @@ export function buildThreeTierGrammarViz(
     const roleSpec = getSemanticRoleSpec(semanticRole);
     const shouldUseUnifiedKo =
       Boolean(a.conceptId) ||
+      Boolean(a.slotKey) ||
       isRawSelfEcho(tok.row2Gloss, tok.row3Surface) ||
       (!isBuiltinBundle && a.gloss.length > 0 && !/[가-힣]/.test(tok.row2Gloss));
-    const finalRow2 = shouldUseUnifiedKo && a.gloss ? a.gloss : tok.row2Gloss;
+    const finalRow2 = sanitizeKnownMistranslation(
+      tok.row3Surface,
+      shouldUseUnifiedKo && a.gloss ? a.gloss : tok.row2Gloss,
+      topBlockId,
+      true,
+    );
     const conceptKey = a.conceptId ?? tok.conceptKey;
-    const slotKey = bindConceptSlotKeyV107({
+    const boundSlot = bindConceptSlotKeyV107({
       conceptKey,
       role: semanticRole,
     });
+    const slotKey =
+      boundSlot ??
+      (a.slotKey && a.slotKey.startsWith('SLOT_') ? a.slotKey : undefined);
     return {
       ...tok,
       pos: {
@@ -1326,7 +1382,7 @@ export function buildThreeTierGrammarViz(
   );
 
   // 2) Tokenize & dynamically tag Korean Pivot (MID_KO) — Row 2: 간체중국어 뜻(TTS용 유지), Row 3: 한국어 원문 + MorphSnapCluster!
-  const rawKoTokens = tokenizeTier(bundle.koreanText, 'MID_KO', 'KO', false);
+  const { capsules: rawKoTokens } = tokenizeTierWithHints(bundle.koreanText, 'MID_KO', 'KO', false);
   const koAnalyzed = analyzeKoreanPOS(rawKoTokens.map((t) => t.row3Surface));
   const koTokensExpanded: GrammarTokenCapsule[] = [];
   rawKoTokens.forEach((tok, i) => {
@@ -1448,8 +1504,8 @@ export function buildThreeTierGrammarViz(
     }
   }
 
-  // 3) Tokenize Target Tier (49 Blocks) — Row 2: 영어 뜻 (English Hub interlock), Row 3: 원문 + Finnish MorphSnapCluster (Polish/Russian NEVER split!)
-  const rawBotTokens = tokenizeTier(
+  // 3) Tokenize Target Tier (49 Blocks) — Universal Phrase Chunker (0 standalone articles, idioms & compound NPs = 1 piece)
+  const { capsules: rawBotTokens, hints: botHints } = tokenizeTierWithHints(
     targetPacket.displayText,
     'BOT_TARGET',
     spec.id,
@@ -1459,6 +1515,7 @@ export function buildThreeTierGrammarViz(
   const alignedTargets = forceMatchTargetToPivot({
     blockId: spec.id,
     targetSurfaces: rawBotTokens.map((t) => t.row3Surface),
+    targetHints: botHints,
     pivotTokens: activePivotAnalyzed,
     pivotGroup,
   });
@@ -1509,12 +1566,15 @@ export function buildThreeTierGrammarViz(
     });
     if (semanticRole === 'VERB') botSeenVerb = true;
     const roleSpec = getSemanticRoleSpec(semanticRole);
-    const slotKey = bindConceptSlotKeyV107({
+    const boundSlot = bindConceptSlotKeyV107({
       conceptKey,
       role: semanticRole,
     });
+    const slotKey =
+      boundSlot ??
+      (al.slotKey && al.slotKey.startsWith('SLOT_') ? al.slotKey : undefined);
 
-    // Resolve strict English Row 2 for English-hub 3-tier bridge (BLOCK Row 2 <-> EN Row 3)
+    // Resolve strict English meaning for English-hub 3-tier bridge (BLOCK enMeaning <-> EN Row 3)
     const hubEnTok = conceptKey ? enHubByConcept.get(conceptKey) : undefined;
     const cleanTokRow2 = stripSurfacePunctuation(tok.row2Gloss);
     const existingRow2IsEnglish =
@@ -1523,24 +1583,45 @@ export function buildThreeTierGrammarViz(
       !/[가-힣]/.test(cleanTokRow2) &&
       !isRawSelfEcho(tok.row2Gloss, tok.row3Surface);
 
-    const resolvedEnglishMeaning =
+    const rawResolvedEnglish =
       al.enMeaning ||
       (hubEnTok ? stripSurfacePunctuation(hubEnTok.row3Surface).toLowerCase() : '') ||
       (existingRow2IsEnglish ? cleanTokRow2 : '') ||
       (pivotGroup === 'EN_SVO' && /[a-zA-Z]/.test(al.pivotWord) ? al.pivotWord : '');
+    const resolvedEnglishMeaning = sanitizeKnownMistranslation(
+      tok.row3Surface,
+      rawResolvedEnglish,
+      spec.id,
+      false,
+    );
 
     let finalRow2: string;
     if (isEnglishTarget) {
       // English target blocks (B13/B14/B15): contrast with Korean gloss in Row 2
-      const enSelf = analyzeEnglishPOS([tok.row3Surface])[0];
-      finalRow2 =
+      const enSelf = analyzeEnglishPOS([tok.row3Surface], [botHints[i]])[0];
+      const rawEnKo =
         al.koMeaning ||
         (isRawSelfEcho(tok.row2Gloss, tok.row3Surface) && enSelf?.gloss ? enSelf.gloss : tok.row2Gloss);
+      finalRow2 = sanitizeKnownMistranslation(tok.row3Surface, rawEnKo, spec.id, true);
+    } else if (pivotGroup === 'KO_SOV') {
+      // KO_SOV blocks (B24, B25, KA, N11, N10, B16, B17, N07): Row 2 displays 100% pure Korean (0% English leakage!)
+      // while preserving enMeaning silently on the capsule for 3-tier English-hub click highlighting.
+      const koCandidate = al.koMeaning || tok.row2Gloss || resolvedEnglishMeaning;
+      finalRow2 = ensurePureKoreanGlossForKoSov(
+        sanitizeKnownMistranslation(tok.row3Surface, koCandidate, spec.id, true),
+        al.pivotWord,
+        roleSpec.label,
+      );
     } else if (resolvedEnglishMeaning) {
-      // All non-English 46 blocks: Row 2 strictly displays English meaning for English-hub interlock!
+      // EN_SVO non-English blocks: Row 2 displays English meaning for English-hub interlock
       finalRow2 = resolvedEnglishMeaning;
     } else {
-      finalRow2 = al.koMeaning || al.pivotWord || tok.row2Gloss;
+      finalRow2 = sanitizeKnownMistranslation(
+        tok.row3Surface,
+        al.koMeaning || al.pivotWord || tok.row2Gloss,
+        spec.id,
+        false,
+      );
     }
 
     // MorphSnapCluster for Finnish B01/B02 (Polish & Russian NEVER split!)
@@ -1642,7 +1723,9 @@ export function buildThreeTierGrammarViz(
       : '';
   const routingSubtitle = isEnglishTarget
     ? `🇺🇸 영어 대조 · Row 1 15종 품사 · Row 2 한국어 뜻 · Row 3 영어 원문`
-    : `🔗 영어 허브 브릿지 · Row 1 15종 품사 · Row 2 영어 뜻 ◀──▶ 영어 탭 Row 3 · Row 3 원문${inflectionNote}`;
+    : pivotGroup === 'KO_SOV'
+      ? `🇰🇷 KO-SOV 순수 한국어 뜻 · Row 1 15종 품사 · Row 2 순수 한국어 뜻 (영어 혼입 0%) · Row 3 원문${inflectionNote}`
+      : `🔗 영어 허브 브릿지 · Row 1 15종 품사 · Row 2 영어 뜻 ◀──▶ 영어 탭 Row 3 · Row 3 원문${inflectionNote}`;
 
   const koTitle = '🇰🇷 한국어 탭 · MorphSnapCluster(어근+조사/어미) · 간체중국어 매핑';
   const koSubtitle =

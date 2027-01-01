@@ -899,6 +899,26 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
               )}
             </div>
           )}
+
+          {/* N42 포모르 전용 하단 발성 섀도잉 코치 배지 (어중 ґ [ɡ] 파열음 보정 안내) */}
+          {isPomor && (
+            <div
+              className="mds-b07-panel-box"
+              style={{
+                marginTop: '8px',
+                backgroundColor: '#FFFBEB',
+                borderColor: '#F59E0B',
+              }}
+              data-testid="n42_pomor_g_shadowing_coach_badge"
+            >
+              <p
+                className="mds-b07-coach-tip"
+                style={{ margin: 0, color: '#78350F', fontWeight: 600 }}
+              >
+                💡 발성 섀도잉 코치: &quot;uk-UA 완전 오까니예 엔진 특성상 어중 ґ(Коґда·дороґу·ґорячій 등)에 약한 [ɦ]가 섞일 수 있습니다. 따라 말할 때 ґ 자리는 한국어 ㄱ/그 파열음 [ɡ]로 단단히 끊어 발성해 보정하세요.&quot;
+              </p>
+            </div>
+          )}
         </>
       )}
     </article>

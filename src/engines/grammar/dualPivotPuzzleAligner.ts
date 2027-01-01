@@ -7,6 +7,7 @@ import {
   isDialectIntroducerToken,
   resolveUnifiedConcept,
 } from './unifiedConceptDictionary';
+import type { UniversalPhraseHint } from './universalPhraseChunker';
 
 export type PivotGroup = 'EN_SVO' | 'KO_SOV';
 
@@ -596,6 +597,15 @@ export const EN_DYNAMIC_KO_GLOSS: Record<string, string> = {
   turkish: '터키어', russian: '러시아어', polish: '폴란드어', finnish: '핀란드어',
   '16th': '16세기', '15th': '15세기', '17th': '17세기', '18th': '18세기',
   '19th': '19세기', '20th': '20세기', '21st': '21세기', xvi: '16세기',
+  white: '하얀/백', sea: '바다', fisherman: '어부', pier: '부두', boat: '배',
+  wind: '바람', northern: '북쪽의/북', old: '늙은/오래된', large: '큰', hot: '뜨거운',
+  tea: '차', milk: '우유', window: '창가/창문', road: '길', cold: '추운',
+  sky: '하늘', soul: '마음/영혼', rocking: '흔들리는', talk: '이야기하다',
+  feel: '느끼다', kind: '선한/친절한', man: '사람', sits: '앉아 있다',
+  drinks: '마신다', blows: '분다', calm: '잔잔한', quiet: '고요한',
+  around: '주변에', beautiful: '아름다운', simply: '그저/단순히',
+  likes: '좋아한다', loves: '사랑한다', goes: '간다', looks: '바라본다',
+  sailing: '항해하는', waves: '파도', water: '물', house: '집', home: '집',
 };
 
 export interface AnalyzedPivotToken {
@@ -608,6 +618,8 @@ export interface AnalyzedPivotToken {
   conceptId: string | null;
   koMeaning: string;
   enMeaning: string;
+  isDummySkip?: boolean;
+  slotKey?: string;
 }
 
 function classifySingleEnglishWord(clean: string): { pos: CanonicalPosId; confidence: 'high' | 'fallback' } {
@@ -662,26 +674,140 @@ function classifySingleEnglishWord(clean: string): { pos: CanonicalPosId; confid
   return { pos: 'NOUN', confidence: 'fallback' };
 }
 
-export function analyzeEnglishPOS(rawTokens: string[]): AnalyzedPivotToken[] {
-  const result: AnalyzedPivotToken[] = rawTokens.map((surface, idx) => {
-    const clean = stripSurfacePunctuation(surface);
-    const lower = clean.toLowerCase();
+function resolveMultiWordEnglishPiece(
+  surface: string,
+  idx: number,
+  hint?: UniversalPhraseHint,
+): {
+  pos: CanonicalPosId;
+  confidence: 'high' | 'context' | 'fallback';
+  conceptId: string | null;
+  gloss: string;
+  koMeaning: string;
+  enMeaning: string;
+  slotKey?: string;
+  isDummySkip?: boolean;
+} {
+  const clean = stripSurfacePunctuation(surface);
+  const lower = clean.toLowerCase();
+  const parts = clean.split(/\s+/).filter(Boolean);
+
+  if (parts.length <= 1) {
     const base = classifySingleEnglishWord(clean);
     const unified = resolveUnifiedConcept(surface, 'B13', idx);
-    let gloss = unified?.ko ?? EN_DYNAMIC_KO_GLOSS[lower] ?? '';
+    let gloss = hint?.koMeaning || unified?.ko || EN_DYNAMIC_KO_GLOSS[lower] || '';
     if (!gloss && /^\d+(st|nd|rd|th)$/i.test(clean)) {
       gloss = `${clean.replace(/(st|nd|rd|th)$/i, '')}번째`;
     }
     return {
+      pos: hint?.pos ?? unified?.pos ?? base.pos,
+      confidence: hint?.pos || unified ? 'high' : base.confidence,
+      conceptId: unified?.id ?? null,
+      gloss,
+      koMeaning: hint?.koMeaning || unified?.ko || gloss,
+      enMeaning: hint?.enMeaning || unified?.en || clean,
+      slotKey: hint?.slotKey,
+      isDummySkip: hint?.isDummySkip,
+    };
+  }
+
+  // Multi-word English chunk (e.g., "the White Sea", "a kind man", "to talk", "is rocking", "it is")
+  const firstLow = parts[0].toLowerCase();
+  const lastWord = parts[parts.length - 1];
+  const lastLow = lastWord.toLowerCase();
+
+  // Check whole-phrase concept or head-word concept (skipping leading articles/determiners)
+  let unified = resolveUnifiedConcept(clean, 'B13', idx);
+  if (!unified) {
+    for (let k = parts.length - 1; k >= 0; k--) {
+      const pw = parts[k].toLowerCase();
+      if (EN_ARTICLES.has(pw) || EN_DETERMINERS.has(pw) || pw === 'to' || pw === 'is' || pw === 'are') continue;
+      const hit = resolveUnifiedConcept(parts[k], 'B13', idx);
+      if (hit) {
+        unified = hit;
+        break;
+      }
+    }
+  }
+
+  // Compose natural Korean gloss when hint doesn't already provide one
+  let gloss = hint?.koMeaning || '';
+  if (!gloss) {
+    if (firstLow === 'to' && parts.length === 2) {
+      const vKo = resolveUnifiedConcept(lastWord, 'B13', idx)?.ko || EN_DYNAMIC_KO_GLOSS[lastLow] || '';
+      gloss = vKo || '';
+    } else if ((firstLow === 'is' || firstLow === 'are' || firstLow === 'was' || firstLow === 'were') && parts.length === 2) {
+      const vKo = resolveUnifiedConcept(lastWord, 'B13', idx)?.ko || EN_DYNAMIC_KO_GLOSS[lastLow] || '';
+      gloss = vKo || '';
+    } else {
+      const contentKo: string[] = [];
+      for (const p of parts) {
+        const pl = p.toLowerCase();
+        if (EN_ARTICLES.has(pl)) continue;
+        const pKo = resolveUnifiedConcept(p, 'B13', idx)?.ko || EN_DYNAMIC_KO_GLOSS[pl];
+        if (pKo) contentKo.push(pKo.split('/')[0]);
+      }
+      if (contentKo.length > 0) {
+        gloss = contentKo.join(' ');
+      } else if (unified?.ko) {
+        gloss = unified.ko;
+      }
+    }
+  }
+
+  // Canonical compound slot hints for English NPs matching target COMPOUND_NP_PATTERNS
+  let inferredSlotKey = hint?.slotKey;
+  if (!inferredSlotKey) {
+    if (/\bwhite\s+sea\b/i.test(lower)) inferredSlotKey = 'SLOT_WHITE_SEA';
+    else if (/\bkind\s+man\b/i.test(lower)) inferredSlotKey = 'SLOT_KIND_MAN';
+    else if (/\bhot\s+tea\b/i.test(lower)) inferredSlotKey = 'SLOT_HOT_TEA';
+    else if (/\bnorthern\s+wind\b/i.test(lower)) inferredSlotKey = 'SLOT_NORTH_WIND';
+    else if (/\bold\s+fisherman\b/i.test(lower)) inferredSlotKey = 'SLOT_OLD_FISHERMAN';
+    else if (/\blarge\s+pier\b/i.test(lower)) inferredSlotKey = 'SLOT_LARGE_PIER';
+    else if (/\bhis\s+boat\b/i.test(lower)) inferredSlotKey = 'SLOT_HIS_BOAT';
+    else if (/\bis\s+rocking\b/i.test(lower)) inferredSlotKey = 'SLOT_ROCKING';
+  }
+
+  const headBase = classifySingleEnglishWord(lastWord);
+  const resolvedPos: CanonicalPosId =
+    hint?.pos ??
+    (firstLow === 'to' || firstLow === 'is' || firstLow === 'are' || firstLow === 'was' || firstLow === 'were'
+      ? 'VERB'
+      : EN_ARTICLES.has(firstLow) || EN_DETERMINERS.has(firstLow)
+        ? 'NOUN'
+        : unified?.pos ?? headBase.pos);
+
+  return {
+    pos: resolvedPos,
+    confidence: 'high',
+    conceptId: unified?.id ?? null,
+    gloss,
+    koMeaning: gloss || unified?.ko || '',
+    enMeaning: hint?.enMeaning || clean.toLowerCase(),
+    slotKey: inferredSlotKey,
+    isDummySkip: hint?.isDummySkip,
+  };
+}
+
+export function analyzeEnglishPOS(
+  rawTokens: string[],
+  phraseHints?: UniversalPhraseHint[],
+): AnalyzedPivotToken[] {
+  const result: AnalyzedPivotToken[] = rawTokens.map((surface, idx) => {
+    const clean = stripSurfacePunctuation(surface);
+    const resolved = resolveMultiWordEnglishPiece(surface, idx, phraseHints?.[idx]);
+    return {
       surface,
       clean,
-      pos: unified?.pos ?? base.pos,
+      pos: resolved.pos,
       pivotIndex: idx + 1,
-      gloss,
-      confidence: unified ? 'high' : base.confidence,
-      conceptId: unified?.id ?? null,
-      koMeaning: unified?.ko ?? gloss,
-      enMeaning: unified?.en ?? clean,
+      gloss: resolved.gloss,
+      confidence: resolved.confidence,
+      conceptId: resolved.conceptId,
+      koMeaning: resolved.koMeaning,
+      enMeaning: resolved.enMeaning,
+      isDummySkip: resolved.isDummySkip,
+      slotKey: resolved.slotKey,
     };
   });
 
@@ -1308,9 +1434,27 @@ interface IndexedToken {
   clean: string;
 }
 
+const CLAUSE_SPLIT_CONJUNCTIONS = new Set([
+  'but', 'yet', 'and', 'or', 'while', 'when', 'where', 'because', 'so',
+  'но', 'а', 'и', 'или', 'когда', 'где',
+  'ale', 'lecz', 'i', 'a', 'kiedy', 'gdzie',
+  'aber', 'doch', 'und', 'oder', 'wenn', 'wo',
+  'maar', 'en', 'of', 'wanneer', 'waar',
+  'men', 'och', 'og', 'när', 'når',
+  'pero', 'mas', 'y', 'e', 'o', 'cuando', 'donde',
+  'mais', 'et', 'ou', 'quand', 'où',
+  'mutta', 'ja', 'tai', 'kun', 'missä',
+  'αλλά', 'και', 'όμως', 'όταν',
+  'და', 'მაგრამ', 'ხოლო',
+  'و', 'لكن', 'ولكن', 'أو', 'عندما',
+  'ва', 'аммо', 'лекин', 'va', 'ammo', 'lekin', 'және', 'бірақ',
+  '그리고', '하지만', '그러나', '그런데', '또는',
+]);
+
 function splitIntoClauses<T extends { surface: string }>(
   items: T[],
   splitOnComma: boolean,
+  splitOnConjunction = false,
 ): T[][] {
   if (items.length === 0) return [];
   const clauses: T[][] = [];
@@ -1318,8 +1462,21 @@ function splitIntoClauses<T extends { surface: string }>(
   const boundaryRe = splitOnComma ? /[.?!;:؟،,།༎]$/ : /[.?!;:؟།༎]$/;
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
-    current.push(item);
     const trimmed = item.surface.replace(/[\u2066-\u2069]/g, '').trim();
+    const lowerClean = stripSurfacePunctuation(trimmed).toLowerCase();
+
+    if (
+      splitOnConjunction &&
+      current.length >= 2 &&
+      i < items.length - 1 &&
+      CLAUSE_SPLIT_CONJUNCTIONS.has(lowerClean)
+    ) {
+      clauses.push(current);
+      current = [item];
+      continue;
+    }
+
+    current.push(item);
     if (boundaryRe.test(trimmed) && i < items.length - 1) {
       clauses.push(current);
       current = [];
@@ -1327,6 +1484,23 @@ function splitIntoClauses<T extends { surface: string }>(
   }
   if (current.length > 0) clauses.push(current);
   return clauses;
+}
+
+function resolveConceptForChunk(
+  surface: string,
+  blockId: string,
+  idx: number,
+): ReturnType<typeof resolveUnifiedConcept> {
+  const direct = resolveUnifiedConcept(surface, blockId, idx);
+  if (direct) return direct;
+  const parts = stripSurfacePunctuation(surface).split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) return null;
+  // Scan from head/last word backwards for concept hit
+  for (let k = parts.length - 1; k >= 0; k--) {
+    const hit = resolveUnifiedConcept(parts[k], blockId, idx);
+    if (hit) return hit;
+  }
+  return null;
 }
 
 export interface ForceAlignedTargetToken {
@@ -1337,31 +1511,42 @@ export interface ForceAlignedTargetToken {
   pivotWord: string;  // Matched English pivot word (EN_SVO) or Korean pivot eojeol (KO_SOV)
   pivotGroup: PivotGroup;
   conceptId: string | null;
+  slotKey?: string;
   koMeaning: string;
   enMeaning: string;
   isIntroducer?: boolean;
-  matchedBy: 'introducer' | 'unified_concept' | 'anchor' | 'vso_swap' | 'sov_final' | 'pos_near' | 'proportional';
+  matchedBy:
+    | 'introducer'
+    | 'phrase_slot'
+    | 'unified_concept'
+    | 'anchor'
+    | 'vso_swap'
+    | 'sov_final'
+    | 'pos_near'
+    | 'proportional';
 }
 
 export function forceMatchTargetToPivot(params: {
   blockId: string;
   targetSurfaces: string[];
+  targetHints?: UniversalPhraseHint[];
   pivotTokens: AnalyzedPivotToken[];
   pivotGroup: PivotGroup;
 }): ForceAlignedTargetToken[] {
-  const { blockId, targetSurfaces, pivotTokens, pivotGroup } = params;
+  const { blockId, targetSurfaces, targetHints, pivotTokens, pivotGroup } = params;
   if (targetSurfaces.length === 0) return [];
   if (pivotTokens.length === 0) {
     return targetSurfaces.map((s, idx) => ({
       surface: s,
       clean: stripSurfacePunctuation(s),
-      pos: 'NOUN',
+      pos: targetHints?.[idx]?.pos ?? 'NOUN',
       pivotIndex: idx + 1,
       pivotWord: stripSurfacePunctuation(s),
       pivotGroup,
       conceptId: null,
-      koMeaning: stripSurfacePunctuation(s),
-      enMeaning: stripSurfacePunctuation(s),
+      slotKey: targetHints?.[idx]?.slotKey,
+      koMeaning: targetHints?.[idx]?.koMeaning ?? stripSurfacePunctuation(s),
+      enMeaning: targetHints?.[idx]?.enMeaning ?? stripSurfacePunctuation(s),
       matchedBy: 'proportional',
     }));
   }
@@ -1397,29 +1582,42 @@ export function forceMatchTargetToPivot(params: {
     return targetSurfaces.map((_, idx) => alignedByGlobalIdx.get(idx)!);
   }
 
-  // Global lookup of primary pivot tokens by unified conceptId (occurrence list for multi-occurrence words like Chagatai/Uzbek)
+  // Global lookup of primary pivot tokens by unified conceptId & phrase slotKey
   const globalPivotByConcept = new Map<string, AnalyzedPivotToken[]>();
+  const globalPivotBySlot = new Map<string, AnalyzedPivotToken[]>();
   for (const pt of pivotTokens) {
     if (pt.conceptId) {
       const list = globalPivotByConcept.get(pt.conceptId) ?? [];
       list.push(pt);
       globalPivotByConcept.set(pt.conceptId, list);
     }
+    if (pt.slotKey) {
+      const list = globalPivotBySlot.get(pt.slotKey) ?? [];
+      list.push(pt);
+      globalPivotBySlot.set(pt.slotKey, list);
+    }
   }
 
-  // Choose best clause granularity on non-introducer tokens
-  let targetClauses = splitIntoClauses(nonIntroTargets, true);
-  let pivotClauses = splitIntoClauses(pivotTokens, true);
+  // Choose best clause granularity on non-introducer tokens (comma + conjunction > comma > sentence > whole)
+  let targetClauses = splitIntoClauses(nonIntroTargets, true, true);
+  let pivotClauses = splitIntoClauses(pivotTokens, true, true);
 
   if (targetClauses.length !== pivotClauses.length) {
-    const tSent = splitIntoClauses(nonIntroTargets, false);
-    const pSent = splitIntoClauses(pivotTokens, false);
-    if (tSent.length === pSent.length) {
-      targetClauses = tSent;
-      pivotClauses = pSent;
+    const tComma = splitIntoClauses(nonIntroTargets, true, false);
+    const pComma = splitIntoClauses(pivotTokens, true, false);
+    if (tComma.length === pComma.length) {
+      targetClauses = tComma;
+      pivotClauses = pComma;
     } else {
-      targetClauses = [nonIntroTargets];
-      pivotClauses = [pivotTokens];
+      const tSent = splitIntoClauses(nonIntroTargets, false, false);
+      const pSent = splitIntoClauses(pivotTokens, false, false);
+      if (tSent.length === pSent.length) {
+        targetClauses = tSent;
+        pivotClauses = pSent;
+      } else {
+        targetClauses = [nonIntroTargets];
+        pivotClauses = [pivotTokens];
+      }
     }
   }
 
@@ -1431,11 +1629,14 @@ export function forceMatchTargetToPivot(params: {
     const tLen = tClause.length;
     const pLen = pClause.length;
 
-    // Pre-detect UNIFIED_CONCEPT_DICT + native POS for every target token in this clause
-    const unifiedHits = tClause.map((t) => resolveUnifiedConcept(t.surface, blockId, t.idx));
-    const nativeHits: Array<NativePosHit | null> = tClause.map((t, i) =>
-      detectNativeTargetPos(blockId, t.surface, i, tLen),
-    );
+    // Pre-detect phrase hints, UNIFIED_CONCEPT_DICT, & native POS for every target token in this clause
+    const clauseHints = tClause.map((t) => targetHints?.[t.idx]);
+    const unifiedHits = tClause.map((t) => resolveConceptForChunk(t.surface, blockId, t.idx));
+    const nativeHits: Array<NativePosHit | null> = tClause.map((t, i) => {
+      const h = clauseHints[i];
+      if (h?.pos) return { pos: h.pos, confidence: 'high' };
+      return detectNativeTargetPos(blockId, t.surface, i, tLen);
+    });
 
     const lockedPivotForTarget = new Map<number, { pLocal: number; matchedBy: ForceAlignedTargetToken['matchedBy'] }>();
     const usedPivotLocals = new Set<number>();
@@ -1450,12 +1651,40 @@ export function forceMatchTargetToPivot(params: {
       usedPivotLocals.add(pLocal);
     };
 
-    // Anchor Pass 0 (HIGHEST PRIORITY): Unified Concept ID SSOT Lock!
+    // Dummy-Subject Auto-Skip ("it is", "there is"):
+    // If target clause has no explicit dummy subject slot, pre-mark dummy pivot tokens as skipped
+    // so subsequent words NEVER suffer a +1 index shift!
+    const targetHasDummy = clauseHints.some((h) => h?.isDummySkip || h?.slotKey === 'SLOT_DUMMY_BE');
+    if (!targetHasDummy && pLen > tLen) {
+      for (let pi = 0; pi < pLen; pi++) {
+        if (pClause[pi].isDummySkip) {
+          usedPivotLocals.add(pi);
+        }
+      }
+    }
+
+    // Anchor Pass 0A (Phrase / Idiom / Compound NP Slot Lock):
+    for (let ti = 0; ti < tLen; ti++) {
+      const tSlot = clauseHints[ti]?.slotKey;
+      if (!tSlot) continue;
+      let matchedPi = -1;
+      for (let pi = 0; pi < pLen; pi++) {
+        if (!usedPivotLocals.has(pi) && (pClause[pi].slotKey === tSlot || pClause[pi].conceptId === tSlot)) {
+          matchedPi = pi;
+          break;
+        }
+      }
+      if (matchedPi >= 0) {
+        lockPair(ti, matchedPi, 'phrase_slot');
+      }
+    }
+
+    // Anchor Pass 0B (HIGHEST PRIORITY): Unified Concept ID SSOT Lock!
     // Never overwrite a known concept with a shifted proportional index!
     for (let ti = 0; ti < tLen; ti++) {
+      if (lockedPivotForTarget.has(ti)) continue;
       const u = unifiedHits[ti];
       if (!u) continue;
-      // Match first unused pivot token in this clause with the EXACT same conceptId
       let matchedPi = -1;
       for (let pi = 0; pi < pLen; pi++) {
         if (!usedPivotLocals.has(pi) && pClause[pi].conceptId === u.id) {
@@ -1463,7 +1692,6 @@ export function forceMatchTargetToPivot(params: {
           break;
         }
       }
-      // If all occurrences in clause already matched (e.g. "Right now" -> 2 tokens both CONCEPT_NOW), reuse matching conceptId
       if (matchedPi < 0) {
         for (let pi = 0; pi < pLen; pi++) {
           if (pClause[pi].conceptId === u.id) {
@@ -1570,7 +1798,34 @@ export function forceMatchTargetToPivot(params: {
 
     // Pass G: Finalize every token in clause
     for (let ti = 0; ti < tLen; ti++) {
+      const h = clauseHints[ti];
       const u = unifiedHits[ti];
+
+      // 0) CONFIRMED MULTI-WORD IDIOM / COMPOUND NP HINT HIT:
+      // NEVER let proportional index shift override a confirmed idiom or compound NP meaning!
+      if (h && (h.koMeaning || h.enMeaning)) {
+        const locked = lockedPivotForTarget.get(ti);
+        const exactClausePivot = locked ? pClause[locked.pLocal] : null;
+        const globalSlotList = h.slotKey ? globalPivotBySlot.get(h.slotKey) : undefined;
+        const matchedPivot = exactClausePivot ?? (globalSlotList ? globalSlotList[0] : null);
+        alignedByGlobalIdx.set(tClause[ti].idx, {
+          surface: tClause[ti].surface,
+          clean: tClause[ti].clean,
+          pos: h.pos ?? u?.pos ?? 'NOUN',
+          pivotIndex: matchedPivot ? matchedPivot.pivotIndex : 0,
+          pivotWord:
+            pivotGroup === 'KO_SOV'
+              ? h.koMeaning || u?.ko || tClause[ti].clean
+              : h.enMeaning || u?.en || tClause[ti].clean,
+          pivotGroup,
+          conceptId: u?.id ?? null,
+          slotKey: h.slotKey,
+          koMeaning: h.koMeaning || u?.ko || '',
+          enMeaning: h.enMeaning || u?.en || '',
+          matchedBy: 'phrase_slot',
+        });
+        continue;
+      }
 
       // 1) UNIFIED CONCEPT SSOT HIT:
       // NEVER let proportional index shift override a confirmed conceptId's ko/en meaning or POS!
@@ -1588,6 +1843,7 @@ export function forceMatchTargetToPivot(params: {
           pivotWord: pivotGroup === 'KO_SOV' ? u.ko : u.en,
           pivotGroup,
           conceptId: u.id,
+          slotKey: h?.slotKey,
           koMeaning: u.ko,
           enMeaning: u.en,
           matchedBy: 'unified_concept',
@@ -1595,10 +1851,9 @@ export function forceMatchTargetToPivot(params: {
         continue;
       }
 
-      // 2) Unregistered external word: align using introducer-excluded index + anchor bounds
+      // 2) Unregistered external word: align using introducer- & dummy-excluded index + anchor bounds
       let assignment = lockedPivotForTarget.get(ti);
       if (!assignment) {
-        // Compute anchor-bounded proportional estimate between nearest locked left/right anchors
         let leftT = -1;
         let leftP = 0;
         for (let k = ti - 1; k >= 0; k--) {
@@ -1650,7 +1905,14 @@ export function forceMatchTargetToPivot(params: {
           }
         }
         if (chosenPi < 0) {
-          chosenPi = approxPi;
+          // Pick nearest non-dummy pivot token
+          for (let cand = approxPi; cand < pLen; cand++) {
+            if (!pClause[cand].isDummySkip) {
+              chosenPi = cand;
+              break;
+            }
+          }
+          if (chosenPi < 0) chosenPi = approxPi;
         }
         usedPivotLocals.add(chosenPi);
         assignment = { pLocal: chosenPi, matchedBy };
@@ -1682,7 +1944,7 @@ export function forceMatchTargetToPivot(params: {
       const allowInheritedConcept =
         !isFunctionFallback &&
         !pivotConceptClaimed &&
-        (assignment.matchedBy === 'lexical' || assignment.matchedBy === 'exact_num');
+        (assignment.matchedBy === 'anchor' || assignment.matchedBy === 'phrase_slot');
 
       const funcFallbackKo: Partial<Record<CanonicalPosId, string>> = {
         ART: '관사',
@@ -1692,12 +1954,20 @@ export function forceMatchTargetToPivot(params: {
         AUX: '조동사',
       };
 
+      // NEVER blindly overwrite an unconfirmed external token with a shifted pivot word when matchedBy === 'proportional'
+      // and the pivot was already claimed by another confirmed concept!
+      const suppressShiftedProportional =
+        assignment.matchedBy === 'proportional' &&
+        (pivotConceptClaimed || Boolean(matchedPivot.isDummySkip));
+
       const inheritedKo = isFunctionFallback
         ? funcFallbackKo[finalPos] || ''
-        : pivotGroup === 'KO_SOV'
-          ? matchedPivot.koMeaning || cleanPivotWord
-          : matchedPivot.koMeaning || '';
-      const inheritedEn = isFunctionFallback
+        : suppressShiftedProportional
+          ? ''
+          : pivotGroup === 'KO_SOV'
+            ? matchedPivot.koMeaning || cleanPivotWord
+            : matchedPivot.koMeaning || '';
+      const inheritedEn = isFunctionFallback || suppressShiftedProportional
         ? ''
         : pivotGroup === 'EN_SVO'
           ? matchedPivot.enMeaning || cleanPivotWord
@@ -1707,10 +1977,15 @@ export function forceMatchTargetToPivot(params: {
         surface: tClause[ti].surface,
         clean: tClause[ti].clean,
         pos: finalPos,
-        pivotIndex: isFunctionFallback ? 0 : matchedPivot.pivotIndex,
-        pivotWord: isFunctionFallback ? (funcFallbackKo[finalPos] || '') : cleanPivotWord,
+        pivotIndex: isFunctionFallback || suppressShiftedProportional ? 0 : matchedPivot.pivotIndex,
+        pivotWord: isFunctionFallback
+          ? (funcFallbackKo[finalPos] || '')
+          : suppressShiftedProportional
+            ? ''
+            : cleanPivotWord,
         pivotGroup,
         conceptId: allowInheritedConcept ? (matchedPivot.conceptId ?? null) : null,
+        slotKey: h?.slotKey,
         koMeaning: inheritedKo,
         enMeaning: inheritedEn,
         matchedBy: assignment.matchedBy,

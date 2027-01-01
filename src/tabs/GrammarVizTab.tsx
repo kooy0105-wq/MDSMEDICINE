@@ -42,6 +42,13 @@ import {
   type SemanticRoleId,
   type SemanticRoleSpec,
 } from '../engines/grammar/crossTabPivotMatcherV108';
+import { getBlockPivotGroup } from '../engines/grammar/dualPivotPuzzleAligner';
+import {
+  GRAMMAR_SENTENCES_PER_PAGE,
+  ensurePureKoreanGlossForKoSov,
+  extractSentencePageSlice,
+  sanitizeKnownMistranslation,
+} from '../engines/grammar/universalPhraseChunker';
 
 type NormalizedGrammarTokenCapsule = GrammarTokenCapsule & {
   roleSpec: SemanticRoleSpec;
@@ -119,23 +126,107 @@ export function GrammarVizTab({
   const [blindMode, setBlindMode] = useState<BlindRecallMode>('off');
   const [revealedTokenIds, setRevealedTokenIds] = useState<Set<string>>(() => new Set());
   const [liveTokenGlossMap, setLiveTokenGlossMap] = useState<Record<string, string>>({});
+  const [sentencePageIndex, setSentencePageIndex] = useState(0);
   const lastCapsuleClickRef = useRef<{ id: string; ts: number }>({ id: '', ts: 0 });
 
   const targetSpec = getBlockSpec(selectedBlockId);
   const targetPacket = packets[selectedBlockId];
 
-  const rawViz = useMemo(() => {
-    if (!targetPacket) return null;
-    return buildThreeTierGrammarViz(selectedBlockId, currentBundle, targetPacket);
-  }, [selectedBlockId, currentBundle, targetPacket, liveTokenGlossMap]);
+  // Reset sentence page when switching sentence bundle or pasting new long text
+  useEffect(() => {
+    setSentencePageIndex(0);
+  }, [currentBundle.id, currentBundle.englishUsText, currentBundle.koreanText]);
 
-  // 15-Role SemanticRoleId Color Hierarchy (Row1 18% white / Row2 35% white / Row3 100% base) + Self-Echo Guard
+  // 50,000+ char Lazy Sentence Windowing (5 sentences per page) for zero-lag mobile Chrome rendering
+  const pagedWindow = useMemo(() => {
+    if (!targetPacket) return null;
+    const enUsSlice = extractSentencePageSlice(
+      currentBundle.englishUsText,
+      sentencePageIndex,
+      GRAMMAR_SENTENCES_PER_PAGE,
+    );
+    const enUkSlice = extractSentencePageSlice(
+      currentBundle.englishUkText,
+      sentencePageIndex,
+      GRAMMAR_SENTENCES_PER_PAGE,
+    );
+    const koSlice = extractSentencePageSlice(
+      currentBundle.koreanText,
+      sentencePageIndex,
+      GRAMMAR_SENTENCES_PER_PAGE,
+    );
+    const zhSlice = extractSentencePageSlice(
+      currentBundle.chineseSimplifiedText,
+      sentencePageIndex,
+      GRAMMAR_SENTENCES_PER_PAGE,
+    );
+    const targetSlice = extractSentencePageSlice(
+      targetPacket.displayText,
+      sentencePageIndex,
+      GRAMMAR_SENTENCES_PER_PAGE,
+    );
+
+    const totalPages = Math.max(
+      enUsSlice.totalPages,
+      koSlice.totalPages,
+      targetSlice.totalPages,
+    );
+    const totalSentences = Math.max(
+      enUsSlice.totalSentences,
+      koSlice.totalSentences,
+      targetSlice.totalSentences,
+    );
+    const safePage = Math.max(0, Math.min(sentencePageIndex, totalPages - 1));
+    const startSentence = Math.min(totalSentences, safePage * GRAMMAR_SENTENCES_PER_PAGE + 1);
+    const endSentence = Math.min(totalSentences, (safePage + 1) * GRAMMAR_SENTENCES_PER_PAGE);
+
+    const windowedBundle: MultilingualSentenceBundle =
+      totalPages > 1
+        ? {
+            ...currentBundle,
+            englishUsText: enUsSlice.sliceText || currentBundle.englishUsText,
+            englishUkText: enUkSlice.sliceText || currentBundle.englishUkText,
+            koreanText: koSlice.sliceText || currentBundle.koreanText,
+            chineseSimplifiedText: zhSlice.sliceText || currentBundle.chineseSimplifiedText,
+          }
+        : currentBundle;
+
+    const windowedTargetPacket: RenderedBlockPacket =
+      totalPages > 1
+        ? {
+            ...targetPacket,
+            displayText: targetSlice.sliceText || targetPacket.displayText,
+          }
+        : targetPacket;
+
+    return {
+      windowedBundle,
+      windowedTargetPacket,
+      totalPages,
+      totalSentences,
+      safePage,
+      startSentence,
+      endSentence,
+    };
+  }, [currentBundle, targetPacket, sentencePageIndex]);
+
+  const rawViz = useMemo(() => {
+    if (!pagedWindow) return null;
+    return buildThreeTierGrammarViz(
+      selectedBlockId,
+      pagedWindow.windowedBundle,
+      pagedWindow.windowedTargetPacket,
+    );
+  }, [selectedBlockId, pagedWindow, liveTokenGlossMap]);
+
+  // 15-Role SemanticRoleId Color Hierarchy (Row1 18% white / Row2 35% white / Row3 100% base) + Self-Echo & KO_SOV Guard
   const viz = useMemo(() => {
     if (!rawViz) return null;
     const isEnTarget =
       selectedBlockId === 'B13' || selectedBlockId === 'B14' || selectedBlockId === 'B15';
+    const isKoSovTarget = getBlockPivotGroup(selectedBlockId) === 'KO_SOV';
     const targetSrcLang = getSourceLangCodeForBlock(selectedBlockId);
-    const targetDstLang = isEnTarget ? 'ko' : 'en';
+    const targetDstLang: 'ko' | 'en' = isEnTarget || isKoSovTarget ? 'ko' : 'en';
 
     const applySemanticRoleStyle = (
       tokens: GrammarTokenCapsule[],
@@ -170,6 +261,20 @@ export function GrammarVizTab({
             totalTokens: tokens.length,
           });
         const roleSpec = getSemanticRoleSpec(role);
+
+        resolvedGloss = sanitizeKnownMistranslation(
+          tok.row3Surface,
+          resolvedGloss,
+          blockIdForTier,
+          dstLang === 'ko',
+        );
+        if (tierId === 'BOT_TARGET' && isKoSovTarget && !tok.isIntroducer && !tok.isPureAffix) {
+          resolvedGloss = ensurePureKoreanGlossForKoSov(
+            resolvedGloss,
+            tok.koMeaning,
+            roleSpec.label,
+          );
+        }
 
         return {
           ...tok,
@@ -208,13 +313,14 @@ export function GrammarVizTab({
     };
   }, [rawViz, selectedBlockId, liveTokenGlossMap]);
 
-  // 다중 소스 Row 2 뜻풀이 엔진 (영어 허브 브릿지: 비영어 46블록 → 영어 뜻, 영어 피벗 → 한국어 뜻, 한국어 탭 → 간체중국어 뜻)
+  // 다중 소스 Row 2 뜻풀이 엔진 (EN_SVO → 영어 뜻, KO_SOV & 영어 블록 → 순수 한국어 뜻, 한국어 탭 → 간체중국어 뜻)
   useEffect(() => {
     if (!rawViz) return;
     const isEnTarget =
       selectedBlockId === 'B13' || selectedBlockId === 'B14' || selectedBlockId === 'B15';
+    const isKoSovTarget = getBlockPivotGroup(selectedBlockId) === 'KO_SOV';
     const targetSrcLang = getSourceLangCodeForBlock(selectedBlockId);
-    const targetDstLang = isEnTarget ? 'ko' : 'en';
+    const targetDstLang: 'ko' | 'en' = isEnTarget || isKoSovTarget ? 'ko' : 'en';
 
     const collectMissing = (
       tokens: GrammarTokenCapsule[],
@@ -302,12 +408,21 @@ export function GrammarVizTab({
           resolveMultiSourceRow2Glosses({
             tokens: nonEnTargetMissing,
             sourceLang: targetSrcLang,
-            targetLang: 'en',
+            targetLang: targetDstLang,
           }).then((glosses) => {
             nonEnTargetMissing.forEach((tok, idx) => {
-              const g = (glosses[idx] || '').trim();
-              if (g && g.toLowerCase() !== tok.toLowerCase()) {
-                updates[buildTokenGlossCacheKey(targetSrcLang, 'en', tok)] = g;
+              const rawG = (glosses[idx] || '').trim();
+              const sanitizedG = sanitizeKnownMistranslation(
+                tok,
+                rawG,
+                selectedBlockId,
+                targetDstLang === 'ko',
+              );
+              const finalG = isKoSovTarget
+                ? ensurePureKoreanGlossForKoSov(sanitizedG)
+                : sanitizedG;
+              if (finalG && finalG.toLowerCase() !== tok.toLowerCase()) {
+                updates[buildTokenGlossCacheKey(targetSrcLang, targetDstLang, tok)] = finalG;
               }
             });
           }),
@@ -324,7 +439,7 @@ export function GrammarVizTab({
     return () => {
       cancelled = true;
     };
-  }, [selectedBlockId, currentBundle.id, targetPacket?.displayText]);
+  }, [selectedBlockId, currentBundle.id, targetPacket?.displayText, sentencePageIndex]);
 
   const targetChunks = useMemo(() => {
     if (!viz) return [];
@@ -936,6 +1051,47 @@ export function GrammarVizTab({
               </button>
               {favSavedToast && <span className="mds-toast-inline">{favSavedToast}</span>}
             </div>
+          </div>
+        )}
+
+        {/* 50,000+자 장문 가상화 문장 페이지네이션 바 (5문장 단위 지연 렌더링) */}
+        {pagedWindow && pagedWindow.totalPages > 1 && (
+          <div
+            className="mds-selected-capsule-bar"
+            role="navigation"
+            aria-label="문장 단위 가상화 페이지 이동 (5문장씩)"
+            data-testid="grammar_sentence_pagination_bar"
+            style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: '8px' }}
+          >
+            <button
+              type="button"
+              className="mds-mini-btn"
+              style={{ minHeight: '44px', backgroundColor: '#E0F2FE' }}
+              disabled={pagedWindow.safePage <= 0}
+              onClick={() => {
+                setSelectedCapsule(null);
+                setSentencePageIndex((p) => Math.max(0, p - 1));
+              }}
+              data-testid="grammar_pagination_prev_btn"
+            >
+              ◀ 이전 {GRAMMAR_SENTENCES_PER_PAGE}문장
+            </button>
+            <span className="mds-muted-tag" style={{ fontWeight: 700, color: '#0F172A' }}>
+              📄 문장 {pagedWindow.startSentence}~{pagedWindow.endSentence} / 총 {pagedWindow.totalSentences}문장 (페이지 {pagedWindow.safePage + 1}/{pagedWindow.totalPages})
+            </span>
+            <button
+              type="button"
+              className="mds-mini-btn"
+              style={{ minHeight: '44px', backgroundColor: '#E0F2FE' }}
+              disabled={pagedWindow.safePage >= pagedWindow.totalPages - 1}
+              onClick={() => {
+                setSelectedCapsule(null);
+                setSentencePageIndex((p) => Math.min(pagedWindow.totalPages - 1, p + 1));
+              }}
+              data-testid="grammar_pagination_next_btn"
+            >
+              다음 {GRAMMAR_SENTENCES_PER_PAGE}문장 ▶
+            </button>
           </div>
         )}
       </section>

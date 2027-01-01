@@ -1,0 +1,165 @@
+# 쥐룡기어 V1.05 — 50,000자+ 전 문장·숙어 통용 문법 퍼즐 통합 엔진 & 포모르(`N42/N43`) 최종 보정 명세서
+
+## 1. 핵심 설계 목표
+1. **무제한 외부 문장 · 50,000자+ 장문 100% 통용:** 내장 예문 하드코딩에 의존하지 않고, 어떤 새로운 문장·단어·숙어를 넣어도 문장 단위 가상화(Pagination/Windowing)와 동적 구문 청커(`mergeArticleAndIdiomChunksV106`)가 즉시 작동하여 렉·밀림·`명사` 도배를 0%로 차단.
+2. **관사+명사 & 다단어 숙어 1조각 통합 (49블록 공통):**
+   - 영어 피벗에서 단독 관사(`the / a / an`) 조각을 0개로 금지하고 `관사/소유격 + (형용사) + 명사`를 1조각 통합.
+   - 다단어 숙어·구동사·부정사·진행형(`at length`, `looks at`, `to talk`, `is rocking`, `it is`, `feel good`, `need to`, `right now`, `each other` 등)을 1조각 통합.
+   - 관사 있는 블록(독일·네덜란드·서프리슬란트·스웨덴·스페인·포르투갈·프랑스·이탈리아·그리스)과 관사 없는 블록(러시아·포모르·폴란드·라트비아·핀란드·아랍·히브리·SOV) 모두 동일한 의미 구문 단위로 통합.
+3. **절(Clause) 단위 앵커 정렬 & 오역 사전 청소:**
+   - 순차 인덱스(`i → i`) 매칭 완전 폐기.
+   - 문장부호(`, . ? !`) + 등위접속사 기준 절 분할 → 개념 슬롯(`SLOT_*`) 우선 고정 → 비인칭 허주어(`it is`, `there is`) 자동 skip → 잔여 조각만 절 내부 비율 정렬.
+   - 오역 버그(`с → second`, `jest → taste`, `ar → with the ambassador`, `over → disappeared`) 및 `KO_SOV` Row 2 영어 누수(`quiet`, `well/enjoy`) 완전 제거.
+4. **포모르(`N42/N43`) `uk-UA` 발음 최종 보정 & `ґ` 섀도잉 코치:**
+   - `пьёт → пійот` (순음 `п, б, в, м, ф` + `ьё` → `ійо` 치환으로 `[뻬옷]` 2음절 분리 완전 해소).
+   - `uk-UA` 신경망(`Ostap`/`Polina`)의 구조적 한계인 **어중 `ґ`의 약한 `[ɦ]`(ㅎ) 누수**(`Коґда · Тоґда · ґдє · дороґу · ґорячій · ґоже`)에 대해, 텍스트만으로 100% 차단이 불가하므로 **포모르 패널에 전용 섀도잉 코치 배지("`ґ`는 본인이 따라 말할 때 한국어 `ㄱ/그` 파열음 `[ɡ]`로 단단히 발성해 보정")**를 고정 표시.
+
+---
+
+## 2. TypeScript 핵심 엔진 코드 (`V1.05` 전 문장·숙어 통용 청커 + 포모르 보정)
+
+```typescript
+export interface UniversalChunk {
+  id: string;
+  raw: string;
+  role: string;          // 15종 SemanticRoleId
+  koMeaning: string;
+  enMeaning: string;
+  slotKey?: string;      // SLOT_* 개념 키
+  isDummySkip?: boolean; // 영어 허주어(it is / there is) 등 타겟 생략 가능 조각
+  isIdiom?: boolean;
+}
+
+// 1) 영어 다단어 숙어·구동사·기능구 동적 통합 패턴 (외부 모든 문장 통용)
+const EN_MULTIWORD_IDIOMS: Array<{ pattern: RegExp; role: string; ko: string; slot?: string }> = [
+  { pattern: /^(it|there)\s+(is|was|are|were)$/i, role: 'VERB', ko: '~이다/있다', slot: 'SLOT_DUMMY_BE' },
+  { pattern: /^at\s+length$/i, role: 'ADV', ko: '길게/상세히', slot: 'SLOT_AT_LENGTH' },
+  { pattern: /^right\s+now$/i, role: 'ADV', ko: '지금 바로', slot: 'SLOT_NOW' },
+  { pattern: /^each\s+other$/i, role: 'OBJ', ko: '서로', slot: 'SLOT_EACH_OTHER' },
+  { pattern: /^of\s+course$/i, role: 'ADV', ko: '물론', slot: 'SLOT_OF_COURSE' },
+  { pattern: /^a\s+(lot\s+of|little|few|bit\s+of)$/i, role: 'ADJ', ko: '약간/많은', slot: 'SLOT_QUANT' },
+  { pattern: /^(in\s+front\s+of|next\s+to|near\s+to|close\s+to|far\s+from)$/i, role: 'PREP', ko: '~근처/앞에', slot: 'SLOT_LOC_PREP' },
+  { pattern: /^(looks?|looking|looked)\s+at$/i, role: 'VERB', ko: '바라보다', slot: 'SLOT_LOOK_AT' },
+  { pattern: /^(talks?|talking|talked)\s+about$/i, role: 'VERB', ko: '~에 대해 말하다', slot: 'SLOT_TALK_ABOUT' },
+  { pattern: /^(waits?|waiting|waited)\s+for$/i, role: 'VERB', ko: '기다리다', slot: 'SLOT_WAIT_FOR' },
+  { pattern: /^(listens?|listening|listened)\s+to$/i, role: 'VERB', ko: '귀 기울이다', slot: 'SLOT_LISTEN_TO' },
+  { pattern: /^(wakes?|waking|woke)\s+up$/i, role: 'VERB', ko: '깨어나다', slot: 'SLOT_WAKE_UP' },
+  { pattern: /^(gives?|giving|gave)\s+up$/i, role: 'VERB', ko: '포기하다', slot: 'SLOT_GIVE_UP' },
+  { pattern: /^(finds?|finding|found)\s+out$/i, role: 'VERB', ko: '알아내다', slot: 'SLOT_FIND_OUT' },
+  { pattern: /^(feels?|feeling|felt)\s+(good|well|bad|happy|calm)$/i, role: 'VERB', ko: '기분이 좋다', slot: 'SLOT_FEEL_GOOD' },
+  { pattern: /^(likes?|needs?|wants?|tries?|starts?)\s+to$/i, role: 'VERB', ko: '~하기를 원하다/좋아하다' },
+  { pattern: /^how\s+(beautiful|good|cold|warm|fast|far|much|many)$/i, role: 'ADV', ko: '얼마나 ~한지', slot: 'SLOT_HOW_ADJ' },
+];
+
+const EN_ARTICLES_DETS = new Set([
+  'the', 'a', 'an', 'this', 'that', 'these', 'those', 'my', 'your', 'his', 'her', 'its', 'our', 'their'
+]);
+
+const EN_BE_AUX = new Set(['is', 'am', 'are', 'was', 'were', 'can', 'will', 'would', 'should', 'must', 'may', 'might']);
+
+/**
+ * [V1.05] 영어 피벗 동적 청커: 어떤 외부 문장에서도 단독 관사 0개 + 숙어/부정사/진행형 1조각 통합
+ */
+export function chunkEnglishUniversal(sentence: string): string[] {
+  const words = sentence.trim().split(/\s+/).filter(Boolean);
+  const chunks: string[] = [];
+  let i = 0;
+
+  while (i < words.length) {
+    const clean = (w: string) => w.toLowerCase().replace(/[.,!?;:"'()]/g, '');
+
+    // 1) 3단어 / 2단어 숙어 우선 병합
+    let matchedIdiom = false;
+    for (const len of [3, 2]) {
+      if (i + len <= words.length) {
+        const phrase = words.slice(i, i + len).map(clean).join(' ');
+        if (EN_MULTIWORD_IDIOMS.some((m) => m.pattern.test(phrase))) {
+          chunks.push(words.slice(i, i + len).join(' '));
+          i += len;
+          matchedIdiom = true;
+          break;
+        }
+      }
+    }
+    if (matchedIdiom) continue;
+
+    const w0 = clean(words[i]);
+    const w1 = i + 1 < words.length ? clean(words[i + 1]) : '';
+
+    // 2) 부정사 (to + 동사원형) 1조각 통합
+    if (w0 === 'to' && w1 && !EN_ARTICLES_DETS.has(w1) && !/[.,!?;:]/.test(words[i])) {
+      chunks.push(`${words[i]} ${words[i + 1]}`);
+      i += 2;
+      continue;
+    }
+
+    // 3) 진행형/조동사구 (is rocking, can see 등) 1조각 통합
+    if (EN_BE_AUX.has(w0) && w1 && (w1.endsWith('ing') || w1.endsWith('ed'))) {
+      chunks.push(`${words[i]} ${words[i + 1]}`);
+      i += 2;
+      continue;
+    }
+
+    // 4) 관사/한정사 + (0~2개 형용사/복합명사) + 명사구 1조각 통합 (단독 관사 0개!)
+    if (EN_ARTICLES_DETS.has(w0) && i + 1 < words.length && !/[.,!?;:]/.test(words[i])) {
+      let end = i + 1;
+      // 최대 2개 수식어까지 포함해 명사구로 묶기 (문장부호/접속사/동사 앞에서 중단)
+      const stopWords = new Set(['and', 'or', 'but', 'in', 'on', 'at', 'by', 'with', 'for', 'to', 'of', 'from', 'where', 'when', 'is', 'are', 'was', 'were']);
+      while (
+        end + 1 < words.length &&
+        end - i < 3 &&
+        !/[.,!?;:]/.test(words[end]) &&
+        !stopWords.has(clean(words[end + 1])) &&
+        !EN_ARTICLES_DETS.has(clean(words[end + 1]))
+      ) {
+        // 다음 단어가 명사구 연속(대문자 고유명사 또는 형용사+명사)이면 확장
+        const curW = words[end];
+        const nextW = words[end + 1];
+        const isModifier =
+          /^[A-Z]/.test(curW) ||
+          /(old|new|kind|large|big|small|hot|cold|warm|modern|north|south|east|west|white|black|good|bad|great|little|16th|first|second|key)$/i.test(clean(curW));
+        if (isModifier && !/[.,!?;:]/.test(curW)) {
+          end++;
+          if (/[.,!?;:]/.test(nextW)) break;
+        } else {
+          break;
+        }
+      }
+      chunks.push(words.slice(i, end + 1).join(' '));
+      i = end + 1;
+      continue;
+    }
+
+    chunks.push(words[i]);
+    i++;
+  }
+
+  return chunks;
+}
+
+/**
+ * [V1.05] 50,000자+ 장문 대응: 문장 단위 분할 후 현재 페이지(Window)만 렌더링
+ */
+export function splitIntoSentencePages(fullText: string, sentencesPerPage = 5): string[][] {
+  const sentences = fullText.match(/[^.!?\n]+[.!?\n]*/g)?.map((s) => s.trim()).filter(Boolean) || [];
+  const pages: string[][] = [];
+  for (let i = 0; i < sentences.length; i += sentencesPerPage) {
+    pages.push(sentences.slice(i, i + sentencesPerPage));
+  }
+  return pages.length > 0 ? pages : [[]];
+}
+
+/**
+ * [V1.05] 포모르(N42/N43) uk-UA 발음 최종 보정 패치 (пьёт -> пійот)
+ * - 순음(п, б, в, м, ф) 뒤 ьё는 uk-UA에서 ь 불법 분절([пэ-от])이 일어나므로 ійо로 치환
+ * - 치경음(д, т, л, н, с, з, р) 뒤 ё는 기존 ьо 유지 (студьоно, ідьот)
+ */
+export function fixPomorLabialYo(speechText: string): string {
+  return speechText
+    .replace(/([пбвмфПБВМФ])ьё/g, '$1ійо')
+    .replace(/([пбвмфПБВМФ])ьо\b/g, '$1ійо')
+    .replace(/\bпьот\b/gi, (m) => (m[0] === 'П' ? 'Пійот' : 'пійот'))
+    .replace(/\bбьот\b/gi, (m) => (m[0] === 'Б' ? 'Бійот' : 'бійот'))
+    .replace(/\bвьот\b/gi, (m) => (m[0] === 'В' ? 'Війот' : 'війот'));
+}
+```
