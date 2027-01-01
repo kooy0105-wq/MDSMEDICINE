@@ -48,12 +48,16 @@ import {
 import {
   cancelPomorSynthesis,
   derivePomorTierFromFlags,
-  getPomorPureOkanyeVoiceConfig,
+  getPomorVoiceConfigForEngine,
+  POMOR_BG_BORISLAV_VOICE,
+  POMOR_BG_KALINA_VOICE,
   POMOR_TIER_SYNTH_PARAMS,
   POMOR_UK_OSTAP_VOICE,
   POMOR_UK_POLINA_VOICE,
+  resolvePomorEngine,
   speakPomorSynthesisAsync,
   speakPomorSynthesisV105,
+  toPomorBulgarianSpeechUniversal,
   toPomorPureOkanyeSpeech,
   unlockPomorAudioContext,
 } from './engines/regional/pomorOkanyeSynthEngine';
@@ -492,7 +496,11 @@ export default function App() {
           blockId: packet.spec.id,
           blockNameKo: packet.spec.nameKo,
           voice: packet.voice,
-          fallbackLang: packet.spec.fallbackLang,
+          fallbackLang: packet.voice.startsWith('bg-BG')
+            ? 'bg-BG'
+            : packet.voice.startsWith('uk-UA')
+              ? 'uk-UA'
+              : packet.spec.fallbackLang,
           playbackRate: packet.playbackRate,
           useSharpCrispEq: Boolean(packet.spec.useSharpCrispEq),
           edgeEnabled,
@@ -542,11 +550,11 @@ export default function App() {
       stopPlayback();
       const seqId = playbackSeqRef.current;
 
-      // N42(N43) 포모르 전용: 🎛️ 신떼사이즈 ON 시 덱 카드 클릭도 완전오까니예(Ostap→Polina) / Svetlana 신떼사이즈 엔진으로 직결
+      // N42(N43) 포모르 전용: 🎛️ 신떼사이즈 ON 시 덱 카드 클릭도 불가리아(bg-BG) / 우크라이나(uk-UA) / Svetlana 신떼사이즈 엔진으로 직결
       if (blockId === 'N43' && expandedDialectFlags.N43?.pomorSynthEnabled) {
         unlockPomorAudioContext();
         const pomorFlags = expandedDialectFlags.N43;
-        const pomorPureOkanye = pomorFlags.pomorPureOkanyeEnabled ?? true;
+        const pomorEngine = resolvePomorEngine(pomorFlags);
         const pomorUseFemale = genders.N43 === 'secondary';
         const pomorSource =
           currentBundle.rawBlockTexts.B06 ??
@@ -555,16 +563,20 @@ export default function App() {
         const pomorCompiled = compileExpandedDialectInteractive('N43', pomorSource, pomorFlags);
         const pomorTier = derivePomorTierFromFlags(pomorFlags);
         const synthParams = POMOR_TIER_SYNTH_PARAMS[pomorTier];
+        const voiceCfg = getPomorVoiceConfigForEngine(pomorEngine, pomorTier, true, pomorUseFemale);
         setPlayingBlockId('N43');
         setActivePlayingLabel(
-          pomorPureOkanye
-            ? `❄️ N42 완전오까니예 신떼 (${synthParams.label})`
-            : `🎛️ N42 포모르 신떼사이즈 (${synthParams.label})`,
+          pomorEngine === 'bg'
+            ? `🇧🇬 N42 불가리아 bg-BG 신떼 (${pomorUseFemale ? 'Kalina' : 'Borislav'} · ${voiceCfg.playbackRate.toFixed(2)}x)`
+            : pomorEngine === 'uk'
+              ? `🇺🇦 N42 완전오까니예 신떼 (${pomorUseFemale ? 'Polina' : 'Ostap'} · ${voiceCfg.playbackRate.toFixed(2)}x)`
+              : `🎛️ N42 포모르 신떼사이즈 (${synthParams.label})`,
         );
         pushReviewHistory(currentBundle, 'N43', pomorCompiled.displayText || pkt.displayText);
         void speakPomorSynthesisV105(pomorCompiled.speechText || pkt.edgeTtsInputText, {
           tier: pomorTier,
-          pureOkanye: pomorPureOkanye,
+          engine: pomorEngine,
+          pureOkanye: pomorEngine === 'uk',
           useFemale: pomorUseFemale,
           rateMultiplier: 1 + rateOffsetPercent / 100,
           workerUrl,
@@ -726,14 +738,16 @@ export default function App() {
       const dialectPkt = packets[engineId];
       if (!dialectPkt) return;
       // N42(N43) 포모르 최상단 바이패스: 표준 러시아어 핵심 어휘 예외 사전(Сейча́с · 0.97x) 100% 차단
-      const isPomorPureOkanye =
-        engineId === 'N43' && (expandedDialectFlags.N43?.pomorPureOkanyeEnabled ?? true);
+      const pomorEngine =
+        engineId === 'N43' ? resolvePomorEngine(expandedDialectFlags.N43) : null;
       const pomorUseFemale = genders.N43 === 'secondary';
       const rawDisplay = displayText.trim() || ttsText.trim();
       const cleanTts =
-        engineId === 'N43' && isPomorPureOkanye
-          ? (ttsText.trim() || toPomorPureOkanyeSpeech(rawDisplay)).trim()
-          : ttsText.trim() || displayText.trim();
+        pomorEngine === 'bg'
+          ? (ttsText.trim() || toPomorBulgarianSpeechUniversal(rawDisplay)).trim()
+          : pomorEngine === 'uk'
+            ? (ttsText.trim() || toPomorPureOkanyeSpeech(rawDisplay)).trim()
+            : ttsText.trim() || displayText.trim();
       const cleanDisplay =
         engineId === 'B05' ? assertPurePolishGoralUi(rawDisplay) : rawDisplay;
       if (!cleanTts) return;
@@ -744,23 +758,27 @@ export default function App() {
       stopPlayback();
       const seqId = playbackSeqRef.current;
 
-      // N42(N43) 포모르 탭 단독: 🎛️ 신떼사이즈 ON 시 완전 오까니예(Ostap→Polina) 또는 Svetlana 저음 합성 실행
-      if (engineId === 'N43' && expandedDialectFlags.N43?.pomorSynthEnabled) {
+      // N42(N43) 포모르 탭 단독: 🎛️ 신떼사이즈 ON 시 불가리아(bg-BG) / 우크라이나(uk-UA) / Svetlana 저음 합성 실행
+      if (engineId === 'N43' && pomorEngine && expandedDialectFlags.N43?.pomorSynthEnabled) {
         const pomorTier = derivePomorTierFromFlags(expandedDialectFlags.N43);
         const synthParams = POMOR_TIER_SYNTH_PARAMS[pomorTier];
+        const voiceCfg = getPomorVoiceConfigForEngine(pomorEngine, pomorTier, true, pomorUseFemale);
         const chipTag = meta?.isWordChip ? (meta.chipLabel || cleanDisplay) : undefined;
         setPlayingBlockId('N43');
         setActivePlayingLabel(
           chipTag
-            ? `${isPomorPureOkanye ? '❄️' : '🎛️'} ${chipTag} → Synth TTS`
-            : isPomorPureOkanye
-              ? `❄️ N42 완전오까니예 신떼 (${synthParams.label})`
-              : `🎛️ N42 포모르 신떼사이즈 (${synthParams.label})`,
+            ? `${pomorEngine === 'bg' ? '🇧🇬' : pomorEngine === 'uk' ? '🇺🇦' : '🎛️'} ${chipTag} → Synth TTS`
+            : pomorEngine === 'bg'
+              ? `🇧🇬 N42 불가리아 bg-BG 신떼 (${pomorUseFemale ? 'Kalina' : 'Borislav'} · ${voiceCfg.playbackRate.toFixed(2)}x)`
+              : pomorEngine === 'uk'
+                ? `🇺🇦 N42 완전오까니예 신떼 (${pomorUseFemale ? 'Polina' : 'Ostap'} · ${voiceCfg.playbackRate.toFixed(2)}x)`
+                : `🎛️ N42 포모르 신떼사이즈 (${synthParams.label})`,
         );
         try {
           await speakPomorSynthesisV105(cleanTts, {
             tier: pomorTier,
-            pureOkanye: isPomorPureOkanye,
+            engine: pomorEngine,
+            pureOkanye: pomorEngine === 'uk',
             useFemale: pomorUseFemale,
             rateMultiplier: 1 + rateOffsetPercent / 100,
             workerUrl,
@@ -779,24 +797,30 @@ export default function App() {
         return;
       }
 
-      if (engineId === 'N43' && meta?.isWordChip) {
-        const voiceTag = isPomorPureOkanye
-          ? pomorUseFemale
-            ? 'uk-UA Polina'
-            : 'uk-UA Ostap'
-          : 'ru-RU Edge TTS';
-        const chipNotice = `${isPomorPureOkanye ? '❄️' : '🇷🇺'} N42 포모르 단어: ${meta.chipLabel || cleanDisplay} (${cleanTts}) → ${voiceTag}`;
+      if (engineId === 'N43' && pomorEngine && meta?.isWordChip) {
+        const voiceTag =
+          pomorEngine === 'bg'
+            ? `불가리아 bg-BG (${pomorUseFemale ? 'Kalina' : 'Borislav'} · 0.95x)`
+            : pomorEngine === 'uk'
+              ? `우크라이나 uk-UA (${pomorUseFemale ? 'Polina' : 'Ostap'} · 0.95x)`
+              : 'ru-RU Edge TTS';
+        const badge = pomorEngine === 'bg' ? '🇧🇬' : pomorEngine === 'uk' ? '🇺🇦' : '🇷🇺';
+        const chipNotice = `${badge} N42 포모르 단어: ${meta.chipLabel || cleanDisplay} (${cleanTts}) → ${voiceTag}`;
         setStatusNotice(chipNotice);
       }
 
       const effectivePomorVoice =
-        engineId === 'N43' && isPomorPureOkanye
+        pomorEngine === 'bg'
           ? pomorUseFemale
-            ? POMOR_UK_POLINA_VOICE
-            : POMOR_UK_OSTAP_VOICE
-          : dialectPkt.voice;
+            ? POMOR_BG_KALINA_VOICE
+            : POMOR_BG_BORISLAV_VOICE
+          : pomorEngine === 'uk'
+            ? pomorUseFemale
+              ? POMOR_UK_POLINA_VOICE
+              : POMOR_UK_OSTAP_VOICE
+            : dialectPkt.voice;
       const baseRateForEdge =
-        engineId === 'N43' && isPomorPureOkanye
+        pomorEngine === 'bg' || pomorEngine === 'uk'
           ? 0.95
           : typeof rateOverride === 'number'
             ? rateOverride
@@ -805,6 +829,11 @@ export default function App() {
         1.15,
         Math.max(0.75, Number((baseRateForEdge * (1 + rateOffsetPercent / 100)).toFixed(2))),
       );
+      if (pomorEngine === 'bg' && !meta?.isWordChip) {
+        setStatusNotice(
+          `🇧🇬 N42 불가리아 bg-BG (${pomorUseFemale ? 'Kalina' : 'Borislav'} · ${adjustedRate.toFixed(2)}x · Edge) 재생 중...`,
+        );
+      }
       const customPacket: RenderedBlockPacket = {
         ...dialectPkt,
         voice: effectivePomorVoice,
@@ -886,20 +915,30 @@ export default function App() {
               ? '핀란드 사보 사투리 (Savolaismurteet)'
               : panelSpec.name;
 
-        if (engineId === 'N43' && expandedDialectFlags.N43?.pomorSynthEnabled) {
+        const comparePomorEngine =
+          engineId === 'N43' ? resolvePomorEngine(expandedDialectFlags.N43) : null;
+        if (engineId === 'N43' && comparePomorEngine && expandedDialectFlags.N43?.pomorSynthEnabled) {
           const pomorTier = derivePomorTierFromFlags(expandedDialectFlags.N43);
-          const pomorPureOkanye = expandedDialectFlags.N43?.pomorPureOkanyeEnabled ?? true;
           const pomorUseFemale = genders.N43 === 'secondary';
           const synthParams = POMOR_TIER_SYNTH_PARAMS[pomorTier];
+          const voiceCfg = getPomorVoiceConfigForEngine(
+            comparePomorEngine,
+            pomorTier,
+            true,
+            pomorUseFemale,
+          );
           setPlayingBlockId('N43');
           setActivePlayingLabel(
-            pomorPureOkanye
-              ? `❄️ N42 완전오까니예 신떼 (${synthParams.label})`
-              : `🎛️ N42 포모르 신떼사이즈 (${synthParams.label})`,
+            comparePomorEngine === 'bg'
+              ? `🇧🇬 N42 불가리아 bg-BG 신떼 (${pomorUseFemale ? 'Kalina' : 'Borislav'} · ${voiceCfg.playbackRate.toFixed(2)}x)`
+              : comparePomorEngine === 'uk'
+                ? `🇺🇦 N42 완전오까니예 신떼 (${pomorUseFemale ? 'Polina' : 'Ostap'} · ${voiceCfg.playbackRate.toFixed(2)}x)`
+                : `🎛️ N42 포모르 신떼사이즈 (${synthParams.label})`,
           );
           await speakPomorSynthesisV105(cleanTts, {
             tier: pomorTier,
-            pureOkanye: pomorPureOkanye,
+            engine: comparePomorEngine,
+            pureOkanye: comparePomorEngine === 'uk',
             useFemale: pomorUseFemale,
             rateMultiplier: 1 + rateOffsetPercent / 100,
             workerUrl,
@@ -911,10 +950,29 @@ export default function App() {
           return;
         }
 
+        const compareEdgeVoice =
+          comparePomorEngine === 'bg'
+            ? genders.N43 === 'secondary'
+              ? POMOR_BG_KALINA_VOICE
+              : POMOR_BG_BORISLAV_VOICE
+            : comparePomorEngine === 'uk'
+              ? genders.N43 === 'secondary'
+                ? POMOR_UK_POLINA_VOICE
+                : POMOR_UK_OSTAP_VOICE
+              : customDialectPkt.voice;
+        const compareEdgeRate =
+          comparePomorEngine === 'bg' || comparePomorEngine === 'uk'
+            ? Math.min(1.15, Math.max(0.75, Number((0.95 * (1 + rateOffsetPercent / 100)).toFixed(2))))
+            : adjustedRate;
+        const finalComparePkt: RenderedBlockPacket = {
+          ...customDialectPkt,
+          voice: compareEdgeVoice,
+          playbackRate: compareEdgeRate,
+        };
         setStatusNotice(
-          `⚖️ 귀비교 2/2: ${panelSpec.blockId} ${activeDialectLabel} 재생 중 (${dialectPkt.voice} · ${adjustedRate.toFixed(2)}x)...`,
+          `⚖️ 귀비교 2/2: ${panelSpec.blockId} ${activeDialectLabel} 재생 중 (${compareEdgeVoice} · ${compareEdgeRate.toFixed(2)}x)...`,
         );
-        await speakPacketInternal(customDialectPkt, seqId, true);
+        await speakPacketInternal(finalComparePkt, seqId, true);
       } finally {
         if (playbackSeqRef.current === seqId) {
           setPlayingBlockId(null);
@@ -966,40 +1024,51 @@ export default function App() {
           );
         } else if (
           engineId === 'N43' &&
-          (prev.N43?.pomorPureOkanyeEnabled ?? true) !== (next.pomorPureOkanyeEnabled ?? true)
+          resolvePomorEngine(prev.N43) !== resolvePomorEngine(next)
         ) {
-          const pureOn = next.pomorPureOkanyeEnabled ?? true;
+          const nextEngine = resolvePomorEngine(next);
           const pomorTier = derivePomorTierFromFlags(next);
-          const cfg = getPomorPureOkanyeVoiceConfig(
+          const useFemale = genders.N43 === 'secondary';
+          const cfg = getPomorVoiceConfigForEngine(
+            nextEngine,
             pomorTier,
             Boolean(next.pomorSynthEnabled),
-            genders.N43 === 'secondary',
+            useFemale,
           );
-          setStatusNotice(
-            pureOn
-              ? `N42 포모르 ❄️ 완전 오까니예 ON (uk-UA ${genders.N43 === 'secondary' ? 'Polina' : 'Ostap'} · ${cfg.playbackRate.toFixed(2)}x · 5단 정밀 필터)`
-              : 'N42 포모르 ❄️ 완전 오까니예 OFF — 기존 ru-RU-SvetlanaNeural 경로 복귀',
-          );
+          const modeLabel = next.pomorSynthEnabled ? '🎛️ 신떼저음' : 'Edge';
+          const engineNotice =
+            nextEngine === 'bg'
+              ? `N42 포모르 🇧🇬 불가리아 bg-BG (${useFemale ? 'Kalina' : 'Borislav'} · ${cfg.playbackRate.toFixed(2)}x · ${modeLabel} · 파열음 г[ɡ] 100% · 범용 8단계)`
+              : nextEngine === 'uk'
+                ? `N42 포모르 🇺🇦 우크라이나 uk-UA (${useFemale ? 'Polina' : 'Ostap'} · ${cfg.playbackRate.toFixed(2)}x · ${modeLabel} · 완전 오까니예)`
+                : `N42 포모르 🇷🇺 러시아 ru-RU (${next.pomorSynthEnabled ? `Svetlana 신떼 ${cfg.playbackRate.toFixed(2)}x` : 'Svetlana/Dmitry Edge 0.95x'})`;
+          setStatusNotice(engineNotice);
         } else if (
           engineId === 'N43' &&
           prev.N43?.pomorSynthEnabled !== next.pomorSynthEnabled
         ) {
+          const nextEngine = resolvePomorEngine(next);
           const pomorTier = derivePomorTierFromFlags(next);
-          const pureOn = next.pomorPureOkanyeEnabled ?? true;
+          const useFemale = genders.N43 === 'secondary';
           const synthParams = POMOR_TIER_SYNTH_PARAMS[pomorTier];
-          const pureCfg = getPomorPureOkanyeVoiceConfig(
+          const cfg = getPomorVoiceConfigForEngine(
+            nextEngine,
             pomorTier,
             Boolean(next.pomorSynthEnabled),
-            genders.N43 === 'secondary',
+            useFemale,
           );
           setStatusNotice(
             next.pomorSynthEnabled
-              ? pureOn
-                ? `N42 포모르 🎛️ 신떼사이즈 ON (❄️ 완전오까니예 ${genders.N43 === 'secondary' ? 'Polina' : 'Ostap'} uk-UA · Pitch/Rate ${pureCfg.playbackRate.toFixed(2)}x)`
-                : `N42 포모르 🎛️ 신떼사이즈 ON (Svetlana 즉시 직행 · Pitch/Rate ${synthParams.rate.toFixed(2)}x)`
-              : pureOn
-                ? 'N42 포모르 🎛️ 신떼사이즈 OFF — ❄️ 완전오까니예 Edge TTS (uk-UA Ostap/Polina · 0.95x) 복귀'
-                : 'N42 포모르 🎛️ 신떼사이즈 OFF — 기존 Edge TTS(ru-RU-SvetlanaNeural · 0.95x) 복귀',
+              ? nextEngine === 'bg'
+                ? `N42 포모르 🎛️ 신떼사이즈 ON (🇧🇬 불가리아 bg-BG · ${useFemale ? 'Kalina' : 'Borislav'} · ${cfg.playbackRate.toFixed(2)}x · preservesPitch=false)`
+                : nextEngine === 'uk'
+                  ? `N42 포모르 🎛️ 신떼사이즈 ON (🇺🇦 우크라이나 uk-UA · ${useFemale ? 'Polina' : 'Ostap'} · ${cfg.playbackRate.toFixed(2)}x)`
+                  : `N42 포모르 🎛️ 신떼사이즈 ON (🇷🇺 Svetlana 즉시 직행 · Pitch/Rate ${synthParams.rate.toFixed(2)}x)`
+              : nextEngine === 'bg'
+                ? `N42 포모르 🎛️ 신떼사이즈 OFF — 🇧🇬 불가리아 bg-BG (${useFemale ? 'Kalina' : 'Borislav'} · 0.95x · Edge) 복귀`
+                : nextEngine === 'uk'
+                  ? `N42 포모르 🎛️ 신떼사이즈 OFF — 🇺🇦 우크라이나 uk-UA (${useFemale ? 'Polina' : 'Ostap'} · 0.95x · Edge) 복귀`
+                  : 'N42 포모르 🎛️ 신떼사이즈 OFF — 기존 Edge TTS(ru-RU-SvetlanaNeural · 0.95x) 복귀',
           );
         } else if (
           engineId === 'N43' &&
@@ -1833,6 +1902,8 @@ export default function App() {
     ) => {
       const pkt = packets[blockId];
       if (!pkt) return;
+      const pomorCycleEngine =
+        blockId === 'N43' ? resolvePomorEngine(expandedDialectFlags.N43) : null;
       const resolvedVoiceId =
         blockId === 'B07'
           ? resolveB07EdgeVoice(
@@ -1844,7 +1915,19 @@ export default function App() {
                   ? 'male'
                   : 'female',
             ).voiceId
-          : pkt.voice;
+          : pomorCycleEngine === 'bg'
+            ? genders.N43 === 'secondary'
+              ? POMOR_BG_KALINA_VOICE
+              : POMOR_BG_BORISLAV_VOICE
+            : pomorCycleEngine === 'uk'
+              ? genders.N43 === 'secondary'
+                ? POMOR_UK_POLINA_VOICE
+                : POMOR_UK_OSTAP_VOICE
+              : pkt.voice;
+      const resolvedNormalRate =
+        pomorCycleEngine === 'bg' || pomorCycleEngine === 'uk'
+          ? Math.min(1.15, Math.max(0.75, Number((0.95 * (1 + rateOffsetPercent / 100)).toFixed(2))))
+          : pkt.playbackRate;
       const allowTextOverride =
         blockId === 'B07' ||
         blockId === 'N38' ||
@@ -1880,15 +1963,21 @@ export default function App() {
       setPlayingBlockId(blockId);
       setActivePlayingLabel(
         isPomorSynthCycle
-          ? `🧠 N42 포모르 3단 체화 (🎛️ 신떼사이즈)`
-          : `🧠 ${pkt.spec.gridSlot} 3단 체화`,
+          ? pomorCycleEngine === 'bg'
+            ? `🧠 N42 불가리아 bg-BG 3단 체화 (🎛️ 신떼사이즈)`
+            : pomorCycleEngine === 'uk'
+              ? `🧠 N42 우크라이나 uk-UA 3단 체화 (🎛️ 신떼사이즈)`
+              : `🧠 N42 포모르 3단 체화 (🎛️ 신떼사이즈)`
+          : pomorCycleEngine === 'bg'
+            ? `🧠 N42 불가리아 bg-BG 3단 체화`
+            : `🧠 ${pkt.spec.gridSlot} 3단 체화`,
       );
 
       void runPolyglot3StepCycle({
         koreanText: currentBundle.koreanText,
         block: pkt.spec,
         voiceId: resolvedVoiceId,
-        normalPlaybackRate: pkt.playbackRate,
+        normalPlaybackRate: resolvedNormalRate,
         displayText: resolvedDisplayText,
         p2gText: resolvedP2gText,
         safeFallbackP2gText:
@@ -1897,23 +1986,25 @@ export default function App() {
             : pkt.safeFallbackP2gText,
         echoSilenceMs,
         edgeEnabled,
-        customSpeakTarget: isPomorSynthCycle
-          ? (text, rateMultiplier) =>
-              speakPomorSynthesisAsync(
-                text,
-                pomorCycleTier,
-                rateMultiplier * (1 + rateOffsetPercent / 100),
-                {
-                  pureOkanye: expandedDialectFlags.N43?.pomorPureOkanyeEnabled ?? true,
-                  useFemale: genders.N43 === 'secondary',
-                  workerUrl,
-                  onStatusNotice: (msg) => {
-                    setStatusNotice(msg);
-                    showBottomToast(msg);
+        customSpeakTarget:
+          isPomorSynthCycle && pomorCycleEngine
+            ? (text, rateMultiplier) =>
+                speakPomorSynthesisAsync(
+                  text,
+                  pomorCycleTier,
+                  rateMultiplier * (1 + rateOffsetPercent / 100),
+                  {
+                    engine: pomorCycleEngine,
+                    pureOkanye: pomorCycleEngine === 'uk',
+                    useFemale: genders.N43 === 'secondary',
+                    workerUrl,
+                    onStatusNotice: (msg) => {
+                      setStatusNotice(msg);
+                      showBottomToast(msg);
+                    },
                   },
-                },
-              )
-          : undefined,
+                )
+            : undefined,
         getOrFetchEdgeEntry: (text, voice, trackAbort) =>
           getOrFetchEdgeEntry(
             text,

@@ -88,6 +88,13 @@ import {
   type ExpandedDialectFlags,
 } from '../engines/regional/expandedDialectPanelsCompiler';
 import {
+  POMOR_BG_BORISLAV_VOICE,
+  POMOR_BG_KALINA_VOICE,
+  POMOR_UK_OSTAP_VOICE,
+  POMOR_UK_POLINA_VOICE,
+  resolvePomorEngine,
+} from '../engines/regional/pomorOkanyeSynthEngine';
+import {
   compileGeorgianCoachPacket,
   GEORGIAN_TTS_RATE,
   sanitizeForGeorgianTTS,
@@ -695,6 +702,7 @@ export function buildAllPackets(
         rule2: true,
         rule3: true,
         rule4: false,
+        pomorEngine: 'uk',
         pomorPureOkanyeEnabled: true,
         pomorSynthEnabled: false,
         pomorForcedStressEnabled: true,
@@ -791,24 +799,28 @@ export function buildAllPackets(
 
     const nAudioProfile = getNBlockAudioProfile(spec.id);
     const isB04Kuyavia = spec.id === 'B04' && Boolean(b04Flags?.kuyaviaMode);
-    const isN43PureOkanye = spec.id === 'N43' && (n43Flags?.pomorPureOkanyeEnabled ?? true);
+    const n43Engine = spec.id === 'N43' ? resolvePomorEngine(n43Flags) : null;
     const voice =
       spec.id === 'B07'
         ? resolveB07EdgeVoice(slot === 'secondary' ? 'male' : 'female').voiceId
-        : isN43PureOkanye
+        : n43Engine === 'bg'
           ? assertMonolingualEdgeVoice(
-              slot === 'primary' ? 'uk-UA-OstapNeural' : 'uk-UA-PolinaNeural',
+              slot === 'primary' ? POMOR_BG_BORISLAV_VOICE : POMOR_BG_KALINA_VOICE,
             )
-          : isB04Kuyavia
+          : n43Engine === 'uk'
             ? assertMonolingualEdgeVoice(
-                slot === 'primary' ? 'pl-PL-ZofiaNeural' : 'pl-PL-MarekNeural',
+                slot === 'primary' ? POMOR_UK_OSTAP_VOICE : POMOR_UK_POLINA_VOICE,
               )
-            : nAudioProfile?.lockedVoiceId
-              ? assertMonolingualEdgeVoice(nAudioProfile.lockedVoiceId)
-              : assertMonolingualEdgeVoice(
-                  slot === 'primary' ? spec.primaryVoice : spec.secondaryVoice,
-                );
-    // B07 초극강모드 0.96x 고정, B02 사보 ON 0.95x / 페르호 OFF 0.92x, B04 쿠야비 ON 0.94x / 비엘코 OFF 1.05x, FY 서프리슬란트 0.95x, N39 자안담(Zaans) 0.95x, KA 조지아어 0.96x
+            : isB04Kuyavia
+              ? assertMonolingualEdgeVoice(
+                  slot === 'primary' ? 'pl-PL-ZofiaNeural' : 'pl-PL-MarekNeural',
+                )
+              : nAudioProfile?.lockedVoiceId
+                ? assertMonolingualEdgeVoice(nAudioProfile.lockedVoiceId)
+                : assertMonolingualEdgeVoice(
+                    slot === 'primary' ? spec.primaryVoice : spec.secondaryVoice,
+                  );
+    // B07 초극강모드 0.96x 고정, B02 사보 ON 0.95x / 페르호 OFF 0.92x, B04 쿠야비 ON 0.94x / 비엘코 OFF 1.05x, FY 서프리슬란트 0.95x, N39 자안담(Zaans) 0.95x, N43 포모르 bg/uk Edge 0.95x, KA 조지아어 0.96x
     const slotBaseRate =
       spec.id === 'B07' && b07RateOverride !== undefined
         ? b07RateOverride
@@ -822,7 +834,9 @@ export function buildAllPackets(
                 ? GEORGIAN_TTS_RATE
                 : spec.id === 'N39' && n39Flags.zaansDialect
                   ? ZAANS_DIALECT_META.rate
-                  : spec.defaultRate;
+                  : n43Engine === 'bg' || n43Engine === 'uk'
+                    ? 0.95
+                    : spec.defaultRate;
     // B04 비엘코폴스카 경쾌 1.05x(preservesPitch=false) 전용 상한 허용, 쿠야비 ON 및 그 외 블록은 <= 1.00x 유지
     const upperRateCap =
       isPolishExtremeDialectBlock(spec.id) && spec.id === 'B04' && !isB04Kuyavia ? 1.1 : 1.0;

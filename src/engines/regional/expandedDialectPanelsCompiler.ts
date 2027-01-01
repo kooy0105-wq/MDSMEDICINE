@@ -21,11 +21,15 @@ import {
 } from '../dutch/fryskDialectEngine';
 import {
   derivePomorTierFromFlags,
-  getPomorPureOkanyeVoiceConfig,
+  getPomorVoiceConfigForEngine,
+  POMOR_BG_BORISLAV_VOICE,
+  POMOR_BG_KALINA_VOICE,
   POMOR_TIER_SYNTH_PARAMS,
   POMOR_UK_OSTAP_VOICE,
   POMOR_UK_POLINA_VOICE,
+  resolvePomorEngine,
   transformPomorOkanyeStressedV105,
+  type PomorEngine,
   type PomorTier,
 } from './pomorOkanyeSynthEngine';
 
@@ -42,6 +46,8 @@ export interface ExpandedDialectFlags {
   savoMode?: boolean;
   /** G04(B04) 비엘코폴스카 전용 — 🌾 쿠야비사투리 ON/OFF (기본값 OFF) */
   kuyaviaMode?: boolean;
+  /** N42(N43) 포모르 전용 — 3종 음성 엔진 ('uk' | 'bg' | 'ru', 기본 'uk') */
+  pomorEngine?: PomorEngine;
   /** N42(N43) 포모르 전용 — ❄️ 완전 오까니예 (uk-UA Ostap/Polina 정밀 매핑) ON/OFF (기본값 ON) */
   pomorPureOkanyeEnabled?: boolean;
   /** N42(N43) 포모르 전용 — 🎛️ 신떼사이즈 ON/OFF (기본값 OFF) */
@@ -131,6 +137,7 @@ export interface ExpandedDialectCompileOutput {
     secondary: string;
   };
   /** N42(N43) 포모르 전용 메타데이터 */
+  pomorEngine?: PomorEngine;
   pomorTier?: PomorTier;
   pomorPureOkanyeActive?: boolean;
   pomorSynthActive?: boolean;
@@ -177,6 +184,7 @@ export function createDefaultExpandedDialectFlagsMap(): ExpandedDialectFlagsMap 
       rule2: true,
       rule3: true,
       rule4: false,
+      pomorEngine: 'uk',
       pomorPureOkanyeEnabled: true,
       pomorSynthEnabled: false,
       pomorForcedStressEnabled: true,
@@ -1074,30 +1082,38 @@ export function compileExpandedDialectInteractive(
     };
   }
 
-  // N42(engineId: N43) 포모르 사투리 전용: ❄️ 완전 오까니예(uk-UA) + ⚡ 매핑강세강화(о→о́) + 🎛️ 신떼사이즈
+  // N42(engineId: N43) 포모르 사투리 전용: 🇺🇦 uk-UA | 🇧🇬 bg-BG | 🇷🇺 ru-RU 3종 엔진 + ⚡ 매핑강세강화(о→о́) + 🎛️ 신떼사이즈
   // (타 48개 블록 및 G09 상트페테르부르크와 100% 독립)
   if (engineId === 'N43') {
     const pomorTier = derivePomorTierFromFlags(flags);
-    const pomorPureOkanyeActive = flags.pomorPureOkanyeEnabled ?? true;
+    const pomorEngine = resolvePomorEngine(flags);
+    const pomorPureOkanyeActive = pomorEngine === 'uk';
+    const pomorBulgarianActive = pomorEngine === 'bg';
     const pomorSynthActive = Boolean(flags.pomorSynthEnabled);
     const pomorForcedStressActive = flags.pomorForcedStressEnabled ?? true;
     const pomorChokanyeActive = Boolean(flags.rule2);
     const synthParams = POMOR_TIER_SYNTH_PARAMS[pomorTier];
-    const pureVoiceCfg = getPomorPureOkanyeVoiceConfig(pomorTier, pomorSynthActive, false);
-    const pomorEffectiveRate = pomorPureOkanyeActive
-      ? pureVoiceCfg.playbackRate
-      : pomorSynthActive
-        ? synthParams.rate
-        : spec.baseRate;
-    const effectiveVoiceOverride = pomorPureOkanyeActive
+    const activeVoiceCfg = getPomorVoiceConfigForEngine(
+      pomorEngine,
+      pomorTier,
+      pomorSynthActive,
+      false,
+    );
+    const pomorEffectiveRate = activeVoiceCfg.playbackRate;
+    const effectiveVoiceOverride = pomorBulgarianActive
       ? {
-          primary: POMOR_UK_OSTAP_VOICE,
-          secondary: POMOR_UK_POLINA_VOICE,
+          primary: POMOR_BG_BORISLAV_VOICE,
+          secondary: POMOR_BG_KALINA_VOICE,
         }
-      : {
-          primary: spec.voice,
-          secondary: spec.secondaryVoice,
-        };
+      : pomorPureOkanyeActive
+        ? {
+            primary: POMOR_UK_OSTAP_VOICE,
+            secondary: POMOR_UK_POLINA_VOICE,
+          }
+        : {
+            primary: spec.voice,
+            secondary: spec.secondaryVoice,
+          };
 
     if (!cleanStandard) {
       return {
@@ -1110,11 +1126,12 @@ export function compileExpandedDialectInteractive(
         ttsAdjustedCount: 0,
         chips: [],
         effectiveVoiceOverride,
+        pomorEngine,
         pomorTier,
         pomorPureOkanyeActive,
         pomorSynthActive,
         pomorForcedStressActive,
-        pomorPitch: pomorPureOkanyeActive ? pureVoiceCfg.playbackRate : synthParams.pitch,
+        pomorPitch: activeVoiceCfg.playbackRate,
         pomorSynthRate: pomorEffectiveRate,
       };
     }
@@ -1124,7 +1141,7 @@ export function compileExpandedDialectInteractive(
       pomorTier,
       pomorForcedStressActive,
       pomorChokanyeActive,
-      pomorPureOkanyeActive,
+      pomorEngine,
     );
 
     const rawWords = cleanStandard.match(/[\p{L}\u0301]+/gu) ?? [];
@@ -1137,10 +1154,10 @@ export function compileExpandedDialectInteractive(
         pomorTier,
         pomorForcedStressActive,
         pomorChokanyeActive,
-        pomorPureOkanyeActive,
+        pomorEngine,
       );
-      // 완전 오까니예 OFF(ru-RU) 모드에서 'у окна' 뒤의 'окна' 단독 칩 클릭 시 단수 생격 강세 'окна́' 유지
-      if (!pomorPureOkanyeActive && low === 'окна' && prevLow === 'у') {
+      // ru-RU 모드에서만 'у окна' 뒤의 'окна' 단독 칩 클릭 시 단수 생격 강세 'окна́' 유지
+      if (pomorEngine === 'ru' && low === 'окна' && prevLow === 'у') {
         wordMapped = {
           display: wordMapped.display,
           speech: `${tok.replace(/\u0301/g, '')}\u0301`,
@@ -1156,7 +1173,12 @@ export function compileExpandedDialectInteractive(
         tags.push('초카니예(ч→ц)');
         tips.push('포모르 핵심 음운 초카니예(ч→ц)가 Display와 Speech에 동시 동기화되었습니다.');
       }
-      if (pomorPureOkanyeActive && /[оО]/.test(wordMapped.speech)) {
+      if (pomorBulgarianActive && /[оОгГёЁщЩъЪ]/.test(wordMapped.display)) {
+        tags.push('🇧🇬불가리아(bg-BG)');
+        tips.push(
+          `불가리아 8단계 범용 매핑('${wordMapped.speech}')으로 파열음 г [ɡ] 100% 보존 + 완전 오까니예 [오] + 자연 연음을 발화합니다.`,
+        );
+      } else if (pomorPureOkanyeActive && /[оО]/.test(wordMapped.speech)) {
         tags.push('❄️완전오까니예(uk-UA)');
         tips.push(
           `uk-UA 정밀 매핑('${wordMapped.speech}')으로 비강세 о를 아까니예 약화 없이 100% [오]로 발화합니다.`,
@@ -1165,15 +1187,19 @@ export function compileExpandedDialectInteractive(
         tags.push('⚡о→о́ 표기');
         tips.push('Display에는 о́ 강세 표기를 유지하고, Speech에서 오까니예 발화로 변환합니다.');
       }
+      if (pomorBulgarianActive && /[гГ]/.test(wordMapped.speech)) {
+        tags.push('파열음 г[ɡ] 100%');
+        tips.push('불가리아어 고유 파열음 г [ɡ]로 어중 [ɦ] 누수 없이 단단하게 발화합니다.');
+      }
       if (pomorPureOkanyeActive && /[ґҐ]/.test(wordMapped.speech)) {
         tags.push('파열음 ґ[ɡ]');
         tips.push('우크라이나 [ɦ] 누수를 막기 위해 г→ґ 치환으로 러시아어 파열음 [ɡ]를 보호했습니다.');
       }
-      if (pomorPureOkanyeActive && /ого$/i.test(low)) {
+      if ((pomorPureOkanyeActive || pomorBulgarianActive) && /ого$/i.test(low)) {
         tags.push('생격 -ово');
         tips.push(`생격 어미(-ого→-ово) 선행 치환('${wordMapped.speech}')으로 [охо] 오독을 차단했습니다.`);
       }
-      if (!pomorPureOkanyeActive && low === 'окна' && prevLow === 'у') {
+      if (pomorEngine === 'ru' && low === 'окна' && prevLow === 'у') {
         tags.push('단수생격 강세보호');
         tips.push('SvetlanaNeural의 복수형 [о́кна] 오독을 막기 위해 у окна́ 단수 생격 강세 기호를 단독 예외 유지합니다.');
       }
@@ -1195,11 +1221,13 @@ export function compileExpandedDialectInteractive(
         ruleTag: tags.join('·'),
         coachTip:
           tips.join(' ') ||
-          (pomorPureOkanyeActive
-            ? `❄️ 완전 오까니예 (uk-UA Ostap/Polina · ${pomorEffectiveRate.toFixed(2)}x) 정밀 발화 대기 단어입니다.`
-            : pomorSynthActive
-              ? `🎛️ 신떼사이즈 고속저음 (Svetlana · Pitch/Rate ${synthParams.rate.toFixed(2)}x) 즉시 발화 대기 단어입니다.`
-              : '표준 철자를 유지하며 포모르 오까니예(Оканье) 억양으로 발화합니다.'),
+          (pomorBulgarianActive
+            ? `🇧🇬 불가리아 bg-BG (Borislav/Kalina · ${pomorEffectiveRate.toFixed(2)}x) 파열음 г [ɡ] 100% + 오까니예 발화 대기 단어입니다.`
+            : pomorPureOkanyeActive
+              ? `❄️ 완전 오까니예 (uk-UA Ostap/Polina · ${pomorEffectiveRate.toFixed(2)}x) 정밀 발화 대기 단어입니다.`
+              : pomorSynthActive
+                ? `🎛️ 신떼사이즈 고속저음 (Svetlana · Pitch/Rate ${synthParams.rate.toFixed(2)}x) 즉시 발화 대기 단어입니다.`
+                : '표준 철자를 유지하며 포모르 오까니예(Оканье) 억양으로 발화합니다.'),
       };
     });
 
@@ -1216,11 +1244,12 @@ export function compileExpandedDialectInteractive(
       ttsAdjustedCount: pomorTtsAdjustedCount,
       chips: pomorChips,
       effectiveVoiceOverride,
+      pomorEngine,
       pomorTier,
       pomorPureOkanyeActive,
       pomorSynthActive,
       pomorForcedStressActive,
-      pomorPitch: pomorPureOkanyeActive ? pureVoiceCfg.playbackRate : synthParams.pitch,
+      pomorPitch: activeVoiceCfg.playbackRate,
       pomorSynthRate: pomorEffectiveRate,
     };
   }

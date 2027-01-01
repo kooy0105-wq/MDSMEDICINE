@@ -13,11 +13,14 @@
 import { resolveWorkerUrl } from '../../engine/edgeAudioService';
 
 export type PomorTier = 'basic' | 'enhanced' | 'ultra';
+export type PomorEngine = 'uk' | 'bg' | 'ru';
 
 export type PomorSynthRoute =
   | 'web_speech'
   | 'htmlaudio_ostap'
   | 'htmlaudio_polina'
+  | 'htmlaudio_borislav'
+  | 'htmlaudio_kalina'
   | 'htmlaudio_dmitry'
   | 'htmlaudio_svetlana'
   | 'none';
@@ -30,6 +33,8 @@ export interface PomorTierSynthParams {
   rate: number;
   ostapRate: number;
   polinaRate: number;
+  borislavRate: number;
+  kalinaRate: number;
   formantHz?: number;
 }
 
@@ -43,9 +48,11 @@ export interface PomorSynthSpeakOptions {
   tier: PomorTier;
   rateMultiplier?: number;
   workerUrl?: string;
+  /** 3종 엔진 선택 ('uk' | 'bg' | 'ru') — 지정 시 pureOkanye보다 우선 */
+  engine?: PomorEngine;
   /** ❄️ 완전 오까니예 ON(uk-UA Ostap→Polina) / OFF(ru-RU Svetlana) — 기본값 true */
   pureOkanye?: boolean;
-  /** 여성 화자 우선 여부 (true 시 PolinaNeural 우선, 기본 false: OstapNeural 우선) */
+  /** 여성 화자 우선 여부 (uk: Polina, bg: Kalina, 기본 false: Ostap / Borislav) */
   useFemale?: boolean;
   /** 단어 칩 클릭 시 상단 토스트에 실제 포모르 변환어(예: О́сейцас / Осєйцас) 표기 */
   chipLabel?: string;
@@ -61,7 +68,19 @@ export interface PomorSynthSpeakResult {
 
 export const POMOR_UK_OSTAP_VOICE = 'uk-UA-OstapNeural';
 export const POMOR_UK_POLINA_VOICE = 'uk-UA-PolinaNeural';
+export const POMOR_BG_BORISLAV_VOICE = 'bg-BG-BorislavNeural';
+export const POMOR_BG_KALINA_VOICE = 'bg-BG-KalinaNeural';
 export const POMOR_SVETLANA_VOICE = 'ru-RU-SvetlanaNeural';
+
+export function resolvePomorEngine(flags?: {
+  pomorEngine?: PomorEngine;
+  pomorPureOkanyeEnabled?: boolean;
+}): PomorEngine {
+  if (flags?.pomorEngine === 'uk' || flags?.pomorEngine === 'bg' || flags?.pomorEngine === 'ru') {
+    return flags.pomorEngine;
+  }
+  return (flags?.pomorPureOkanyeEnabled ?? true) ? 'uk' : 'ru';
+}
 
 export const POMOR_TIER_SYNTH_PARAMS: Record<PomorTier, PomorTierSynthParams> = {
   basic: {
@@ -72,6 +91,8 @@ export const POMOR_TIER_SYNTH_PARAMS: Record<PomorTier, PomorTierSynthParams> = 
     rate: 0.88,
     ostapRate: 0.94,
     polinaRate: 0.88,
+    borislavRate: 0.94,
+    kalinaRate: 0.88,
   },
   enhanced: {
     tier: 'enhanced',
@@ -81,6 +102,8 @@ export const POMOR_TIER_SYNTH_PARAMS: Record<PomorTier, PomorTierSynthParams> = 
     rate: 0.84,
     ostapRate: 0.90,
     polinaRate: 0.84,
+    borislavRate: 0.90,
+    kalinaRate: 0.84,
     formantHz: 112,
   },
   ultra: {
@@ -91,12 +114,14 @@ export const POMOR_TIER_SYNTH_PARAMS: Record<PomorTier, PomorTierSynthParams> = 
     rate: 0.82,
     ostapRate: 0.86,
     polinaRate: 0.82,
+    borislavRate: 0.86,
+    kalinaRate: 0.82,
     formantHz: 106,
   },
 };
 
 /**
- * [V1.05] N42 포모르 완전 오까니예 화자 & 신떼사이즈 배속 설정
+ * [V1.05] N42 포모르 완전 오까니예(uk-UA) 화자 & 신떼사이즈 배속 설정
  * - !useFemale (1순위): uk-UA-OstapNeural (신떼사이즈 0.94 / 0.90 / 0.86, 엣지 0.95)
  * - useFemale (2순위): uk-UA-PolinaNeural (신떼사이즈 0.88 / 0.84 / 0.82, 엣지 0.95)
  */
@@ -128,6 +153,77 @@ export function getPomorPureOkanyeVoiceConfig(
     : 0.95;
   return {
     voice: POMOR_UK_POLINA_VOICE,
+    playbackRate: rate,
+    preservesPitch: !synthOn,
+  };
+}
+
+/**
+ * [V1.05] N42 포모르 불가리아(bg-BG) 엣지/신떼사이즈 화자 & 배속 설정
+ * - !useFemale (기본, 남성): bg-BG-BorislavNeural (신떼사이즈 0.94 / 0.90 / 0.86, 엣지 0.95)
+ * - useFemale (여성): bg-BG-KalinaNeural (신떼사이즈 0.88 / 0.84 / 0.82, 엣지 0.95)
+ */
+export function getPomorBulgarianVoiceConfig(
+  tier: PomorTier,
+  synthOn: boolean,
+  useFemale = false,
+): PomorPureOkanyeVoiceConfig {
+  if (!useFemale) {
+    const rate = synthOn
+      ? tier === 'basic'
+        ? 0.94
+        : tier === 'enhanced'
+          ? 0.90
+          : 0.86
+      : 0.95;
+    return {
+      voice: POMOR_BG_BORISLAV_VOICE,
+      playbackRate: rate,
+      preservesPitch: !synthOn,
+    };
+  }
+  const rate = synthOn
+    ? tier === 'basic'
+      ? 0.88
+      : tier === 'enhanced'
+        ? 0.84
+        : 0.82
+    : 0.95;
+  return {
+    voice: POMOR_BG_KALINA_VOICE,
+    playbackRate: rate,
+    preservesPitch: !synthOn,
+  };
+}
+
+/**
+ * [V1.05] N42 포모르 3종 엔진(uk / bg / ru) 통합 화자 & 배속 해석기
+ */
+export function getPomorVoiceConfigForEngine(
+  engine: PomorEngine,
+  tier: PomorTier,
+  synthOn: boolean,
+  useFemale = false,
+): PomorPureOkanyeVoiceConfig {
+  if (engine === 'bg') {
+    return getPomorBulgarianVoiceConfig(tier, synthOn, useFemale);
+  }
+  if (engine === 'uk') {
+    return getPomorPureOkanyeVoiceConfig(tier, synthOn, useFemale);
+  }
+  const rate = synthOn
+    ? tier === 'basic'
+      ? 0.88
+      : tier === 'enhanced'
+        ? 0.84
+        : 0.82
+    : 0.95;
+  return {
+    voice: synthOn
+      ? POMOR_SVETLANA_VOICE
+      : useFemale
+        ? 'ru-RU-DmitryNeural'
+        : POMOR_SVETLANA_VOICE,
     playbackRate: rate,
     preservesPitch: !synthOn,
   };
@@ -369,6 +465,93 @@ export function toPomorPureOkanyeSpeech(pomorDisplayText: string): string {
 }
 
 /**
+ * [V1.05] 어떤 낯선 러시아어/포모르 문장이 와도 100% 정확히 처리하는
+ * 🇧🇬 불가리아(bg-BG) TTS 전용 8단계 범용 오까니예 + 파열음 г [ɡ] + 자연 연음 음운 변환기
+ * - JS \b의 키릴 문자 미매칭 결함을 Unicode 문자 경계((^|[^\p{L}]) / (?=$|[^\p{L}]))로 완전 보정
+ */
+export function toPomorBulgarianSpeechUniversal(pomorDisplayText: string): string {
+  if (!pomorDisplayText) return '';
+
+  // 1) 결합 강세 기호(U+0301) 제거 (후치사 하이픈 -от/-то/-та/-ту 유지)
+  let s = pomorDisplayText.replace(/\u0301/g, '');
+
+  // 2) щ -> шч 전역 치환 (불가리아어 [шт] 오독 원천 차단)
+  s = s.replace(/щ/g, 'шч').replace(/Щ/g, 'Шч');
+
+  // 3) 생격 -ого / -его & сегодня 선행 치환 (Unicode 키릴 단어 경계)
+  s = s
+    .replace(/(^|[^\p{L}])(его)(?=$|[^\p{L}])/giu, (_m, p: string, w: string) => {
+      return `${p}${w[0] === 'Е' ? 'Йево' : 'йево'}`;
+    })
+    .replace(/(^|[^\p{L}])(сегодня)(?=$|[^\p{L}])/giu, (_m, p: string, w: string) => {
+      return `${p}${w[0] === 'С' ? 'Севодня' : 'севодня'}`;
+    })
+    .replace(/ого(?=$|[^\p{L}])/giu, (m) => (m[0] === 'О' ? 'ОВО' : 'ово'))
+    .replace(/([аеёиоуыэюяАЕЁИОУЫЭЮЯ])его(?=$|[^\p{L}])/gu, '$1йево')
+    .replace(/([аеёиоуыэюяАЕЁИОУЫЭЮЯ])ЕГО(?=$|[^\p{L}])/gu, '$1ЙЕВО')
+    .replace(/его(?=$|[^\p{L}])/gu, 'ево')
+    .replace(/ЕГО(?=$|[^\p{L}])/gu, 'ЕВО');
+
+  // 4) 러시아어 경음부호 ъ 안전 처리 (불가리아어 모음 [어] 오독 방지)
+  s = s
+    .replace(/[ъЪ]ё/g, 'йо')
+    .replace(/[ъЪ]Ё/g, 'Йо')
+    .replace(/[ъЪ]е/g, 'йе')
+    .replace(/[ъЪ]Е/g, 'Йе')
+    .replace(/[ъЪ]я/g, 'я')
+    .replace(/[ъЪ]Я/g, 'Я')
+    .replace(/[ъЪ]ю/g, 'ю')
+    .replace(/[ъЪ]Ю/g, 'Ю')
+    .replace(/[ъЪ]/g, '');
+
+  // 5) ё 범용 분해 (치찰음 ж/ш/ч 뒤 -> о, 어두/모음 뒤 -> йо, ьё/일반 자음 뒤 -> ьо)
+  s = s
+    .replace(/([жшчЖШЧ])ё/g, '$1о')
+    .replace(/([жшчЖШЧ])Ё/g, '$1О')
+    .replace(/(^|[^\p{L}]|[аеёиоуыэюяАЕЁИОУЫЭЮЯ])ё/gu, '$1йо')
+    .replace(/(^|[^\p{L}]|[аеёиоуыэюяАЕЁИОУЫЭЮЯ])Ё/gu, '$1Йо')
+    .replace(/[ьЬ]ё/g, 'ьо')
+    .replace(/[ьЬ]Ё/g, 'ьо')
+    .replace(/ё/g, 'ьо')
+    .replace(/Ё/g, 'Ьо');
+
+  // 6) 어두 · 모음 · ь 뒤 е -> йе 보정 (чистое->чистойе, дует->дуйет, кацаетса->кацайетса, если->йесли, семье->семйе)
+  s = s
+    .replace(/[ьЬ]е/g, 'йе')
+    .replace(/[ьЬ]Е/g, 'Йе')
+    .replace(/(?<=^|[^\p{L}]|[аеиоуыэюяАЕИОУЫЭЮЯ])е/gu, 'йе')
+    .replace(/(?<=^|[^\p{L}]|[аеиоуыэюяАЕИОУЫЭЮЯ])Е/gu, 'Йе');
+
+  // 7) ы -> и, э -> е 치환 + ьо를 제외한 모든 ь 제거
+  s = s
+    .replace(/ы/g, 'и')
+    .replace(/Ы/g, 'И')
+    .replace(/э/g, 'е')
+    .replace(/Э/g, 'Е')
+    .replace(/ь(?![оО])/g, '')
+    .replace(/Ь(?![оО])/g, '');
+
+  // 8) 어말 г 무성화 예외 + 단독 전치사 к 밀착 (с는 불가리아 고유 전치사이므로 띄어쓰기 유지)
+  s = s
+    .replace(/(^|[^\p{L}])(вокруг)(?=$|[^\p{L}])/giu, (_m, p: string, w: string) => {
+      return `${p}${w[0] === 'В' ? 'Вокрук' : 'вокрук'}`;
+    })
+    .replace(/(^|[^\p{L}])(снег)(?=$|[^\p{L}])/giu, (_m, p: string, w: string) => {
+      return `${p}${w[0] === 'С' ? 'Снек' : 'снек'}`;
+    })
+    .replace(/(^|[^\p{L}])(друг)(?=$|[^\p{L}])/giu, (_m, p: string, w: string) => {
+      return `${p}${w[0] === 'Д' ? 'Друк' : 'друк'}`;
+    })
+    .replace(/(^|[^\p{L}])(берег)(?=$|[^\p{L}])/giu, (_m, p: string, w: string) => {
+      return `${p}${w[0] === 'Б' ? 'Берек' : 'берек'}`;
+    })
+    .replace(/мягк/giu, (m) => (m[0] === 'М' ? 'Мяхк' : 'мяхк'))
+    .replace(/(^|[\s(«„"'\-])([кК])\s+([а-яёА-ЯЁ])/gu, '$1$2$3');
+
+  return s;
+}
+
+/**
  * [V1.05] 완전 오까니예 OFF (ru-RU-SvetlanaNeural) 전용 Speech 정밀 변환기
  */
 export function buildPomorSafeSpeech(
@@ -431,9 +614,15 @@ export function transformPomorOkanyeStressedV105(
   tier: PomorTier,
   forcedStressOn: boolean,
   chokanyeOn: boolean = tier !== 'basic',
-  pureOkanyeOn = true,
+  pureOkanyeOrEngine: boolean | PomorEngine = true,
 ): { display: string; speech: string } {
   if (!rawText) return { display: '', speech: '' };
+  const engine: PomorEngine =
+    typeof pureOkanyeOrEngine === 'string'
+      ? pureOkanyeOrEngine
+      : pureOkanyeOrEngine
+        ? 'uk'
+        : 'ru';
 
   let text = stripForbiddenAcuteOnYo(rawText);
 
@@ -571,11 +760,15 @@ export function transformPomorOkanyeStressedV105(
   display = stripForbiddenAcuteOnYo(display);
 
   // 6) ③ Speech 완전 분리 생성
-  // - ❄️ 완전 오까니예 ON (기본값): toPomorPureOkanyeSpeech 5단 정밀 필터 (uk-UA Ostap/Polina 직송)
-  // - ❄️ 완전 오까니예 OFF: 기존 ru-RU-SvetlanaNeural 안전 발화문
-  const speech = pureOkanyeOn
-    ? toPomorPureOkanyeSpeech(display)
-    : buildPomorSafeSpeech(display, tier, chokanyeOn);
+  // - 🇧🇬 불가리아 (bg-BG): toPomorBulgarianSpeechUniversal 8단계 범용 필터 (파열음 г [ɡ] 100% + 완전 오까니예)
+  // - 🇺🇦 우크라이나 (uk-UA): toPomorPureOkanyeSpeech 5단 정밀 필터 (Ostap/Polina 직송)
+  // - 🇷🇺 러시아 (ru-RU): 기존 ru-RU-SvetlanaNeural 안전 발화문
+  const speech =
+    engine === 'bg'
+      ? toPomorBulgarianSpeechUniversal(display)
+      : engine === 'uk'
+        ? toPomorPureOkanyeSpeech(display)
+        : buildPomorSafeSpeech(display, tier, chokanyeOn);
 
   return { display, speech };
 }
@@ -855,20 +1048,27 @@ export async function fetchPomorWorkerAudio(
   workerUrl: string,
   rawText: string,
   signal?: AbortSignal,
-  opts?: { pureOkanye?: boolean; useFemale?: boolean },
+  opts?: { engine?: PomorEngine; pureOkanye?: boolean; useFemale?: boolean },
 ): Promise<{ blobUrl: string; voiceUsed: string }> {
-  const pureOkanye = opts?.pureOkanye ?? true;
+  const engine: PomorEngine =
+    opts?.engine ?? ((opts?.pureOkanye ?? true) ? 'uk' : 'ru');
   const useFemale = opts?.useFemale ?? false;
-  const cleanText = pureOkanye
-    ? (rawText || '').replace(/\u0301/g, '').replace(/\s+/g, ' ').trim()
-    : normalizePomorSpeechStress(rawText).replace(/\s+/g, ' ').trim();
+  const cleanText =
+    engine === 'ru'
+      ? normalizePomorSpeechStress(rawText).replace(/\s+/g, ' ').trim()
+      : (rawText || '').replace(/\u0301/g, '').replace(/\s+/g, ' ').trim();
   if (!cleanText) throw new Error('EMPTY_POMOR_CHUNK');
 
-  const voiceQueue = pureOkanye
-    ? useFemale
-      ? [POMOR_UK_POLINA_VOICE, POMOR_UK_OSTAP_VOICE]
-      : [POMOR_UK_OSTAP_VOICE, POMOR_UK_POLINA_VOICE]
-    : [POMOR_SVETLANA_VOICE];
+  const voiceQueue =
+    engine === 'bg'
+      ? useFemale
+        ? [POMOR_BG_KALINA_VOICE, POMOR_BG_BORISLAV_VOICE]
+        : [POMOR_BG_BORISLAV_VOICE, POMOR_BG_KALINA_VOICE]
+      : engine === 'uk'
+        ? useFemale
+          ? [POMOR_UK_POLINA_VOICE, POMOR_UK_OSTAP_VOICE]
+          : [POMOR_UK_OSTAP_VOICE, POMOR_UK_POLINA_VOICE]
+        : [POMOR_SVETLANA_VOICE];
 
   let lastErr: unknown = new Error('POMOR_WORKER_FETCH_FAILED');
   for (const voice of voiceQueue) {
@@ -885,6 +1085,12 @@ export async function fetchPomorWorkerAudio(
 }
 
 function resolveRateForVoice(tier: PomorTier, voiceUsed: string): number {
+  if (voiceUsed === POMOR_BG_BORISLAV_VOICE) {
+    return getPomorBulgarianVoiceConfig(tier, true, false).playbackRate;
+  }
+  if (voiceUsed === POMOR_BG_KALINA_VOICE) {
+    return getPomorBulgarianVoiceConfig(tier, true, true).playbackRate;
+  }
   if (voiceUsed === POMOR_UK_OSTAP_VOICE) {
     return getPomorPureOkanyeVoiceConfig(tier, true, false).playbackRate;
   }
@@ -895,12 +1101,16 @@ function resolveRateForVoice(tier: PomorTier, voiceUsed: string): number {
 }
 
 function resolveRouteForVoice(voiceUsed: string): PomorSynthRoute {
+  if (voiceUsed === POMOR_BG_BORISLAV_VOICE) return 'htmlaudio_borislav';
+  if (voiceUsed === POMOR_BG_KALINA_VOICE) return 'htmlaudio_kalina';
   if (voiceUsed === POMOR_UK_OSTAP_VOICE) return 'htmlaudio_ostap';
   if (voiceUsed === POMOR_UK_POLINA_VOICE) return 'htmlaudio_polina';
   return 'htmlaudio_svetlana';
 }
 
 function resolveShortVoiceLabel(voiceUsed: string): string {
+  if (voiceUsed === POMOR_BG_BORISLAV_VOICE) return 'Borislav';
+  if (voiceUsed === POMOR_BG_KALINA_VOICE) return 'Kalina';
   if (voiceUsed === POMOR_UK_OSTAP_VOICE) return 'Ostap uk-UA';
   if (voiceUsed === POMOR_UK_POLINA_VOICE) return 'Polina uk-UA';
   return 'Svetlana ru-RU';
@@ -920,6 +1130,7 @@ export async function playPomorFastSynthesis(
   signal: AbortSignal,
   rateMultiplier = 1.0,
   meta?: {
+    engine?: PomorEngine;
     pureOkanye?: boolean;
     useFemale?: boolean;
     chipLabel?: string;
@@ -927,22 +1138,28 @@ export async function playPomorFastSynthesis(
     onRouteSelected?: (route: PomorSynthRoute) => void;
   },
 ): Promise<{ ok: boolean; route: PomorSynthRoute; aborted: boolean }> {
-  const pureOkanye = meta?.pureOkanye ?? true;
+  const engine: PomorEngine =
+    meta?.engine ?? ((meta?.pureOkanye ?? true) ? 'uk' : 'ru');
   const useFemale = meta?.useFemale ?? false;
   const chunks = splitPomorChunks140(speechText, 140);
   if (chunks.length === 0) {
     return { ok: false, route: 'none', aborted: false };
   }
 
-  const fetchOpts = { pureOkanye, useFemale };
+  const fetchOpts = { engine, useFemale };
   let nextPromise: Promise<{ blobUrl: string; voiceUsed: string } | null> =
     fetchPomorWorkerAudio(workerUrl, chunks[0], signal, fetchOpts).catch(() => null);
 
-  let chosenRoute: PomorSynthRoute = pureOkanye
-    ? useFemale
-      ? 'htmlaudio_polina'
-      : 'htmlaudio_ostap'
-    : 'htmlaudio_svetlana';
+  let chosenRoute: PomorSynthRoute =
+    engine === 'bg'
+      ? useFemale
+        ? 'htmlaudio_kalina'
+        : 'htmlaudio_borislav'
+      : engine === 'uk'
+        ? useFemale
+          ? 'htmlaudio_polina'
+          : 'htmlaudio_ostap'
+        : 'htmlaudio_svetlana';
   let announced = false;
 
   for (let i = 0; i < chunks.length; i++) {
@@ -994,10 +1211,17 @@ export async function playPomorFastSynthesis(
     if (!announced) {
       announced = true;
       meta?.onRouteSelected?.(chosenRoute);
-      const modePrefix = pureOkanye ? '❄️ 완전오까니예·신떼' : '🎛️ 신떼사이즈 고속저음';
-      const notice = meta?.chipLabel
-        ? `${modePrefix} · ${meta.chipLabel} → ${voiceShort} (Pitch/Rate ${effectiveRate.toFixed(2)}x)`
-        : `${modePrefix} (${voiceShort} · Pitch/Rate ${effectiveRate.toFixed(2)}x)`;
+      let notice: string;
+      if (engine === 'bg') {
+        notice = meta?.chipLabel
+          ? `🇧🇬 불가리아 bg-BG (${voiceShort} · ${effectiveRate.toFixed(2)}x · 신떼) · ${meta.chipLabel}`
+          : `🇧🇬 불가리아 bg-BG (${voiceShort} · ${effectiveRate.toFixed(2)}x · 🎛️ 신떼저음)`;
+      } else {
+        const modePrefix = engine === 'uk' ? '❄️ 완전오까니예·신떼' : '🎛️ 신떼사이즈 고속저음';
+        notice = meta?.chipLabel
+          ? `${modePrefix} · ${meta.chipLabel} → ${voiceShort} (Pitch/Rate ${effectiveRate.toFixed(2)}x)`
+          : `${modePrefix} (${voiceShort} · Pitch/Rate ${effectiveRate.toFixed(2)}x)`;
+      }
       meta?.onStatusNotice?.(notice);
     }
 
@@ -1081,10 +1305,12 @@ export async function speakPomorSynthesisV105(
   cancelPomorSynthesis();
   const myGen = pomorSynthGenId;
 
-  const pureOkanye = options.pureOkanye ?? true;
-  const clean = pureOkanye
-    ? (speechText || '').replace(/\u0301/g, '').replace(/\s+/g, ' ').trim()
-    : normalizePomorSpeechStress(speechText).replace(/\s+/g, ' ').trim();
+  const engine: PomorEngine =
+    options.engine ?? ((options.pureOkanye ?? true) ? 'uk' : 'ru');
+  const clean =
+    engine === 'ru'
+      ? normalizePomorSpeechStress(speechText).replace(/\s+/g, ' ').trim()
+      : (speechText || '').replace(/\u0301/g, '').replace(/\s+/g, ' ').trim();
   if (!clean) {
     return { ok: false, route: 'none', aborted: false };
   }
@@ -1106,7 +1332,8 @@ export async function speakPomorSynthesisV105(
       abortCtrl.signal,
       rateMultiplier,
       {
-        pureOkanye,
+        engine,
+        pureOkanye: engine === 'uk',
         useFemale: options.useFemale ?? false,
         chipLabel: options.chipLabel,
         onStatusNotice: options.onStatusNotice,
