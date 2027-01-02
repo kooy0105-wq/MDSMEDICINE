@@ -36,6 +36,7 @@ import {
 export interface ExpandedDialectSpeakMeta {
   isWordChip?: boolean;
   chipLabel?: string;
+  bypassStandardDict?: boolean;
 }
 
 export interface ExpandedDialectCoachCardProps {
@@ -110,6 +111,7 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
   const isPomorBgOn = isPomor && pomorEngine === 'bg';
   const isPomorSynthOn = isPomor && Boolean(flags.pomorSynthEnabled);
   const isPomorForcedStressOn = isPomor && (flags.pomorForcedStressEnabled ?? true);
+  const isPomorBgSoftenAdjOn = isPomor && (flags.pomorBgSoftenAdjEnding ?? true);
   const pomorUseFemale = genderSlot === 'secondary';
   const activePomorTier: PomorTier = isPomor ? derivePomorTierFromFlags(flags) : 'enhanced';
   const activePomorParams = POMOR_TIER_SYNTH_PARAMS[activePomorTier];
@@ -266,6 +268,18 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
     onChangeFlags({
       ...flags,
       pomorForcedStressEnabled: !isPomorForcedStressOn,
+    });
+  };
+
+  const handleTogglePomorBgSoftenAdj = () => {
+    if (!isPomor) return;
+    stopAllVoicePlayback();
+    cancelPomorSynthesis();
+    setIsDirectLoading(false);
+    setIsComparing(false);
+    onChangeFlags({
+      ...flags,
+      pomorBgSoftenAdjEnding: !isPomorBgSoftenAdjOn,
     });
   };
 
@@ -523,6 +537,18 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
               >
                 ⚡ 매핑강세강화 (о→о́) {isPomorForcedStressOn ? 'ON' : 'OFF'}
               </button>
+              {isPomorBgOn && (
+                <button
+                  type="button"
+                  className={`mds-b07-toggle-chip ${isPomorBgSoftenAdjOn ? 'active-mint' : ''}`}
+                  aria-pressed={isPomorBgSoftenAdjOn}
+                  onClick={handleTogglePomorBgSoftenAdj}
+                  title="bg-BG 형용사 어말 -ий(Добрий·старий·северний) 강세 쏠림 완화 (-ий → -и)"
+                  data-testid="n42_pomor_bg_soften_adj_btn"
+                >
+                  🫧 -ий 완화 {isPomorBgSoftenAdjOn ? 'ON' : 'OFF'}
+                </button>
+              )}
             </>
           )}
           <span className="mds-b07-rule-count-badge">
@@ -826,7 +852,11 @@ export const ExpandedDialectCoachCard: React.FC<ExpandedDialectCoachCardProps> =
                           transformedSpeech,
                           transformedDisplay,
                           compiled.effectiveRate,
-                          { isWordChip: true, chipLabel: transformedDisplay },
+                          {
+                            isWordChip: true,
+                            chipLabel: transformedDisplay,
+                            bypassStandardDict: isPomor,
+                          },
                         );
                       }}
                       title={

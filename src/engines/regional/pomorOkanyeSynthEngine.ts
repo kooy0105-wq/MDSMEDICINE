@@ -464,12 +464,21 @@ export function toPomorPureOkanyeSpeech(pomorDisplayText: string): string {
   return s;
 }
 
+export interface PomorBulgarianOptions {
+  /** bg-BG 형용사 어말 -ий(Добрий·старий·северний) 강세 쏠림 완화 (-ий → -и) */
+  softenBgAdjectiveEnding?: boolean;
+}
+
 /**
  * [V1.05] 어떤 낯선 러시아어/포모르 문장이 와도 100% 정확히 처리하는
  * 🇧🇬 불가리아(bg-BG) TTS 전용 8단계 범용 오까니예 + 파열음 г [ɡ] + 자연 연음 음운 변환기
  * - JS \b의 키릴 문자 미매칭 결함을 Unicode 문자 경계((^|[^\p{L}]) / (?=$|[^\p{L}]))로 완전 보정
+ * - 잔여 미세버그 완치: softenBgAdjectiveEnding(-ий→-и), баско 앞 자음 연음화 방지, у окна→у-окна 리듬 보정
  */
-export function toPomorBulgarianSpeechUniversal(pomorDisplayText: string): string {
+export function toPomorBulgarianSpeechUniversal(
+  pomorDisplayText: string,
+  options?: PomorBulgarianOptions,
+): string {
   if (!pomorDisplayText) return '';
 
   // 1) 결합 강세 기호(U+0301) 제거 (후치사 하이픈 -от/-то/-та/-ту 유지)
@@ -531,7 +540,7 @@ export function toPomorBulgarianSpeechUniversal(pomorDisplayText: string): strin
     .replace(/ь(?![оО])/g, '')
     .replace(/Ь(?![оО])/g, '');
 
-  // 8) 어말 г 무성화 예외 + 단독 전치사 к 밀착 (с는 불가리아 고유 전치사이므로 띄어쓰기 유지)
+  // 8) 어말 г 무성화 예외 + 단독 전치사 к 밀착 + bg-BG 미세 보정(у окна→у-окна, баско 연음 꺾임 방지, -ий 강세 완화)
   s = s
     .replace(/(^|[^\p{L}])(вокруг)(?=$|[^\p{L}])/giu, (_m, p: string, w: string) => {
       return `${p}${w[0] === 'В' ? 'Вокрук' : 'вокрук'}`;
@@ -546,7 +555,18 @@ export function toPomorBulgarianSpeechUniversal(pomorDisplayText: string): strin
       return `${p}${w[0] === 'Б' ? 'Берек' : 'берек'}`;
     })
     .replace(/мягк/giu, (m) => (m[0] === 'М' ? 'Мяхк' : 'мяхк'))
-    .replace(/(^|[\s(«„"'\-])([кК])\s+([а-яёА-ЯЁ])/gu, '$1$2$3');
+    .replace(/(^|[\s(«„"'\-])([кК])\s+([а-яёА-ЯЁ])/gu, '$1$2$3')
+    // bg-BG 미세 보정 A: у окна → у-окна 리듬 보정 (단수 생격 강세·호흡 밀착)
+    .replace(/(^|[^\p{L}])([уУ])\s+(окна)(?=$|[^\p{L}])/giu, '$1$2-$3')
+    // bg-BG 미세 보정 B: 앞 단어 끝 자음/모음에서 баско가 [뱌스꼬]로 연음화되어 꺾이는 현상 방지 (미세 구두점 경계 분리)
+    .replace(/([\p{L}])\s+(баско)(?=$|[^\p{L}])/giu, '$1, $2');
+
+  // bg-BG 미세 보정 C (옵션): 형용사 어말 -ий 강세 쏠림 완화 (Добрий→Добри, старий→стари, северний→северни)
+  if (options?.softenBgAdjectiveEnding) {
+    s = s
+      .replace(/(?<=[\p{L}]{2,})ий(?=$|[^\p{L}])/gu, 'и')
+      .replace(/(?<=[\p{L}]{2,})ИЙ(?=$|[^\p{L}])/gu, 'И');
+  }
 
   return s;
 }
@@ -615,6 +635,7 @@ export function transformPomorOkanyeStressedV105(
   forcedStressOn: boolean,
   chokanyeOn: boolean = tier !== 'basic',
   pureOkanyeOrEngine: boolean | PomorEngine = true,
+  bgOptions?: PomorBulgarianOptions,
 ): { display: string; speech: string } {
   if (!rawText) return { display: '', speech: '' };
   const engine: PomorEngine =
@@ -765,7 +786,7 @@ export function transformPomorOkanyeStressedV105(
   // - 🇷🇺 러시아 (ru-RU): 기존 ru-RU-SvetlanaNeural 안전 발화문
   const speech =
     engine === 'bg'
-      ? toPomorBulgarianSpeechUniversal(display)
+      ? toPomorBulgarianSpeechUniversal(display, bgOptions)
       : engine === 'uk'
         ? toPomorPureOkanyeSpeech(display)
         : buildPomorSafeSpeech(display, tier, chokanyeOn);

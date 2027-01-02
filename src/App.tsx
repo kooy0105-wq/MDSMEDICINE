@@ -115,6 +115,8 @@ import {
   A35ObjectUrlLruCache,
   playStreamingTtsWithA35Guard,
 } from './engines/a35StreamingTtsGuard';
+import { speakWithFiveLayerDspPipeline } from './engines/voiceDsp/edgeFiveLayerPipeline';
+import { VoiceAudioCoordinator } from './engines/voiceDsp/mdmedicineVoiceDsp';
 import {
   safeLocalStorageSetItem,
   safeReadJsonStorage,
@@ -374,6 +376,7 @@ export default function App() {
   }, [packets, cacheVersion]);
 
   const stopPlayback = useCallback(() => {
+    VoiceAudioCoordinator.getInstance().stopAll();
     stopPolyglotTraining();
     cancelPomorSynthesis();
     playbackSeqRef.current = getCurrentPlaybackGeneration();
@@ -733,18 +736,25 @@ export default function App() {
       ttsText: string,
       displayText: string,
       rateOverride?: number,
-      meta?: { isWordChip?: boolean; chipLabel?: string },
+      meta?: { isWordChip?: boolean; chipLabel?: string; bypassStandardDict?: boolean },
     ) => {
       const dialectPkt = packets[engineId];
       if (!dialectPkt) return;
-      // N42(N43) 포모르 최상단 바이패스: 표준 러시아어 핵심 어휘 예외 사전(Сейча́с · 0.97x) 100% 차단
-      const pomorEngine =
-        engineId === 'N43' ? resolvePomorEngine(expandedDialectFlags.N43) : null;
+      // [버그 1 완치] 핸들러 최상단 N42/N43 판별: 표준 러시아어 예외 사전(Сейча́с · 0.97x) 100% bypass
+      const isPomorBlock =
+        engineId === 'N43' || (engineId as string) === 'N42' || Boolean(meta?.bypassStandardDict);
+      const pomorEngine = isPomorBlock ? resolvePomorEngine(expandedDialectFlags.N43) : null;
+      const pomorBgSoftenAdj = expandedDialectFlags.N43?.pomorBgSoftenAdjEnding ?? true;
       const pomorUseFemale = genders.N43 === 'secondary';
       const rawDisplay = displayText.trim() || ttsText.trim();
       const cleanTts =
         pomorEngine === 'bg'
-          ? (ttsText.trim() || toPomorBulgarianSpeechUniversal(rawDisplay)).trim()
+          ? (
+              ttsText.trim() ||
+              toPomorBulgarianSpeechUniversal(rawDisplay, {
+                softenBgAdjectiveEnding: pomorBgSoftenAdj,
+              })
+            ).trim()
           : pomorEngine === 'uk'
             ? (ttsText.trim() || toPomorPureOkanyeSpeech(rawDisplay)).trim()
             : ttsText.trim() || displayText.trim();
@@ -1477,6 +1487,44 @@ export default function App() {
     spbEraMode,
   ]);
 
+  const handleSpeakWithFiveLayerDsp = useCallback(
+    async (
+      blockId: string,
+      ttsText: string,
+      voiceId: string,
+      rate = 1.0,
+      label?: string,
+    ) => {
+      const cleanText = ttsText.trim();
+      if (!cleanText) return;
+      stopPlayback();
+      const resolvedId = normalizeLegacyBlockId(blockId);
+      const activePomorEngine =
+        resolvedId === 'N43' ? resolvePomorEngine(expandedDialectFlags.N43) : undefined;
+      const effectiveRate = Math.min(
+        1.12,
+        Math.max(0.9, Number((rate * (1 + rateOffsetPercent / 100)).toFixed(2))),
+      );
+      setPlayingBlockId(resolvedId);
+      setActivePlayingLabel(label ? `🔊 ${label} (7-Stage DSP)` : `🔊 ${resolvedId} (7-Stage DSP)`);
+      try {
+        await speakWithFiveLayerDspPipeline({
+          text: cleanText,
+          voice: voiceId,
+          blockId: resolvedId,
+          rateMultiplier: effectiveRate,
+          workerUrl,
+          pomorEngine: activePomorEngine,
+          onStatusNotice: (msg) => setStatusNotice(msg),
+        });
+      } finally {
+        setPlayingBlockId(null);
+        setActivePlayingLabel(null);
+      }
+    },
+    [expandedDialectFlags.N43, rateOffsetPercent, stopPlayback, workerUrl],
+  );
+
   const handleTranslateAndSpeakLive = useCallback(
     async (transcript: string, targetBlockId: string) => {
       const cleanTranscript = transcript.trim();
@@ -1487,7 +1535,6 @@ export default function App() {
       setInputText(cleanTranscript);
       setStatusNotice(`"${cleanTranscript}" → 49블록 실시간 병렬 번역 중...`);
       try {
-        // 반드시 25블록 온라인 병렬 번역(translateAll25Blocks)을 await로 완전 완료한 뒤 재생!
         const result = await translateAll25Blocks(cleanTranscript);
         if (result.allNetworkFailed) {
           setStatusNotice(SCRIPT_MISMATCH_ERROR_MESSAGE);
@@ -1510,6 +1557,7 @@ export default function App() {
           expandedDialectFlags.B02,
           expandedDialectFlags.B04,
           expandedDialectFlags.FY,
+          expandedDialectFlags.N43,
         );
         const targetPkt = newPackets[resolvedTargetId];
         if (
@@ -1523,6 +1571,14 @@ export default function App() {
           return;
         }
 
+        const activePomorEngine =
+          resolvedTargetId === 'N43' ? resolvePomorEngine(expandedDialectFlags.N43) : undefined;
+        const voiceShort = targetPkt.voice.replace(/Neural$/i, '');
+        const engineBadge =
+          resolvedTargetId === 'N43'
+            ? `${activePomorEngine === 'bg' ? '🇧🇬 bg-BG' : activePomorEngine === 'uk' ? '🇺🇦 uk-UA' : '🇷🇺 ru-RU'} · ${voiceShort} · 7-Stage DSP`
+            : `${voiceShort} · 7-Stage DSP`;
+
         setLiveHistory((prev) => [
           {
             id: `live_${Date.now()}`,
@@ -1530,16 +1586,31 @@ export default function App() {
             transcript: cleanTranscript,
             targetBlockId: resolvedTargetId,
             translatedDisplay: targetPkt.displayText,
+            respellText: targetPkt.edgeTtsInputText,
+            voiceId: targetPkt.voice,
+            engineBadge,
+            playbackRate: targetPkt.playbackRate,
           },
-          ...prev.slice(0, 24),
+          ...prev.slice(0, 29),
         ]);
+        pushReviewHistory(translated, resolvedTargetId, targetPkt.displayText);
+
         stopPlayback();
-        const seqId = playbackSeqRef.current;
-        await speakPacketInternal(targetPkt, seqId, true).finally(() => {
-          if (playbackSeqRef.current === seqId) {
-            setPlayingBlockId(null);
-            setActivePlayingLabel(null);
-          }
+        setPlayingBlockId(resolvedTargetId);
+        setActivePlayingLabel(
+          `🔊 ${targetPkt.spec.gridSlot} ${targetPkt.spec.nameKo} (Dry DSP)`,
+        );
+        await speakWithFiveLayerDspPipeline({
+          text: targetPkt.edgeTtsInputText,
+          voice: targetPkt.voice,
+          blockId: resolvedTargetId,
+          rateMultiplier: targetPkt.playbackRate,
+          workerUrl,
+          pomorEngine: activePomorEngine,
+          onStatusNotice: (msg) => setStatusNotice(`${targetPkt.spec.gridSlot} · ${msg}`),
+        }).finally(() => {
+          setPlayingBlockId(null);
+          setActivePlayingLabel(null);
         });
       } catch {
         setStatusNotice(SCRIPT_MISMATCH_ERROR_MESSAGE);
@@ -1552,18 +1623,20 @@ export default function App() {
       expandedDialectFlags.B02,
       expandedDialectFlags.B04,
       expandedDialectFlags.FY,
+      expandedDialectFlags.N43,
       genders,
       latinMode,
       n38Flags,
       n39Flags,
+      pushReviewHistory,
       rateOffsetPercent,
       showBottomToast,
       spbClassicShchEnabled,
       spbCompilerOptions,
       spbEkanyeEnabled,
       spbEraMode,
-      speakPacketInternal,
       stopPlayback,
+      workerUrl,
     ],
   );
 
@@ -2259,20 +2332,26 @@ export default function App() {
           {activeTab === 'live_voice' && (
             <A35ErrorBoundary
               key="tab_live_voice"
-              sectionTitle="실시간 음성 통역 탭"
+              sectionTitle="실시간 음성 코치 탭"
               onReset={stopPlayback}
             >
               <LiveVoiceTab
                 selectedBlockId={selectedBlockId}
+                currentBundle={currentBundle}
                 packets={packets}
                 liveHistory={liveHistory}
                 isTranslating={isTranslating}
+                isAnyPlaying={playingBlockId !== null}
+                workerUrl={workerUrl}
+                pomorEngine={resolvePomorEngine(expandedDialectFlags.N43)}
                 onSelectTargetBlock={setSelectedBlockId}
                 onTranslateAndSpeakLive={handleTranslateAndSpeakLive}
-                onPlayPacket={handlePlayPacket}
+                onSpeakWithDsp={handleSpeakWithFiveLayerDsp}
+                onStopPlayback={stopPlayback}
                 onDeleteLiveHistory={(id) =>
                   setLiveHistory((prev) => prev.filter((item) => item.id !== id))
                 }
+                onClearLiveHistory={() => setLiveHistory([])}
               />
             </A35ErrorBoundary>
           )}

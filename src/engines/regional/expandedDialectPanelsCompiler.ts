@@ -56,6 +56,8 @@ export interface ExpandedDialectFlags {
   pomorForcedStressEnabled?: boolean;
   /** N42(N43) 포모르 전용 — 3단계 강도 ('basic' | 'enhanced' | 'ultra') */
   pomorTier?: PomorTier;
+  /** N42(N43) 포모르 bg-BG 전용 — 형용사 어말 -ий 강세 쏠림 완화 (-ий → -и, 기본값 ON) */
+  pomorBgSoftenAdjEnding?: boolean;
 }
 
 export type ExpandedDialectFlagsMap = Record<ExpandedDialectEngineId, ExpandedDialectFlags>;
@@ -1136,12 +1138,17 @@ export function compileExpandedDialectInteractive(
       };
     }
 
+    const pomorBgOptions = {
+      softenBgAdjectiveEnding: flags.pomorBgSoftenAdjEnding ?? true,
+    };
+
     const sentenceMapped = transformPomorOkanyeStressedV105(
       cleanStandard,
       pomorTier,
       pomorForcedStressActive,
       pomorChokanyeActive,
       pomorEngine,
+      pomorBgOptions,
     );
 
     const rawWords = cleanStandard.match(/[\p{L}\u0301]+/gu) ?? [];
@@ -1155,6 +1162,7 @@ export function compileExpandedDialectInteractive(
         pomorForcedStressActive,
         pomorChokanyeActive,
         pomorEngine,
+        pomorBgOptions,
       );
       // ru-RU 모드에서만 'у окна' 뒤의 'окна' 단독 칩 클릭 시 단수 생격 강세 'окна́' 유지
       if (pomorEngine === 'ru' && low === 'окна' && prevLow === 'у') {

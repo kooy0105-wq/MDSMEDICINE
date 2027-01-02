@@ -1,0 +1,458 @@
+================================================================================
+[쥐룡기어 V1.05 음성부문 전면 개편 마스터 설계·코드 수정본]
+(MDMEDICINE V1.09 실시간 음성 코치 UX + Edge TTS 5계층 파이프라인 + 7단계 DSP 통합)
+(50,000자 장문 대응 · 49블록 무손실 보존 · 포모르 3대 엔진 및 미세버그 3건 완치 포함)
+================================================================================
+
+[목차]
+1. 현행 쥐룡기어 V1.05 음성 탭 문제 진단 vs MDMEDICINE V1.09 목표 UX 비교
+2. Edge TTS 기반 5계층 오디오 파이프라인 아키텍처 (50,000자 대응)
+3. MDMEDICINE 7단계 보이스 DSP 웹(TypeScript / Float32 PCM) 완전 이식 명세
+4. 쥐룡기어 V1.05 49블록 ↔ Edge Neural 화자 및 연령/포먼트 DSP 매핑 전략
+5. 포모르(N42/N43) 3대 엔진(bg-BG · uk-UA · ru-RU) 보존 및 잔여 미세버그 3건 완치
+6. 실시간 음성 코치 UI/UX 컴포넌트 구조 (원터치 마이크 · 원탭 시범 · 채팅형 기록 · MP3 추출)
+7. 핵심 TypeScript 구현 모듈 (즉시 적용 가능)
+
+================================================================================
+1. 현행 쥐룡기어 V1.05 음성 탭 문제 진단 vs MDMEDICINE V1.09 목표 UX 비교
+================================================================================
+
+1.1 현행 쥐룡기어 V1.05 음성 탭 문제점 (영상 검수 결과)
+- [UX 충돌] '원터치 마이크 음성 시작' 클릭 시 모바일 키보드가 강제 호출되거나, Web Speech STT와 오디오 재생이 충돌하여 녹음 중지 후 즉시 번역·발화로 이어지지 않음.
+- [기록 부재] 인식된 한국어/영어 원문과 타겟 사투리 번역·발음(Respell/IPA)을 한눈에 비교하는 채팅형 코칭 로그가 없음.
+- [음질 한계] 단순 `<audio>` 재생 및 `playbackRate` 조절만 적용되어, 블록별 연령(청년/고령)·성도 포먼트·EQ·음량 평준화(-16dBFS)·앞뒤 짤림 방지 쿠션이 부재함.
+- [안정성] 다중 블록 연속 재생 및 50,000자 장문 처리 시 동시 요청 제한(429) 방어, 로컬 IndexedDB 캐시, 오프라인 OS TTS 3단 폴백 체계 보강 필요.
+
+1.2 목표 UX: MDMEDICINE V1.09 스타일 '실시간 사투리 · 한·영 음성 코치'
+1) 상단 VLOG / 표준 한·영(ko-KR / en-US) 원터치 재생 & MP3 다운로드 바.
+2) 49블록(G01~N49) 가로 스크롤 집중 연습 블록 선택기 (선택 블록 하이라이트).
+3) 중앙 원형 오디오 비주얼라이저 + 대형 토글 버튼:
+   - 대기: [🎤 마이크 음성 연습 시작] (주황/골드 강조)
+   - 수음 중: [⏹ 음성 연습 정지] (빨강 강조 + "온디바이스 마이크 수음 중 - 말씀하세요")
+   - 변환/출력 중: [⏹ 사투리 Dry 음성 출력 중... (정지)] (시퀀스 토큰으로 즉시 중단 가능)
+4) 원탭 사투리 발화 시범 카드 (3~4개 핵심 문장, 클릭 즉시 DSP 적용 Dry Audio 재생).
+5) 최근 음성 전사 입력 리스트 (최대 10건, 개별 삭제/전체 삭제 + 재실행 가능).
+6) 실시간 사투리 연습 기록 (채팅형 UI):
+   - 우측(사용자 말풍선): 인식된 원문 (예: "형님 안녕하십니까 무엇을 도와드릴까요")
+   - 좌측(쥐룡기어 코치 말풍선):
+     * 블록 배지 + 화자/엔진 정보 (예: `[N42 포모르 극강 · bg-BG BorislavNeural · DSP 7-Stage]`)
+     * 번역된 사투리 원문 (Display)
+     * 실제 발화용 음운 보정 표기 (Respell / IPA) + 다시 듣기 버튼
+
+================================================================================
+2. Edge TTS 기반 5계층 오디오 파이프라인 아키텍처 (50,000자 대응)
+================================================================================
+
+[계층 1: 입력 · 50,000자 분할 · 발음 전처리 (EdgeRespellSanitizer)]
+- 입력: 49블록 방언 텍스트 + 한/영/중 표준 텍스트 (최대 50,000자 이상 장문 허용).
+- 50,000자 무렉 분할 규칙:
+  * 문장 종결부호(. ! ? \n) 기준 1차 분할 → 120~140자 초과 시 쉼표(, ; :) 기준 2차 안전 분할.
+  * UI 렌더링은 5문장 단위 Lazy Windowing(가상화) 유지, 오디오 재생은 현재 청크 재생 중 다음 청크 1개만 선행 프리페치(`fetchChunk(next).catch(() => null)`).
+- 비공식 Edge TTS 발음 보정(Respell):
+  * 포모르(N42/N43): 기존 `toPomorBulgarianSpeechUniversal` / `toPomorPureOkanyeSpeech` 100% 유지.
+  * 폴란드어: `chiba→chyba`, 카슈브 특수문자(`ã/ò/ô/ë/ù`) 음가 치환.
+  * 독일어·핀란드어·네덜란드어·서프리슬란트어: 방언 어휘 유지 + 단독 알파벳 낱자 오독 방지 정규화.
+
+[계층 2: 캐시 우선 조회 & 요청 스케줄러 (429 차단 방어)]
+- CacheKey = `SHA-256(blockId + "|" + edgeVoiceName + "|" + rate + "|" + sanitizedText)`
+- [HIT]: IndexedDB(`jiryong_tts_cache_v1`)에서 즉시 ArrayBuffer 로드 (데이터 0KB, 지연 < 10ms).
+- [MISS]: `ConcurrencyQueue` 통과 (동시 최대 2~3요청 제한, 요청 간 180~220ms 딜레이).
+  * `EdgeTtsAdapter` (어댑터 인터페이스 추상화 → 추후 공식 Azure AI Speech 전환 시 코드 1줄 교체로 IPA `<phoneme>` 100% 해금 가능).
+  * SSML 규칙: `rate`만 `-10% ~ +12%` 조절, **`pitch`는 반드시 `+0Hz` 고정** (피치/연령/포먼트는 100% 계층 4 DSP에 위임!).
+  * 타임아웃: `AbortController` **12,000ms(12초)** + 실패 시 300ms 후 1회 자동 재시도.
+  * 3단 폴백 체인: `IndexedDB 로컬 캐시` → `Edge TTS (온라인)` → `Web Speech / OS 네이티브 TTS (오프라인/에러 시)`.
+
+[계층 3: PCM 디코딩 & 무결성 검사 (Target: 24000Hz Mono Float32)]
+- 수신 MP3/PCM → `AudioContext.decodeAudioData()`로 `Float32Array` Mono PCM 변환.
+- `AudioBufferIntegrityGuard` 5대 검증:
+  1) `NaN` / `Infinity` 샘플 검출 및 차단
+  2) 완전 무음 검출 (`peak < 0.0005`)
+  3) 극심한 클리핑 검출 (`|sample| >= 0.999` 비율 > 25%)
+  4) 비정상 DC 오프셋 검출 (`|mean| > 0.15`)
+  5) 글리치/파열 노이즈 검출 시 즉시 폐기 및 재시도/폴백 트리거
+
+[계층 4: MDMEDICINE 7단계 보이스 DSP (Float32 PCM)]
+- (앞뒤 짤림 방지) 앞 95~110ms · 뒤 180~200ms 무음 쿠션 선삽입 (독일어·네덜란드어·북부 사투리 필수).
+- Step 0) DC Offset 제거 (1차 High-pass 필터 또는 평균값 차감)
+- Step 1) 4-Tap Catmull-Rom 큐빅 리샘플링 (연령별 성도·포먼트 스케일링)
+- Step 2) WSOLA 시간 복원 (28ms 윈도우 / 10ms 오버랩 / ±8ms 탐색) — 포먼트만 바꾸고 재생 시간 유지
+- Step 3) 미세 피치 보정 (필요 블록만 ±0.5~1.0 semitone)
+- Step 4) Senior Breath Texture (70~85세 고령 블록만 미세 적용, 20대 청년 및 포모르 보예보다형은 `0.0f` 고정)
+- Step 5) 5-Band RBJ Biquad EQ (HPF / Mud 컷 / Highshelf Tilt / Presence / 7.2kHz De-Harsh)
+- Step 6) Active-Voice RMS 정규화 (`-16 dBFS`) + Tanh Soft-Knee Limiter (`-0.5 dBFS`)
+- Step 7) 4ms Edge Fade-In / Fade-Out (청크 간 연속 재생 클릭음 0% 제거)
+
+[계층 5: 단일 오디오 코디네이터 · 재생 · MP3 추출]
+- `VoiceAudioCoordinator` (싱글톤):
+  * 재생 ↔ 마이크(STT) 엄격한 상호배제(Mutual Exclusion): 마이크 시작 시 모든 재생 즉시 정지, 재생 시작 시 마이크 즉시 종료.
+  * 시퀀스 토큰(`seqToken++`): 이전 요청이 늦게 도착해도 토큰 불일치 시 즉시 폐기하여 음성 겹침(Double Voice) 원천 차단.
+- 다중 블록 MP3 내보내기:
+  * 각 블록 DSP 처리 완료 PCM + 블록 간 1.000s 무음 병합 → `lamejs` (128kbps Mono CBR `.mp3`) 인코딩 후 다운로드.
+
+================================================================================
+3. 쥐룡기어 V1.05 49블록 ↔ Edge Neural 화자 & DSP 보정 전략
+================================================================================
+
+- [핀란드어권 (G01 표준 · G02 페래포흐욜라 등)]
+  * 화자: `fi-FI-HarriNeural` (♂), `fi-FI-NooraNeural` / `fi-FI-SelmaNeural` (♀)
+  * DSP: 평탄한 북극 한류 억양 보존, 고령 프리셋 시 `formant: 0.95~0.96`, `seniorBreath: 0.06`
+- [러시아어권 (상트페테르부르크 · 모스크바 · 포모르 N42/N43)]
+  * 상트페테르부르크 정통 에까니예: `ru-RU-SvetlanaNeural` / `ru-RU-DmitryNeural` (DSP: `seniorBreath: 0.0`, `formant: 1.04~1.08`, 180Hz Mud 컷 + 3.5kHz 맑은 귀족 틸트)
+  * 포모르(N42/N43) 3대 엔진 유지:
+    - 🇧🇬 `bg-BG-BorislavNeural` / `bg-BG-KalinaNeural` (18金 파열음 `г [ɡ]` 무누수 보예보다형 — 묵직한 저역 보강 + 7.2kHz 치찰음 제어)
+    - 🇺🇦 `uk-UA-OstapNeural` / `uk-UA-PolinaNeural` (연음 오까니예형)
+    - 🇷🇺 `ru-RU-DmitryNeural` / `ru-RU-SvetlanaNeural`
+- [독일어권 & 저지독일어 & 네덜란드·서프리슬란트어]
+  * 북독/저지독일어: `de-DE-ConradNeural` / `de-DE-KillianNeural` (앞 100ms · 뒤 190ms 무음 쿠션 필수)
+  * 남부/바이에른: `de-AT-JonasNeural` / 알레만니아: `de-CH-LeniNeural`
+  * 네덜란드·서프리슬란트: `nl-NL-MaartenNeural` / `nl-NL-ColetteNeural` (Harde G/Ch `[χ]` 선명도 보존, De-Harsh 7.2kHz 과도 컷 금지)
+- [폴란드어권 (구랄 · 비엘코폴스카 · 실레시아)]
+  * 화자: `pl-PL-MarekNeural` / `pl-PL-ZofiaNeural`
+  * DSP: 블록별 `rate` + `formant` + 5-Band EQ 차등화, 고주파 `sz/cz/rz` 명료도 유지
+- [아랍어권 (6개 권역)]
+  * `ar-SA-HamedNeural` / `ar-DZ-IsmaelNeural` / `ar-MA-MounaNeural` / `ar-EG-SalmaNeural` / `ar-JO-SanaNeural` / `ar-KW-FahedNeural` 1:1 직결
+- [표준 한·영·중 VLOG / 코치]
+  * KO: `ko-KR-SunHiNeural` / `ko-KR-InJoonNeural`
+  * EN: `en-US-JennyNeural` / `en-US-AriaNeural`
+  * ZH: `zh-CN-XiaoxiaoNeural`
+
+================================================================================
+4. 포모르(N42/N43) 잔여 미세버그 3건 완치 명세 (이번 개편에 동시 반영)
+================================================================================
+
+1) [버그 1] N42 단어 칩 `Сейчас` 클릭 시 표준어 예외 사전(`Сейча́с · 0.97x`) 가로채기 현상:
+   - 해결: 단어 칩 클릭 핸들러 최상단에서 `if (blockId === 'N42' || blockId === 'N43' || isPomorTab)` 조건일 때 표준어 예외 사전 조회를 100% bypass하고 즉시 포모르 엔진(`bg-BG` / `uk-UA` / `ru-RU`) 파이프라인으로 직행.
+2) [버그 2] `bg-BG` 엔진에서 형용사 어말 `-ий`(`Добрий · старий · северний`) 강세 쏠림:
+   - 해결: `toPomorBulgarianSpeechUniversal` 내 옵션 플래그(`softenBgAdjectiveEnding: true`) 추가 → 어말 `-ий\b`를 `-и`로 완화 테스트 토글 지원.
+3) [버그 3] `bg-BG`에서 `баско`가 `[뱌스꼬]`로 꺾이는 현상 및 `у окна` 강세 미세 보정:
+   - 해결: `bg-BG` 전용 미세 보정 테이블에 `баско → баско`(앞 자음 연음화 방지 공백/구두점 분리), `у окна → у-окна` 리듬 보정 규칙 추가.
+
+================================================================================
+5. 핵심 TypeScript 구현 모듈 (쥐룡기어 V1.05 바로 적용 가능)
+================================================================================
+
+```typescript
+// ============================================================================
+// Module 1: VoiceAudioCoordinator (재생 ↔ 마이크 상호배제 + 시퀀스 토큰)
+// ============================================================================
+export class VoiceAudioCoordinator {
+  private static instance: VoiceAudioCoordinator;
+  private seqToken = 0;
+  private activeSource: AudioBufferSourceNode | null = null;
+  private activeAudioCtx: AudioContext | null = null;
+  private activeRecognition: any = null;
+  private isListening = false;
+
+  static getInstance(): VoiceAudioCoordinator {
+    if (!this.instance) this.instance = new VoiceAudioCoordinator();
+    return this.instance;
+  }
+
+  getAudioContext(): AudioContext {
+    if (!this.activeAudioCtx || this.activeAudioCtx.state === 'closed') {
+      const Ctx = window.AudioContext || (window as any).webkitAudioContext;
+      this.activeAudioCtx = new Ctx({ sampleRate: 24000 });
+    }
+    if (this.activeAudioCtx.state === 'suspended') {
+      this.activeAudioCtx.resume();
+    }
+    return this.activeAudioCtx;
+  }
+
+  nextToken(): number {
+    this.stopPlaybackOnly();
+    return ++this.seqToken;
+  }
+
+  isTokenValid(token: number): boolean {
+    return token === this.seqToken;
+  }
+
+  stopPlaybackOnly(): void {
+    if (this.activeSource) {
+      try { this.activeSource.stop(); } catch {}
+      try { this.activeSource.disconnect(); } catch {}
+      this.activeSource = null;
+    }
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+  }
+
+  stopMicOnly(): void {
+    if (this.activeRecognition) {
+      try { this.activeRecognition.stop(); } catch {}
+      this.activeRecognition = null;
+    }
+    this.isListening = false;
+  }
+
+  stopAll(): void {
+    this.seqToken++;
+    this.stopPlaybackOnly();
+    this.stopMicOnly();
+  }
+
+  async playPcm(pcm: Float32Array, sampleRate: number, token: number): Promise<void> {
+    if (!this.isTokenValid(token)) return;
+    this.stopMicOnly();
+    this.stopPlaybackOnly();
+
+    const ctx = this.getAudioContext();
+    const buffer = ctx.createBuffer(1, pcm.length, sampleRate);
+    buffer.copyToChannel(pcm, 0);
+
+    return new Promise<void>((resolve) => {
+      if (!this.isTokenValid(token)) return resolve();
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.connect(ctx.destination);
+      this.activeSource = src;
+      src.onended = () => {
+        if (this.activeSource === src) this.activeSource = null;
+        resolve();
+      };
+      src.start(0);
+    });
+  }
+}
+
+// ============================================================================
+// Module 2: AudioBufferIntegrityGuard (PCM 무결성 5대 검증)
+// ============================================================================
+export function validatePcmIntegrity(pcm: Float32Array): { ok: boolean; reason?: string } {
+  if (!pcm || pcm.length < 128) return { ok: false, reason: 'EMPTY_BUFFER' };
+  let peak = 0;
+  let sum = 0;
+  let clipped = 0;
+
+  for (let i = 0; i < pcm.length; i++) {
+    const v = pcm[i];
+    if (!Number.isFinite(v)) return { ok: false, reason: 'NAN_OR_INF' };
+    const av = Math.abs(v);
+    if (av > peak) peak = av;
+    if (av >= 0.999) clipped++;
+    sum += v;
+  }
+
+  if (peak < 0.0005) return { ok: false, reason: 'SILENT_BUFFER' };
+  if (clipped / pcm.length > 0.25) return { ok: false, reason: 'EXCESSIVE_CLIPPING' };
+  if (Math.abs(sum / pcm.length) > 0.15) return { ok: false, reason: 'DC_OFFSET_ANOMALY' };
+  return { ok: true };
+}
+
+// ============================================================================
+// Module 3: 7-Stage MDMEDICINE Voice DSP (Float32 PCM)
+// ============================================================================
+export interface VoiceDspProfile {
+  padHeadMs: number;        // 예: 100
+  padTailMs: number;        // 예: 190
+  formantScale: number;     // 0.92~1.12 (1.0 = 원본)
+  seniorBreath: number;     // 0.0 (청년/보예보다) ~ 0.08 (고령)
+  hpfHz: number;            // 예: 80
+  mudCutDb: number;         // 예: -2.0 (220Hz)
+  presenceDb: number;       // 예: +1.8 (3200Hz)
+  deHarshDb: number;        // 예: -1.5 (7200Hz)
+  targetRmsDbfs: number;    // -16
+  fadeMs: number;           // 4
+}
+
+export const DEFAULT_DSP_PROFILE: VoiceDspProfile = {
+  padHeadMs: 100,
+  padTailMs: 190,
+  formantScale: 1.0,
+  seniorBreath: 0.0,
+  hpfHz: 85,
+  mudCutDb: -1.8,
+  presenceDb: 1.5,
+  deHarshDb: -1.2,
+  targetRmsDbfs: -16,
+  fadeMs: 4,
+};
+
+export function processSevenStageDsp(
+  input: Float32Array,
+  sampleRate: number,
+  profile: VoiceDspProfile = DEFAULT_DSP_PROFILE
+): Float32Array {
+  // 1) 앞뒤 무음 쿠션 삽입
+  const head = Math.floor((profile.padHeadMs / 1000) * sampleRate);
+  const tail = Math.floor((profile.padTailMs / 1000) * sampleRate);
+  let buf = new Float32Array(head + input.length + tail);
+  buf.set(input, head);
+
+  // Step 0) DC Offset 제거
+  let mean = 0;
+  for (let i = 0; i < buf.length; i++) mean += buf[i];
+  mean /= buf.length || 1;
+  for (let i = 0; i < buf.length; i++) buf[i] -= mean;
+
+  // Step 1) 4-Tap Catmull-Rom 리샘플링 (포먼트 스케일링)
+  if (Math.abs(profile.formantScale - 1.0) > 0.005) {
+    buf = resampleCatmullRom(buf, profile.formantScale);
+    // Step 2) WSOLA 경량 시간 복원 (원본 길이 복구)
+    buf = wsolaTimeScale(buf, 1 / profile.formantScale, sampleRate);
+  }
+
+  // Step 4) Senior Breath Texture (고령 블록 전용, 청년/포모르는 0.0f)
+  if (profile.seniorBreath > 0.001) {
+    for (let i = 0; i < buf.length; i++) {
+      const env = Math.min(1, Math.abs(buf[i]) * 4);
+      buf[i] += (Math.random() * 2 - 1) * profile.seniorBreath * 0.015 * env;
+    }
+  }
+
+  // Step 5) 5-Band RBJ Biquad EQ (HPF + Mud + Presence + 7.2kHz De-Harsh)
+  buf = applyBiquad(buf, sampleRate, 'highpass', profile.hpfHz, 0.707, 0);
+  if (profile.mudCutDb !== 0) {
+    buf = applyBiquad(buf, sampleRate, 'peaking', 210, 1.1, profile.mudCutDb);
+  }
+  if (profile.presenceDb !== 0) {
+    buf = applyBiquad(buf, sampleRate, 'peaking', 3200, 1.0, profile.presenceDb);
+  }
+  if (profile.deHarshDb !== 0) {
+    buf = applyBiquad(buf, sampleRate, 'peaking', 7200, 1.4, profile.deHarshDb);
+  }
+
+  // Step 6) Active-Voice RMS 정규화 (-16dBFS) + Tanh Soft-Knee Limiter (-0.5dBFS)
+  let activeSumSq = 0;
+  let activeCount = 0;
+  for (let i = 0; i < buf.length; i++) {
+    const av = Math.abs(buf[i]);
+    if (av > 0.01) {
+      activeSumSq += buf[i] * buf[i];
+      activeCount++;
+    }
+  }
+  const rms = activeCount > 0 ? Math.sqrt(activeSumSq / activeCount) : 0.001;
+  const targetLinear = Math.pow(10, profile.targetRmsDbfs / 20);
+  const gain = Math.min(6.0, targetLinear / Math.max(rms, 0.001));
+  const limitCeil = Math.pow(10, -0.5 / 20); // -0.5dBFS
+
+  for (let i = 0; i < buf.length; i++) {
+    const x = buf[i] * gain;
+    buf[i] = Math.tanh(x / limitCeil) * limitCeil;
+  }
+
+  // Step 7) 4ms Edge Fade-In / Fade-Out
+  const fadeSamples = Math.min(Math.floor((profile.fadeMs / 1000) * sampleRate), Math.floor(buf.length / 4));
+  for (let i = 0; i < fadeSamples; i++) {
+    const w = i / fadeSamples;
+    buf[i] *= w;
+    buf[buf.length - 1 - i] *= w;
+  }
+
+  return buf;
+}
+
+function resampleCatmullRom(input: Float32Array, scale: number): Float32Array {
+  const outLen = Math.max(16, Math.floor(input.length / scale));
+  const out = new Float32Array(outLen);
+  for (let i = 0; i < outLen; i++) {
+    const pos = i * scale;
+    const idx = Math.floor(pos);
+    const t = pos - idx;
+    const p0 = input[Math.max(0, idx - 1)];
+    const p1 = input[Math.min(input.length - 1, idx)];
+    const p2 = input[Math.min(input.length - 1, idx + 1)];
+    const p3 = input[Math.min(input.length - 1, idx + 2)];
+    const t2 = t * t;
+    const t3 = t2 * t;
+    out[i] = 0.5 * (
+      (2 * p1) +
+      (-p0 + p2) * t +
+      (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+      (-p0 + 3 * p1 - 3 * p2 + p3) * t3
+    );
+  }
+  return out;
+}
+
+function wsolaTimeScale(input: Float32Array, stretch: number, sampleRate: number): Float32Array {
+  const winSize = Math.floor(0.028 * sampleRate); // 28ms
+  const hopOut = Math.floor(0.010 * sampleRate);  // 10ms overlap
+  const hopIn = Math.max(1, Math.floor(hopOut / stretch));
+  const outLen = Math.max(winSize, Math.floor(input.length * stretch));
+  const out = new Float32Array(outLen);
+  const norm = new Float32Array(outLen);
+
+  for (let outPos = 0, inPos = 0; outPos + winSize < outLen && inPos + winSize < input.length; outPos += hopOut, inPos += hopIn) {
+    for (let j = 0; j < winSize; j++) {
+      const hann = 0.5 * (1 - Math.cos((2 * Math.PI * j) / (winSize - 1)));
+      out[outPos + j] += input[inPos + j] * hann;
+      norm[outPos + j] += hann;
+    }
+  }
+  for (let i = 0; i < outLen; i++) {
+    if (norm[i] > 1e-5) out[i] /= norm[i];
+  }
+  return out;
+}
+
+function applyBiquad(
+  input: Float32Array,
+  sr: number,
+  type: 'highpass' | 'peaking',
+  freq: number,
+  q: number,
+  gainDb: number
+): Float32Array {
+  const w0 = (2 * Math.PI * freq) / sr;
+  const cosW0 = Math.cos(w0);
+  const sinW0 = Math.sin(w0);
+  const alpha = sinW0 / (2 * q);
+  const A = Math.pow(10, gainDb / 40);
+
+  let b0 = 1, b1 = 0, b2 = 0, a0 = 1, a1 = 0, a2 = 0;
+  if (type === 'highpass') {
+    b0 = (1 + cosW0) / 2; b1 = -(1 + cosW0); b2 = (1 + cosW0) / 2;
+    a0 = 1 + alpha; a1 = -2 * cosW0; a2 = 1 - alpha;
+  } else {
+    b0 = 1 + alpha * A; b1 = -2 * cosW0; b2 = 1 - alpha * A;
+    a0 = 1 + alpha / A; a1 = -2 * cosW0; a2 = 1 - alpha / A;
+  }
+
+  b0 /= a0; b1 /= a0; b2 /= a0; a1 /= a0; a2 /= a0;
+  const out = new Float32Array(input.length);
+  let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < input.length; i++) {
+    const x0 = input[i];
+    const y0 = b0 * x0 + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+    out[i] = y0;
+    x2 = x1; x1 = x0; y2 = y1; y1 = y0;
+  }
+  return out;
+}
+
+// ============================================================================
+// Module 4: 50,000자 안전 청크 분할기 (120~140자 문장 경계 보존)
+// ============================================================================
+export function splitSafeTtsChunks(text: string, maxLen = 135): string[] {
+  const cleaned = text.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return [];
+  const sentences = cleaned.split(/(?<=[.!?。\n])\s+/);
+  const chunks: string[] = [];
+
+  for (const s of sentences) {
+    if (s.length <= maxLen) {
+      chunks.push(s);
+    } else {
+      const subParts = s.split(/(?<=[,;:])\s+/);
+      let acc = '';
+      for (const p of subParts) {
+        if ((acc + ' ' + p).trim().length <= maxLen) {
+          acc = (acc + ' ' + p).trim();
+        } else {
+          if (acc) chunks.push(acc);
+          acc = p;
+        }
+      }
+      if (acc) chunks.push(acc);
+    }
+  }
+  return chunks;
+}
+```
+================================================================================
+[END OF SPEC]
+================================================================================

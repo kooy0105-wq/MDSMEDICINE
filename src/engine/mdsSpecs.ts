@@ -1901,4 +1901,8 @@ export interface LiveTranscriptEntry {
   transcript: string;
   targetBlockId: string;
   translatedDisplay: string;
+  respellText?: string;
+  voiceId?: string;
+  engineBadge?: string;
+  playbackRate?: number;
 }
